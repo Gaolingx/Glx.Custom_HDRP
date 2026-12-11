@@ -2,7 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+#if UNITY_EDITOR
 using UnityEditor;
+#endif
 using UnityEngine;
 using UnityEngine.PlayerLoop;
 using UnityEngine.Rendering.HighDefinition;
@@ -213,6 +215,7 @@ public class OnDemandShadowMapUpdate : MonoBehaviour
         }
     }
 
+#if UNITY_EDITOR
     [CustomEditor(typeof(OnDemandShadowMapUpdate))]
     public class ShadowMapRefreshEditor : Editor
     {
@@ -326,6 +329,7 @@ public class OnDemandShadowMapUpdate : MonoBehaviour
             EditorGUILayout.EndHorizontal();
         }
     }
+#endif
 }
 
 public enum ShadowMapToRefresh

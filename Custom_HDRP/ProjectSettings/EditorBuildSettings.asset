@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Art/ClassicSponza/Scenes/Sponza_2.unity
+    guid: b53c04524a47c1e439244f8e3ba53e2a
   m_configObjects: {}
