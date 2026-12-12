@@ -786,6 +786,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 buildTarget == UnityEditor.BuildTarget.GameCoreXboxSeries  ||
                 buildTarget == UnityEditor.BuildTarget.PS4 ||
                 buildTarget == UnityEditor.BuildTarget.PS5 ||
+                buildTarget == UnityEditor.BuildTarget.Android ||
                 // buildTarget == UnityEditor.BuildTarget.iOS || // IOS isn't supported
                 // buildTarget == UnityEditor.BuildTarget.Switch || // Switch isn't supported
                 buildTarget == UnityEditor.BuildTarget.LinuxHeadlessSimulation);
