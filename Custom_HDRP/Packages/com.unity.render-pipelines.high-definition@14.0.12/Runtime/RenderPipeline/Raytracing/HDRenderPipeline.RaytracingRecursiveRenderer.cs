@@ -6,6 +6,8 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     public partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_RecursiveRenderingTrace = new ProfilingSampler("Recursive Rendering Trace Rays");
+
         // String values
         const string m_RayGenShaderName = "RayGenRenderer";
 
@@ -177,7 +179,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetRayTracingTextureParam(data.recursiveRenderingRT, HDShaderIDs._RaytracingPrimaryDebug, data.debugBuffer);
 
                         // Run the computation
-                        ctx.cmd.DispatchRays(data.recursiveRenderingRT, m_RayGenShaderName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RecursiveRenderingTrace))
+                            ctx.cmd.DispatchRays(data.recursiveRenderingRT, m_RayGenShaderName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
                     });
 
                 PushFullScreenDebugTexture(m_RenderGraph, passData.debugBuffer, FullScreenDebugMode.RecursiveRayTracing);

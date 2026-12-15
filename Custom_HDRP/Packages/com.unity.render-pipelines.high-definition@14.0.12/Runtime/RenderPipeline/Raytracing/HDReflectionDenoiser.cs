@@ -5,6 +5,11 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     class HDReflectionDenoiser
     {
+        static readonly ProfilingSampler s_TemporalAccumulation = new ProfilingSampler("RTR Temporal Accumulation");
+        static readonly ProfilingSampler s_CopyHistory = new ProfilingSampler("RTR Copy History");
+        static readonly ProfilingSampler s_BilateralFilterH = new ProfilingSampler("RTR Bilateral H");
+        static readonly ProfilingSampler s_BilateralFilterV = new ProfilingSampler("RTR Bilateral V");
+
         ComputeShader m_ReflectionDenoiserCS;
         Texture2D m_ReflectionFilterMapping;
         int s_TemporalAccumulationFullResKernel;
@@ -147,13 +152,15 @@ namespace UnityEngine.Rendering.HighDefinition
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.temporalAccumulationKernel, HDShaderIDs._SampleCountTextureRW, data.intermediateBuffer1);
 
                     // Do the temporal accumulation
-                    ctx.cmd.DispatchCompute(data.reflectionDenoiserCS, data.temporalAccumulationKernel, numTilesX, numTilesY, data.viewCount);
+                    using (new ProfilingScope(ctx.cmd, s_TemporalAccumulation))
+                        ctx.cmd.DispatchCompute(data.reflectionDenoiserCS, data.temporalAccumulationKernel, numTilesX, numTilesY, data.viewCount);
 
                     // Copy the accumulated signal into the history buffer
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.copyHistoryKernel, HDShaderIDs._DenoiseInputTexture, data.intermediateBuffer0);
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.copyHistoryKernel, HDShaderIDs._DenoiseOutputTextureRW, data.historySignal);
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.copyHistoryKernel, HDShaderIDs._SampleCountTextureRW, data.intermediateBuffer1);
-                    ctx.cmd.DispatchCompute(data.reflectionDenoiserCS, data.copyHistoryKernel, numTilesX, numTilesY, data.viewCount);
+                    using (new ProfilingScope(ctx.cmd, s_CopyHistory))
+                        ctx.cmd.DispatchCompute(data.reflectionDenoiserCS, data.copyHistoryKernel, numTilesX, numTilesY, data.viewCount);
 
                     // Horizontal pass of the bilateral filter
                     ctx.cmd.SetComputeIntParam(data.reflectionDenoiserCS, HDShaderIDs._DenoiserFilterRadius, data.maxKernelSize);
@@ -163,7 +170,8 @@ namespace UnityEngine.Rendering.HighDefinition
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.bilateralFilterHKernel, HDShaderIDs._NormalBufferTexture, data.normalBuffer);
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.bilateralFilterHKernel, HDShaderIDs._DenoiseOutputTextureRW, data.intermediateBuffer1);
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.bilateralFilterHKernel, HDShaderIDs._ReflectionFilterMapping, data.reflectionFilterMapping);
-                    ctx.cmd.DispatchCompute(data.reflectionDenoiserCS, data.bilateralFilterHKernel, numTilesX, numTilesY, data.viewCount);
+                    using (new ProfilingScope(ctx.cmd, s_BilateralFilterH))
+                        ctx.cmd.DispatchCompute(data.reflectionDenoiserCS, data.bilateralFilterHKernel, numTilesX, numTilesY, data.viewCount);
 
                     // Horizontal pass of the bilateral filter
                     ctx.cmd.SetComputeIntParam(data.reflectionDenoiserCS, HDShaderIDs._DenoiserFilterRadius, data.maxKernelSize);
@@ -173,7 +181,8 @@ namespace UnityEngine.Rendering.HighDefinition
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.bilateralFilterVKernel, HDShaderIDs._NormalBufferTexture, data.normalBuffer);
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.bilateralFilterVKernel, HDShaderIDs._DenoiseOutputTextureRW, data.noisyToOutputSignal);
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.bilateralFilterVKernel, HDShaderIDs._ReflectionFilterMapping, data.reflectionFilterMapping);
-                    ctx.cmd.DispatchCompute(data.reflectionDenoiserCS, data.bilateralFilterVKernel, numTilesX, numTilesY, data.viewCount);
+                    using (new ProfilingScope(ctx.cmd, s_BilateralFilterV))
+                        ctx.cmd.DispatchCompute(data.reflectionDenoiserCS, data.bilateralFilterVKernel, numTilesX, numTilesY, data.viewCount);
                 });
 
                 return passData.noisyToOutputSignal;

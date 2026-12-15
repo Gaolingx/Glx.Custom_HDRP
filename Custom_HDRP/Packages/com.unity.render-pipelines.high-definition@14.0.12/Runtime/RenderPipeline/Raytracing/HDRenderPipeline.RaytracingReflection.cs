@@ -5,6 +5,11 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     public partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_RTRDirGen = new ProfilingSampler("RTR DirGen Dispatch");
+        static readonly ProfilingSampler s_RTRAdjustWeight = new ProfilingSampler("RTR AdjustWeight Dispatch");
+        static readonly ProfilingSampler s_RTRUpscale = new ProfilingSampler("RTR Upscale Dispatch");
+        static readonly ProfilingSampler s_RTRTrace = new ProfilingSampler("RTR Trace Rays");
+
         // Tile of the side used to dispatch the various compute shader kernels
         const int rtReflectionsComputeTileSize = 8;
 
@@ -176,7 +181,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         int numTilesX = (data.texWidth + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                         int numTilesY = (data.texHeight + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                         // Compute the directions
-                        ctx.cmd.DispatchCompute(data.directionGenCS, data.dirGenKernel, numTilesX, numTilesY, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTRDirGen))
+                            ctx.cmd.DispatchCompute(data.directionGenCS, data.dirGenKernel, numTilesX, numTilesY, data.viewCount);
                     });
 
                 return passData.outputBuffer;
@@ -261,7 +267,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Compute the texture
                         int numTilesXHR = (data.texWidth + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                         int numTilesYHR = (data.texHeight + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
-                        ctx.cmd.DispatchCompute(data.reflectionFilterCS, data.adjustWeightKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTRAdjustWeight))
+                            ctx.cmd.DispatchCompute(data.reflectionFilterCS, data.adjustWeightKernel, numTilesXHR, numTilesYHR, data.viewCount);
                     });
 
                 return passData.outputTexture;
@@ -318,7 +325,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Compute the texture
                         int numTilesXHR = (data.texWidth + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                         int numTilesYHR = (data.texHeight + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
-                        ctx.cmd.DispatchCompute(data.reflectionFilterCS, data.upscaleKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTRUpscale))
+                            ctx.cmd.DispatchCompute(data.reflectionFilterCS, data.upscaleKernel, numTilesXHR, numTilesYHR, data.viewCount);
                     });
 
                 return passData.outputTexture;
@@ -571,7 +579,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         CoreUtils.SetKeyword(ctx.cmd, "MULTI_BOUNCE_INDIRECT", data.bounceCount > 1);
 
                         // Run the computation
-                        ctx.cmd.DispatchRays(data.reflectionShader, data.transparent ? m_RayGenIntegrationTransparentName : m_RayGenIntegrationName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTRTrace))
+                            ctx.cmd.DispatchRays(data.reflectionShader, data.transparent ? m_RayGenIntegrationTransparentName : m_RayGenIntegrationName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
 
                         // Disable multi-bounce
                         CoreUtils.SetKeyword(ctx.cmd, "MULTI_BOUNCE_INDIRECT", false);

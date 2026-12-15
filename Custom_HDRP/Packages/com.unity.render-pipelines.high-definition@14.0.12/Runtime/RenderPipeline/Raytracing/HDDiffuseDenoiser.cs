@@ -6,6 +6,10 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     class HDDiffuseDenoiser
     {
+        static readonly ProfilingSampler s_PointDistribution = new ProfilingSampler("Diffuse Point Distribution");
+        static readonly ProfilingSampler s_BilateralFilter = new ProfilingSampler("Diffuse Bilateral Filter");
+        static readonly ProfilingSampler s_Gather = new ProfilingSampler("Diffuse Gather");
+
         // Resources used for the de-noiser
         ComputeShader m_DiffuseDenoiser;
 
@@ -132,7 +136,8 @@ namespace UnityEngine.Rendering.HighDefinition
                             int m_GeneratePointDistributionKernel = data.diffuseDenoiserCS.FindKernel("GeneratePointDistribution");
                             ctx.cmd.SetComputeTextureParam(data.diffuseDenoiserCS, m_GeneratePointDistributionKernel, HDShaderIDs._OwenScrambledRGTexture, data.owenScrambledTexture);
                             ctx.cmd.SetComputeBufferParam(data.diffuseDenoiserCS, m_GeneratePointDistributionKernel, "_PointDistributionRW", data.pointDistribution);
-                            ctx.cmd.DispatchCompute(data.diffuseDenoiserCS, m_GeneratePointDistributionKernel, 1, 1, 1);
+                            using (new ProfilingScope(ctx.cmd, s_PointDistribution))
+                                ctx.cmd.DispatchCompute(data.diffuseDenoiserCS, m_GeneratePointDistributionKernel, 1, 1, 1);
                         }
 
                         // Evaluate the dispatch parameters
@@ -156,14 +161,16 @@ namespace UnityEngine.Rendering.HighDefinition
                         else
                             ctx.cmd.SetComputeIntParam(data.diffuseDenoiserCS, HDShaderIDs._JitterFramePeriod, -1);
 
-                        ctx.cmd.DispatchCompute(data.diffuseDenoiserCS, data.bilateralFilterKernel, numTilesX, numTilesY, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_BilateralFilter))
+                            ctx.cmd.DispatchCompute(data.diffuseDenoiserCS, data.bilateralFilterKernel, numTilesX, numTilesY, data.viewCount);
 
                         if (data.halfResolutionFilter)
                         {
                             ctx.cmd.SetComputeTextureParam(data.diffuseDenoiserCS, data.gatherKernel, HDShaderIDs._DenoiseInputTexture, data.intermediateBuffer);
                             ctx.cmd.SetComputeTextureParam(data.diffuseDenoiserCS, data.gatherKernel, HDShaderIDs._DepthTexture, data.depthStencilBuffer);
                             ctx.cmd.SetComputeTextureParam(data.diffuseDenoiserCS, data.gatherKernel, HDShaderIDs._DenoiseOutputTextureRW, data.outputBuffer);
-                            ctx.cmd.DispatchCompute(data.diffuseDenoiserCS, data.gatherKernel, numTilesX, numTilesY, data.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_Gather))
+                                ctx.cmd.DispatchCompute(data.diffuseDenoiserCS, data.gatherKernel, numTilesX, numTilesY, data.viewCount);
                         }
                     });
                 return passData.outputBuffer;

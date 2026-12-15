@@ -6,6 +6,17 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     public partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_AreaRTShadowPrepass = new ProfilingSampler("Area RT Shadow Prepass");
+        static readonly ProfilingSampler s_AreaRTShadowSampleDirections = new ProfilingSampler("Area RT Shadow Sample Directions");
+        static readonly ProfilingSampler s_AreaRTShadowTrace = new ProfilingSampler("Area RT Shadow Trace");
+        static readonly ProfilingSampler s_AreaRTShadowTAA = new ProfilingSampler("Area RT Shadow TAA");
+        static readonly ProfilingSampler s_AreaRTShadowUpdateAnalyticHistory = new ProfilingSampler("Area RT Shadow Update Analytic History");
+        static readonly ProfilingSampler s_AreaRTShadowUpdateShadowHistory = new ProfilingSampler("Area RT Shadow Update Shadow History");
+        static readonly ProfilingSampler s_AreaRTShadowNoiseEstimate = new ProfilingSampler("Area RT Shadow Noise Estimate");
+        static readonly ProfilingSampler s_AreaRTShadowFirstDenoise = new ProfilingSampler("Area RT Shadow First Denoise");
+        static readonly ProfilingSampler s_AreaRTShadowSecondDenoise = new ProfilingSampler("Area RT Shadow Second Denoise");
+        static readonly ProfilingSampler s_AreaRTShadowResolve = new ProfilingSampler("Area RT Shadow Resolve");
+
         static void ExecuteSSSAreaRayTrace(CommandBuffer cmd, RTShadowAreaPassData data)
         {
             // Inject the ray-tracing sampling data
@@ -41,7 +52,8 @@ namespace UnityEngine.Rendering.HighDefinition
             cmd.SetComputeTextureParam(data.screenSpaceShadowsCS, data.areaRaytracingShadowPrepassKernel, HDShaderIDs._RaytracingDirectionBuffer, data.directionBuffer);
             cmd.SetComputeTextureParam(data.screenSpaceShadowsCS, data.areaRaytracingShadowPrepassKernel, HDShaderIDs._RayTracingLengthBuffer, data.rayLengthBuffer);
             cmd.SetComputeTextureParam(data.screenSpaceShadowsCS, data.areaRaytracingShadowPrepassKernel, HDShaderIDs._AnalyticProbBuffer, data.intermediateBufferRG0);
-            cmd.DispatchCompute(data.screenSpaceShadowsCS, data.areaRaytracingShadowPrepassKernel, numTilesX, numTilesY, data.viewCount);
+            using (new ProfilingScope(cmd, s_AreaRTShadowPrepass))
+                cmd.DispatchCompute(data.screenSpaceShadowsCS, data.areaRaytracingShadowPrepassKernel, numTilesX, numTilesY, data.viewCount);
 
             // Set ray count texture
             cmd.SetRayTracingTextureParam(data.screenSpaceShadowsRT, HDShaderIDs._RayCountTexture, data.rayCountTexture);
@@ -65,7 +77,8 @@ namespace UnityEngine.Rendering.HighDefinition
             cmd.SetRayTracingTextureParam(data.screenSpaceShadowsRT, HDShaderIDs._RaytracedAreaShadowIntegration, data.outputShadowTexture);
 
             // Evaluate the intersection
-            cmd.DispatchRays(data.screenSpaceShadowsRT, m_RayGenAreaShadowSingleName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+            using (new ProfilingScope(cmd, s_AreaRTShadowTrace))
+                cmd.DispatchRays(data.screenSpaceShadowsRT, m_RayGenAreaShadowSingleName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
 
             // Let's do the following samples (if any)
             for (int sampleIndex = 1; sampleIndex < data.numSamples; ++sampleIndex)
@@ -93,7 +106,8 @@ namespace UnityEngine.Rendering.HighDefinition
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsCS, data.areaRaytracingShadowNewSampleKernel, HDShaderIDs._RaytracingDirectionBuffer, data.directionBuffer);
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsCS, data.areaRaytracingShadowNewSampleKernel, HDShaderIDs._RayTracingLengthBuffer, data.rayLengthBuffer);
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsCS, data.areaRaytracingShadowNewSampleKernel, HDShaderIDs._AnalyticProbBuffer, data.intermediateBufferRG0);
-                cmd.DispatchCompute(data.screenSpaceShadowsCS, data.areaRaytracingShadowNewSampleKernel, numTilesX, numTilesY, data.viewCount);
+                using (new ProfilingScope(cmd, s_AreaRTShadowSampleDirections))
+                    cmd.DispatchCompute(data.screenSpaceShadowsCS, data.areaRaytracingShadowNewSampleKernel, numTilesX, numTilesY, data.viewCount);
 
                 // Input buffers
                 cmd.SetRayTracingTextureParam(data.screenSpaceShadowsRT, HDShaderIDs._DepthTexture, data.depthStencilBuffer);
@@ -108,7 +122,8 @@ namespace UnityEngine.Rendering.HighDefinition
                 cmd.SetRayTracingTextureParam(data.screenSpaceShadowsRT, HDShaderIDs._RaytracedAreaShadowIntegration, data.outputShadowTexture);
 
                 // Evaluate the intersection
-                cmd.DispatchRays(data.screenSpaceShadowsRT, m_RayGenAreaShadowSingleName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+                using (new ProfilingScope(cmd, s_AreaRTShadowTrace))
+                    cmd.DispatchRays(data.screenSpaceShadowsRT, m_RayGenAreaShadowSingleName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
             }
 
             if (data.filterTracedShadow)
@@ -135,17 +150,20 @@ namespace UnityEngine.Rendering.HighDefinition
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaShadowApplyTAAKernel, HDShaderIDs._DenoiseInputTexture, data.outputShadowTexture);
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaShadowApplyTAAKernel, HDShaderIDs._DenoiseOutputTextureRW, data.intermediateBufferRGBA1);
                 cmd.SetComputeFloatParam(data.screenSpaceShadowsFilterCS, HDShaderIDs._HistoryValidity, data.historyValidity);
-                cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaShadowApplyTAAKernel, numTilesX, numTilesY, data.viewCount);
+                using (new ProfilingScope(cmd, s_AreaRTShadowTAA))
+                    cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaShadowApplyTAAKernel, numTilesX, numTilesY, data.viewCount);
 
                 // Update the shadow history buffer
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaUpdateAnalyticHistoryKernel, HDShaderIDs._AnalyticProbBuffer, data.intermediateBufferRG0);
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaUpdateAnalyticHistoryKernel, HDShaderIDs._AnalyticHistoryBufferRW, data.analyticHistoryArray);
-                cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaUpdateAnalyticHistoryKernel, numTilesX, numTilesY, data.viewCount);
+                using (new ProfilingScope(cmd, s_AreaRTShadowUpdateAnalyticHistory))
+                    cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaUpdateAnalyticHistoryKernel, numTilesX, numTilesY, data.viewCount);
 
                 // Update the analytic history buffer
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaUpdateShadowHistoryKernel, HDShaderIDs._DenoiseInputTexture, data.intermediateBufferRGBA1);
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaUpdateShadowHistoryKernel, HDShaderIDs._AreaShadowHistoryRW, data.shadowHistoryArray);
-                cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaUpdateShadowHistoryKernel, numTilesX, numTilesY, data.viewCount);
+                using (new ProfilingScope(cmd, s_AreaRTShadowUpdateShadowHistory))
+                    cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaUpdateShadowHistoryKernel, numTilesX, numTilesY, data.viewCount);
 
                 // Inject parameters for noise estimation
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaEstimateNoiseKernel, HDShaderIDs._DepthTexture, data.depthStencilBuffer);
@@ -155,7 +173,8 @@ namespace UnityEngine.Rendering.HighDefinition
                 // Noise estimation pre-pass
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaEstimateNoiseKernel, HDShaderIDs._DenoiseInputTexture, data.intermediateBufferRGBA1);
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaEstimateNoiseKernel, HDShaderIDs._DenoiseOutputTextureRW, data.outputShadowTexture);
-                cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaEstimateNoiseKernel, numTilesX, numTilesY, data.viewCount);
+                using (new ProfilingScope(cmd, s_AreaRTShadowNoiseEstimate))
+                    cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaEstimateNoiseKernel, numTilesX, numTilesY, data.viewCount);
 
                 // Reinject parameters for denoising
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaFirstDenoiseKernel, HDShaderIDs._DepthTexture, data.depthStencilBuffer);
@@ -164,7 +183,8 @@ namespace UnityEngine.Rendering.HighDefinition
                 // First denoising pass
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaFirstDenoiseKernel, HDShaderIDs._DenoiseInputTexture, data.outputShadowTexture);
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaFirstDenoiseKernel, HDShaderIDs._DenoiseOutputTextureRW, data.intermediateBufferRGBA1);
-                cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaFirstDenoiseKernel, numTilesX, numTilesY, data.viewCount);
+                using (new ProfilingScope(cmd, s_AreaRTShadowFirstDenoise))
+                    cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaFirstDenoiseKernel, numTilesX, numTilesY, data.viewCount);
 
                 // Re-inject parameters for denoising
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaSecondDenoiseKernel, HDShaderIDs._DepthTexture, data.depthStencilBuffer);
@@ -173,13 +193,15 @@ namespace UnityEngine.Rendering.HighDefinition
                 // Second (and final) denoising pass
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaSecondDenoiseKernel, HDShaderIDs._DenoiseInputTexture, data.intermediateBufferRGBA1);
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaSecondDenoiseKernel, HDShaderIDs._DenoiseOutputTextureRW, data.outputShadowTexture);
-                cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaSecondDenoiseKernel, numTilesX, numTilesY, data.viewCount);
+                using (new ProfilingScope(cmd, s_AreaRTShadowSecondDenoise))
+                    cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaSecondDenoiseKernel, numTilesX, numTilesY, data.viewCount);
             }
             else
             {
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaShadowNoDenoiseKernel, HDShaderIDs._AnalyticProbBuffer, data.intermediateBufferRG0);
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaShadowNoDenoiseKernel, HDShaderIDs._DenoiseOutputTextureRW, data.outputShadowTexture);
-                cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaShadowNoDenoiseKernel, numTilesX, numTilesY, data.viewCount);
+                using (new ProfilingScope(cmd, s_AreaRTShadowResolve))
+                    cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaShadowNoDenoiseKernel, numTilesX, numTilesY, data.viewCount);
             }
         }
 

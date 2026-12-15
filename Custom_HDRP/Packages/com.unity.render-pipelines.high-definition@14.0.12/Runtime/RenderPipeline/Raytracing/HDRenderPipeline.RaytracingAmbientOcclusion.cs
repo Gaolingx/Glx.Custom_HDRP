@@ -5,6 +5,9 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_RTAOTrace = new ProfilingSampler("RTAO Trace Rays");
+        static readonly ProfilingSampler s_RTAOApplyIntensity = new ProfilingSampler("RTAO Apply Intensity");
+
         // The target denoising kernel
         int m_RTAOApplyIntensityKernel;
 
@@ -153,7 +156,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetRayTracingTextureParam(data.aoShaderRT, HDShaderIDs._VelocityBuffer, data.velocityBuffer);
 
                         // Run the computation
-                        ctx.cmd.DispatchRays(data.aoShaderRT, m_AORayGenShaderName, (uint)data.actualWidth, (uint)data.actualHeight, (uint)data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTAOTrace))
+                            ctx.cmd.DispatchRays(data.aoShaderRT, m_AORayGenShaderName, (uint)data.actualWidth, (uint)data.actualHeight, (uint)data.viewCount);
                     });
 
                 traceOutput.signalBuffer = passData.outputTexture;
@@ -246,7 +250,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         int areaTileSize = 8;
                         int numTilesXHR = (texWidth + (areaTileSize - 1)) / areaTileSize;
                         int numTilesYHR = (texHeight + (areaTileSize - 1)) / areaTileSize;
-                        ctx.cmd.DispatchCompute(data.aoShaderCS, data.intensityKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTAOApplyIntensity))
+                            ctx.cmd.DispatchCompute(data.aoShaderCS, data.intensityKernel, numTilesXHR, numTilesYHR, data.viewCount);
                     });
 
                 return passData.outputTexture;

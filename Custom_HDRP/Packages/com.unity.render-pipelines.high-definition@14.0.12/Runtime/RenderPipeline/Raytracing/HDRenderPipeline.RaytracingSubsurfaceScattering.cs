@@ -5,6 +5,11 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     public partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_RTSSSClear = new ProfilingSampler("RTSSS Clear Texture");
+        static readonly ProfilingSampler s_RTSSSTrace = new ProfilingSampler("RTSSS Trace Rays");
+        static readonly ProfilingSampler s_RTSSSDeferred = new ProfilingSampler("RTSSS Deferred Lighting");
+        static readonly ProfilingSampler s_RTSSSCombine = new ProfilingSampler("RTSSS Combine");
+
         // The set of kernels we will be using
         int m_SSSClearTextureKernel;
         int m_RaytracingDiffuseDeferredKernel;
@@ -132,7 +137,8 @@ namespace UnityEngine.Rendering.HighDefinition
 
                         // Clear the integration texture first
                         ctx.cmd.SetComputeTextureParam(data.rayTracingSubSurfaceCS, data.clearTextureKernel, HDShaderIDs._DiffuseLightingTextureRW, data.outputBuffer);
-                        ctx.cmd.DispatchCompute(data.rayTracingSubSurfaceCS, data.clearTextureKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTSSSClear))
+                            ctx.cmd.DispatchCompute(data.rayTracingSubSurfaceCS, data.clearTextureKernel, numTilesXHR, numTilesYHR, data.viewCount);
 
                         // Define the shader pass to use for the reflection pass
                         ctx.cmd.SetRayTracingShaderPass(data.rayTracingSubSurfaceRT, "SubSurfaceDXR");
@@ -166,7 +172,8 @@ namespace UnityEngine.Rendering.HighDefinition
                             ctx.cmd.SetRayTracingTextureParam(data.rayTracingSubSurfaceRT, HDShaderIDs._DirectionTextureRW, data.directionBuffer);
 
                             // Run the computation
-                            ctx.cmd.DispatchRays(data.rayTracingSubSurfaceRT, m_RayGenSubSurfaceShaderName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_RTSSSTrace))
+                                ctx.cmd.DispatchRays(data.rayTracingSubSurfaceRT, m_RayGenSubSurfaceShaderName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
 
                             // Now let's do the deferred shading pass on the samples
                             // Bind the lightLoop data
@@ -184,7 +191,8 @@ namespace UnityEngine.Rendering.HighDefinition
                             ctx.cmd.SetComputeTextureParam(data.deferredRayTracingCS, data.rtDeferredLightingKernel, HDShaderIDs._RaytracingLitBufferRW, data.outputBuffer);
 
                             // Compute the Lighting
-                            ctx.cmd.DispatchCompute(data.deferredRayTracingCS, data.rtDeferredLightingKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_RTSSSDeferred))
+                                ctx.cmd.DispatchCompute(data.deferredRayTracingCS, data.rtDeferredLightingKernel, numTilesXHR, numTilesYHR, data.viewCount);
                         }
                     });
 
@@ -278,7 +286,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetComputeTextureParam(data.rayTracingSubSurfaceCS, data.combineSSSKernel, HDShaderIDs._SSSBufferTexture, data.sssColor);
                         if (data.validSSGI)
                             ctx.cmd.SetComputeTextureParam(data.rayTracingSubSurfaceCS, data.combineSSSKernel, HDShaderIDs._IndirectDiffuseLightingBuffer, data.ssgiBuffer);
-                        ctx.cmd.DispatchCompute(data.rayTracingSubSurfaceCS, data.combineSSSKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTSSSCombine))
+                            ctx.cmd.DispatchCompute(data.rayTracingSubSurfaceCS, data.combineSSSKernel, numTilesXHR, numTilesYHR, data.viewCount);
 
                         // Combine it with the rest of the lighting
                         data.combineLightingMat.SetTexture(HDShaderIDs._IrradianceSource, data.diffuseLightingBuffer);

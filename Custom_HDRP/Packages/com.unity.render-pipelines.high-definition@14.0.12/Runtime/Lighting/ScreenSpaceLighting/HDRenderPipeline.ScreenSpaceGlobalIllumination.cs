@@ -5,6 +5,10 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     public partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_SSGITrace = new ProfilingSampler("SSGI Trace");
+        static readonly ProfilingSampler s_SSGIProject = new ProfilingSampler("SSGI Reproject");
+        static readonly ProfilingSampler s_SSGIUpsample = new ProfilingSampler("SSGI Bilateral Upsample");
+
         // The set of kernels that we shall be using
         int m_TraceGlobalIlluminationKernel;
         int m_TraceGlobalIlluminationHalfKernel;
@@ -266,7 +270,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetComputeFloatParam(data.ssGICS, HDShaderIDs._RayMarchingLowResPercentageInv, 1.0f / data.lowResPercentage);
 
                         // Do the ray marching
-                        ctx.cmd.DispatchCompute(data.ssGICS, data.traceKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_SSGITrace))
+                            ctx.cmd.DispatchCompute(data.ssGICS, data.traceKernel, numTilesXHR, numTilesYHR, data.viewCount);
 
                         // Update global constant buffer.
                         // This should probably be a shader specific uniform instead of reusing the global constant buffer one since it's the only one updated here.
@@ -292,7 +297,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetComputeTextureParam(data.ssGICS, data.projectKernel, HDShaderIDs._IndirectDiffuseTextureRW, data.outputBuffer);
 
                         // Do the re-projection
-                        ctx.cmd.DispatchCompute(data.ssGICS, data.projectKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_SSGIProject))
+                            ctx.cmd.DispatchCompute(data.ssGICS, data.projectKernel, numTilesXHR, numTilesYHR, data.viewCount);
                     });
 
                 return passData.outputBuffer;
@@ -376,7 +382,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetComputeTextureParam(data.bilateralUpsampleCS, data.upscaleKernel, HDShaderIDs._OutputUpscaledTexture, data.outputBuffer);
 
                         // Upscale the buffer to full resolution
-                        ctx.cmd.DispatchCompute(data.bilateralUpsampleCS, data.upscaleKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_SSGIUpsample))
+                            ctx.cmd.DispatchCompute(data.bilateralUpsampleCS, data.upscaleKernel, numTilesXHR, numTilesYHR, data.viewCount);
                     });
                 return passData.outputBuffer;
             }

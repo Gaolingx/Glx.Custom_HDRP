@@ -5,6 +5,12 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     public partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_GTAOHorizon = new ProfilingSampler("GTAO Horizon Search");
+        static readonly ProfilingSampler s_GTAOSpatial = new ProfilingSampler("GTAO Spatial Denoise");
+        static readonly ProfilingSampler s_GTAOCopyHistory = new ProfilingSampler("GTAO Copy History");
+        static readonly ProfilingSampler s_GTAOTemporal = new ProfilingSampler("GTAO Temporal Denoise");
+        static readonly ProfilingSampler s_GTAOUpsample = new ProfilingSampler("GTAO Upsample");
+
         bool m_AOHistoryReady = false;
 
         float EvaluateSpecularOcclusionFlag(HDCamera hdCamera)
@@ -240,7 +246,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         int threadGroupX = ((int)data.parameters.runningRes.x + (groupSizeX - 1)) / groupSizeX;
                         int threadGroupY = ((int)data.parameters.runningRes.y + (groupSizeY - 1)) / groupSizeY;
 
-                        ctx.cmd.DispatchCompute(data.gtaoCS, data.gtaoKernel, threadGroupX, threadGroupY, data.parameters.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_GTAOHorizon))
+                            ctx.cmd.DispatchCompute(data.gtaoCS, data.gtaoKernel, threadGroupX, threadGroupY, data.parameters.viewCount);
                     });
 
                 return passData.packedData;
@@ -294,7 +301,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Spatial
                         ctx.cmd.SetComputeTextureParam(blurCS, data.denoiseKernelSpatial, HDShaderIDs._AOPackedData, data.packedData);
                         ctx.cmd.SetComputeTextureParam(blurCS, data.denoiseKernelSpatial, HDShaderIDs._OcclusionTexture, data.denoiseOutput);
-                        ctx.cmd.DispatchCompute(blurCS, data.denoiseKernelSpatial, threadGroupX, threadGroupY, data.parameters.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_GTAOSpatial))
+                            ctx.cmd.DispatchCompute(blurCS, data.denoiseKernelSpatial, threadGroupX, threadGroupY, data.parameters.viewCount);
                     });
 
                 return passData.denoiseOutput;
@@ -362,7 +370,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         {
                             ctx.cmd.SetComputeTextureParam(data.copyHistoryAOCS, data.denoiseKernelCopyHistory, HDShaderIDs._InputTexture, data.packedDataBlurred);
                             ctx.cmd.SetComputeTextureParam(data.copyHistoryAOCS, data.denoiseKernelCopyHistory, HDShaderIDs._OutputTexture, data.currentHistory);
-                            ctx.cmd.DispatchCompute(data.copyHistoryAOCS, data.denoiseKernelCopyHistory, threadGroupX, threadGroupY, data.parameters.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_GTAOCopyHistory))
+                                ctx.cmd.DispatchCompute(data.copyHistoryAOCS, data.denoiseKernelCopyHistory, threadGroupX, threadGroupY, data.parameters.viewCount);
                         }
 
                         var blurCS = data.temporalDenoiseAOCS;
@@ -374,7 +383,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetComputeTextureParam(blurCS, data.denoiseKernelTemporal, HDShaderIDs._AOOutputHistory, data.outputHistory);
                         ctx.cmd.SetComputeTextureParam(blurCS, data.denoiseKernelTemporal, HDShaderIDs._CameraMotionVectorsTexture, data.motionVectors);
                         ctx.cmd.SetComputeTextureParam(blurCS, data.denoiseKernelTemporal, HDShaderIDs._OcclusionTexture, data.denoiseOutput);
-                        ctx.cmd.DispatchCompute(blurCS, data.denoiseKernelTemporal, threadGroupX, threadGroupY, data.parameters.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_GTAOTemporal))
+                            ctx.cmd.DispatchCompute(blurCS, data.denoiseKernelTemporal, threadGroupX, threadGroupY, data.parameters.viewCount);
                     });
 
                 return passData.denoiseOutput;
@@ -425,7 +435,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         const int groupSizeY = 8;
                         int threadGroupX = ((int)data.parameters.runningRes.x + (groupSizeX - 1)) / groupSizeX;
                         int threadGroupY = ((int)data.parameters.runningRes.y + (groupSizeY - 1)) / groupSizeY;
-                        ctx.cmd.DispatchCompute(data.upsampleAndBlurAOCS, data.upsampleAOKernel, threadGroupX, threadGroupY, data.parameters.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_GTAOUpsample))
+                            ctx.cmd.DispatchCompute(data.upsampleAndBlurAOCS, data.upsampleAOKernel, threadGroupX, threadGroupY, data.parameters.viewCount);
                     });
 
                 return passData.output;

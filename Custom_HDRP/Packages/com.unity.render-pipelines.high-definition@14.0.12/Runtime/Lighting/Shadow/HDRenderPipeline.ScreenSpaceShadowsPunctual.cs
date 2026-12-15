@@ -18,6 +18,12 @@ namespace UnityEngine.Rendering.HighDefinition
 
     public partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_PunctualRTShadowClearShadow = new ProfilingSampler("Punctual RT Shadow Clear Shadow");
+        static readonly ProfilingSampler s_PunctualRTShadowClearVelocity = new ProfilingSampler("Punctual RT Shadow Clear Velocity");
+        static readonly ProfilingSampler s_PunctualRTShadowClearDistance = new ProfilingSampler("Punctual RT Shadow Clear Distance");
+        static readonly ProfilingSampler s_PunctualRTShadowSampleDirections = new ProfilingSampler("Punctual RT Shadow Sample Directions");
+        static readonly ProfilingSampler s_PunctualRTShadowTrace = new ProfilingSampler("Punctual RT Shadow Trace");
+
         static float EvaluateHistoryValidityPointShadow(HDCamera hdCamera, LightData lightData, HDAdditionalLightData additionalLightData)
         {
             // We need to set the history as invalid if the light has moved (rotated or translated),
@@ -199,15 +205,18 @@ namespace UnityEngine.Rendering.HighDefinition
 
                         // Clear the integration textures
                         ctx.cmd.SetComputeTextureParam(data.screenSpaceShadowCS, data.clearShadowKernel, HDShaderIDs._RaytracedShadowIntegration, data.outputShadowBuffer);
-                        ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_PunctualRTShadowClearShadow))
+                            ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
 
                         ctx.cmd.SetComputeTextureParam(data.screenSpaceShadowCS, data.clearShadowKernel, HDShaderIDs._RaytracedShadowIntegration, data.velocityBuffer);
-                        ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_PunctualRTShadowClearVelocity))
+                            ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
 
                         if (data.distanceBasedFiltering)
                         {
                             ctx.cmd.SetComputeTextureParam(data.screenSpaceShadowCS, data.clearShadowKernel, HDShaderIDs._RaytracedShadowIntegration, data.distanceBuffer);
-                            ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_PunctualRTShadowClearDistance))
+                                ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
                         }
 
                         // Set the acceleration structure for the pass
@@ -239,7 +248,8 @@ namespace UnityEngine.Rendering.HighDefinition
                             ctx.cmd.SetComputeTextureParam(data.screenSpaceShadowCS, data.shadowKernel, HDShaderIDs._RayTracingLengthBuffer, data.rayLengthBuffer);
 
                             // Generate a new direction
-                            ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.shadowKernel, numTilesX, numTilesY, data.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_PunctualRTShadowSampleDirections))
+                                ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.shadowKernel, numTilesX, numTilesY, data.viewCount);
 
                             // Define the shader pass to use for the shadow pass
                             ctx.cmd.SetRayTracingShaderPass(data.screenSpaceShadowRT, "VisibilityDXR");
@@ -259,7 +269,8 @@ namespace UnityEngine.Rendering.HighDefinition
                             ctx.cmd.SetRayTracingTextureParam(data.screenSpaceShadowRT, HDShaderIDs._RaytracingDistanceBufferRW, data.distanceBuffer);
 
                             CoreUtils.SetKeyword(ctx.cmd, "TRANSPARENT_COLOR_SHADOW", data.semiTransparentShadow);
-                            ctx.cmd.DispatchRays(data.screenSpaceShadowRT, data.semiTransparentShadow ? m_RayGenSemiTransparentShadowSegmentSingleName : m_RayGenShadowSegmentSingleName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_PunctualRTShadowTrace))
+                                ctx.cmd.DispatchRays(data.screenSpaceShadowRT, data.semiTransparentShadow ? m_RayGenSemiTransparentShadowSegmentSingleName : m_RayGenShadowSegmentSingleName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
                             CoreUtils.SetKeyword(ctx.cmd, "TRANSPARENT_COLOR_SHADOW", false);
                         }
                     });

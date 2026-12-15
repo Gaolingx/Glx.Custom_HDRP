@@ -7,6 +7,11 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     public partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_RTDeferredRayMarch = new ProfilingSampler("RT RayMarch GBuffer");
+        static readonly ProfilingSampler s_RTDeferredRayBinning = new ProfilingSampler("RT Ray Binning");
+        static readonly ProfilingSampler s_RTDeferredGBuffer = new ProfilingSampler("RT GBuffer RayGen");
+        static readonly ProfilingSampler s_RTDeferredShading = new ProfilingSampler("RT Deferred Shading");
+
         // Ray binning buffers
         ComputeBuffer m_RayBinResult = null;
         ComputeBuffer m_RayBinSizeResult = null;
@@ -162,7 +167,8 @@ namespace UnityEngine.Rendering.HighDefinition
             cmd.SetComputeIntParam(config.rayBinningCS, HDShaderIDs._RayBinTileViewOffset, numTilesRayBinX * numTilesRayBinY);
 
             // Run the binning
-            cmd.DispatchCompute(config.rayBinningCS, currentKernel, numTilesRayBinX, numTilesRayBinY, config.viewCount);
+            using (new ProfilingScope(cmd, s_RTDeferredRayBinning))
+                cmd.DispatchCompute(config.rayBinningCS, currentKernel, numTilesRayBinX, numTilesRayBinY, config.viewCount);
         }
 
         static void RayMarchGBuffer(CommandBuffer cmd, in DeferredLightingRTRPassData data, int texWidth, int texHeight)
@@ -215,7 +221,8 @@ namespace UnityEngine.Rendering.HighDefinition
             cmd.SetComputeTextureParam(data.parameters.rayMarchingCS, marchingKernel, HDShaderIDs._RaytracingDistanceBuffer, data.distanceBuffer);
 
             // Run the ray marching
-            cmd.DispatchCompute(data.parameters.rayMarchingCS, marchingKernel, numTilesRayBinX, numTilesRayBinY, data.parameters.viewCount);
+            using (new ProfilingScope(cmd, s_RTDeferredRayMarch))
+                cmd.DispatchCompute(data.parameters.rayMarchingCS, marchingKernel, numTilesRayBinX, numTilesRayBinY, data.parameters.viewCount);
         }
 
         TextureHandle DeferredLightingRT(RenderGraph renderGraph, in DeferredLightingRTParameters parameters,
@@ -359,11 +366,13 @@ namespace UnityEngine.Rendering.HighDefinition
 
                             // A really nice tip is to dispatch the rays as a 1D array instead of 2D, the performance difference has been measured.
                             uint dispatchSize = (uint)(bufferSizeX * bufferSizeY);
-                            ctx.cmd.DispatchRays(data.parameters.gBufferRaytracingRT, m_RayGenGBufferBinned, dispatchSize, 1, (uint)data.parameters.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_RTDeferredGBuffer))
+                                ctx.cmd.DispatchRays(data.parameters.gBufferRaytracingRT, m_RayGenGBufferBinned, dispatchSize, 1, (uint)data.parameters.viewCount);
                         }
                         else
                         {
-                            ctx.cmd.DispatchRays(data.parameters.gBufferRaytracingRT, m_RayGenGBuffer, widthResolution, heightResolution, (uint)data.parameters.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_RTDeferredGBuffer))
+                                ctx.cmd.DispatchRays(data.parameters.gBufferRaytracingRT, m_RayGenGBuffer, widthResolution, heightResolution, (uint)data.parameters.viewCount);
                         }
 
                         CoreUtils.SetKeyword(ctx.cmd, "MINIMAL_GBUFFER", false);
@@ -394,7 +403,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         int numTilesYHR = (texHeight + (areaTileSize - 1)) / areaTileSize;
 
                         // Compute the texture
-                        ctx.cmd.DispatchCompute(data.parameters.deferredRaytracingCS, currentKernel, numTilesXHR, numTilesYHR, data.parameters.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTDeferredShading))
+                            ctx.cmd.DispatchCompute(data.parameters.deferredRaytracingCS, currentKernel, numTilesXHR, numTilesYHR, data.parameters.viewCount);
                     });
 
                 return passData.litBuffer;

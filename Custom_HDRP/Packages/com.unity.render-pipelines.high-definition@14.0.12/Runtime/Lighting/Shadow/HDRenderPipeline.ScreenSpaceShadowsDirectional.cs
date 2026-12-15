@@ -5,6 +5,12 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     public partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_DirectionalRTShadowClearShadow = new ProfilingSampler("Directional RT Shadow Clear Shadow");
+        static readonly ProfilingSampler s_DirectionalRTShadowClearVelocity = new ProfilingSampler("Directional RT Shadow Clear Velocity");
+        static readonly ProfilingSampler s_DirectionalRTShadowClearDistance = new ProfilingSampler("Directional RT Shadow Clear Distance");
+        static readonly ProfilingSampler s_DirectionalRTShadowSampleDirections = new ProfilingSampler("Directional RT Shadow Sample Directions");
+        static readonly ProfilingSampler s_DirectionalRTShadowTrace = new ProfilingSampler("Directional RT Shadow Trace");
+
         static float EvaluateHistoryValidityDirectionalShadow(HDCamera hdCamera, int dirShadowIndex, HDAdditionalLightData additionalLightData)
         {
             // We need to set the history as invalid if the directional light has rotated
@@ -163,13 +169,16 @@ namespace UnityEngine.Rendering.HighDefinition
 
                         // Clear the integration texture
                         ctx.cmd.SetComputeTextureParam(data.screenSpaceShadowCS, data.clearShadowKernel, HDShaderIDs._RaytracedShadowIntegration, data.outputShadowBuffer);
-                        ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_DirectionalRTShadowClearShadow))
+                            ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
 
                         ctx.cmd.SetComputeTextureParam(data.screenSpaceShadowCS, data.clearShadowKernel, HDShaderIDs._RaytracedShadowIntegration, data.velocityBuffer);
-                        ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_DirectionalRTShadowClearVelocity))
+                            ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
 
                         ctx.cmd.SetComputeTextureParam(data.screenSpaceShadowCS, data.clearShadowKernel, HDShaderIDs._RaytracedShadowIntegration, data.distanceBuffer);
-                        ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_DirectionalRTShadowClearDistance))
+                            ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.clearShadowKernel, numTilesX, numTilesY, data.viewCount);
 
                         // Grab and bind the acceleration structure for the target camera
                         ctx.cmd.SetRayTracingAccelerationStructure(data.screenSpaceShadowRT, HDShaderIDs._RaytracingAccelerationStructureName, data.accelerationStructure);
@@ -197,7 +206,8 @@ namespace UnityEngine.Rendering.HighDefinition
                             ctx.cmd.SetComputeTextureParam(data.screenSpaceShadowCS, data.directionalShadowSample, HDShaderIDs._RaytracingDirectionBuffer, data.directionBuffer);
 
                             // Generate a new direction
-                            ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.directionalShadowSample, numTilesX, numTilesY, data.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_DirectionalRTShadowSampleDirections))
+                                ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.directionalShadowSample, numTilesX, numTilesY, data.viewCount);
 
                             // Define the shader pass to use for the shadow pass
                             ctx.cmd.SetRayTracingShaderPass(data.screenSpaceShadowRT, "VisibilityDXR");
@@ -219,7 +229,8 @@ namespace UnityEngine.Rendering.HighDefinition
                             ctx.cmd.SetRayTracingTextureParam(data.screenSpaceShadowRT, HDShaderIDs._RaytracingDistanceBufferRW, data.distanceBuffer);
 
                             // Evaluate the visibility
-                            ctx.cmd.DispatchRays(data.screenSpaceShadowRT, directionaLightShadowShader, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+                            using (new ProfilingScope(ctx.cmd, s_DirectionalRTShadowTrace))
+                                ctx.cmd.DispatchRays(data.screenSpaceShadowRT, directionaLightShadowShader, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
                         }
 
                         // Now that we are done with the ray tracing bit, disable the multi compile that was potentially enabled

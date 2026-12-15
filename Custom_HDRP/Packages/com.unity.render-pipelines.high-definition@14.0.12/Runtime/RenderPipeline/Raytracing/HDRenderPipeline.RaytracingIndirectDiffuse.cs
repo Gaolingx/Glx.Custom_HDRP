@@ -5,6 +5,10 @@ namespace UnityEngine.Rendering.HighDefinition
 {
     public partial class HDRenderPipeline
     {
+        static readonly ProfilingSampler s_RTGIDirGen = new ProfilingSampler("RTGI DirGen Dispatch");
+        static readonly ProfilingSampler s_RTGIUpscale = new ProfilingSampler("RTGI Upscale Dispatch");
+        static readonly ProfilingSampler s_RTGITrace = new ProfilingSampler("RTGI Trace Rays");
+
         // String values
         const string m_RayGenIndirectDiffuseIntegrationName = "RayGenIntegration";
 
@@ -176,7 +180,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         }
 
                         // Compute the directions
-                        ctx.cmd.DispatchCompute(data.directionGenCS, data.dirGenKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTGIDirGen))
+                            ctx.cmd.DispatchCompute(data.directionGenCS, data.dirGenKernel, numTilesXHR, numTilesYHR, data.viewCount);
                     });
 
                 return passData.outputBuffer;
@@ -254,7 +259,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         int numTilesYHR = (texHeight + (areaTileSize - 1)) / areaTileSize;
 
                         // Compute the texture
-                        ctx.cmd.DispatchCompute(data.upscaleCS, data.upscaleKernel, numTilesXHR, numTilesYHR, data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTGIUpscale))
+                            ctx.cmd.DispatchCompute(data.upscaleCS, data.upscaleKernel, numTilesXHR, numTilesYHR, data.viewCount);
                     });
 
                 return passData.outputBuffer;
@@ -431,7 +437,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         CoreUtils.SetKeyword(ctx.cmd, "MULTI_BOUNCE_INDIRECT", data.bounceCount > 1);
 
                         // Run the computation
-                        ctx.cmd.DispatchRays(data.indirectDiffuseRT, m_RayGenIndirectDiffuseIntegrationName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+                        using (new ProfilingScope(ctx.cmd, s_RTGITrace))
+                            ctx.cmd.DispatchRays(data.indirectDiffuseRT, m_RayGenIndirectDiffuseIntegrationName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
 
                         // Disable the keywords we do not need anymore
                         CoreUtils.SetKeyword(ctx.cmd, "MULTI_BOUNCE_INDIRECT", false);
