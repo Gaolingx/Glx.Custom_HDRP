@@ -117,9 +117,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 supportRuntimeAOVAPI = false,
                 supportDitheringCrossFade = true,
                 supportTerrainHole = false,
-                supportWater = false,
-                waterSimulationResolution = WaterSimulationResolution.Medium128,
-                waterCPUSimulation = false,
                 supportDataDrivenLensFlare = true,
                 planarReflectionResolution = new PlanarReflectionAtlasResolutionScalableSetting(new[] { PlanarReflectionAtlasResolution.Resolution256,
                                                                                                         PlanarReflectionAtlasResolution.Resolution1024,
@@ -222,13 +219,6 @@ namespace UnityEngine.Rendering.HighDefinition
         public bool supportVolumetricClouds;
         /// <summary>Support light layers.</summary>
         public bool supportLightLayers;
-        /// <summary>Support Water Surfaces.</summary>
-        public bool supportWater;
-        /// <summary>Water simulation resolution</summary>
-        public WaterSimulationResolution waterSimulationResolution;
-        /// <summary>Enable water CPU simulation.</summary>
-        public bool waterCPUSimulation;
-
         /// <summary>Name for light layer 0.</summary>
         public string lightLayerName0
         {

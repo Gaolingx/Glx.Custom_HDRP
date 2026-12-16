@@ -30,15 +30,6 @@ namespace UnityEditor.Rendering.HighDefinition
                     return true;
             }
 
-            // Remove water if disabled
-            if (!hdAsset.currentPlatformRenderPipelineSettings.supportWater)
-            {
-                if (shader == hdAsset.renderPipelineResources.shaders.waterSimulationCS ||
-                    shader == hdAsset.renderPipelineResources.shaders.fourierTransformCS ||
-                    shader == hdAsset.renderPipelineResources.shaders.waterLightingCS)
-                    return true;
-            }
-
             // Remove volumetric clouds if disabled
             if (!hdAsset.currentPlatformRenderPipelineSettings.supportVolumetricClouds)
             {

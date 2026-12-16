@@ -603,7 +603,6 @@ namespace UnityEngine.Rendering.HighDefinition
             InitializeVolumetricLighting();
             InitializeVolumetricClouds();
             InitializeSubsurfaceScattering();
-            InitializeWaterSystem();
 
             m_DebugDisplaySettings.RegisterDebug();
             m_DebugDisplaySettingsUI.RegisterDebug(HDDebugDisplaySettings.Instance);
@@ -949,7 +948,6 @@ namespace UnityEngine.Rendering.HighDefinition
 
             ReleaseVolumetricClouds();
             CleanupSubsurfaceScattering();
-            ReleaseWaterSystem();
 
             // For debugging
             MousePositionDebug.instance.Cleanup();
@@ -1975,18 +1973,6 @@ namespace UnityEngine.Rendering.HighDefinition
 
             }
 
-            if (m_Asset.currentPlatformRenderPipelineSettings.supportWater)
-            {
-                // Update the water surfaces
-                var commandBuffer = CommandBufferPool.Get("");
-                UpdateWaterSurfaces(commandBuffer);
-                renderContext.ExecuteCommandBuffer(commandBuffer);
-                renderContext.Submit();
-                commandBuffer.Clear();
-                CommandBufferPool.Release(commandBuffer);
-            }
-
-
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
 
 #if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
@@ -2872,9 +2858,6 @@ namespace UnityEngine.Rendering.HighDefinition
             using (new ProfilingScope(cmd, ProfilingSampler.Get(HDProfileId.RenderWireFrame)))
             {
                 CoreUtils.SetRenderTarget(cmd, backbuffer, ClearFlag.Color, GetColorBufferClearColor(hdCamera));
-
-                // Pass that renders the water surfaces as a wireframe (if water is enabled)
-                RenderWaterAsWireFrame(cmd, hdCamera);
 
                 var rendererListOpaque = renderContext.CreateRendererList(CreateOpaqueRendererListDesc(cull, hdCamera.camera, m_AllForwardOpaquePassNames));
                 DrawOpaqueRendererList(renderContext, cmd, hdCamera.frameSettings, rendererListOpaque);
