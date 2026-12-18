@@ -20,7 +20,8 @@ namespace Glx.GraphicsDebug.UI
             {
                 group = GetComponent<CanvasGroup>();
             }
-            Hide();
+            if (group != null && !group.blocksRaycasts)
+                Hide();
         }
 
         public void Show(string reason)

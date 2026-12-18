@@ -5,7 +5,10 @@
     "Glx.GraphicsDebug.Core",
     "Glx.GraphicsDebug.UI",
     "Glx.GraphicsDebug.Runtime",
-    "Glx.GraphicsDebug.Editor"
+    "Glx.GraphicsDebug.Editor",
+    "UnityEngine.UI",
+    "Unity.RenderPipelines.HighDefinition.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
   ],
   "includePlatforms": [
     "Editor"

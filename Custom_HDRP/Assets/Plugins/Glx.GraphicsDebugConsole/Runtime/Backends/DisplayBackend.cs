@@ -115,7 +115,11 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                 }
             }
             if (resolutionRequested)
-                SetResolution(width, height, mode);
+            {
+                DisplayApplyResult result = SetResolution(width, height, mode);
+                if (!result.Accepted && !string.IsNullOrEmpty(result.Error))
+                    _log?.Invoke("[GraphicsDebugConsole] Display resolution rejected: " + result.Error);
+            }
         }
 
         public DisplayApplyResult SetResolution(int width, int height, FullScreenMode mode)

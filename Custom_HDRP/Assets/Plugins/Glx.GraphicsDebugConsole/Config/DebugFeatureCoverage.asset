@@ -19,15 +19,23 @@ MonoBehaviour:
   - Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset
   anySupportedFeatures:
   - Decals
+  - Distortion
+  - DitheringCrossFade
+  - LightLayers
+  - MotionVectors
   - RT
   - ShadowMask
+  - SSAO
   - SSGI
   - SSR
   - SubsurfaceScattering
+  - TransparentBackface
+  - TransparentDepthPostpass
+  - TransparentDepthPrepass
   - Volumetrics
   notes:
   - Unity HDRP 14.0.12 asset union.
-  - Quality overrides, Graphics default when needed, enabled scene dependencies,
-    and HDRP:IncludeInBuild labels.
+  - Active build target quality overrides, conditional Graphics default fallback,
+    enabled scene dependencies, and HDRP:IncludeInBuild labels.
   - Feature values are read from currentPlatformRenderPipelineSettings; allowShaderVariantStripping
     is unchanged.

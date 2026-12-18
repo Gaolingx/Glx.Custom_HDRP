@@ -39,6 +39,7 @@ namespace Glx.GraphicsDebug.Core
         public string Tooltip;
         public RpValueKind Kind;
         public bool RebuildRequired;
+        public bool Editable = true;
         public string FeatureGate;
         public double Min;
         public double Max;

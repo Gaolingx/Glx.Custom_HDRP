@@ -1,6 +1,6 @@
 # 01 · GraphicsDebugConsole：交接与状态入口
 
-**状态（2026-12-19 rev4）：W0 设计冻结完成，B0 通过；W1 实现与 B1 门禁证据已完成。** 已创建插件根目录、六个程序集骨架与公共 Fake 目录；Core/Runtime/Services/UI 外壳、Feature Coverage 资产和骨架 Prefab 已落盘。限定 EditMode 31/31 通过，V14 已闭环；S4 Editor PlayMode 与 Windows Player 均已实测确认并归档，临时 harness 与构建输出已清理。
+**状态（2026-12-19 rev7）：W0 设计冻结完成，B0 通过；W1 与 B1 完成；W2 页面/字段树/PerfHUD/Tools 已接入，B2 门禁（EditMode 58/58、Coverage 生成器与 Prefab 重建）、V7 Editor PlayMode E2E（PlayMode 8/8）与 V8 Windows Player 构建冒烟通过。** 页面、草稿与只读分组、Feature Coverage 提示、警告 Toast 与 Q3 恢复路径均已接通；B3 剩余 V9 空闲开销、V10 负向降级（已覆盖无覆盖资产与无 IngameDebugConsole 回退）与 V13 清理核对。已知限制：项目缺少中文字体资产，中文文案触发 TMP 缺字警告并显示占位符，需 owner 决策。
 
 | 阅读顺序 | 决策归属 |
 |---|---|
@@ -59,8 +59,9 @@
 - 已有：本目录 `PLAN/01-GraphicsDebugConsole/docs/{DESIGN.md, research.md, todolist.md, HANDOFF.md}`（W0 产出）。
 - 已创建：`Assets/Plugins/Glx.GraphicsDebugConsole/` 根目录、Runtime/Core、Runtime/UI、Runtime/Runtime、Editor、Tests/EditMode、Tests/PlayMode、Tests/Shared/Fakes，以及 Core/UI/Runtime/Editor/EditModeTests/PlayModeTests 六个 asmdef 骨架（测试含 Editor/UNITY_INCLUDE_TESTS 约束）。
 - W1 交付已落盘：各 WP 脚本与测试、Feature Coverage/Prefab 生成资产、S4 Editor/Player 实测报告。
+- W2 交付已落盘：Quality/Display/Pipeline/Tools 页、字段树与行视图、PerfHUD/StatusBar、草稿模型与告警链路、Prefab 构建器四页骨架、B2 验证证据（`validation/B2/`）。
 - 未修改产品现有脚本、场景、资产、`Packages`、`ThirdParty`；S4 运行期间产生的临时场景对象、临时 probe、构建输出和原始日志已按清理规则处理。
-- 提交状态：W0 文档和 W1 实现处于当前工作区，尚未创建里程碑提交；提交由集成者在 B1 门禁检查完成后执行。
+- 提交状态：W1 已提交（`3e30bdb`）；W2 改动与 B2 证据处于当前工作区，待集成者审查后提交。工作区仅保留 `DefaultSettingsVolumeProfile.asset` 与 `GraphicsSettings.asset` 的换行噪声改动。
 
 ---
 
@@ -106,6 +107,8 @@
 | 空闲 GC/耗时 | 未测 | I4/V9 | 验收门槛 |
 | 响应式（横竖屏/折叠/安全区/触控尺寸/字号缩放） | 规范与 R1–R9 已写入设计，未实现/未测；Editor 下 `Screen.SetResolution` 不可靠，实际视口切换需 Player 抽检 | U8 + V11/V12 + I3 | 布局回退/控件不可点/状态丢失风险 |
 | UI 与 IngameDebugConsole 共存 | 设计已约定，未同场景验证 | V6 | 交互冲突风险 |
+| 中文 UI 文案字体 | 项目仅有 LiberationSans SDF，含中文字符串触发 2271 条缺字警告并显示占位符 | owner 决定：Theme 接入 CJK TMP 字体资产或切换英文文案 | 可读性/视觉验收 |
+| W2 控件形态 | 枚举/数值使用步进/循环按钮而非 TMP Dropdown | 可在后续视觉打磨时替换 | 交互一致性 |
 | Android/IL2CPP 行为 | 仅 API 约束记录 | Q4（不在 v1） | 平台范围 |
 
 ---
@@ -127,8 +130,10 @@
 |---|---|---|
 | B0 设计冻结 | ✅ 2026-12-19 | DESIGN/research/todolist/HANDOFF |
 | B1 W1 门禁（编译 + V1–V5/V11/V14 + 覆盖面板/生成器 + prefab 骨架 + S4 报告） | ✅ 2026-12-19 | `validation/B1/Summary.md`、`validation/B1/EditMode-v14.xml`、`validation/S4/Report.md` |
-| B2 W2 门禁（V6/V12 + R1–R9 交互自查） | ⬜ | — |
-| B3 W3 验收（V7–V14 + Player 冒烟 + 文档 + 清理/留存） | ⬜ | — |
+| B2 W2 门禁（V6/V12 + R1–R9 交互自查） | ✅ 2026-12-19 | `validation/B2/Summary.md`、`validation/B2/EditMode.xml`（58/58）、`validation/B2/PlayMode.xml`（8/8） |
+| V7 Editor PlayMode E2E（真实切档 + RP 草稿 Apply/Restore） | ✅ 2026-12-19 | `validation/V7/Summary.md`、`validation/V7/PlayMode.xml` |
+| V8 Windows Player 构建冒烟 | ✅ 2026-12-19 | `validation/V8/Summary.md`、`validation/V8/ExportSample.log`（构建 errors=0，冒烟 `pass`，退出码 0；临时探针/场景/构建输出已清理） |
+| B3 W3 验收（V9–V13 + 负向 + 文档 + 清理/留存） | 🔄 进行中 | V9 开销待执行；V10 部分（无覆盖资产/无 IngameDebugConsole 回退已覆盖）；V13 见 `validation/V13/Cleanup.md` |
 | 可选审查子代理结论 | ⬜ | — |
 
 ---
@@ -140,3 +145,7 @@
 - **2026-12-19 · W0 rev2（自审修订）**：事实校验（修正源码行号/资产字段行号/程序集名/packages-lock 行号，确认工程无既有自动化测试、`IngameDebugConsole.Runtime.dll` 已编译）；消除 ID 冲突（WS2 任务 B1–B5→S1–S5、spike B4→S4，Barrier 保持 B0–B3）；新增 DESIGN §3.3 模块改动清单、§8.1 验证与收尾流程、§8.2 测试改动、§8.3 清理与留存、§8.4 善后；新增 I7/V13、清理检查项、v1 可编辑/只读组冻结、`GetRenderPipelineAssetAt` Player 兜底与测试误写资产风险；修正球尺寸/拖拽阈值/草稿基准/R1 措辞等不一致。未改任何代码/资产。
 - **2026-12-19 · W0 rev3（owner 决策与路径更新）**：确认 Q1–Q4；插件根目录统一为 `Assets/Plugins/Glx.GraphicsDebugConsole/`；Q2 增加 Feature Coverage Editor 面板，按显式选择管理 `HDRP:IncludeInBuild` 标签并沿用各资产现有 stripping 设置；新增 S3/V14/B1 验收项。未改代码或资产。
 - **2026-12-19 · W1/B1**：Runtime asmdef 作用域、Editor 直接程序集引用和测试 asmdef 重复引用已修正；Unity 编译返回码 0；限定 EditMode 31/31 通过；Feature Coverage 与 Prefab Builder 均生成成功；V14 已通过；S4 Editor PlayMode 与 Windows Player 均 `RESULT=confirmed`。临时 HDRP 测试资产、S4 probe、临时场景对象和 Player 构建输出已清理，原始 S4 日志仅本地保留，摘要已归档到 `validation/S4/Report.md`。
+- **2026-12-19 · W2/B2**：修复 `SystemInfoSnapshot` 命名空间歧义、EditModeTests asmdef 的 UGUI/HDRP 引用、`RpFieldDescriptor.Editable` 缺失与 FloatingBall 零尺寸安全区 clamp。实现草稿模型（按资产存储、只读/未覆盖拒绝、状态快照 IsDirty/AnyDirty）、`SetPerfSampling` 命令、告警/Toast 统一链路；新增 Quality/Display/Pipeline/Tools 页、字段树（分组折叠/池化/只读行）、PerfHUD、StatusBar 与 Prefab 构建器四页骨架；`ToastItem` 拆分独立文件修复 Prefab 脚本引用；ConfirmDialog/TransitionOverlay 首次激活不再被 Awake 关闭。重建 Coverage（4 资产 15 特性）与 Prefab；EditMode 58/58、PlayMode 6/6 通过，证据见 `validation/B2/`。已知限制：项目无 CJK TMP 字体，中文文案显示占位符待决策。
+- **2026-12-19 · V7**：新增 Editor PlayMode 端到端测试（真实资产切档 Low↔Medium 与 RP 草稿 Apply/Restore），PlayMode 总计 8/8 通过；无重建超时警告，TearDown 恢复质量档与资产内存设置；证据见 `validation/V7/`。
+- **2026-12-19 · V8**：Windows Standalone Development Player 构建成功（errors=0，约 143.8MB）；临时探针实测 Player 内 bootstrap/EventSystem/四页视图、页签切换、HUD 开关、退出确认取消与日志导出（无 IngameDebugConsole 实例，走 ring buffer 回退，导出文件头部正确），进程退出码 0。临时探针/场景/构建输出与本地导出文件已清理，脱敏样本见 `validation/V8/`。
+- **2026-12-19 · V13（阶段）**：清理核对记录写入 `validation/V13/Cleanup.md`；工作区仅含插件实现/生成物/测试/计划文档与证据（另有 2 个既有换行噪声文件）。剩余：V9 空闲开销、V10 非 HDRP 负向用例与最终 B3 签收。

@@ -1,0 +1,10 @@
+=== GLX GraphicsDebugConsole log export ===
+time=2026-12-19T04:05:34+08:00
+app=Custom_HDRP product=Custom_HDRP unity=2022.3.62f1 platform=WindowsPlayer
+device=<redacted> os=Windows 10 (10.0.20348) 64bit cpu=<redacted> memory=65223MB
+gpu=<redacted> vendor=NVIDIA version=Direct3D 12 [level 12.1] api=Direct3D12 gfxMem=15962MB shaderLevel=50 maxTex=16384
+pipeline=HDRP High Fidelity (id=106) quality=Ultra(5) fallbackDefault=false
+display=1280x720@60 mode=Windowed targetFps=-1 vsync=1
+perf=fps=NaN frameMs=NaN mainThreadMs=NaN drawCalls=-1 batches=-1 setPass=-1 tris=-1 verts=-1
+--- logs (max 2000) ---
+[04:05:33] [Warning] ...

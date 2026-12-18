@@ -346,6 +346,7 @@ public sealed class RpFieldDescriptor
     public string Tooltip;
     public RpValueKind Kind;
     public bool RebuildRequired;      // v1 中 RP 写回均为 true；保留字段以便未来区分
+    public bool Editable;             // W2 实现补充：false 表示 DynamicRes/Rendering/Scalable 只读展示行（默认 true）
     public string FeatureGate;        // null 或 "SSR"/"SSGI"/"RT"/"Decals"/"Volumetrics"：要求覆盖清单对应项为 true 才能从关→开
     public double Min, Max, Step;     // 数值范围（非数值忽略）
     public string[] EnumNames;        // Enum 类型
@@ -362,7 +363,8 @@ sealed class RpBinding { RpFieldDescriptor Descriptor; RpGetter Get; RpSetter Se
 
 - **不用反射**遍历 struct：避免 IL2CPP 裁剪与装箱热路径；字段缺失/改名的编译错误在构建期暴露。
 - 可用性 `RpFieldAvailability { Available, DisabledByBuildCoverage, NotSupportedOnPipeline, ReadOnly }`，由 `IFeatureCoverage` 与描述符 `FeatureGate` 计算。
-- 草稿模型：`Dictionary<string, object> drafts`（值为目标类型），基于 `originals` 基准；`IsDirty = drafts[id] != originalValue`；Apply 时生成 `List<RpFieldEdit>`：后端把 `originals[assetId]` 拷贝为 `RenderPipelineSettings copy`，依次 `Set`，再执行一次 `asset.currentPlatformRenderPipelineSettings = copy`。
+- 草稿模型（W2 实现）：`HdrpPipelineBackend` 按当前资产 instanceID 持有 `Dictionary<string, object> drafts`；`EditRpField` 仅写入草稿（校验只读与 Coverage，未覆盖的关→开被拒绝并产生告警），`ResetRpDrafts` 清空，`ApplyRpEdits` 以**当前资产设置**为基准拷贝、依次 `Set`、一次性写回并清空草稿；`originals` 仍保留会话起点供 `RestoreRpOriginal`。`DebugStateBuilder` 从后端读取草稿输出 `PendingValue/IsDirty/AnyDirty`。
+- W2 实现补充命令：`SetPerfSampling(bool)`（Immediate），由 Tools 页可见性驱动采样，与 `TogglePerfHud` 的 HUD 可见性解耦。
 
 ### 4.6 外观契约（UI 侧只读）
 
@@ -581,7 +583,7 @@ Toast：底部居中（安全区+24），最多同时 2 条，逐条 2.5s 消失
 - 基准分辨率 1920×1080，`CanvasScaler` 固定 `ScaleWithScreenSize / ref 1920×1080 / match=0.5`（不随横竖屏切换 match，具体适配由 §5.7 的布局求解器完成）。
 - 字号 token（ref 单位）：标题 24、正文 18、辅助 14、HUD 16；不启用 TMP auto-size；主题提供 `textScale` 0.9–1.2（默认 1.0），所有布局在 0.9 与 1.2 下不得裁切控件（宽度不足时按文本省略规则处理）。
 - 交互反馈：按钮按下缩放 0.97；页面切换 0.1s 交叉淡化；横屏抽屉从右侧滑入、竖屏底部抽屉从下方滑入（0.18s EaseOutCubic）+ 球淡出；收起反向。所有动画只改 `anchoredPosition`/`CanvasGroup.alpha`，不触发布局重建。
-- 中英文：v1 UI 文案用中文（与项目 owner 语言一致），标签保留 HDRP 字段英文原名的 tooltip 便于对照。
+- 中英文：v1 UI 文案用中文（与项目 owner 语言一致），标签保留 HDRP 字段英文原名的 tooltip 便于对照。**已知限制（W2 实测）**：项目当前仅含 LiberationSans SDF（无 CJK 字形），中文字符串会触发 TMP 缺字警告并显示占位符；需在 Theme 接入中文字体资产或切换英文文案，由 owner 决策。
 - 触摸与鼠标统一用 UGUI Pointer 事件；所有可点击元素最小可点击区域 ≥ `UiMetrics.MinTouch`（§5.7）；禁用态/不可用态必须同时有视觉差异与 tooltip 文案。
 
 ### 5.3 悬浮球状态机（`FloatingBallView`）

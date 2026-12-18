@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Glx.GraphicsDebug.Core;
 using Glx.GraphicsDebug.Runtime;
 using UnityEngine;
+using SystemInfoSnapshot = Glx.GraphicsDebug.Runtime.SystemInfoSnapshot;
 
 namespace Glx.GraphicsDebug.Tests.EditMode.WP_D
 {

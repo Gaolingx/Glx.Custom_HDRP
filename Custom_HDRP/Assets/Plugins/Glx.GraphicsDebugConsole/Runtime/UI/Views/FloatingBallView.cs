@@ -214,27 +214,36 @@ namespace Glx.GraphicsDebug.UI
 
         private void ClampToSafeArea(bool snapToEdge, bool rightEdge)
         {
-            if (_rectTransform == null || safeRoot == null)
-            {
-                return;
-            }
-            float halfWidth = _rectTransform.rect.width * 0.5f;
-            float halfHeight = _rectTransform.rect.height * 0.5f;
-            float x = rightEdge ? safeRoot.rect.width * 0.5f - _margin - halfWidth : -safeRoot.rect.width * 0.5f + _margin + halfWidth;
-            float bottom = -safeRoot.rect.height * 0.5f + _margin + halfHeight;
-            float top = safeRoot.rect.height * 0.5f - _margin - halfHeight;
-            float currentY = _rectTransform.anchoredPosition.y;
-            if (float.IsNaN(currentY) || float.IsInfinity(currentY))
-            {
-                currentY = -safeRoot.rect.height * 0.5f + UiConstants.DefaultBallYRatio * safeRoot.rect.height;
-            }
-            Vector2 target = new Vector2(x, Mathf.Clamp(currentY, bottom, top));
-            _rectTransform.anchoredPosition = target;
             _edge = rightEdge ? BallEdge.Right : BallEdge.Left;
             if (snapToEdge)
             {
                 _snapping = false;
             }
+            if (_rectTransform == null || safeRoot == null)
+            {
+                return;
+            }
+            Rect safeRect = safeRoot.rect;
+            if (!IsUsableSize(safeRect.width) || !IsUsableSize(safeRect.height))
+            {
+                return;
+            }
+            float halfWidth = _rectTransform.rect.width * 0.5f;
+            float halfHeight = _rectTransform.rect.height * 0.5f;
+            float x = rightEdge ? safeRect.width * 0.5f - _margin - halfWidth : -safeRect.width * 0.5f + _margin + halfWidth;
+            float bottom = -safeRect.height * 0.5f + _margin + halfHeight;
+            float top = safeRect.height * 0.5f - _margin - halfHeight;
+            if (bottom > top)
+            {
+                bottom = top;
+            }
+            float currentY = _rectTransform.anchoredPosition.y;
+            if (float.IsNaN(currentY) || float.IsInfinity(currentY))
+            {
+                currentY = -safeRect.height * 0.5f + UiConstants.DefaultBallYRatio * safeRect.height;
+            }
+            Vector2 target = new Vector2(x, Mathf.Clamp(currentY, bottom, top));
+            _rectTransform.anchoredPosition = target;
         }
 
         private Vector2 ClampPosition(Vector2 position)
@@ -243,13 +252,25 @@ namespace Glx.GraphicsDebug.UI
             {
                 return position;
             }
+            Rect safeRect = safeRoot.rect;
+            if (!IsUsableSize(safeRect.width) || !IsUsableSize(safeRect.height))
+            {
+                return position;
+            }
             float halfWidth = _rectTransform.rect.width * 0.5f;
             float halfHeight = _rectTransform.rect.height * 0.5f;
-            float minX = -safeRoot.rect.width * 0.5f + _margin + halfWidth;
-            float maxX = safeRoot.rect.width * 0.5f - _margin - halfWidth;
-            float minY = -safeRoot.rect.height * 0.5f + _margin + halfHeight;
-            float maxY = safeRoot.rect.height * 0.5f - _margin - halfHeight;
-            return new Vector2(Mathf.Clamp(position.x, minX, maxX), Mathf.Clamp(position.y, minY, maxY));
+            float minX = -safeRect.width * 0.5f + _margin + halfWidth;
+            float maxX = safeRect.width * 0.5f - _margin - halfWidth;
+            float minY = -safeRect.height * 0.5f + _margin + halfHeight;
+            float maxY = safeRect.height * 0.5f - _margin - halfHeight;
+            float x = minX <= maxX ? Mathf.Clamp(position.x, minX, maxX) : position.x;
+            float y = minY <= maxY ? Mathf.Clamp(position.y, minY, maxY) : position.y;
+            return new Vector2(x, y);
+        }
+
+        private static bool IsUsableSize(float value)
+        {
+            return value > 0f && !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
         private bool TryScreenToSafeLocal(Vector2 screenPosition, Camera eventCamera, out Vector2 localPoint)

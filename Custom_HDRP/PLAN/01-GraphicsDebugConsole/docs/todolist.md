@@ -1,6 +1,6 @@
 # 01-GraphicsDebugConsole 任务实施计划
 
-**状态：W0（设计冻结）完成，B0 通过；W1 实现与 B1 门禁证据已完成，V14 与 S4 已闭环。** 全部来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)；本文定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收”。任务 ID 是可独立复跑的工作单元；任何签名以 DESIGN §4 冻结契约为准。
+**状态：W0（设计冻结）完成，B0 通过；W1 实现与 B1 门禁证据已完成，V14 与 S4 已闭环；W2 页面/字段树/PerfHUD/Tools 已实现，B2 门禁（EditMode 58/58、PlayMode 6/6）已通过，W3/B3 待进行。** 全部来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)；本文定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收”。任务 ID 是可独立复跑的工作单元；任何签名以 DESIGN §4 冻结契约为准。
 
 ---
 
@@ -247,10 +247,10 @@ WP: <编号>  状态: ready | blocked
 | S1–S5 Runtime 后端/覆盖/门面 | ✅ 完成（2026-12-19） | WP-B | 编译通过；Coverage generator/window 与 S4 证据已归档 |
 | U1–U4,U8 UI 外壳/悬浮球/主题/响应式 | ✅ 完成（2026-12-19） | WP-C | Prefab Builder 成功；响应式矩阵 10/10 通过 |
 | T1–T4 工具服务 | ✅ 完成（2026-12-19） | WP-D | Services 用例 7/7 通过 |
-| U6 Quality/Display 页 | ⬜ 未开始（W2） | WP-E | — |
-| U5 Pipeline 页/字段树 | ⬜ 未开始（W2） | WP-F | — |
-| U7 Tools/PerfHud | ⬜ 未开始（W2） | WP-G | — |
-| I1–I7 集成、验收、清理/留存 | ⬜ 未开始（W3） | 集成者 | — |
+| U6 Quality/Display 页 | ✅ 完成（2026-12-19，B2） | WP-E | QualityPageView/PresetRowView/DisplayPageView；PlayMode 预设行与响应式用例通过 |
+| U5 Pipeline 页/字段树 | ✅ 完成（2026-12-19，B2） | WP-F | PipelinePageView + InspectorTreeView/字段行；草稿/只读/未覆盖提示；EditMode 草稿用例 5 项与 PlayMode 草稿重排用例通过 |
+| U7 Tools/PerfHud | ✅ 完成（2026-12-19，B2） | WP-G | ToolsPageView/PerfHudView/StatusBarView；HUD/退出确认 PlayMode 用例通过 |
+| I1–I7 集成、验收、清理/留存 | 🔄 部分（I1/I2/I3 完成；V7/V8 完成；I4/I5/I7 待收尾） | 集成者 | Prefab/Coverage 已重建；V7 Editor PlayMode E2E（8/8）与 V8 Windows Player 冒烟通过；V9 开销、V10 非 HDRP 负向与 V13 清理待收尾；证据见 `validation/B2/`、`V7/`、`V8/` |
 
 **W0 完成记录（2026-12-19）**：读取参考计划 `E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/20-Ray_tracing`（HANDOFF/todolist/research 结构），核实项目 Unity 2022.3.62f1 / HDRP 14.0.12 / Quality 6 档 3 资产映射 / 4 个 HDRP 资产特性开关 / 旧 Input Manager / Test Framework 1.1.33 / IngameDebugConsole v1.9.1 API / HDRP 运行时写回与构建期变体裁剪源码行号；输出 DESIGN.md、research.md、todolist.md、HANDOFF.md。未修改任何代码/资产/包。
 
@@ -271,4 +271,7 @@ WP: <编号>  状态: ready | blocked
 [2026-12-19] W1 启动：创建插件根目录、六个 asmdef 骨架与 Tests/Shared/Fakes/；WP-A/B/C/D 已并行下发，子代理不得启动 Unity。
 [2026-12-19] B1 前置：Unity 编译返回码 0；限定 EditMode 29/29 通过；Feature Coverage 生成 4 个 HDRP 资产并集；Prefab Builder 生成骨架成功。首次未过滤测试生成的 HDRP 包临时资产已清理；V14/S4 待完成。
 [2026-12-19] B1 完成：EditMode-v14 31/31；V14 标签与 Coverage Gate 通过；Feature Coverage Generator 与 Prefab Builder 成功；S4 Editor PlayMode `confirmed`（3 个观察帧）与 Windows Player `confirmed`（1 个观察帧）均已归档。S4 临时脚本、场景对象、Player 构建输出和原始日志已按规则清理。
+[2026-12-19] B2 完成：修复编译阻塞（SystemInfoSnapshot 歧义、测试 asmdef 与 Editable 字段、FloatingBall 零尺寸 clamp）；实现草稿模型、告警/Toast、SetPerfSampling；四页/字段树/PerfHUD/StatusBar 与 Prefab 四页骨架落盘；ToastItem 拆分与 ConfirmDialog/Transition 激活修复；Coverage 重建 4 资产 15 特性；EditMode 58/58、PlayMode 6/6 通过。已知限制：缺 CJK TMP 字体（中文显示占位符）待 owner 决策。证据：validation/B2/。
+[2026-12-19] V7 完成：Editor PlayMode 端到端（真实资产切档 Low↔Medium、RP 草稿 Apply/Restore 与 Busy/Idle 收敛）2 项通过，PlayMode 总计 8/8；无重建超时警告。证据：validation/V7/。
+[2026-12-19] V8 完成：Windows Standalone Development Player 构建 Succeeded（errors=0）；Player 冒烟通过（bootstrap/EventSystem/四页/页签/HUD/退出确认取消/日志导出回退路径），退出码 0；临时探针/场景/构建输出/本地导出已清理，脱敏样本见 validation/V8/。V13 阶段核对：validation/V13/Cleanup.md；待收尾：V9 开销、V10 非 HDRP 负向、最终 B3 签收。
 ```

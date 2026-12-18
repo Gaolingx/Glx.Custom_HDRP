@@ -63,6 +63,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                 ? _pipeline.ReadCurrent()
                 : new PipelineReadResult(false, null, null);
             var fields = new List<RpFieldViewState>(RpTunableCatalog.Bindings.Count);
+            bool anyDirty = false;
             if (current.IsHdrp)
             {
                 RenderPipelineSettings settings = current.Asset.currentPlatformRenderPipelineSettings;
@@ -72,12 +73,18 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                     object value = binding.Read(ref settings);
                     string reason;
                     RpFieldAvailability availability = ResolveAvailability(binding, value, out reason);
+                    object draft = null;
+                    bool hasDraft = false;
+                    if (_pipeline != null)
+                        hasDraft = _pipeline.TryGetDraft(binding.Descriptor.Id, out draft);
+                    bool isDirty = hasDraft && !object.Equals(draft, value);
+                    anyDirty |= isDirty;
                     fields.Add(new RpFieldViewState
                     {
                         Descriptor = binding.Descriptor,
                         Value = value,
-                        PendingValue = null,
-                        IsDirty = false,
+                        PendingValue = hasDraft ? draft : null,
+                        IsDirty = isDirty,
                         Availability = availability,
                         AvailabilityReason = reason
                     });
@@ -105,7 +112,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                 AssetId = current.AssetId,
                 IsHdrp = current.IsHdrp,
                 Groups = fields,
-                AnyDirty = false,
+                AnyDirty = anyDirty,
                 AnyRebuildPending = state == SchedulerState.Rebuilding || state == SchedulerState.Verifying
             };
         }

@@ -50,6 +50,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
         private readonly Dictionary<int, RenderPipelineSettings> _originals = new Dictionary<int, RenderPipelineSettings>();
         private readonly Dictionary<int, HDRenderPipelineAsset> _assets = new Dictionary<int, HDRenderPipelineAsset>();
         private readonly HashSet<int> _modifiedAssets = new HashSet<int>();
+        private readonly Dictionary<int, Dictionary<string, object>> _drafts = new Dictionary<int, Dictionary<string, object>>();
         private readonly IFeatureCoverage _coverage;
         private readonly IQualityBackend _quality;
         private readonly Action<string> _log;
@@ -68,6 +69,22 @@ namespace Glx.GraphicsDebug.Runtime.Backends
         }
 
         public IReadOnlyDictionary<int, RenderPipelineSettings> Originals => _originals;
+
+        public bool TryGetDraft(string fieldId, out object value)
+        {
+            value = null;
+            if (string.IsNullOrEmpty(fieldId))
+                return false;
+            Dictionary<string, object> assetDrafts;
+            if (!_drafts.TryGetValue(ActiveAssetId(), out assetDrafts) || assetDrafts == null)
+                return false;
+            return assetDrafts.TryGetValue(fieldId, out value);
+        }
+
+        public void ClearDrafts(int assetId)
+        {
+            _drafts.Remove(assetId);
+        }
 
         public void SetCurrentFrame(int frame)
         {
@@ -123,17 +140,139 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             }
 
             var edits = new List<RpFieldEdit>();
+            bool applyRequested = false;
             for (int i = 0; i < commands.Count; i++)
             {
                 DebugCommand command = commands[i];
-                if (command.Kind == CommandKind.ApplyRpEdits)
-                    CollectEdits(command.Payload, edits);
+                switch (command.Kind)
+                {
+                    case CommandKind.EditRpField:
+                        HandleEditRpField(command);
+                        break;
+                    case CommandKind.ResetRpDrafts:
+                        ClearDrafts(ActiveAssetId());
+                        break;
+                    case CommandKind.ApplyRpEdits:
+                        applyRequested = true;
+                        CollectEdits(command.Payload, edits);
+                        break;
+                }
             }
+
+            if (applyRequested && edits.Count == 0)
+                CollectDraftEdits(edits);
 
             if (edits.Count == 0)
                 return ApplyResult.NoOp;
 
             return ApplyEdits(edits, frame);
+        }
+
+        private void HandleEditRpField(DebugCommand command)
+        {
+            string fieldId = command.Key != null && command.Key.StartsWith("rp:", StringComparison.Ordinal)
+                ? command.Key.Substring(3)
+                : command.Key;
+            if (string.IsNullOrEmpty(fieldId) || command.Payload == null)
+                return;
+            RpBinding binding = RpTunableCatalog.Find(fieldId);
+            if (binding == null || !binding.Descriptor.Editable || binding.Set == null)
+            {
+                Reject("Field is read-only or unknown: " + fieldId);
+                return;
+            }
+            PipelineReadResult current = ReadCurrent();
+            if (!current.IsHdrp)
+            {
+                Reject("HDRP settings edit rejected: active render pipeline is not HDRP.");
+                return;
+            }
+            RenderPipelineSettings settings = current.Asset.currentPlatformRenderPipelineSettings;
+            object currentValue = binding.Read(ref settings);
+            object requested = NormalizeValue(binding.Descriptor, command.Payload);
+            if (!CanApplyCoverage(_coverage, binding.Descriptor, currentValue, requested))
+            {
+                Reject("Feature is not covered by the build: " + binding.Descriptor.FeatureGate);
+                return;
+            }
+            int assetId = current.AssetId;
+            Dictionary<string, object> assetDrafts;
+            if (!_drafts.TryGetValue(assetId, out assetDrafts))
+            {
+                assetDrafts = new Dictionary<string, object>(StringComparer.Ordinal);
+                _drafts.Add(assetId, assetDrafts);
+            }
+            assetDrafts[fieldId] = requested;
+        }
+
+        private void CollectDraftEdits(List<RpFieldEdit> edits)
+        {
+            int assetId = ActiveAssetId();
+            Dictionary<string, object> assetDrafts;
+            if (!_drafts.TryGetValue(assetId, out assetDrafts) || assetDrafts == null)
+                return;
+            PipelineReadResult current = ReadCurrent();
+            if (!current.IsHdrp)
+                return;
+            RenderPipelineSettings settings = current.Asset.currentPlatformRenderPipelineSettings;
+            foreach (KeyValuePair<string, object> pair in assetDrafts)
+            {
+                RpBinding binding = RpTunableCatalog.Find(pair.Key);
+                if (binding == null)
+                    continue;
+                object currentValue = binding.Read(ref settings);
+                if (Equals(currentValue, pair.Value))
+                    continue;
+                var edit = new RpFieldEdit(pair.Key, pair.Value);
+                if (!binding.Descriptor.Editable)
+                    edit.Availability = RpFieldAvailability.ReadOnly;
+                else if (!CanApplyCoverage(_coverage, binding.Descriptor, currentValue, pair.Value))
+                    edit.Availability = RpFieldAvailability.DisabledByBuildCoverage;
+                edits.Add(edit);
+            }
+        }
+
+        private static object NormalizeValue(RpFieldDescriptor descriptor, object payload)
+        {
+            if (descriptor == null || payload == null)
+                return payload;
+            switch (descriptor.Kind)
+            {
+                case RpValueKind.Int:
+                case RpValueKind.Enum:
+                case RpValueKind.IntScalable:
+                {
+                    int value;
+                    if (TryConvertInt(payload, out value))
+                    {
+                        if (descriptor.Max > descriptor.Min)
+                            value = (int)Math.Max(descriptor.Min, Math.Min(descriptor.Max, value));
+                        return value;
+                    }
+                    return payload;
+                }
+                case RpValueKind.Float:
+                case RpValueKind.FloatScalable:
+                {
+                    double value;
+                    try
+                    {
+                        value = Convert.ToDouble(payload);
+                    }
+                    catch
+                    {
+                        return payload;
+                    }
+                    if (descriptor.Max > descriptor.Min)
+                        value = Math.Max(descriptor.Min, Math.Min(descriptor.Max, value));
+                    return (float)value;
+                }
+                case RpValueKind.Bool:
+                case RpValueKind.BoolScalable:
+                    return payload is bool ? payload : Convert.ToBoolean(payload);
+                default:
+                    return payload;
+            }
         }
 
         public bool VerifyRebuild(int expectedAssetId, int frame, float now)
@@ -182,6 +321,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             {
                 asset.currentPlatformRenderPipelineSettings = original;
                 _modifiedAssets.Remove(assetId);
+                ClearDrafts(assetId);
                 return active;
             }
             catch (Exception exception)
@@ -220,6 +360,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                 }
                 _modifiedAssets.Remove(assetId);
             }
+            _drafts.Clear();
         }
 
         public static bool CanApplyCoverage(IFeatureCoverage coverage, RpFieldDescriptor descriptor, object currentValue, object requestedValue)
@@ -286,11 +427,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             if (!CaptureBaseline(current.Asset) && !_originals.ContainsKey(current.AssetId))
                 return ApplyResult.NoOp;
 
-            RenderPipelineSettings original;
-            if (!_originals.TryGetValue(current.AssetId, out original))
-                return ApplyResult.NoOp;
-
-            RenderPipelineSettings copy = original;
+            RenderPipelineSettings copy = current.Asset.currentPlatformRenderPipelineSettings;
             bool changed = false;
             for (int i = 0; i < edits.Count; i++)
             {
@@ -319,6 +456,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             {
                 current.Asset.currentPlatformRenderPipelineSettings = copy;
                 _modifiedAssets.Add(current.AssetId);
+                ClearDrafts(current.AssetId);
             }
             catch (Exception exception)
             {

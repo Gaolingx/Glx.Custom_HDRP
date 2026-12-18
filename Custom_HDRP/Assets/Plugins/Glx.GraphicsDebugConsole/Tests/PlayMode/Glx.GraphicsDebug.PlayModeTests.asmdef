@@ -4,7 +4,11 @@
   "references": [
     "Glx.GraphicsDebug.Core",
     "Glx.GraphicsDebug.UI",
-    "Glx.GraphicsDebug.Runtime"
+    "Glx.GraphicsDebug.Runtime",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro",
+    "Unity.RenderPipelines.HighDefinition.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

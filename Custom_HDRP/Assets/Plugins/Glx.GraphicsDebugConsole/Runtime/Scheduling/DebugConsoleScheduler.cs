@@ -21,6 +21,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
         private bool _installed;
         private bool _stateDirty;
         private bool _hudVisible;
+        private bool _perfSamplingRequested;
         private string _exportStatus = string.Empty;
 
         public SchedulerState State => _core != null ? _core.State : SchedulerState.Suspended;
@@ -35,9 +36,9 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             if (_installed)
                 return;
 
-            _quality = new QualitySettingsBackend(Log);
-            _display = new DisplayBackend(() => Time.frameCount, Log);
-            _pipeline = new HdrpPipelineBackend(coverage, Log, _quality);
+            _quality = new QualitySettingsBackend(message => Warn(message));
+            _display = new DisplayBackend(() => Time.frameCount, message => Warn(message));
+            _pipeline = new HdrpPipelineBackend(coverage, message => Warn(message), _quality);
             _systemInfoProvider = new SystemInfoProvider();
             _perfSampler = new PerfSampler();
             _logExportService = new LogExportService(_systemInfoProvider);
@@ -140,6 +141,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             _installed = false;
             _stateDirty = false;
             _hudVisible = false;
+            _perfSamplingRequested = false;
             _exportStatus = string.Empty;
             CurrentState = null;
         }
@@ -160,6 +162,10 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                     bool visible = command.Payload is bool ? (bool)command.Payload : !_hudVisible;
                     SetPerfVisible(visible);
                     break;
+                case CommandKind.SetPerfSampling:
+                    _perfSamplingRequested = command.Payload is bool && (bool)command.Payload;
+                    UpdatePerfSamplerVisibility();
+                    break;
                 case CommandKind.ExportLogs:
                     ExportLogs();
                     break;
@@ -179,9 +185,14 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
         public void SetPerfVisible(bool visible)
         {
             _hudVisible = visible;
-            if (_perfSampler != null)
-                _perfSampler.SetVisible(visible);
+            UpdatePerfSamplerVisibility();
             _stateDirty = true;
+        }
+
+        private void UpdatePerfSamplerVisibility()
+        {
+            if (_perfSampler != null)
+                _perfSampler.SetVisible(_hudVisible || _perfSamplingRequested);
         }
 
         public ExportResult ExportLogs()
@@ -201,8 +212,13 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
 
         public void Warn(string message)
         {
-            Debug.Log("[GraphicsDebugConsole] " + message);
-            Warning?.Invoke(message);
+            if (string.IsNullOrEmpty(message))
+                return;
+            string cleaned = message.StartsWith("[GraphicsDebugConsole]", StringComparison.Ordinal)
+                ? message.Substring("[GraphicsDebugConsole]".Length).Trim()
+                : message;
+            Debug.Log("[GraphicsDebugConsole] " + cleaned);
+            Warning?.Invoke(cleaned);
             _stateDirty = true;
         }
 

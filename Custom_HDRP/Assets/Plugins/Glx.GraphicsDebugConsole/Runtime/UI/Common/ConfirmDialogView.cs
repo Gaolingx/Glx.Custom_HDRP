@@ -22,8 +22,11 @@ namespace Glx.GraphicsDebug.UI
 
         private void Awake()
         {
+            if (group == null)
+                group = GetComponent<CanvasGroup>();
             WireButtons();
-            Close();
+            if (group != null && !group.blocksRaycasts)
+                SetVisible(false);
         }
 
         public void Configure(CanvasGroup canvasGroup, TMP_Text title, TMP_Text message, Button cancel, Button confirm)

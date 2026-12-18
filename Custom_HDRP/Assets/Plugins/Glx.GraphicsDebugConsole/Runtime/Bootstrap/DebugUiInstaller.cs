@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Glx.GraphicsDebug.Core;
 using Glx.GraphicsDebug.Runtime.Catalog;
 using Glx.GraphicsDebug.Runtime.Scheduling;
 using Glx.GraphicsDebug.UI;
@@ -65,23 +66,83 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
 
             TransitionOverlayView transition = bootstrap.GetComponentInChildren<TransitionOverlayView>(true);
             ToastView toast = bootstrap.GetComponentInChildren<ToastView>(true);
-            if (facade != null)
+            ConfirmDialogView confirmDialog = bootstrap.GetComponentInChildren<ConfirmDialogView>(true);
+            PerfHudView perfHud = bootstrap.GetComponentInChildren<PerfHudView>(true);
+            StatusBarView statusBar = bootstrap.GetComponentInChildren<StatusBarView>(true);
+            QualityPageView qualityPage = bootstrap.GetComponentInChildren<QualityPageView>(true);
+            DisplayPageView displayPage = bootstrap.GetComponentInChildren<DisplayPageView>(true);
+            PipelinePageView pipelinePage = bootstrap.GetComponentInChildren<PipelinePageView>(true);
+            ToolsPageView toolsPage = bootstrap.GetComponentInChildren<ToolsPageView>(true);
+            if (facade == null)
+                return;
+
+            if (qualityPage != null)
+                qualityPage.Bind(facade.States, facade.Commands);
+            if (displayPage != null)
+                displayPage.Bind(facade.States, facade.Commands);
+            if (pipelinePage != null)
+                pipelinePage.Bind(facade.States, facade.Commands);
+            if (toolsPage != null)
             {
-                facade.Changed += state =>
+                toolsPage.ConfigureOverlays(confirmDialog, perfHud, toast);
+                toolsPage.Bind(facade.States, facade.Commands);
+            }
+
+            facade.Changed += state =>
+            {
+                if (transition != null)
                 {
-                    if (transition == null)
-                        return;
                     if (state != null && state.Busy)
                         transition.Show(state.BusyReason);
                     else
                         transition.Hide();
-                };
-                facade.Warning += message =>
+                }
+                if (statusBar != null)
+                    statusBar.Render(state);
+                if (perfHud != null)
+                    perfHud.Render(state);
+                if (panel != null && state != null && state.Presets != null)
                 {
-                    if (toast != null)
-                        toast.Show(message);
-                };
+                    for (int i = 0; i < state.Presets.Count; i++)
+                    {
+                        QualityPresetInfo preset = state.Presets[i];
+                        if (preset != null && preset.IsActive)
+                        {
+                            panel.SetPresetChip(preset.QualityName);
+                            break;
+                        }
+                    }
+                }
+            };
+            facade.Warning += message =>
+            {
+                if (toast != null)
+                    toast.Show(message);
+            };
+
+            if (panel != null)
+            {
+                panel.LayoutApplied += plan => pipelinePage?.SetMinTouch(plan.MinTouch);
+                panel.TabChanged += _ => UpdatePerfSampling(panel, facade);
+                panel.ExpandedChanged += _ => UpdatePerfSampling(panel, facade);
             }
+            if (controller != null && controller.HasPlan && pipelinePage != null)
+                pipelinePage.SetMinTouch(controller.CurrentPlan.MinTouch);
+            if (facade.States.Current != null)
+            {
+                if (statusBar != null)
+                    statusBar.Render(facade.States.Current);
+                if (perfHud != null)
+                    perfHud.Render(facade.States.Current);
+            }
+        }
+
+        private static void UpdatePerfSampling(DebugPanelView panel, DebugConsoleFacade facade)
+        {
+            if (panel == null || facade == null)
+                return;
+            bool toolsVisible = panel.IsExpanded && panel.ActiveTab == 3;
+            facade.Commands.Send(new DebugCommand(CommandKind.SetPerfSampling, CommandPhase.Immediate, "perfsampling", toolsVisible));
         }
     }
 }

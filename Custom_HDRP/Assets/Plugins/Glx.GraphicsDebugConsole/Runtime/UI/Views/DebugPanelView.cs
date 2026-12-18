@@ -1,4 +1,5 @@
 using System;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,6 +14,8 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private TabBarView tabBar;
         [SerializeField] private GameObject[] pages = new GameObject[4];
         [SerializeField] private FloatingBallView floatingBall;
+        [SerializeField] private TMP_Text presetChipText;
+        [SerializeField] private Button closeButton;
         [SerializeField] private float animationDuration = UiConstants.DefaultAnimationDuration;
         [SerializeField] private int activeTab;
         private Vector2 _visiblePosition;
@@ -27,6 +30,7 @@ namespace Glx.GraphicsDebug.UI
 
         public event Action<bool> ExpandedChanged;
         public event Action<int> TabChanged;
+        public event Action<LayoutPlan> LayoutApplied;
 
         public bool IsExpanded
         {
@@ -129,9 +133,17 @@ namespace Glx.GraphicsDebug.UI
                 : _visiblePosition + new Vector2(plan.PanelSize.x, 0f);
             if (panelRect == null || _animating)
             {
+                LayoutApplied?.Invoke(plan);
                 return;
             }
             panelRect.anchoredPosition = _expanded ? _visiblePosition : _hiddenPosition;
+            LayoutApplied?.Invoke(plan);
+        }
+
+        public void SetPresetChip(string text)
+        {
+            if (presetChipText != null)
+                presetChipText.text = text ?? string.Empty;
         }
 
         private void SetExpanded(bool expanded, bool animate)
@@ -230,7 +242,14 @@ namespace Glx.GraphicsDebug.UI
                 floatingBall.Clicked += Toggle;
                 _ballWired = true;
             }
+            if (closeButton != null && !_closeWired)
+            {
+                closeButton.onClick.AddListener(Close);
+                _closeWired = true;
+            }
         }
+
+        private bool _closeWired;
 
         private void HandleTabSelected(int index)
         {
