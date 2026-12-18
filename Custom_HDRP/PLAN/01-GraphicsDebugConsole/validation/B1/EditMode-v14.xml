@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="31" result="Passed" total="31" passed="31" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.1560195">
+  <test-suite type="TestSuite" id="1391" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="270" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.156020" total="31" passed="31" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1435" name="Glx.GraphicsDebug.EditModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.GraphicsDebug.EditModeTests.dll" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.128671" total="31" passed="31" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="55880" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1436" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.127929" total="31" passed="31" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1437" name="GraphicsDebug" fullname="Glx.GraphicsDebug" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.124681" total="31" passed="31" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1438" name="Tests" fullname="Glx.GraphicsDebug.Tests" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.119849" total="31" passed="31" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1439" name="EditMode" fullname="Glx.GraphicsDebug.Tests.EditMode" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.117201" total="31" passed="31" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1443" name="WP_A" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.041967" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1419" name="CommandCoalescerTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CommandCoalescerTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CommandCoalescerTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.023574" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1422" name="RestoreClearsPendingPipelineRpEdits" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CommandCoalescerTests.RestoreClearsPendingPipelineRpEdits" methodname="RestoreClearsPendingPipelineRpEdits" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CommandCoalescerTests" runstate="Runnable" seed="1296345291" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.011193" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1420" name="SameKeyUsesLastCommandAndPreservesPhaseOrder" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CommandCoalescerTests.SameKeyUsesLastCommandAndPreservesPhaseOrder" methodname="SameKeyUsesLastCommandAndPreservesPhaseOrder" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CommandCoalescerTests" runstate="Runnable" seed="447316593" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000623" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1421" name="SwitchQualityDiscardsPendingFieldEditsButKeepsOtherPipelineCommands" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CommandCoalescerTests.SwitchQualityDiscardsPendingFieldEditsButKeepsOtherPipelineCommands" methodname="SwitchQualityDiscardsPendingFieldEditsButKeepsOtherPipelineCommands" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CommandCoalescerTests" runstate="Runnable" seed="1505444795" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000339" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1423" name="CoreToolsTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CoreToolsTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CoreToolsTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.008950" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1427" name="FeatureCoverageAllowsDisableButRejectsUncoveredEnable" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CoreToolsTests.FeatureCoverageAllowsDisableButRejectsUncoveredEnable" methodname="FeatureCoverageAllowsDisableButRejectsUncoveredEnable" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CoreToolsTests" runstate="Runnable" seed="334720592" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000429" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1426" name="FormatterWritesRequiredHeaderAndStackTrace" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CoreToolsTests.FormatterWritesRequiredHeaderAndStackTrace" methodname="FormatterWritesRequiredHeaderAndStackTrace" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CoreToolsTests" runstate="Runnable" seed="363753058" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.005503" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1424" name="FpsMathComputesAverageAndWorstWindow" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CoreToolsTests.FpsMathComputesAverageAndWorstWindow" methodname="FpsMathComputesAverageAndWorstWindow" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CoreToolsTests" runstate="Runnable" seed="158215047" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.001272" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1425" name="RingBufferEvictsOldestAndReturnsChronologicalSnapshot" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CoreToolsTests.RingBufferEvictsOldestAndReturnsChronologicalSnapshot" methodname="RingBufferEvictsOldestAndReturnsChronologicalSnapshot" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.CoreToolsTests" runstate="Runnable" seed="1166406835" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000625" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1428" name="DebugSchedulerCoreTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.DebugSchedulerCoreTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.DebugSchedulerCoreTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.003220" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1431" name="DisplayCommandsAreAppliedOnceDuringSettleWindow" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.DebugSchedulerCoreTests.DisplayCommandsAreAppliedOnceDuringSettleWindow" methodname="DisplayCommandsAreAppliedOnceDuringSettleWindow" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.DebugSchedulerCoreTests" runstate="Runnable" seed="296725293" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.001251" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1429" name="PipelineRebuildDefersCommandsAndAppliesAfterVerification" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.DebugSchedulerCoreTests.PipelineRebuildDefersCommandsAndAppliesAfterVerification" methodname="PipelineRebuildDefersCommandsAndAppliesAfterVerification" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.DebugSchedulerCoreTests" runstate="Runnable" seed="673192856" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000857" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1430" name="PipelineTimeoutReturnsToIdleAndEmitsWarning" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.DebugSchedulerCoreTests.PipelineTimeoutReturnsToIdleAndEmitsWarning" methodname="PipelineTimeoutReturnsToIdleAndEmitsWarning" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.DebugSchedulerCoreTests" runstate="Runnable" seed="229328541" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000390" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1432" name="QualityPresetCatalogTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.QualityPresetCatalogTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.QualityPresetCatalogTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.002085" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1433" name="MapsCanonicalNamesIgnoringSpacesAndCase" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.QualityPresetCatalogTests.MapsCanonicalNamesIgnoringSpacesAndCase" methodname="MapsCanonicalNamesIgnoringSpacesAndCase" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.QualityPresetCatalogTests" runstate="Runnable" seed="813188101" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.001289" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1434" name="UnknownAndAdditionalQualityNamesBecomeCustom" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_A.QualityPresetCatalogTests.UnknownAndAdditionalQualityNamesBecomeCustom" methodname="UnknownAndAdditionalQualityNamesBecomeCustom" classname="Glx.GraphicsDebug.Tests.EditMode.WP_A.QualityPresetCatalogTests" runstate="Runnable" seed="433645579" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000218" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestSuite" id="1442" name="WP_B" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.006423" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1416" name="FeatureCoverageEditorTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.FeatureCoverageEditorTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.FeatureCoverageEditorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.005525" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1418" name="CoverageGateAllowsDisableAndRejectsUncoveredEnable" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.FeatureCoverageEditorTests.CoverageGateAllowsDisableAndRejectsUncoveredEnable" methodname="CoverageGateAllowsDisableAndRejectsUncoveredEnable" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.FeatureCoverageEditorTests" runstate="Runnable" seed="1348069253" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000840" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1417" name="ManagedLabelAddAndRemovePreserveOtherLabels" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.FeatureCoverageEditorTests.ManagedLabelAddAndRemovePreserveOtherLabels" methodname="ManagedLabelAddAndRemovePreserveOtherLabels" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.FeatureCoverageEditorTests" runstate="Runnable" seed="215859458" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.001455" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestSuite" id="1441" name="WP_C" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.014338" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1403" name="ResponsiveLayoutSolverTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.012754" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1415" name="InvalidViewportFallsBackWithoutException" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.InvalidViewportFallsBackWithoutException" methodname="InvalidViewportFallsBackWithoutException" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" seed="956092118" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.003717" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1413" name="MinTouchUsesDpiAndClamp" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.MinTouchUsesDpiAndClamp" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.001063" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1410" name="MinTouchUsesDpiAndClamp(0.0f,1.0f,48.0f)" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.MinTouchUsesDpiAndClamp(0.0f,1.0f,48.0f)" methodname="MinTouchUsesDpiAndClamp" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" seed="537701809" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000324" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1411" name="MinTouchUsesDpiAndClamp(96.0f,1.0f,44.0f)" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.MinTouchUsesDpiAndClamp(96.0f,1.0f,44.0f)" methodname="MinTouchUsesDpiAndClamp" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" seed="1703192406" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000078" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1412" name="MinTouchUsesDpiAndClamp(440.0f,1.0f,120.0f)" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.MinTouchUsesDpiAndClamp(440.0f,1.0f,120.0f)" methodname="MinTouchUsesDpiAndClamp" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" seed="189162617" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000052" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1409" name="PortraitHeightIsClampedToSafeAreaBounds" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.PortraitHeightIsClampedToSafeAreaBounds" methodname="PortraitHeightIsClampedToSafeAreaBounds" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" seed="1385951049" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000354" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1408" name="SelectsLayoutModeFromAspect" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.SelectsLayoutModeFromAspect" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.003482" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1404" name="SelectsLayoutModeFromAspect(1920.0f,1080.0f,LandscapeDrawer)" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.SelectsLayoutModeFromAspect(1920.0f,1080.0f,LandscapeDrawer)" methodname="SelectsLayoutModeFromAspect" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" seed="743095312" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000938" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1405" name="SelectsLayoutModeFromAspect(2560.0f,1080.0f,LandscapeDrawer)" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.SelectsLayoutModeFromAspect(2560.0f,1080.0f,LandscapeDrawer)" methodname="SelectsLayoutModeFromAspect" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" seed="178766286" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000081" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1406" name="SelectsLayoutModeFromAspect(1024.0f,768.0f,LandscapeDrawer)" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.SelectsLayoutModeFromAspect(1024.0f,768.0f,LandscapeDrawer)" methodname="SelectsLayoutModeFromAspect" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" seed="490893776" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000060" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1407" name="SelectsLayoutModeFromAspect(1080.0f,1920.0f,PortraitSheet)" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.SelectsLayoutModeFromAspect(1080.0f,1920.0f,PortraitSheet)" methodname="SelectsLayoutModeFromAspect" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" seed="1873021773" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000061" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1414" name="TextScaleIsClampedToDesignRange" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests.TextScaleIsClampedToDesignRange" methodname="TextScaleIsClampedToDesignRange" classname="Glx.GraphicsDebug.Tests.EditMode.WP_C.ResponsiveLayoutSolverTests" runstate="Runnable" seed="1970129450" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000199" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestSuite" id="1440" name="WP_D" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.050656" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1397" name="LogExportServiceTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.LogExportServiceTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.LogExportServiceTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.037292" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1400" name="ExportCreatesDirectoryAndWritesUtf8WithoutBom" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.LogExportServiceTests.ExportCreatesDirectoryAndWritesUtf8WithoutBom" methodname="ExportCreatesDirectoryAndWritesUtf8WithoutBom" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.LogExportServiceTests" runstate="Runnable" seed="111831985" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.032255" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1399" name="FallbackRingKeepsAtMostTwoThousandEntries" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.LogExportServiceTests.FallbackRingKeepsAtMostTwoThousandEntries" methodname="FallbackRingKeepsAtMostTwoThousandEntries" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.LogExportServiceTests" runstate="Runnable" seed="1169076218" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000960" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1398" name="FormatterWritesRequiredHeaderAndFallbackLogShape" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.LogExportServiceTests.FormatterWritesRequiredHeaderAndFallbackLogShape" methodname="FormatterWritesRequiredHeaderAndFallbackLogShape" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.LogExportServiceTests" runstate="Runnable" seed="961927511" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000707" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1392" name="PerfSamplerTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.PerfSamplerTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.PerfSamplerTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.002971" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1394" name="SamplerCompletesHalfSecondWindowWithoutFpsDependency" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.PerfSamplerTests.SamplerCompletesHalfSecondWindowWithoutFpsDependency" methodname="SamplerCompletesHalfSecondWindowWithoutFpsDependency" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.PerfSamplerTests" runstate="Runnable" seed="582447631" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.001873" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1393" name="SamplerIsUnavailableUntilVisibleAndStopsWhenHidden" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.PerfSamplerTests.SamplerIsUnavailableUntilVisibleAndStopsWhenHidden" methodname="SamplerIsUnavailableUntilVisibleAndStopsWhenHidden" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.PerfSamplerTests" runstate="Runnable" seed="1174424022" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000304" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1401" name="QuitServiceTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.QuitServiceTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.QuitServiceTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.001349" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1402" name="QuitRequestCanBeCancelledBeforeFrameEnd" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.QuitServiceTests.QuitRequestCanBeCancelledBeforeFrameEnd" methodname="QuitRequestCanBeCancelledBeforeFrameEnd" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.QuitServiceTests" runstate="Runnable" seed="120537107" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.000163" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1395" name="SystemInfoProviderTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.SystemInfoProviderTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.SystemInfoProviderTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.007879" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1396" name="SnapshotUsesSafeValuesAndFourHzRefreshWindow" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_D.SystemInfoProviderTests.SnapshotUsesSafeValuesAndFourHzRefreshWindow" methodname="SnapshotUsesSafeValuesAndFourHzRefreshWindow" classname="Glx.GraphicsDebug.Tests.EditMode.WP_D.SystemInfoProviderTests" runstate="Runnable" seed="155646123" result="Passed" start-time="2026-12-18 18:51:41Z" end-time="2026-12-18 18:51:41Z" duration="0.002778" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

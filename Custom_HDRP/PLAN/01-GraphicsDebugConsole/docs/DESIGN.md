@@ -121,7 +121,7 @@
 
 - 通用场景对象 Inspector/Hierarchy/属性反射编辑（那是 RuntimeInspector 本身）；任意 ScriptableObject 编辑；ColorWheel/拖拽引用选择器。
 - 运行时创建新的 RP asset、写回磁盘资产、跨会话持久化 RP 覆盖。
-- 从零启用任何一个“构建时所有资产都未启用”的 HDRP 特性（含 RT/SSR 在该项目当前质量资产上），除非构建覆盖清单证明可用；也不为此改构建 stripping 设置（属开放问题 Q2）。
+- 从零启用任何一个“构建时所有资产都未启用”的 HDRP 特性（含 RT/SSR 在该项目当前质量资产上），除非构建覆盖清单证明可用；不自动改各资产的 `allowShaderVariantStripping`。用户可通过 Q2 批准的 Editor 面板显式管理 HDRP 构建包含标签，详见 §6.5。
 - 完整 Android/IL2CPP 适配验收（设计保持平台无关；Android 仅做 API 约束记录，见 §7.2）。
 - 替换 IngameDebugConsole 的功能、或改其源码。
 
@@ -164,10 +164,11 @@
 ### 3.2 目录与程序集布局（建议，实施时冻结）
 
 ```text
-Assets/GraphicsDebugConsole/
+Assets/Plugins/Glx.GraphicsDebugConsole/
 ├─ Prefabs/GraphicsDebugConsole.prefab            # 唯一入口（拖入场景）
 ├─ Theme/DebugUiTheme.asset                       # 颜色/字体/精灵/抽屉 prefab 引用
 ├─ Config/DebugFeatureCoverage.asset              # Editor 生成（或 Resources 下）
+├─ Config/FeatureCoverageBuildSettings.asset      # Editor 面板管理的构建覆盖资产选择
 ├─ Runtime/
 │  ├─ Core/Glx.GraphicsDebug.Core.asmdef
 │  │  ├─ Contracts/     (IDebugConsole, IStateSource, ICommandBus, IBackend, IRpBackend...)
@@ -188,7 +189,7 @@ Assets/GraphicsDebugConsole/
 │     ├─ Services/      (PerfSampler, SystemInfoProvider, LogExportService, QuitService)
 │     └─ Scheduling/    (DebugConsoleScheduler)
 ├─ Editor/Glx.GraphicsDebug.Editor.asmdef         # refs: Runtime, Core, Unity.RenderPipelines.HighDefinition.Editor, Unity.RenderPipelines.Core.Editor, UnityEditor
-│  └─ FeatureCoverageGenerator.cs / DebugConsolePrefabBuilder.cs / PrefabValidator.cs
+│  └─ FeatureCoverageGenerator.cs / FeatureCoverageWindow.cs / DebugConsolePrefabBuilder.cs / PrefabValidator.cs
 └─ Tests/                                         # 全部新增；不修改现有测试（当前项目无既有测试目录）
    ├─ Shared/Fakes/                               # 集成者所有
    ├─ EditMode/Glx.GraphicsDebug.EditModeTests.asmdef  (+ WP-A|WP-B|WP-C|WP-D/ 子目录)
@@ -199,7 +200,7 @@ Assets/GraphicsDebugConsole/
 
 ### 3.3 模块改动清单（新增 / 修改 / 禁止修改）
 
-**新增（全部位于 `Assets/GraphicsDebugConsole/` 与 `PLAN/01-GraphicsDebugConsole/`）**
+**新增（全部位于 `Assets/Plugins/Glx.GraphicsDebugConsole/` 与 `PLAN/01-GraphicsDebugConsole/`）**
 
 | 类别 | 路径 | 归属（详见 todolist §2.2） |
 |---|---|---|
@@ -208,12 +209,12 @@ Assets/GraphicsDebugConsole/
 | UI 壳/通用/响应式 | `Runtime/UI/{Views/FloatingBall*,DebugPanel*,TabBar*,Common/**,Layout/**}` | WP-C（含 U8） |
 | UI 页面（W2） | `Runtime/UI/Views/{QualityPage*,DisplayPage*,PipelinePage*,ToolsPage*,PerfHud*}`、`Runtime/UI/Inspector/**` | WP-E / WP-F / WP-G |
 | Runtime 适配/服务 | `Runtime/{Backends,Catalog,Services,Scheduling,Bootstrap}/**` | WP-B / WP-D |
-| Editor 工具 | `Editor/{FeatureCoverageGenerator,DebugConsolePrefabBuilder,PrefabValidator}.cs` | WP-B / WP-C；Barrier B1 后仅集成者 |
-| 生成资产 | `Prefabs/GraphicsDebugConsole.prefab`、`Theme/DebugUiTheme.asset`、`Config/DebugFeatureCoverage.asset` | **仅集成者**（由 builder/generator 生成后入库；禁止手写 prefab YAML） |
+| Editor 工具 | `Editor/{FeatureCoverageGenerator,FeatureCoverageWindow,DebugConsolePrefabBuilder,PrefabValidator}.cs` | WP-B / WP-C；Barrier B1 后仅集成者 |
+| 生成资产 | `Prefabs/GraphicsDebugConsole.prefab`、`Theme/DebugUiTheme.asset`、`Config/DebugFeatureCoverage.asset`、`Config/FeatureCoverageBuildSettings.asset` | **仅集成者**（Prefab/Coverage 由 builder/generator 生成；构建覆盖设置由 Editor 面板保存；禁止手写 prefab YAML） |
 | 测试 | `Tests/EditMode/**`、`Tests/PlayMode/**`、`Tests/Shared/Fakes/**` | 各 WP 仅自己子目录；asmdef/公共 fake 归集成者 |
 | 文档/证据 | `PLAN/01-GraphicsDebugConsole/**`（docs + validation） | 仅集成者 |
 
-**修改现有文件：无（预期）。** 禁止修改 `ProjectSettings/**`、`Packages/**`、`Assets/Scripts/Fps.cs`、`Assets/ThirdParty/UnityIngameDebugConsole/**`、`Assets/Art/**`、`Assets/Scenes/**`、`Assets/HDRPDefaultResources/**`。若实现确需改动上述任何文件（例如 Q2 owner 批准的构建配置/新资产），必须先由 owner 书面确认并在 DESIGN/HANDOFF 记录，不接受子代理擅自修改。
+**修改现有源码/设置文件：无（预期）。** 禁止修改 `ProjectSettings/**`、`Packages/**`、`Assets/Scripts/Fps.cs`、`Assets/ThirdParty/UnityIngameDebugConsole/**`、`Assets/Scenes/**`、`Assets/HDRPDefaultResources/**`。Q2 唯一例外：用户在 Feature Coverage 面板显式应用时，可对所选 HDRP Asset 的 `.meta` 标签增删 `HDRP:IncludeInBuild`；必须保留其它标签、仅撤销本工具曾添加的标签，不改 Asset 字段或 `allowShaderVariantStripping`。不得自动选择资产或自动应用标签；其它 `Assets/Art/**` 修改仍禁止。
 
 **运行时只写内存、不写磁盘资产**：`HdrpPipelineBackend` 修改的是已加载 `HDRenderPipelineAsset` 实例的 `currentPlatformRenderPipelineSettings`，不调用 `AssetDatabase`、不保存资产；Editor 测试同样不得 `AssetDatabase.SaveAssets()`。
 
@@ -789,7 +790,7 @@ public void Tick(int frame, float now)
   1. 若 batch 含预设切换：先执行 `IQualityBackend.SwitchTo`，基准资产随之改变；丢弃同一批中基于旧资产的 RP 编辑。
   2. 若有 RP 编辑：取 `originals[asset.instanceID]` 拷贝 → 逐项 `Set` → 一次性 `asset.currentPlatformRenderPipelineSettings = copy`（只在当前资产 == 生效资产时才会走 `base.OnValidate`，见 §1.4）。
   3. 记录 `expectedAssetId` 与写回前的 `RenderPipelineManager.currentPipeline` 引用；返回 `RebuildExpected`。
-- `CheckRebuild()`：判定成功的任一充分条件（按 spike 结论固化）：`RenderPipelineManager.currentPipeline` 实例变化，或 `GraphicsSettings.currentRenderPipeline` 实例变化且 `RenderPipelineManager.currentPipeline != null`；若写回后两帧实例未变 → 尝试受控刷新（待 S4 spike 结论：重新赋值 `QualitySettings.renderPipeline` 或按实测有效的触发方式），仍失败则计未确认。
+- `CheckRebuild()`：判定成功的任一充分条件（S4 Editor PlayMode 与 Windows Player 均确认）：`RenderPipelineManager.currentPipeline` 实例变化，或 `GraphicsSettings.currentRenderPipeline` 实例变化且 `RenderPipelineManager.currentPipeline != null`；若写回后第 2 个观察帧仍未确认 → 执行一次 `currentPlatformRenderPipelineSettings` self-assignment 受控刷新；累计超过 15 帧仍未确认则计为未确认。
 - `RestoreOriginal(assetId)`：把 `originals[assetId]` 写回并等待重建；`CaptureBaseline` 在会话启动与首次切档后按需补充记录（每个资产只记录首次进入时的值）。
 - 不写磁盘；不尝试创建资产；异常（资产缺失/HDRP 版本字段不匹配）捕获并转为只读状态 + 日志，不让异常冒泡到调度器。
 
@@ -842,9 +843,11 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 }
 ```
 
-- 生成器 `Editor/FeatureCoverageGenerator`（菜单 `Tools/GraphicsDebugConsole/Rebuild Feature Coverage`）：取 `EditorUserBuildSettings.activeBuildTarget`，复刻 HDRP 的资产集口径（启用的 quality 资产 + 默认资产（当某档无覆盖）+ 场景依赖 + 带 `HDRPAssetBuildLabel` 的资产，对应 `HDRPPreprocessShaders.cs:326-360`），读 `currentPlatformRenderPipelineSettings` 汇总各 `support*`、`msaaSampleCount`、`dynamicResolutionSettings.enabled`，写入 `Assets/GraphicsDebugConsole/Config/DebugFeatureCoverage.asset`。
+- 生成器 `Editor/FeatureCoverageGenerator`（菜单 `Tools/GraphicsDebugConsole/Rebuild Feature Coverage`）：取 `EditorUserBuildSettings.activeBuildTarget`，复刻 HDRP 的资产集口径（启用的 quality 资产 + 默认资产（当某档无覆盖）+ 场景依赖 + 带 `HDRPAssetBuildLabel` 的资产，对应 `HDRPPreprocessShaders.cs:326-360`），读 `currentPlatformRenderPipelineSettings` 汇总各 `support*`、`msaaSampleCount`、`dynamicResolutionSettings.enabled`，写入 `Assets/Plugins/Glx.GraphicsDebugConsole/Config/DebugFeatureCoverage.asset`。
+- Editor 面板 `Editor/FeatureCoverageWindow`（菜单 `Tools/GraphicsDebugConsole/Feature Coverage`）列出 HDRP Asset 及其 Feature 覆盖；用户可显式选择额外纳入构建覆盖的现有资产并预览变更。点击 Apply 才更新 `HDRP:IncludeInBuild` 标签；保留其它标签，只撤销本工具此前添加的标签，不改 HDRP 设置字段或 `allowShaderVariantStripping`。默认不选择额外资产、不应用标签、不覆盖项目现有裁剪设置。生成器随后按 HDRP 实际资产并集产出 Coverage；当前默认资产可在用户明确选择后为 SSR/RT 提供构建覆盖。
+- 面板不能凭空声明某个 Asset 不支持的 Feature，也不直接编辑 shader variant；实际裁剪由 HDRP 构建流程根据纳入构建的资产并集及各资产现有 `allowShaderVariantStripping` 执行。运行时仍以生成的 `DebugFeatureCoverage` 为准。
 - 运行时默认拒绝：无覆盖资产或清单为空 → 所有 `FeatureGate` 开关不可由关→开，仅数值/关闭可编辑；UI 显示原因“构建覆盖未声明（请重建 Feature Coverage）”。
-- 覆盖清单是**保守上界**：真实构建若额外剥离仍可能失败，因此 v1 建议在开发包验证（见 Q2）。
+- 覆盖清单是**保守上界**：真实构建若额外剥离仍可能失败，因此须在开发包验证；默认保留当前项目 `allowShaderVariantStripping` 行为，不自动关闭裁剪。
 
 ---
 
@@ -852,7 +855,7 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 
 ### 7.1 构建
 
-- HDRP 变体裁剪见 §1.4；不要为了方便调试改 `allowShaderVariantStripping`（会显著增加构建时间/体积），除非 owner 明确选择（Q2）。
+- HDRP 变体裁剪见 §1.4/§6.5；Feature Coverage 面板仅管理用户显式选择资产的 `HDRP:IncludeInBuild` 标签，默认沿用项目各 HDRP Asset 当前的 `allowShaderVariantStripping`，不自动改动它。
 - Runtime 程序集不得出现 `UnityEditor` 未包裹引用；`QuitService` 的 Editor 分支用 `#if UNITY_EDITOR` 并在 Player 构建冒烟。
 - Editor 生成器只在 Editor 程序集；覆盖资产需被 prefab 引用或放 Resources（v1 由 prefab 序列化引用，保证进包）。
 - Domain Reload 关闭（Enter Play Mode Options）时：所有 static 状态（单例、事件、会话快照引用）必须可在 `Install` 初始化并在 `Shutdown` 清空，不依赖静态构造。
@@ -882,12 +885,13 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 | V11 | EditMode | 响应式求解器矩阵：`ResponsiveLayoutSolver`/`UiMetrics` 覆盖 R1/R2/R4/R5/R6/R9 全部视口（1920×1080、1280×720、2560×1080、1024×768、800×600、1080×1920、750×1334、768×1024、720×1280；dpi 0/96/440；textScale 0.9/1.0/1.2；安全区刘海 insets；异常输入） | `LayoutPlan` 字段符合 §5.7.5 公式：Mode/PanelSize/PanelMargin/Compact/MinTouch/SafeAnchor 全部断言通过；无异常 |
 | V12 | PlayMode + Player 抽检 | 响应式 prefab 断言（关键节点 Rect 在安全区/面板内、无控件重叠、文本不越界）；模拟视口序列 2208×1768→904×2208→2208×1768 调用 `Apply(plan)` 验证 R3 状态保持；Player 中实际切换窗口/分辨率做 R1/R2/R4 抽检 | R1–R9 全部通过或如实记录差异；resize 后 1 帧内重排；Tab/草稿/展开态保留；无 Error/Exception、无 Busy 卡死 |
 | V13 | 收尾核对 | 清理与留存清单（§8.3）：`git status` 仅预期文件、无临时 harness/构建产物/原始大日志入库、验证证据齐全、TearDown 恢复验证、执行命令已记录 | 全项通过；B3 签收前完成 |
+| V14 | EditMode/Editor | Feature Coverage 面板资产选择与标签同步：仅 Apply 后改显式选择资产的 `HDRP:IncludeInBuild` 标签、保留其它标签、只撤销本工具添加的标签、不改 `allowShaderVariantStripping`；生成器反映 HDRP 实际资产并集 | 预览/应用行为正确；预置标签不被误删；生成 Coverage 与选中资产一致；无非预期资产改动 |
 
 ### 8.1 验证与收尾流程
 
 每个波次固定流程（集成者执行；子代理只写代码/测试并回报）：
 1. **实现/自检**：子代理完成 WP 并输出 ready-for-gate 回报（交付文件、测试、已知问题、契约偏差）。
-2. **单次门禁**：集成者启动 Unity 一次完成：编译（Editor + Player 目标）→ EditMode（V1–V5、V11）→（W2 起）builder 装配 → PlayMode（V6、V12）→ 生成器/校验工具；禁止并行启动 Unity（单实例锁）。
+2. **单次门禁**：集成者启动 Unity 一次完成：编译（Editor + Player 目标）→ EditMode（V1–V5、V11、V14）→（W2 起）builder 装配 → PlayMode（V6、V12）→ Feature Coverage 面板检查/生成器；禁止并行启动 Unity（单实例锁）。
 3. **证据归档**：测试结果 XML/摘要、实际执行命令、实际值 vs 门槛写入 `validation/<ID>/`；失败/降级同样保存；不覆盖旧快照。
 4. **修复回归**：失败按文件所有权路由回对应 WP；修复后重跑同一门禁；同一 Barrier 连续 2 次失败停止推进，更新 HANDOFF 交 owner。
 5. **清理检查**（每次门禁后必做，见 §8.3）：`git status` 仅预期文件；无临时脚本/构建产物/未恢复的资产或场景改动。
@@ -913,7 +917,7 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 
 | 产物 | 留存/清理规则 |
 |---|---|
-| `Assets/GraphicsDebugConsole/**`（脚本/asmdef/prefab/theme/coverage/tests） | **提交入库**；prefab/theme/coverage 只能由 Editor builder/generator 生成，不手写 YAML |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/**`（脚本/asmdef/prefab/theme/coverage/tests） | **提交入库**；prefab/theme/coverage 由 Editor builder/generator/window 生成或维护，不手写 YAML |
 | `PLAN/01-GraphicsDebugConsole/docs/**` | **提交入库**；实现与文档冲突时先修文档再提交 |
 | `PLAN/01-GraphicsDebugConsole/validation/<ID>/**` | **提交入库**：摘要 MD/JSON、测试 XML、执行命令、实际值 vs 门槛、失败/降级记录。**不入库** 原始 Unity 日志/大截图/Player 构建产物（本地保留或在摘要记录哈希/路径/GUID）；含机器敏感信息的只留摘要 |
 | 临时 spike harness（S4） | 结论与脚本摘要入 `validation/S4/`；临时脚本/场景对象在结论落盘后移除，不留在 Assets |
@@ -926,7 +930,7 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 - 每个 Barrier 后：更新 HANDOFF 验收台账/风险、todolist 状态表/执行日志、DESIGN（若需修正）；提交信息列出验证结果。
 - 降级善后：若 S4 失败导致 Pipeline 页只读，更新 DESIGN §6.2/§10、HANDOFF 风险与 Q2，并确认 UI 不暴露不可用按钮；若响应式某项不达标，记录已知差异并阻断 B3（不得静默放行）。
 - 会话退出恢复：`DebugConsoleBootstrap.Shutdown`/`OnApplicationQuit` 调用 `RestoreBaseline` 并恢复 `QualitySettings` 初始档；Bootstrap 销毁时解绑事件、释放 `ProfilerRecorder`、清理静态状态（兼容 Domain Reload 关闭）。
-- 外部依赖：不修改 `IngameDebugConsole`、`Fps.cs`、HDRP 包、ProjectSettings；如 owner 批准新增构建配置（Q2）需在 HANDOFF 变更日志记明并同步 research。
+- 外部依赖：不修改 `IngameDebugConsole`、`Fps.cs`、HDRP 包或 ProjectSettings；Feature Coverage 面板仅在用户显式 Apply 时管理所选 HDRP Asset 的 `HDRP:IncludeInBuild` 标签，按 §3.3 保留其它标签并限制回滚范围。
 - 证据落点：`validation/<ID>/`（摘要/XML/命令）；不入库内容按 §8.3。
 
 ---
@@ -935,7 +939,7 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 
 | 风险 | 影响 | 缓解 |
 |---|---|---|
-| 写回 `currentPlatformRenderPipelineSettings` 后重建未发生（OnValidate 门控/Unity 内部行为变化） | Pipeline 页 Apply 无效果 | S4 spike 先验证；后端以“管线实例/资产实例变化”为确认；未确认则尝试受控刷新；仍失败则整页降级为只读 + 预设切换，并记录 HANDOFF |
+| 写回 `currentPlatformRenderPipelineSettings` 后重建未发生（OnValidate 门控/Unity 内部行为变化） | Pipeline 页 Apply 无效果 | S4 已在 Editor PlayMode 与 Windows Player 验证；后端以管线实例/资产实例变化为确认，第 2 个观察帧未确认时执行一次 self-assignment，15 帧仍未确认则进入未确认降级 |
 | 打开未打包特性 → 缺变体/黑屏/关键字缺失 | 画面错误 | FeatureCoverage 默认拒绝；只允许关→开已在构建覆盖内声明的特性；Player 冒烟覆盖 |
 | 管线重建卡顿/闪烁/历史清空 | 体验与误解 | 显式 Apply、合并为一次写回、Busy 遮罩 + settle 帧、拖滑条不触发重建、重建期间命令延迟合并 |
 | UI 与 IngameDebugConsole 冲突（EventSystem/Canvas 排序/球遮挡控制台按钮） | 交互异常 | 复用现有 EventSystem；sortingOrder=30000 且可配置；球默认右缘偏下并留边距；两者同时存在于 PlayMode 冒烟 |
@@ -954,7 +958,7 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 
 ---
 
-## 10. 冻结决策与开放问题
+## 10. 冻结决策
 
 **已冻结（W0）**
 
@@ -967,12 +971,12 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 - D7：v1 主验证平台 Windows Standalone + Editor PlayMode；Android 只保证安全区与不报错。
 - D8：响应式契约冻结——CanvasScaler 固定 ref 1920×1080/match 0.5 不改 match；`aspect>=1.2 → LandscapeDrawer`、否则 `PortraitSheet`（底部抽屉、0.72H、55%~86% 夹紧）；`PanelW<480 || safeH<520 || safeW<640 → Compact`；最小触点 `clamp(48*dpiScale/scaleFactor,44,120)`；折叠/分屏统一按视口+安全区变化事件（1 帧合并）重排且只写锚点尺寸、保留 Tab/草稿/展开态；验收标准 R1–R9（§5.7.5）与 V11/V12 不得降低门槛。
 
-**开放问题（需要 owner 决定，不阻塞 W1 核心/UI 骨架，阻塞 W2 页面上线范围）**
+**Q1–Q4 已由 owner 确认，按以下决策实施：**
 
-- Q1：Pipeline 白名单深度——v1 只上 LightLoop/Shadows/PostProcess/Decals/Features（推荐），还是同时上 DynamicRes/Rendering/Scalable？Rendering（LitMode/MSAA/ColorFormat）改动风险高，建议默认只读。
-- Q2：构建覆盖策略——保持三个质量资产 `allowShaderVariantStripping=1` 并在开发包验证功能开关（推荐，零构建改动），还是额外加一个“功能全集资产”/关闭 stripping？当前质量资产 SSR/RT 都为 0，只靠覆盖清单时这两个开关将不可从关→开。
-- Q3：会话退出行为——销毁/退出时是否自动恢复为初始 quality+RP 原始设置（**默认按自动恢复实现**，owner 可否决为可配置项），还是保留用户最后状态（仅 RP 不可持久，Player 退出无意义）？分辨率/帧率仅回滚被系统改写过的项（默认不强制改回分辨率）。
-- Q4：是否纳入 Android/IL2CPP 真机验收到 v1（当前默认排除，仅预留平台无关实现）。
+- Q1（已确认）：v1 可编辑组为 LightLoop/Shadows/PostProcess/Decals/Features；DynamicRes/Rendering/Scalable 只读，后续再评估。
+- Q2（已确认）：新增 Feature Coverage Editor 面板，供用户显式选择 HDRP Asset 并管理其 `HDRP:IncludeInBuild` 标签；默认不额外选择资产，沿用项目各资产当前 `allowShaderVariantStripping`，不自动关闭裁剪。生成的 `DebugFeatureCoverage` 仍以 HDRP 实际纳入构建的资产并集为准，不能声明资产本身未启用的 Feature。
+- Q3（已确认）：销毁/退出时自动恢复初始 Quality 档与当前资产 RP 原始设置，以及被控制台改写的帧率/VSync；不强制回滚分辨率。
+- Q4（已确认）：Android/IL2CPP 真机验收不纳入 v1；保留平台无关实现及安全区适配，不报错作为兼容目标。
 
 ---
 

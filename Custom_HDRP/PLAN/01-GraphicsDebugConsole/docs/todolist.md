@@ -1,6 +1,6 @@
 # 01-GraphicsDebugConsole 任务实施计划
 
-**状态：W0（设计冻结）完成，代码未实现。下一步启动 W1。** 全部来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)；本文定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收”。任务 ID 是可独立复跑的工作单元；任何签名以 DESIGN §4 冻结契约为准。
+**状态：W0（设计冻结）完成，B0 通过；W1 实现与 B1 门禁证据已完成，V14 与 S4 已闭环。** 全部来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)；本文定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收”。任务 ID 是可独立复跑的工作单元；任何签名以 DESIGN §4 冻结契约为准。
 
 ---
 
@@ -45,7 +45,7 @@ Runtime 程序集: QualitySettingsBackend | DisplayBackend | HdrpPipelineBackend
 | | C4 工具纯逻辑 | `Runtime/Core/Tools/`：`FpsMath`、`LogRingBuffer`（线程安全入队）、`LogExportFormatter` | W0 契约 | 窗口/最差帧数值正确；ring 上限淘汰；头部格式逐字段断言 |
 | **WS2 Runtime 后端与构建工具**（WP-B） | S1 质量/显示后端 | `Runtime/Backends/QualitySettingsBackend.cs`、`DisplayBackend.cs`（实现 `IQualityBackend`/`IDisplayBackend`） | C3 | 6 档读取、同资产不等待重建、`SetResolution` 校验与 settle 回读、无效值拒绝 |
 | | S2 HDRP 管线后端 | `Runtime/Backends/HdrpPipelineBackend.cs`：读取当前资产、baseline 快照/恢复、一次写回、重建检测与未确认路径、非 HDRP 降级 | C3、S4 结论 | 不写磁盘；异常不冒泡；验证逻辑与 spike 结论一致 |
-| | S3 白名单与覆盖 | `Runtime/Catalog/RpTunableCatalog.cs`（强类型 getter/setter 委托）、`Runtime/Catalog/FeatureCoverageAsset.cs`、`Editor/FeatureCoverageGenerator.cs`、生成 `Config/DebugFeatureCoverage.asset` | C3 | 往返 get/set 一致；`Gate` 判定正确；生成器按 HDRP 构建资产集口径（含默认资产） |
+| | S3 白名单与覆盖 | `Runtime/Catalog/RpTunableCatalog.cs`（强类型 getter/setter 委托）、`Runtime/Catalog/FeatureCoverageAsset.cs`、`Editor/FeatureCoverageGenerator.cs`、`Editor/FeatureCoverageWindow.cs`、`Config/FeatureCoverageBuildSettings.asset`、生成 `Config/DebugFeatureCoverage.asset` | C3 | 往返 get/set 一致；`Gate` 判定正确；面板仅 Apply 后管理用户显式选择资产的 `HDRP:IncludeInBuild` 标签；保留其它标签，只撤销本工具添加的标签且不改 `allowShaderVariantStripping`；生成器与 HDRP 实际资产并集一致（V4/V14） |
 | | S4 **技术 spike：写回→重建行为** | `PLAN/01-GraphicsDebugConsole/validation/S4/Report.md` + 可复跑脚本/测试（Editor PlayMode 与 Windows Player） | 无（可与 C 并行，需最小临时 harness） | 回答：写回后是否重建？实例如何变化？`OnValidate` 门控影响？失败时受控刷新手段？超时窗口取几帧？把结论写回 DESIGN §6.2 |
 | | S5 状态组装与门面 | `Runtime/Scheduling/DebugConsoleScheduler.cs`、`DebugConsoleFacade.cs`、`DebugStateBuilder.cs`（构造 `DebugStateSnapshot`） | C2、S1、S2、S3 | 快照字段齐全；StateChanged 仅在变化时触发；Busy 状态正确 |
 | **WS3 UI 外壳与通用组件**（WP-C） | U1 Prefab 构建器与 Bootstrap | `Editor/DebugConsolePrefabBuilder.cs`（菜单/批处理按 DESIGN §5.1 层级 + §5.1.2 布局参数生成 prefab 与引用；W1 必须生成全部四页静态容器/Footer/按钮与序列化引用槽，页面动态行/抽屉由视图运行时池化生成）、`Runtime/Bootstrap/DebugConsoleBootstrap.cs`、`DebugUiInstaller.cs` | C3 | 节点/命名/anchor 尺寸与 DESIGN §5.1 一致；单例防重；`DontDestroyOnLoad`；无 EventSystem 时自建；反复进出 Play 不泄漏静态事件 |
@@ -73,16 +73,16 @@ Runtime 程序集: QualitySettingsBackend | DisplayBackend | HdrpPipelineBackend
 | 路径 | 所有者 | 备注 |
 |---|---|---|
 | `PLAN/01-GraphicsDebugConsole/**` | **集成者（主代理）** | 子代理只回报，不直接改计划；证据由集成者归档 |
-| `Assets/GraphicsDebugConsole/Runtime/Core/**` | WP-A | W2 起如需追加契约需主代理批准 |
-| `Assets/GraphicsDebugConsole/Runtime/Backends/**`、`Catalog/**`、`Scheduling/**`、`Bootstrap/**` | WP-B | W1 内 WP-B 独占；W2 后只集成者可改胶水 |
-| `Assets/GraphicsDebugConsole/Runtime/Services/**` | WP-D | — |
-| `Assets/GraphicsDebugConsole/Runtime/UI/Views/FloatingBall*`、`DebugPanelView*`、`TabBar*`、`Runtime/UI/Common/**`、`Runtime/UI/Layout/**` | WP-C | 含 U8 响应式求解器/视图（`Layout/`、`Common/ResponsiveLayoutController.cs`、`UiViewportWatcher.cs`） |
-| `Assets/GraphicsDebugConsole/Runtime/UI/Views/QualityPage*`、`DisplayPage*`、对应子控件 | WP-E（W2） | W1 不创建 |
-| `Assets/GraphicsDebugConsole/Runtime/UI/Views/PipelinePage*`、`Runtime/UI/Inspector/**` | WP-F（W2） | W1 不创建 |
-| `Assets/GraphicsDebugConsole/Runtime/UI/Views/ToolsPage*`、`PerfHud*` | WP-G（W2） | W1 不创建 |
-| `Assets/GraphicsDebugConsole/Editor/**` | WP-B（覆盖生成器）、WP-C（prefab 构建器，W1 需按 DESIGN §5.1 生成全量静态骨架与页面容器/序列化引用）；Barrier B1 起仅集成者 | 页面 WP（W2）只写视图逻辑/动态列表；缺静态节点走变更请求由集成者改 builder/prefab |
-| `Assets/GraphicsDebugConsole/Prefabs/**`、`Theme/**`、`Config/**` | 集成者（由 Editor 构建器生成后入库） | 任何子代理不手写 prefab YAML |
-| `Assets/GraphicsDebugConsole/Tests/EditMode/`、`PlayMode/` | 各 WP 仅新增自己子目录 `<WP>/`；asmdef 与公共 fake 由 WP-A/WP-B 在 W1 提供 | 避免同名文件冲突 |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/Runtime/Core/**` | WP-A | W2 起如需追加契约需主代理批准 |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/Runtime/Backends/**`、`Catalog/**`、`Scheduling/**`、`Bootstrap/**` | WP-B | W1 内 WP-B 独占；W2 后只集成者可改胶水 |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/Runtime/Services/**` | WP-D | — |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/Runtime/UI/Views/FloatingBall*`、`DebugPanelView*`、`TabBar*`、`Runtime/UI/Common/**`、`Runtime/UI/Layout/**` | WP-C | 含 U8 响应式求解器/视图（`Layout/`、`Common/ResponsiveLayoutController.cs`、`UiViewportWatcher.cs`） |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/Runtime/UI/Views/QualityPage*`、`DisplayPage*`、对应子控件 | WP-E（W2） | W1 不创建 |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/Runtime/UI/Views/PipelinePage*`、`Runtime/UI/Inspector/**` | WP-F（W2） | W1 不创建 |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/Runtime/UI/Views/ToolsPage*`、`PerfHud*` | WP-G（W2） | W1 不创建 |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/Editor/**` | WP-B（覆盖生成器/Feature Coverage 面板）、WP-C（prefab 构建器，W1 需按 DESIGN §5.1 生成全量静态骨架与页面容器/序列化引用）；Barrier B1 起仅集成者 | 页面 WP（W2）只写视图逻辑/动态列表；缺静态节点走变更请求由集成者改 builder/prefab |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/Prefabs/**`、`Theme/**`、`Config/**` | 集成者（Prefab/Coverage 由 Editor 构建器生成；构建覆盖设置由 Editor 面板维护） | 任何子代理不手写 prefab YAML |
+| `Assets/Plugins/Glx.GraphicsDebugConsole/Tests/EditMode/`、`PlayMode/` | 各 WP 仅新增自己子目录 `<WP>/`；asmdef 与公共 fake 由 WP-A/WP-B 在 W1 提供 | 避免同名文件冲突 |
 | 现有 `Assets/Scripts/Fps.cs`、`Assets/ThirdParty/UnityIngameDebugConsole/**`、`Packages/**`、`ProjectSettings/**` | **禁止修改** | 除 owner 批准；任何需要改包/插件源码的方案默认拒绝 |
 
 ---
@@ -125,17 +125,17 @@ W0 契约冻结 (DESIGN/research/todolist/HANDOFF)
 | 波次 | 并行工作包（子代理） | 输入 | 输出 | 结束条件 |
 |---|---|---|---|---|
 | W0 | 集成者（已完成） | 用户需求 + 上一轮可行性分析 + 参考 `20-Ray_tracing` 文档 | 本目录 4 份文档 | B0：文档一致、契约冻结（**已通过**） |
-| W1 | **4 个并行**：WP-A、WP-B、WP-C、WP-D | DESIGN §3–§6（含 §5.1/§5.1.2/§5.7）、research §1–§5 | Core、Runtime 后端/spike、UI 壳+构建器+响应式求解器、工具服务，各自单测 | B1 门禁通过：编译 0 error、EditMode V1–V5 + V11 绿、spike 报告有结论、prefab 构建器可生成骨架 |
-| W2 | **3 个并行**：WP-E、WP-F、WP-G | B1 产物 + DESIGN §5 | 三个页面 + 字段树 + HUD | B2：prefab 集成（经 builder）、PlayMode V6/V12 绿、R1–R9 自查通过、V1–V5/V11 不回归 |
+| W1 | **4 个并行**：WP-A、WP-B、WP-C、WP-D | DESIGN §3–§6（含 §5.1/§5.1.2/§5.7/§6.5）、research §1–§5 | Core、Runtime 后端/spike/Feature Coverage 面板、UI 壳+构建器+响应式求解器、工具服务，各自单测 | B1 门禁通过：编译 0 error、EditMode V1–V5 + V11 + V14 绿、spike 报告有结论、覆盖面板/生成器验证通过、prefab 构建器可生成骨架 |
+| W2 | **3 个并行**：WP-E、WP-F、WP-G | B1 产物 + DESIGN §5 | 三个页面 + 字段树 + HUD | B2：prefab 集成（经 builder）、PlayMode V6/V12 绿、R1–R9 自查通过、V1–V5/V11/V14 不回归 |
 | W3 | 集成者（+ 可选 1 个只读审查子代理并行审计） | 全部产物 | I1–I7 证据与文档 + V13 清理清单 | B3：V7–V13 通过（含 R1–R9）、HANDOFF 更新、验收台账填完 |
 
 ### 4.2 Barrier 定义与门禁清单
 
 | Barrier | 执行者 | 门禁检查（全部满足才算过） |
 |---|---|---|
-| **B0**（W0 末） | 主代理/owner | 4 份文档存在且相互一致；契约签名冻结；开放问题列出；状态表初始化 |
-| **B1**（W1 末） | 集成者单次执行 Unity 门禁 | ① 所有 W1 asmdef 编译 0 error（Editor 与 Player 目标分别检查，确认 runtime asmdef 无 UnityEditor 泄漏）；② EditMode V1–V5、V11（响应式求解器矩阵）全绿；③ 运行 `FeatureCoverageGenerator` 生成覆盖资产并检查字段；④ 运行 `DebugConsolePrefabBuilder` 生成骨架 prefab 无 Missing，且层级/anchor/尺寸与 DESIGN §5.1/§5.1.2 一致；⑤ S4 spike 报告存在并有明确结论；⑥ 各 WP 回报无未解决阻塞；⑦ 门禁后清理检查：`git status` 仅预期文件 |
-| **B2**（W2 末） | 集成者单次执行 Unity 门禁 | ① 编译 0 error；② EditMode V1–V5、V11 仍绿；③ 重新运行 builder 装配三页面与抽屉池后 PlayMode V6、V12 全绿（无 Error/Exception）；④ 关键交互自查表（展开/收起、切页、改草稿/Apply 按钮禁用态、toast/confirm/overlay、横竖屏/折叠序列/安全区/触控目标 = R1–R9）逐项通过；⑤ 契约若变更已同步 DESIGN 并广播；⑥ 清理检查：无临时产物/未恢复资产 |
+| **B0**（W0 末） | 主代理/owner | 4 份文档存在且相互一致；契约签名冻结；Q1–Q4 决策记录；状态表初始化 |
+| **B1**（W1 末） | 集成者单次执行 Unity 门禁 | ① 所有 W1 asmdef 编译 0 error（Editor 与 Player 目标分别检查，确认 runtime asmdef 无 UnityEditor 泄漏）；② EditMode V1–V5、V11、V14 全绿；③ 检查 `FeatureCoverageWindow` 的资产预览/选择与标签管理，运行 `FeatureCoverageGenerator` 生成覆盖资产并核对 HDRP 实际资产并集；④ 运行 `DebugConsolePrefabBuilder` 生成骨架 prefab 无 Missing，且层级/anchor/尺寸与 DESIGN §5.1/§5.1.2 一致；⑤ S4 spike 报告存在并有明确结论；⑥ 各 WP 回报无未解决阻塞；⑦ 门禁后清理检查：`git status` 仅预期文件 |
+| **B2**（W2 末） | 集成者单次执行 Unity 门禁 | ① 编译 0 error；② EditMode V1–V5、V11、V14 仍绿；③ 重新运行 builder 装配三页面与抽屉池后 PlayMode V6、V12 全绿（无 Error/Exception）；④ 关键交互自查表（展开/收起、切页、改草稿/Apply 按钮禁用态、toast/confirm/overlay、横竖屏/折叠序列/安全区/触控目标 = R1–R9）逐项通过；⑤ 契约若变更已同步 DESIGN 并广播；⑥ 清理检查：无临时产物/未恢复资产 |
 | **B3**（W3 末） | 集成者 + 审查子代理（只读） | ① V7–V13（含 R1–R9 与清理/留存核对）通过并留证据；② Windows Player 构建冒烟通过（含窗口/分辨率切换抽检）；③ 性能预算达标或有可信归因；④ HANDOFF/验收台账/DESIGN 同步；⑤ 审查子代理核对“声称→代码→证据”一致，无虚假通过 |
 
 **门禁执行规则（关键：Unity 单实例锁）**
@@ -210,13 +210,14 @@ WP: <编号>  状态: ready | blocked
 | V11 | EditMode：响应式求解器/指标矩阵（DESIGN §5.7.5 R1/R2/R4/R5/R6/R9 对应视口、dpi、textScale、安全区、异常输入） | U8 | `Tests/EditMode/WP-C/`；`validation/V11/` |
 | V12 | PlayMode + Player 抽检：响应式 prefab 边界/重叠断言 + 折叠/分屏序列状态保持（R3）+ Player 真实窗口/分辨率切换（R1/R2/R4/R7/R8） | U8、U2–U4、U5–U7、I3 | `Tests/PlayMode/WP-C/`；`validation/V12/` |
 | V13 | 收尾核对：清理/留存清单（DESIGN §8.3）、`git status` 仅预期文件、验证证据/命令齐全、TearDown 恢复 | I7 | `validation/V13/Cleanup.md` |
+| V14 | EditMode/Editor：覆盖面板资产选择/`HDRP:IncludeInBuild` 标签管理与 FeatureCoverageGenerator 输出一致；不改其它标签或 `allowShaderVariantStripping` | S3 | `Tests/EditMode/WP-B/`；`validation/V14/` |
 | S4 | Spike：运行时写回重建行为（Editor + Player） | S4 | `validation/S4/Report.md` + 脚本/日志 |
 
 证据规则：每条证据写清基线 SHA、Unity 版本、平台/API、被测资产与档位、执行方式（批处理命令/测试筛选项）、实际值 vs 门槛、pass/fail/blocked；失败与降级也入库；不覆盖旧快照。
 
 ### 6.1 验证/收尾/清理流程（与 DESIGN §8.1–§8.4 同步执行）
 
-- **门禁流程**：子代理 ready-for-gate 回报 → 集成者单次 Unity 门禁（编译 Editor/Player → EditMode V1–V5/V11 → builder → PlayMode V6/V12）→ 证据入 `validation/<ID>/` → 修复路由与重跑（同 Barrier 连续 2 次失败停波）→ 清理检查（`git status` 仅预期文件）→ 更新 HANDOFF/todolist/DESIGN → 集成者按里程碑本地提交（不 push）。
+- **门禁流程**：子代理 ready-for-gate 回报 → 集成者单次 Unity 门禁（编译 Editor/Player → EditMode V1–V5/V11/V14 → coverage panel/generator → builder → PlayMode V6/V12）→ 证据入 `validation/<ID>/` → 修复路由与重跑（同 Barrier 连续 2 次失败停波）→ 清理检查（`git status` 仅预期文件）→ 更新 HANDOFF/todolist/DESIGN → 集成者按里程碑本地提交（不 push）。
 - **测试改动**：本项目当前无既有自动化测试目录，**不改任何现有测试**；新增独立 `Tests/EditMode|PlayMode`（asmdef 归集成者，测试文件按 WP 子目录）；V4 只操作值拷贝不写磁盘资产，V7 TearDown 恢复初始质量档与显示参数并断言。详见 DESIGN §8.2。
 - **清理/留存**：代码/文档/验证摘要与 Test XML 入库；原始 Unity 日志、大截图、Player 构建产物、Library/Temp/Logs/Builds 不入库；S4 临时 harness 结论落盘后删除；详见 DESIGN §8.3 与 V13。
 
@@ -225,7 +226,7 @@ WP: <编号>  状态: ready | blocked
 ## 7. 停止条件与回退
 
 1. **S4 spike 失败/不确定**（Player 中写回 `currentPlatformRenderPipelineSettings` 无法确认重建、且无可行受控刷新）：Pipeline 页降级为只读展示 + 预设切换；不阻塞 Quality/Display/Tools 交付；把结论写入 DESIGN 与 HANDOFF，作为降级发布。
-2. **构建覆盖无法保证**（生成器口径与实际构建资产集不一致，或开关后缺变体/报错）：保持默认拒绝 + 维持原构建 stripping；不得擅自改 `allowShaderVariantStripping` 或加资产；升级为 Q2 由 owner 决策。
+2. **构建覆盖无法保证**（生成器/面板口径与实际构建资产集不一致，或开关后缺变体/报错）：保持运行时默认拒绝 + 维持各资产原有 `allowShaderVariantStripping`；只允许通过 Feature Coverage 面板显式选择现有资产并管理 `HDRP:IncludeInBuild`，仍需开发包验证，不得凭空声明 Feature 覆盖。
 3. **门禁连续两次失败**（同一 Barrier 修复后仍编译/测试不过）：停止进入下一波，集成者总结失败项更新 HANDOFF，交 owner 决策；禁止跳过门禁或降低验收门槛。
 4. **解耦/运行时边界被破坏**（UI 引用 HDRP、runtime asmdef 引用 UnityEditor、Core 依赖 MonoBehaviour）：门禁直接判失败并要求重构，不接受“先过后面再改”。
 5. **意外范围扩大**：引入新第三方包、修改 HDRP/Core 包源码、修改 IngameDebugConsole 源码、修改 `Fps.cs` —— 默认拒绝，需 owner 书面批准。
@@ -241,11 +242,11 @@ WP: <编号>  状态: ready | blocked
 | 任务 | 状态 | 负责人（WP） | 证据/备注 |
 |---|---|---|---|
 | D0 设计文档（DESIGN/research/todolist/HANDOFF） | ✅ 完成（2026-12-19） | 主代理 | 本目录 4 份文档 |
-| S4 Spike：写回重建行为 | ⬜ 未开始（W1 首个） | WP-B | — |
-| C1–C4 Core | ⬜ 未开始 | WP-A | — |
-| S1–S5 Runtime 后端/覆盖/门面 | ⬜ 未开始 | WP-B | — |
-| U1–U4,U8 UI 外壳/悬浮球/主题/响应式 | ⬜ 未开始 | WP-C | — |
-| T1–T4 工具服务 | ⬜ 未开始 | WP-D | — |
+| S4 Spike：写回重建行为 | ✅ 完成（2026-12-19） | WP-B | Editor PlayMode 与 Windows Player 均 `RESULT=confirmed`；`validation/S4/Report.md` |
+| C1–C4 Core | ✅ 完成（2026-12-19） | WP-A | EditMode 过滤测试包含 Core 用例，31/31 通过 |
+| S1–S5 Runtime 后端/覆盖/门面 | ✅ 完成（2026-12-19） | WP-B | 编译通过；Coverage generator/window 与 S4 证据已归档 |
+| U1–U4,U8 UI 外壳/悬浮球/主题/响应式 | ✅ 完成（2026-12-19） | WP-C | Prefab Builder 成功；响应式矩阵 10/10 通过 |
+| T1–T4 工具服务 | ✅ 完成（2026-12-19） | WP-D | Services 用例 7/7 通过 |
 | U6 Quality/Display 页 | ⬜ 未开始（W2） | WP-E | — |
 | U5 Pipeline 页/字段树 | ⬜ 未开始（W2） | WP-F | — |
 | U7 Tools/PerfHud | ⬜ 未开始（W2） | WP-G | — |
@@ -257,6 +258,8 @@ WP: <编号>  状态: ready | blocked
 
 **W0 rev2（2026-12-19，自审修订）**：消除 ID 冲突（WS2 任务 B1–B5 更名 S1–S5，spike 更名 S4，Barrier 保持 B0–B3）；新增 DESIGN §3.3 模块改动清单、§8.1 验证与收尾流程、§8.2 测试改动与落点、§8.3 产物清理与留存、§8.4 善后工作；新增 I7/V13 与 B1–B3 清理检查项；冻结 v1 可编辑组与只读组（Q1 推荐值）；修正球尺寸/拖拽阈值/草稿基准/响应式 R1 等表述；补 `GetRenderPipelineAssetAt` Player 兜底与测试误写资产风险。
 
+**W0 rev3（2026-12-19，owner 决策与路径更新）**：确认 Q1–Q4；插件根目录统一为 `Assets/Plugins/Glx.GraphicsDebugConsole/`；Q2 增加 Feature Coverage Editor 面板，按显式选择管理 `HDRP:IncludeInBuild` 标签并沿用各资产现有 stripping 设置；新增 S3 交付与 V14/B1 验收。
+
 ---
 
 ## 9. 执行日志（追加式；由集成者在每个 Barrier 后追加）
@@ -264,4 +267,8 @@ WP: <编号>  状态: ready | blocked
 ```text
 [2026-12-19] W0 完成：设计冻结，B0 通过。无代码改动。下一步：启动 W1 四个并行 WP，优先 S4 spike。
 [2026-12-19] W0 rev1：补充 UI 线框图/详细 prefab 层级/布局参数与响应式规范（DESIGN §5.1/§5.1.2/§5.7），新增 U8 + V11/V12 + R1–R9 验收门槛。
+[2026-12-19] W0 rev3：确认 Q1–Q4 并统一插件产物目录；Q2 增加 Feature Coverage Editor 面板与 V14 验收要求。
+[2026-12-19] W1 启动：创建插件根目录、六个 asmdef 骨架与 Tests/Shared/Fakes/；WP-A/B/C/D 已并行下发，子代理不得启动 Unity。
+[2026-12-19] B1 前置：Unity 编译返回码 0；限定 EditMode 29/29 通过；Feature Coverage 生成 4 个 HDRP 资产并集；Prefab Builder 生成骨架成功。首次未过滤测试生成的 HDRP 包临时资产已清理；V14/S4 待完成。
+[2026-12-19] B1 完成：EditMode-v14 31/31；V14 标签与 Coverage Gate 通过；Feature Coverage Generator 与 Prefab Builder 成功；S4 Editor PlayMode `confirmed`（3 个观察帧）与 Windows Player `confirmed`（1 个观察帧）均已归档。S4 临时脚本、场景对象、Player 构建输出和原始日志已按规则清理。
 ```

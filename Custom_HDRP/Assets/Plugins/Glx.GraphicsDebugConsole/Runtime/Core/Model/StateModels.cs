@@ -1,0 +1,347 @@
+using System;
+using System.Collections.Generic;
+
+namespace Glx.GraphicsDebug.Core
+{
+    public enum SchedulerState
+    {
+        Idle,
+        PendingPipeline,
+        Rebuilding,
+        Verifying,
+        Suspended
+    }
+
+    public enum RpValueKind
+    {
+        Bool,
+        Int,
+        Float,
+        Enum,
+        IntScalable,
+        FloatScalable,
+        BoolScalable
+    }
+
+    public enum RpFieldAvailability
+    {
+        Available,
+        DisabledByBuildCoverage,
+        NotSupportedOnPipeline,
+        ReadOnly
+    }
+
+    public sealed class RpFieldDescriptor
+    {
+        public string Id;
+        public string GroupId;
+        public string Label;
+        public string Tooltip;
+        public RpValueKind Kind;
+        public bool RebuildRequired;
+        public string FeatureGate;
+        public double Min;
+        public double Max;
+        public double Step;
+        public string[] EnumNames;
+    }
+
+    public sealed class RpFieldEdit
+    {
+        public string FieldId;
+        public object Value;
+        public RpFieldAvailability Availability;
+
+        public RpFieldEdit()
+        {
+        }
+
+        public RpFieldEdit(string fieldId, object value)
+        {
+            FieldId = fieldId;
+            Value = value;
+            Availability = RpFieldAvailability.Available;
+        }
+    }
+
+    public sealed class RpFieldViewState
+    {
+        public RpFieldDescriptor Descriptor;
+        public object Value;
+        public object PendingValue;
+        public bool IsDirty;
+        public RpFieldAvailability Availability;
+        public string AvailabilityReason;
+    }
+
+    public sealed class DisplaySnapshot : IEquatable<DisplaySnapshot>
+    {
+        public int TargetFrameRate;
+        public int VSyncCount;
+        public int Width;
+        public int Height;
+        public FullScreenModeValue FullScreenMode;
+        public int RefreshRate;
+        public IReadOnlyList<ResolutionValue> QuickResolutions;
+
+        public static bool AreEqual(DisplaySnapshot left, DisplaySnapshot right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null) return false;
+            return left.TargetFrameRate == right.TargetFrameRate &&
+                   left.VSyncCount == right.VSyncCount &&
+                   left.Width == right.Width &&
+                   left.Height == right.Height &&
+                   left.FullScreenMode == right.FullScreenMode &&
+                   left.RefreshRate == right.RefreshRate &&
+                   ResolutionListsEqual(left.QuickResolutions, right.QuickResolutions);
+        }
+
+        public bool Equals(DisplaySnapshot other) { return AreEqual(this, other); }
+        public override bool Equals(object obj) { return AreEqual(this, obj as DisplaySnapshot); }
+
+        public override int GetHashCode()
+        {
+            unchecked
+            {
+                int hash = 17;
+                hash = hash * 397 + TargetFrameRate;
+                hash = hash * 397 + VSyncCount;
+                hash = hash * 397 + Width;
+                hash = hash * 397 + Height;
+                hash = hash * 397 + (int)FullScreenMode;
+                hash = hash * 397 + RefreshRate;
+                hash = hash * 397 + (QuickResolutions == null ? 0 : 1);
+                if (QuickResolutions != null)
+                {
+                    hash = hash * 397 + QuickResolutions.Count;
+                    for (int i = 0; i < QuickResolutions.Count; ++i)
+                    {
+                        hash = hash * 397 + QuickResolutions[i].GetHashCode();
+                    }
+                }
+                return hash;
+            }
+        }
+
+        private static bool ResolutionListsEqual(IReadOnlyList<ResolutionValue> left, IReadOnlyList<ResolutionValue> right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null || left.Count != right.Count) return false;
+            for (int i = 0; i < left.Count; ++i)
+            {
+                if (!left[i].Equals(right[i])) return false;
+            }
+            return true;
+        }
+    }
+
+    public enum FullScreenModeValue
+    {
+        ExclusiveFullScreen,
+        FullScreenWindow,
+        MaximizedWindow,
+        Windowed
+    }
+
+    public readonly struct ResolutionValue : IEquatable<ResolutionValue>
+    {
+        public int Width { get; }
+        public int Height { get; }
+        public int RefreshRate { get; }
+
+        public ResolutionValue(int width, int height, int refreshRate = 0)
+        {
+            Width = width;
+            Height = height;
+            RefreshRate = refreshRate;
+        }
+
+        public bool Equals(ResolutionValue other) { return Width == other.Width && Height == other.Height && RefreshRate == other.RefreshRate; }
+        public override bool Equals(object obj) { return obj is ResolutionValue && Equals((ResolutionValue)obj); }
+        public override int GetHashCode() { return ((Width * 397) ^ Height) * 397 ^ RefreshRate; }
+    }
+
+    public sealed class PipelineSnapshot
+    {
+        public string AssetName;
+        public int AssetId;
+        public bool IsHdrp;
+        public IReadOnlyList<RpFieldViewState> Groups;
+        public bool AnyDirty;
+        public bool AnyRebuildPending;
+    }
+
+    public sealed class PerfSnapshot
+    {
+        public float Fps;
+        public float FrameMs;
+        public float MainThreadMs;
+        public int DrawCalls;
+        public int Batches;
+        public int SetPassCalls;
+        public int Triangles;
+        public int Vertices;
+    }
+
+    public sealed class SystemInfoSnapshot
+    {
+        public string DeviceName;
+        public string OperatingSystem;
+        public string Processor;
+        public string GraphicsDevice;
+        public string GraphicsApi;
+        public string Pipeline;
+        public string UnityVersion;
+        public long SystemMemoryMb;
+        public long GraphicsMemoryMb;
+    }
+
+    public sealed class DebugStateSnapshot
+    {
+        public bool Busy;
+        public string BusyReason;
+        public SchedulerState State;
+        public IReadOnlyList<QualityPresetInfo> Presets;
+        public int ActiveQualityIndex;
+        public DisplaySnapshot Display;
+        public PipelineSnapshot Pipeline;
+        public PerfSnapshot Perf;
+        public SystemInfoSnapshot SysInfo;
+        public string ExportStatus;
+
+        public static bool AreEqual(DebugStateSnapshot left, DebugStateSnapshot right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null) return false;
+            return left.Busy == right.Busy &&
+                   string.Equals(left.BusyReason, right.BusyReason, StringComparison.Ordinal) &&
+                   left.State == right.State &&
+                   left.ActiveQualityIndex == right.ActiveQualityIndex &&
+                   string.Equals(left.ExportStatus, right.ExportStatus, StringComparison.Ordinal) &&
+                   PresetListsEqual(left.Presets, right.Presets) &&
+                   DisplaySnapshot.AreEqual(left.Display, right.Display) &&
+                   PipelineSnapshotsEqual(left.Pipeline, right.Pipeline) &&
+                   PerfSnapshotsEqual(left.Perf, right.Perf) &&
+                   SystemInfoSnapshotsEqual(left.SysInfo, right.SysInfo);
+        }
+
+        public bool ValueEquals(DebugStateSnapshot other) { return AreEqual(this, other); }
+
+        private static bool PresetListsEqual(IReadOnlyList<QualityPresetInfo> left, IReadOnlyList<QualityPresetInfo> right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null || left.Count != right.Count) return false;
+            for (int i = 0; i < left.Count; ++i)
+            {
+                QualityPresetInfo leftPreset = left[i];
+                QualityPresetInfo rightPreset = right[i];
+                if (ReferenceEquals(leftPreset, rightPreset)) continue;
+                if (leftPreset == null || rightPreset == null ||
+                    leftPreset.Type != rightPreset.Type ||
+                    leftPreset.QualityIndex != rightPreset.QualityIndex ||
+                    !string.Equals(leftPreset.QualityName, rightPreset.QualityName, StringComparison.Ordinal) ||
+                    !string.Equals(leftPreset.RpAssetName, rightPreset.RpAssetName, StringComparison.Ordinal) ||
+                    leftPreset.RpAssetInstanceId != rightPreset.RpAssetInstanceId ||
+                    leftPreset.IsActive != rightPreset.IsActive ||
+                    leftPreset.UsesDefaultAsset != rightPreset.UsesDefaultAsset)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool PipelineSnapshotsEqual(PipelineSnapshot left, PipelineSnapshot right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null) return false;
+            return string.Equals(left.AssetName, right.AssetName, StringComparison.Ordinal) &&
+                   left.AssetId == right.AssetId &&
+                   left.IsHdrp == right.IsHdrp &&
+                   left.AnyDirty == right.AnyDirty &&
+                   left.AnyRebuildPending == right.AnyRebuildPending &&
+                   FieldViewStateListsEqual(left.Groups, right.Groups);
+        }
+
+        private static bool FieldViewStateListsEqual(IReadOnlyList<RpFieldViewState> left, IReadOnlyList<RpFieldViewState> right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null || left.Count != right.Count) return false;
+            for (int i = 0; i < left.Count; ++i)
+            {
+                RpFieldViewState leftField = left[i];
+                RpFieldViewState rightField = right[i];
+                if (ReferenceEquals(leftField, rightField)) continue;
+                if (leftField == null || rightField == null ||
+                    !FieldDescriptorsEqual(leftField.Descriptor, rightField.Descriptor) ||
+                    !object.Equals(leftField.Value, rightField.Value) ||
+                    !object.Equals(leftField.PendingValue, rightField.PendingValue) ||
+                    leftField.IsDirty != rightField.IsDirty ||
+                    leftField.Availability != rightField.Availability ||
+                    !string.Equals(leftField.AvailabilityReason, rightField.AvailabilityReason, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool FieldDescriptorsEqual(RpFieldDescriptor left, RpFieldDescriptor right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null) return false;
+            return string.Equals(left.Id, right.Id, StringComparison.Ordinal) &&
+                   string.Equals(left.GroupId, right.GroupId, StringComparison.Ordinal) &&
+                   string.Equals(left.Label, right.Label, StringComparison.Ordinal) &&
+                   string.Equals(left.Tooltip, right.Tooltip, StringComparison.Ordinal) &&
+                   left.Kind == right.Kind &&
+                   left.RebuildRequired == right.RebuildRequired &&
+                   string.Equals(left.FeatureGate, right.FeatureGate, StringComparison.Ordinal) &&
+                   left.Min == right.Min &&
+                   left.Max == right.Max &&
+                   left.Step == right.Step &&
+                   StringListsEqual(left.EnumNames, right.EnumNames);
+        }
+
+        private static bool StringListsEqual(IReadOnlyList<string> left, IReadOnlyList<string> right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null || left.Count != right.Count) return false;
+            for (int i = 0; i < left.Count; ++i)
+            {
+                if (!string.Equals(left[i], right[i], StringComparison.Ordinal)) return false;
+            }
+            return true;
+        }
+
+        private static bool PerfSnapshotsEqual(PerfSnapshot left, PerfSnapshot right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null) return false;
+            return left.Fps == right.Fps &&
+                   left.FrameMs == right.FrameMs &&
+                   left.MainThreadMs == right.MainThreadMs &&
+                   left.DrawCalls == right.DrawCalls &&
+                   left.Batches == right.Batches &&
+                   left.SetPassCalls == right.SetPassCalls &&
+                   left.Triangles == right.Triangles &&
+                   left.Vertices == right.Vertices;
+        }
+
+        private static bool SystemInfoSnapshotsEqual(SystemInfoSnapshot left, SystemInfoSnapshot right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null) return false;
+            return string.Equals(left.DeviceName, right.DeviceName, StringComparison.Ordinal) &&
+                   string.Equals(left.OperatingSystem, right.OperatingSystem, StringComparison.Ordinal) &&
+                   string.Equals(left.Processor, right.Processor, StringComparison.Ordinal) &&
+                   string.Equals(left.GraphicsDevice, right.GraphicsDevice, StringComparison.Ordinal) &&
+                   string.Equals(left.GraphicsApi, right.GraphicsApi, StringComparison.Ordinal) &&
+                   string.Equals(left.Pipeline, right.Pipeline, StringComparison.Ordinal) &&
+                   string.Equals(left.UnityVersion, right.UnityVersion, StringComparison.Ordinal) &&
+                   left.SystemMemoryMb == right.SystemMemoryMb &&
+                   left.GraphicsMemoryMb == right.GraphicsMemoryMb;
+        }
+    }
+}

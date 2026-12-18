@@ -141,7 +141,7 @@
 | 预处理器按 `hdrpAsset.currentPlatformRenderPipelineSettings` 逐项剥离（如 `supportSSR`/`supportSSGI`/`supportRayTracing`/`supportedLitShaderMode` 等） | `Editor/BuildProcessors/HDRPPreprocessShaders.cs:21-260` |
 | 项目四个 HDRP 资产全部 `allowShaderVariantStripping: 1` | 各 `.asset` 第 289 行 |
 
-**结论**：运行时能安全开启的特性集合 ≈ 参与构建的 HDRP 资产并集（且需要实际构建验证）。设计上用 `DebugFeatureCoverage`（Editor 按同一口径生成）+ 默认拒绝策略实现；详见 DESIGN §6.5。
+**结论**：运行时能安全开启的特性集合 ≈ 参与构建的 HDRP 资产并集（且需要实际构建验证）。HDRP 14.0.12 通过 `HDRP:IncludeInBuild` 标签把额外 HDRP Asset 纳入该并集；Feature Coverage Editor 面板可以管理用户显式选择资产的该标签，而不能凭空声明资产未启用的 Feature。面板不更改 `allowShaderVariantStripping`，HDRP 仍按资产列表及其现有设置裁剪；设计上用 `DebugFeatureCoverage`（Editor 按实际构建口径生成）+ 默认拒绝策略实现，详见 DESIGN §6.5。
 
 ### 4.4 显示/性能/系统 API
 

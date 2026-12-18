@@ -1,0 +1,87 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Glx.GraphicsDebug.Runtime.Catalog;
+using Glx.GraphicsDebug.Runtime.Scheduling;
+using Glx.GraphicsDebug.UI;
+
+namespace Glx.GraphicsDebug.Runtime.Bootstrap
+{
+    public static class DebugUiInstaller
+    {
+        public static DebugConsoleFacade Install(DebugConsoleBootstrap bootstrap, FeatureCoverageAsset coverage = null)
+        {
+            return Install(bootstrap, null, coverage, true);
+        }
+
+        public static DebugConsoleFacade Install(DebugConsoleBootstrap bootstrap, DebugConsoleScheduler scheduler, FeatureCoverageAsset coverage, bool install)
+        {
+            if (bootstrap == null)
+                return null;
+            if (scheduler == null)
+                scheduler = bootstrap.GetComponent<DebugConsoleScheduler>();
+            if (scheduler == null)
+                scheduler = bootstrap.gameObject.AddComponent<DebugConsoleScheduler>();
+            var facade = new DebugConsoleFacade(scheduler, coverage);
+            EnsureEventSystem(bootstrap.gameObject);
+            WireUi(bootstrap, facade);
+            if (install)
+                facade.Install();
+            return facade;
+        }
+
+        private static void EnsureEventSystem(GameObject root)
+        {
+            if (EventSystem.current != null)
+                return;
+            EventSystem existing = root.GetComponentInChildren<EventSystem>(true);
+            if (existing == null)
+                existing = UnityEngine.Object.FindObjectOfType<EventSystem>();
+            if (existing != null)
+            {
+                existing.gameObject.SetActive(true);
+                return;
+            }
+            var eventSystemObject = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            eventSystemObject.transform.SetParent(root.transform, false);
+        }
+
+        private static void WireUi(DebugConsoleBootstrap bootstrap, DebugConsoleFacade facade)
+        {
+            Transform root = bootstrap.transform;
+            DebugPanelView panel = bootstrap.GetComponentInChildren<DebugPanelView>(true);
+            FloatingBallView ball = bootstrap.GetComponentInChildren<FloatingBallView>(true);
+            RectTransform safeRoot = root.Find("SafeRoot") as RectTransform;
+            if (safeRoot == null && panel != null)
+                safeRoot = panel.transform.parent as RectTransform;
+            RectTransform panelRect = panel != null ? panel.transform as RectTransform : null;
+            CanvasScaler scaler = bootstrap.GetComponentInChildren<CanvasScaler>(true);
+            ResponsiveLayoutController controller = bootstrap.GetComponentInChildren<ResponsiveLayoutController>(true);
+            UiViewportWatcher watcher = bootstrap.GetComponentInChildren<UiViewportWatcher>(true);
+            if (controller != null && safeRoot != null && panelRect != null && ball != null)
+                controller.SetReferences(safeRoot, panelRect, ball, scaler);
+            if (watcher != null && controller != null)
+                watcher.SetController(controller);
+
+            TransitionOverlayView transition = bootstrap.GetComponentInChildren<TransitionOverlayView>(true);
+            ToastView toast = bootstrap.GetComponentInChildren<ToastView>(true);
+            if (facade != null)
+            {
+                facade.Changed += state =>
+                {
+                    if (transition == null)
+                        return;
+                    if (state != null && state.Busy)
+                        transition.Show(state.BusyReason);
+                    else
+                        transition.Hide();
+                };
+                facade.Warning += message =>
+                {
+                    if (toast != null)
+                        toast.Show(message);
+                };
+            }
+        }
+    }
+}

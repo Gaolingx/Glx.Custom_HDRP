@@ -1,0 +1,29 @@
+{
+  "name": "Glx.GraphicsDebug.EditModeTests",
+  "rootNamespace": "Glx.GraphicsDebug.Tests.EditMode",
+  "references": [
+    "Glx.GraphicsDebug.Core",
+    "Glx.GraphicsDebug.UI",
+    "Glx.GraphicsDebug.Runtime",
+    "Glx.GraphicsDebug.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "System.dll",
+    "System.Core.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

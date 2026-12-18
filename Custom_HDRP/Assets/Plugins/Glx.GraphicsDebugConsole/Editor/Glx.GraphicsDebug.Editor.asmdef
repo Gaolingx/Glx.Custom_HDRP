@@ -1,0 +1,26 @@
+{
+  "name": "Glx.GraphicsDebug.Editor",
+  "rootNamespace": "Glx.GraphicsDebug.Editor",
+  "references": [
+    "Glx.GraphicsDebug.Core",
+    "Glx.GraphicsDebug.UI",
+    "Glx.GraphicsDebug.Runtime",
+    "Unity.RenderPipelines.HighDefinition.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.HighDefinition.Editor",
+    "Unity.RenderPipelines.Core.Editor",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

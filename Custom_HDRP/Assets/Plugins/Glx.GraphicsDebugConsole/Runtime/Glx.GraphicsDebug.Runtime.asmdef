@@ -1,0 +1,22 @@
+{
+  "name": "Glx.GraphicsDebug.Runtime",
+  "rootNamespace": "Glx.GraphicsDebug.Runtime",
+  "references": [
+    "Glx.GraphicsDebug.Core",
+    "Glx.GraphicsDebug.UI",
+    "Unity.RenderPipelines.HighDefinition.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro",
+    "IngameDebugConsole.Runtime"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -1,0 +1,455 @@
+using System;
+using System.Collections.Generic;
+using Glx.GraphicsDebug.Core;
+using Glx.GraphicsDebug.Runtime.Catalog;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace Glx.GraphicsDebug.Runtime.Backends
+{
+    public readonly struct PipelineReadResult
+    {
+        public readonly bool IsHdrp;
+        public readonly HDRenderPipelineAsset Asset;
+        public readonly int AssetId;
+        public readonly string AssetName;
+        public readonly RenderPipelineAsset ActivePipeline;
+
+        public PipelineReadResult(bool isHdrp, HDRenderPipelineAsset asset, RenderPipelineAsset activePipeline)
+        {
+            IsHdrp = isHdrp;
+            Asset = asset;
+            AssetId = asset != null ? asset.GetInstanceID() : 0;
+            AssetName = asset != null ? asset.name : (activePipeline != null ? activePipeline.name : string.Empty);
+            ActivePipeline = activePipeline;
+        }
+    }
+
+    public readonly struct RebuildCheckResult
+    {
+        public readonly bool Confirmed;
+        public readonly bool TimedOut;
+        public readonly int Frame;
+        public readonly string Reason;
+
+        public RebuildCheckResult(bool confirmed, bool timedOut, int frame, string reason)
+        {
+            Confirmed = confirmed;
+            TimedOut = timedOut;
+            Frame = frame;
+            Reason = reason;
+        }
+    }
+
+    public sealed class HdrpPipelineBackend : IPipelineBackend
+    {
+        public const int DefaultTimeoutFrames = 15;
+        public const int ControlledRefreshAfterFrames = 2;
+
+        private readonly Dictionary<int, RenderPipelineSettings> _originals = new Dictionary<int, RenderPipelineSettings>();
+        private readonly Dictionary<int, HDRenderPipelineAsset> _assets = new Dictionary<int, HDRenderPipelineAsset>();
+        private readonly HashSet<int> _modifiedAssets = new HashSet<int>();
+        private readonly IFeatureCoverage _coverage;
+        private readonly IQualityBackend _quality;
+        private readonly Action<string> _log;
+        private RenderPipeline _pipelineBeforeApply;
+        private int _expectedAssetId;
+        private int _applyFrame;
+        private int _currentFrame;
+        private bool _hasCurrentFrame;
+        private bool _refreshAttempted;
+
+        public HdrpPipelineBackend(IFeatureCoverage coverage = null, Action<string> log = null, IQualityBackend quality = null)
+        {
+            _coverage = coverage;
+            _log = log;
+            _quality = quality;
+        }
+
+        public IReadOnlyDictionary<int, RenderPipelineSettings> Originals => _originals;
+
+        public void SetCurrentFrame(int frame)
+        {
+            _currentFrame = frame;
+            _hasCurrentFrame = true;
+        }
+
+        public PipelineReadResult ReadCurrent()
+        {
+            RenderPipelineAsset active = GraphicsSettings.currentRenderPipeline;
+            HDRenderPipelineAsset asset = active as HDRenderPipelineAsset;
+            return new PipelineReadResult(asset != null, asset, active);
+        }
+
+        public bool CaptureSessionBaseline()
+        {
+            PipelineReadResult current = ReadCurrent();
+            if (!current.IsHdrp)
+                return false;
+            CaptureBaseline(current.Asset);
+            return true;
+        }
+
+        public bool CaptureBaseline(HDRenderPipelineAsset asset)
+        {
+            if (asset == null)
+                return false;
+            int id = asset.GetInstanceID();
+            if (_originals.ContainsKey(id))
+                return false;
+            _originals.Add(id, asset.currentPlatformRenderPipelineSettings);
+            _assets[id] = asset;
+            return true;
+        }
+
+        public ApplyResult ApplyBatch(IReadOnlyList<DebugCommand> commands)
+        {
+            if (commands == null || commands.Count == 0)
+                return ApplyResult.NoOp;
+
+            int frame = CurrentFrame();
+            int switchIndex;
+            if (TryFindQualitySwitch(commands, out switchIndex))
+                return ApplyQualitySwitch(switchIndex, frame);
+
+            int restoreAssetId;
+            if (TryFindRestore(commands, out restoreAssetId))
+            {
+                int targetId = restoreAssetId > 0 ? restoreAssetId : ActiveAssetId();
+                if (RestoreOriginal(targetId, frame))
+                    return ApplyResult.RebuildTriggered(targetId);
+                return ApplyResult.NoOp;
+            }
+
+            var edits = new List<RpFieldEdit>();
+            for (int i = 0; i < commands.Count; i++)
+            {
+                DebugCommand command = commands[i];
+                if (command.Kind == CommandKind.ApplyRpEdits)
+                    CollectEdits(command.Payload, edits);
+            }
+
+            if (edits.Count == 0)
+                return ApplyResult.NoOp;
+
+            return ApplyEdits(edits, frame);
+        }
+
+        public bool VerifyRebuild(int expectedAssetId, int frame, float now)
+        {
+            RenderPipelineAsset activeAsset = GraphicsSettings.currentRenderPipeline;
+            RenderPipeline currentPipeline = RenderPipelineManager.currentPipeline;
+            bool pipelineChanged = currentPipeline != null && !ReferenceEquals(currentPipeline, _pipelineBeforeApply);
+            bool assetReady = activeAsset != null && activeAsset.GetInstanceID() == expectedAssetId && currentPipeline != null;
+            if (pipelineChanged || assetReady)
+                return true;
+
+            int elapsed = frame - _applyFrame;
+            if (elapsed >= ControlledRefreshAfterFrames && !_refreshAttempted)
+            {
+                _refreshAttempted = true;
+                TryControlledRefresh();
+            }
+
+            return false;
+        }
+
+        public RebuildCheckResult CheckRebuild(int frame, int timeoutFrames = DefaultTimeoutFrames)
+        {
+            if (VerifyRebuild(_expectedAssetId, frame, 0f))
+                return new RebuildCheckResult(true, false, frame, "Pipeline rebuild confirmed.");
+
+            int elapsed = frame - _applyFrame;
+            if (elapsed >= timeoutFrames)
+                return new RebuildCheckResult(false, true, frame, "Pipeline rebuild not confirmed within " + timeoutFrames + " frames.");
+            return new RebuildCheckResult(false, false, frame, "Pipeline rebuild is still pending.");
+        }
+
+        public bool RestoreOriginal(int assetId, int frame)
+        {
+            HDRenderPipelineAsset asset;
+            RenderPipelineSettings original;
+            if (!_originals.TryGetValue(assetId, out original) || !_assets.TryGetValue(assetId, out asset) || asset == null)
+                return false;
+            if (!_modifiedAssets.Contains(assetId))
+                return false;
+
+            bool active = GraphicsSettings.currentRenderPipeline == asset;
+            if (active)
+                PrepareRebuild(assetId, frame);
+            try
+            {
+                asset.currentPlatformRenderPipelineSettings = original;
+                _modifiedAssets.Remove(assetId);
+                return active;
+            }
+            catch (Exception exception)
+            {
+                _log?.Invoke("[GraphicsDebugConsole] HDRP settings restore failed: " + exception.Message);
+                return false;
+            }
+        }
+
+        public void RestoreAll(int frame)
+        {
+            if (_modifiedAssets.Count == 0)
+                return;
+
+            var ids = new List<int>(_modifiedAssets);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                int assetId = ids[i];
+                HDRenderPipelineAsset asset;
+                RenderPipelineSettings original;
+                if (!_originals.TryGetValue(assetId, out original) || !_assets.TryGetValue(assetId, out asset) || asset == null)
+                {
+                    _modifiedAssets.Remove(assetId);
+                    continue;
+                }
+                bool active = GraphicsSettings.currentRenderPipeline == asset;
+                if (active)
+                    PrepareRebuild(assetId, frame);
+                try
+                {
+                    asset.currentPlatformRenderPipelineSettings = original;
+                }
+                catch (Exception exception)
+                {
+                    _log?.Invoke("[GraphicsDebugConsole] HDRP settings restore failed: " + exception.Message);
+                }
+                _modifiedAssets.Remove(assetId);
+            }
+        }
+
+        public static bool CanApplyCoverage(IFeatureCoverage coverage, RpFieldDescriptor descriptor, object currentValue, object requestedValue)
+        {
+            if (descriptor == null)
+                return false;
+            if (!(currentValue is bool) || !(requestedValue is bool))
+                return true;
+            bool currentBool = (bool)currentValue;
+            bool requestedBool = (bool)requestedValue;
+            if (currentBool || !requestedBool)
+                return true;
+
+            bool isFeature = string.Equals(descriptor.GroupId, "Features", StringComparison.Ordinal);
+            if (isFeature || !string.IsNullOrEmpty(descriptor.FeatureGate))
+            {
+                if (string.IsNullOrEmpty(descriptor.FeatureGate))
+                    return false;
+                return coverage != null && coverage.IsCovered(descriptor.FeatureGate);
+            }
+            return true;
+        }
+
+        private ApplyResult ApplyQualitySwitch(int qualityIndex, int frame)
+        {
+            int previousAssetId = ActiveAssetId();
+            if (_quality != null)
+            {
+                _quality.SwitchTo(qualityIndex);
+            }
+            else
+            {
+                try
+                {
+                    QualitySettings.SetQualityLevel(qualityIndex, true);
+                }
+                catch (Exception exception)
+                {
+                    _log?.Invoke("[GraphicsDebugConsole] Quality switch failed: " + exception.Message);
+                    return ApplyResult.NoOp;
+                }
+            }
+
+            int currentAssetId = ActiveAssetId();
+            if (currentAssetId == previousAssetId)
+                return ApplyResult.NoOp;
+
+            PipelineReadResult current = ReadCurrent();
+            if (current.IsHdrp)
+                CaptureBaseline(current.Asset);
+            PrepareRebuild(currentAssetId, frame);
+            return ApplyResult.NeedsRebuild(currentAssetId);
+        }
+
+        private ApplyResult ApplyEdits(IReadOnlyList<RpFieldEdit> edits, int frame)
+        {
+            PipelineReadResult current = ReadCurrent();
+            if (!current.IsHdrp)
+            {
+                _log?.Invoke("[GraphicsDebugConsole] HDRP settings apply rejected: active render pipeline is not HDRP.");
+                return ApplyResult.NoOp;
+            }
+
+            if (!CaptureBaseline(current.Asset) && !_originals.ContainsKey(current.AssetId))
+                return ApplyResult.NoOp;
+
+            RenderPipelineSettings original;
+            if (!_originals.TryGetValue(current.AssetId, out original))
+                return ApplyResult.NoOp;
+
+            RenderPipelineSettings copy = original;
+            bool changed = false;
+            for (int i = 0; i < edits.Count; i++)
+            {
+                RpFieldEdit edit = edits[i];
+                if (edit == null || string.IsNullOrEmpty(edit.FieldId))
+                    continue;
+                if (edit.Availability != RpFieldAvailability.Available)
+                    return Reject("Field is unavailable: " + edit.FieldId);
+                RpBinding binding = RpTunableCatalog.Find(edit.FieldId);
+                if (binding == null || !binding.Descriptor.Editable || binding.Set == null)
+                    return Reject("Field is read-only or unknown: " + edit.FieldId);
+
+                object before = binding.Read(ref copy);
+                if (!CanApplyCoverage(_coverage, binding.Descriptor, before, edit.Value))
+                    return Reject("Feature is not covered by the build: " + binding.Descriptor.FeatureGate);
+
+                binding.Write(ref copy, edit.Value);
+                changed |= !Equals(before, binding.Read(ref copy));
+            }
+
+            if (!changed)
+                return ApplyResult.NoOp;
+
+            PrepareRebuild(current.AssetId, frame);
+            try
+            {
+                current.Asset.currentPlatformRenderPipelineSettings = copy;
+                _modifiedAssets.Add(current.AssetId);
+            }
+            catch (Exception exception)
+            {
+                _log?.Invoke("[GraphicsDebugConsole] HDRP settings apply failed: " + exception.Message);
+                return ApplyResult.NoOp;
+            }
+            return ApplyResult.RebuildTriggered(current.AssetId);
+        }
+
+        private ApplyResult Reject(string message)
+        {
+            _log?.Invoke("[GraphicsDebugConsole] HDRP settings apply rejected: " + message);
+            return ApplyResult.NoOp;
+        }
+
+        private void PrepareRebuild(int expectedAssetId, int frame)
+        {
+            _pipelineBeforeApply = RenderPipelineManager.currentPipeline;
+            _expectedAssetId = expectedAssetId;
+            _applyFrame = frame;
+            _refreshAttempted = false;
+        }
+
+        private void TryControlledRefresh()
+        {
+            PipelineReadResult current = ReadCurrent();
+            if (!current.IsHdrp)
+                return;
+            try
+            {
+                current.Asset.currentPlatformRenderPipelineSettings = current.Asset.currentPlatformRenderPipelineSettings;
+            }
+            catch (Exception exception)
+            {
+                _log?.Invoke("[GraphicsDebugConsole] Controlled HDRP refresh failed: " + exception.Message);
+            }
+        }
+
+        private int CurrentFrame()
+        {
+            return _hasCurrentFrame ? _currentFrame : Time.frameCount;
+        }
+
+        private static int ActiveAssetId()
+        {
+            RenderPipelineAsset active = GraphicsSettings.currentRenderPipeline;
+            return active != null ? active.GetInstanceID() : 0;
+        }
+
+        private static bool TryFindQualitySwitch(IReadOnlyList<DebugCommand> commands, out int qualityIndex)
+        {
+            qualityIndex = -1;
+            bool found = false;
+            for (int i = 0; i < commands.Count; i++)
+            {
+                if (commands[i].Kind != CommandKind.SwitchQualityPreset)
+                    continue;
+                int value;
+                if (TryConvertInt(commands[i].Payload, out value))
+                {
+                    qualityIndex = value;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        private static bool TryFindRestore(IReadOnlyList<DebugCommand> commands, out int assetId)
+        {
+            assetId = 0;
+            bool found = false;
+            for (int i = 0; i < commands.Count; i++)
+            {
+                if (commands[i].Kind != CommandKind.RestoreRpOriginal)
+                    continue;
+                found = true;
+                int value;
+                if (TryConvertInt(commands[i].Payload, out value))
+                    assetId = value;
+            }
+            return found;
+        }
+
+        private static bool TryConvertInt(object value, out int result)
+        {
+            result = 0;
+            if (value == null)
+                return false;
+            try
+            {
+                result = Convert.ToInt32(value);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void CollectEdits(object payload, List<RpFieldEdit> edits)
+        {
+            if (payload == null)
+                return;
+            if (payload is RpFieldEdit single)
+            {
+                edits.Add(single);
+                return;
+            }
+            if (payload is IEnumerable<RpFieldEdit> list)
+            {
+                foreach (RpFieldEdit edit in list)
+                {
+                    if (edit != null)
+                        edits.Add(edit);
+                }
+                return;
+            }
+            if (payload is IDictionary<string, object> dictionary)
+            {
+                foreach (KeyValuePair<string, object> pair in dictionary)
+                    edits.Add(new RpFieldEdit(pair.Key, pair.Value));
+                return;
+            }
+            if (payload is object[] array)
+            {
+                for (int i = 0; i < array.Length; i++)
+                {
+                    if (array[i] is RpFieldEdit edit)
+                        edits.Add(edit);
+                }
+            }
+        }
+    }
+}
