@@ -1,0 +1,105 @@
+GDC_VERIFY_START
+GDC_ENV screen=1280x720 dpi=168 scale=0.667 safe=0,0,1280,720 targetFps=-1 vsync=1 locale=Chinese
+GDC_PLAN_initial mode=LandscapeDrawer compact=False panel=680x993.6 margin=12 minTouch=75.6 bottomSheet=False
+GDC_V9 frames=30 collapsed=True hudOff=True managedAllocSum=0 managedAllocAvg=0 managedAllocMax=0 managedNonZeroFrames=0 profilerGcValid=True profilerGcSum=0 profilerGcMax=0 watcherApplyDelta=0 avgFrameMs=16.644 maxFrameMs=17.039
+GDC_CHECK v9_idle_managed_zero=PASS sum=0 max=0 nonZeroFrames=0
+GDC_CHECK v9_idle_no_layout_recalc=PASS applyDelta=0
+GDC_CHECK v9_idle_state=PASS panelCollapsed=True hudOff=True
+GDC_CHECK v12_1280x720_applied=PASS req=1280x720 actual=1280x720
+GDC_CHECK v12_1280x720_layout_once=PASS applyDelta=0 startupApplies=1 screen=1280x720 scale=0.667
+GDC_PLAN_1280x720 mode=LandscapeDrawer compact=False panel=680x993.6 margin=12 minTouch=75.6 bottomSheet=False
+GDC_CHECK v12_1280x720_mode=PASS mode=LandscapeDrawer size=680x993.6 compact=False minTouch=75.6
+GDC_CHECK v12_1280x720_safe_anchor=PASS anchor=0,0-1,1 safeRoot=[0,0 1280x720] safe=[0,0 1280x720]
+GDC_CHECK v12_1280x720_collapsed_no_raycast=PASS panelBlocks=False
+GDC_CHECK v12_1280x720_ball_inside_safe=PASS screen=[1218.9,334.8 50.4x50.4] x=906.2 expectedX=906.2 blocks=True
+GDC_CHECK v12_1280x720_hud_inside_safe=PASS screen=[8,680 413.3x32]
+GDC_CHECK v12_1280x720_toast_inside_safe=PASS found=True layer=[466.7,16 346.7x29.3]
+GDC_CHECK v12_1280x720_confirm_inside_safe=PASS open=True card=[500,286.7 280x146.7] safeWidthUi=1920
+GDC_CHECK v12_1280x720_confirm_closed=PASS open=False
+GDC_CHECK v12_1280x720_busy_overlay_blocks=PASS shownBlocks=True hidden=True
+GDC_CHECK v12_1280x720_panel_inside_safe=PASS screen=[818.7,28.8 453.3x662.4] marginUi=12 expectedMargin=12 size=680x993.6 posDelta=(0, 0)
+GDC_CHECK v12_1280x720_ball_hidden_expanded=PASS blocks=False alpha=0
+GDC_CHECK v12_1280x720_chrome_inside_panel=PASS header=[818.7,510.3 453.3x180.9] tab=[818.7,337.3 453.3x172.9] status=[818.7,28.8 453.3x164.9] content=[818.7,193.7 453.3x143.6]
+GDC_CHECK v12_1280x720_pipeline_footer_inside_panel=PASS footer=[826.7,201.7 437.3x48] applyButton=True
+GDC_CHECK v12_1280x720_collapsed_after_close=PASS expanded=False blocks=False
+GDC_CHECK v12_1280x720_steady_no_recalc=PASS extraApplies=0
+GDC_R8_1280x720 steady10ManagedAlloc=0 extraApplies=0
+GDC_CHECK v12_1024x768_applied=PASS req=1024x768 actual=1024x768
+GDC_CHECK v12_1024x768_layout_once=PASS applyDelta=1 startupApplies=1 screen=1024x768 scale=0.616
+GDC_PLAN_1024x768 mode=LandscapeDrawer compact=False panel=680x1147.31 margin=12 minTouch=81.84 bottomSheet=False
+GDC_CHECK v12_1024x768_mode=PASS mode=LandscapeDrawer size=680x1147.31 compact=False minTouch=81.84
+GDC_CHECK v12_1024x768_safe_anchor=PASS anchor=0,0-1,1 safeRoot=[0,0 1024x768] safe=[0,0 1024x768]
+GDC_CHECK v12_1024x768_collapsed_no_raycast=PASS panelBlocks=False
+GDC_CHECK v12_1024x768_ball_inside_safe=PASS screen=[963.7,358.8 50.4x50.4] x=774.46 expectedX=774.46 blocks=True
+GDC_CHECK v12_1024x768_hud_inside_safe=PASS screen=[7.4,731 381.8x29.6]
+GDC_CHECK v12_1024x768_toast_inside_safe=PASS found=True layer=[351.9,14.8 320.2x27.1]
+GDC_CHECK v12_1024x768_confirm_inside_safe=PASS open=True card=[382.7,316.3 258.7x135.5] safeWidthUi=1662.77
+GDC_CHECK v12_1024x768_confirm_closed=PASS open=False
+GDC_CHECK v12_1024x768_busy_overlay_blocks=PASS shownBlocks=True hidden=True
+GDC_CHECK v12_1024x768_panel_inside_safe=PASS screen=[597.8,30.7 418.8x706.6] marginUi=12 expectedMargin=12 size=680x1147.31 posDelta=(0, 0)
+GDC_CHECK v12_1024x768_ball_hidden_expanded=PASS blocks=False alpha=0
+GDC_CHECK v12_1024x768_chrome_inside_panel=PASS header=[597.8,546.5 418.8x190.8] tab=[597.8,363.1 418.8x183.4] status=[597.8,30.7 418.8x176] content=[597.8,206.7 418.8x156.3]
+GDC_CHECK v12_1024x768_pipeline_footer_inside_panel=PASS footer=[605.2,214.1 404x44.3] applyButton=True
+GDC_CHECK v12_1024x768_collapsed_after_close=PASS expanded=False blocks=False
+GDC_CHECK v12_1024x768_steady_no_recalc=PASS extraApplies=0
+GDC_R8_1024x768 steady10ManagedAlloc=0 extraApplies=0
+GDC_CHECK v12_800x600_applied=PASS req=800x600 actual=800x600
+GDC_CHECK v12_800x600_layout_once=PASS applyDelta=1 startupApplies=2 screen=800x600 scale=0.481
+GDC_PLAN_800x600 mode=LandscapeDrawer compact=False panel=680x1147.31 margin=12 minTouch=104.75 bottomSheet=False
+GDC_CHECK v12_800x600_mode=PASS mode=LandscapeDrawer size=680x1147.31 compact=False minTouch=104.75
+GDC_CHECK v12_800x600_safe_anchor=PASS anchor=0,0-1,1 safeRoot=[0,0 800x600] safe=[0,0 800x600]
+GDC_CHECK v12_800x600_collapsed_no_raycast=PASS panelBlocks=False
+GDC_CHECK v12_800x600_ball_inside_safe=PASS screen=[741.9,274.8 50.4x50.4] x=763.01 expectedX=763.01 blocks=True
+GDC_CHECK v12_800x600_hud_inside_safe=PASS screen=[5.8,571.1 298.3x23.1]
+GDC_CHECK v12_800x600_toast_inside_safe=PASS found=True layer=[274.9,11.5 250.2x21.2]
+GDC_CHECK v12_800x600_confirm_inside_safe=PASS open=True card=[299,247.1 202.1x105.8] safeWidthUi=1662.77
+GDC_CHECK v12_800x600_confirm_closed=PASS open=False
+GDC_CHECK v12_800x600_busy_overlay_blocks=PASS shownBlocks=True hidden=True
+GDC_CHECK v12_800x600_panel_inside_safe=PASS screen=[467.1,24 327.2x552] marginUi=12 expectedMargin=12 size=680x1147.31 posDelta=(0, 0)
+GDC_CHECK v12_800x600_ball_hidden_expanded=PASS blocks=False alpha=0
+GDC_CHECK v12_800x600_chrome_inside_panel=PASS header=[467.1,426.9 327.2x149.1] tab=[467.1,283.6 327.2x143.3] status=[467.1,24 327.2x137.5] content=[467.1,161.5 327.2x122.1]
+GDC_CHECK v12_800x600_pipeline_footer_inside_panel=PASS footer=[472.8,167.3 315.6x34.6] applyButton=True
+GDC_CHECK v12_800x600_collapsed_after_close=PASS expanded=False blocks=False
+GDC_CHECK v12_800x600_steady_no_recalc=PASS extraApplies=0
+GDC_R8_800x600 steady10ManagedAlloc=0 extraApplies=0
+GDC_CHECK v12_600x800_applied=PASS req=600x800 actual=600x800
+GDC_CHECK v12_600x800_layout_once=PASS applyDelta=1 startupApplies=3 screen=600x800 scale=0.481
+GDC_PLAN_600x800 mode=PortraitSheet compact=False panel=1231.08x1197.19 margin=8 minTouch=104.75 bottomSheet=True
+GDC_CHECK v12_600x800_mode=PASS mode=PortraitSheet size=1231.08x1197.19 compact=False minTouch=104.75
+GDC_CHECK v12_600x800_safe_anchor=PASS anchor=0,0-1,1 safeRoot=[0,0 600x800] safe=[0,0 600x800]
+GDC_CHECK v12_600x800_collapsed_no_raycast=PASS panelBlocks=False
+GDC_CHECK v12_600x800_ball_inside_safe=PASS screen=[541.9,374.8 50.4x50.4] x=555.16 expectedX=555.16 blocks=True
+GDC_CHECK v12_600x800_hud_inside_safe=PASS screen=[5.8,771.1 298.3x23.1]
+GDC_CHECK v12_600x800_toast_inside_safe=PASS found=True layer=[174.9,11.5 250.2x21.2]
+GDC_CHECK v12_600x800_confirm_inside_safe=PASS open=True card=[199,347.1 202.1x105.8] safeWidthUi=1247.08
+GDC_CHECK v12_600x800_confirm_closed=PASS open=False
+GDC_CHECK v12_600x800_busy_overlay_blocks=PASS shownBlocks=True hidden=True
+GDC_CHECK v12_600x800_panel_inside_safe=PASS screen=[3.8,3.8 592.3x576] marginUi=8 expectedMargin=8 size=1231.08x1197.19 posDelta=(0, 0)
+GDC_CHECK v12_600x800_ball_hidden_expanded=PASS blocks=False alpha=0
+GDC_CHECK v12_600x800_chrome_inside_panel=PASS header=[3.8,424.8 592.3x155.1] tab=[3.8,275.5 592.3x149.3] status=[3.8,3.8 592.3x143.5] content=[3.8,147.4 592.3x128.1]
+GDC_CHECK v12_600x800_pipeline_footer_inside_panel=PASS footer=[9.6,153.1 580.8x34.6] applyButton=True
+GDC_CHECK v12_600x800_collapsed_after_close=PASS expanded=False blocks=False
+GDC_CHECK v12_600x800_steady_no_recalc=PASS extraApplies=0
+GDC_R8_600x800 steady10ManagedAlloc=0 extraApplies=0
+GDC_CHECK v12_1280x720_applied=PASS req=1280x720 actual=1280x720
+GDC_CHECK v12_1280x720_layout_once=PASS applyDelta=1 startupApplies=4 screen=1280x720 scale=0.667
+GDC_PLAN_1280x720 mode=LandscapeDrawer compact=False panel=680x993.6 margin=12 minTouch=75.6 bottomSheet=False
+GDC_CHECK v12_1280x720_mode=PASS mode=LandscapeDrawer size=680x993.6 compact=False minTouch=75.6
+GDC_CHECK v12_1280x720_safe_anchor=PASS anchor=0,0-1,1 safeRoot=[0,0 1280x720] safe=[0,0 1280x720]
+GDC_CHECK v12_1280x720_collapsed_no_raycast=PASS panelBlocks=False
+GDC_CHECK v12_1280x720_ball_inside_safe=PASS screen=[1218.9,334.8 50.4x50.4] x=906.2 expectedX=906.2 blocks=True
+GDC_CHECK v12_1280x720_hud_inside_safe=PASS screen=[8,680 413.3x32]
+GDC_CHECK v12_1280x720_toast_inside_safe=PASS found=True layer=[466.7,16 346.7x29.3]
+GDC_CHECK v12_1280x720_confirm_inside_safe=PASS open=True card=[500,286.7 280x146.7] safeWidthUi=1920
+GDC_CHECK v12_1280x720_confirm_closed=PASS open=False
+GDC_CHECK v12_1280x720_busy_overlay_blocks=PASS shownBlocks=True hidden=True
+GDC_CHECK v12_1280x720_panel_inside_safe=PASS screen=[818.7,28.8 453.3x662.4] marginUi=12 expectedMargin=12 size=680x993.6 posDelta=(0, 0)
+GDC_CHECK v12_1280x720_ball_hidden_expanded=PASS blocks=False alpha=0
+GDC_CHECK v12_1280x720_chrome_inside_panel=PASS header=[818.7,510.3 453.3x180.9] tab=[818.7,337.3 453.3x172.9] status=[818.7,28.8 453.3x164.9] content=[818.7,193.7 453.3x143.6]
+GDC_CHECK v12_1280x720_pipeline_footer_inside_panel=PASS footer=[826.7,201.7 437.3x48] applyButton=True
+GDC_CHECK v12_1280x720_collapsed_after_close=PASS expanded=False blocks=False
+GDC_CHECK v12_1280x720_steady_no_recalc=PASS extraApplies=0
+GDC_R8_1280x720 steady10ManagedAlloc=0 extraApplies=0
+GDC_CHECK v12_node_count_stable=PASS before=446 after=446
+GDC_CHECK player_language_toggle=PASS zh=图形调试 en=Graphics Debug back=图形调试
+GDC_VERIFY_RESULT=PASS checks=90 failed=0

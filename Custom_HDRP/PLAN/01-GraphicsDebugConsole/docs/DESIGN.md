@@ -1,6 +1,6 @@
 # 01 · GraphicsDebugConsole 最终设计文档（运行时图形管线调试台）
 
-**状态：W0 设计冻结（2026-12-19）。代码尚未实现，下一步从 [todolist.md](todolist.md) 的 W1 开始。** 本文是最终设计口径：与实现冲突时以本文为准并先修文档；与仓库源码/实测冲突时以证据为准并更新本文。**（W0 rev1：补充 §5.1 详细 prefab 层级与线框示意图、§5.1.2 布局参数、§5.7 响应式/比例/折叠屏规范与 R1–R9 验收标准，同步 V11/V12 任务与门禁。）**
+**状态：W0 设计冻结（2026-12-19）；W1/B1、W2/B2、W3/B3 均已实现并验收通过（最终 EditMode 65/65、PlayMode 15/15、Player V9/V12 通过），实现校正已回填 §5.2/§5.7/§8。** 本文是最终设计口径：与实现冲突时以本文为准并先修文档；与仓库源码/实测冲突时以证据为准并更新本文。**（W0 rev1：补充 §5.1 详细 prefab 层级与线框示意图、§5.1.2 布局参数、§5.7 响应式/比例/折叠屏规范与 R1–R9 验收标准，同步 V11/V12 任务与门禁；W3：补充中文字体/主题 token/多语言实现、Canvas 实际缩放读取校正、Player V9/V12 结果。）**
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -579,11 +579,14 @@ Toast：底部居中（安全区+24），最多同时 2 条，逐条 2.5s 消失
 
 ### 5.2 视觉与交互规范
 
-- 主题资源 `DebugUiTheme`（ScriptableObject）：面板底色（深色半透明 `#101216E6`）、卡片色、强调色、文本色、圆角 9-slice 精灵、TMP 字体资产引用、行高/间距/字号 token（@1080p ref）、抽屉 prefab 引用表。UI 不硬编码字体名或颜色值。
+- 主题资源 `DebugUiTheme`（ScriptableObject）：面板底色（深色半透明 `#101216E6`）、卡片色、行/按钮/输入/强调/文本/HUD 球/遮罩/Toast 色、TMP 字体资产引用、字号 token（标题 24、正文 18、辅助 14、按钮 16、HUD 16）、圆角（面板 12 / 卡片 8 / 按钮 6）、行高 56/字段高 44/间距 8 token。UI 构建器 `DebugConsolePrefabBuilder` 读取主题的颜色/字体/字号/行高 token，不硬编码字体名或色值（透明射线热区 `Color(1,1,1,0)` 除外）；圆角与字段高/间距 token 已在主题中定义作为设计基准，但当前纯色 UGUI Image 未生成 9-slice 圆角精灵、部分容器间距仍为布局字面量（已知限制）；`DebugUiThemeBuilder`（`Tools/GraphicsDebugConsole/Rebuild Theme & Font`）负责生成/刷新主题与字体资产。
 - 基准分辨率 1920×1080，`CanvasScaler` 固定 `ScaleWithScreenSize / ref 1920×1080 / match=0.5`（不随横竖屏切换 match，具体适配由 §5.7 的布局求解器完成）。
-- 字号 token（ref 单位）：标题 24、正文 18、辅助 14、HUD 16；不启用 TMP auto-size；主题提供 `textScale` 0.9–1.2（默认 1.0），所有布局在 0.9 与 1.2 下不得裁切控件（宽度不足时按文本省略规则处理）。
-- 交互反馈：按钮按下缩放 0.97；页面切换 0.1s 交叉淡化；横屏抽屉从右侧滑入、竖屏底部抽屉从下方滑入（0.18s EaseOutCubic）+ 球淡出；收起反向。所有动画只改 `anchoredPosition`/`CanvasGroup.alpha`，不触发布局重建。
-- 中英文：v1 UI 文案用中文（与项目 owner 语言一致），标签保留 HDRP 字段英文原名的 tooltip 便于对照。**已知限制（W2 实测）**：项目当前仅含 LiberationSans SDF（无 CJK 字形），中文字符串会触发 TMP 缺字警告并显示占位符；需在 Theme 接入中文字体资产或切换英文文案，由 owner 决策。
+- 字号 token（ref 单位）按上面取值；不启用 TMP auto-size；主题提供 `textScale` 0.9–1.2（默认 1.0），所有布局在 0.9 与 1.2 下不得裁切控件（宽度不足时按文本省略规则处理）。
+- **中文字体（owner 决策：先引入中文字体，然后做多语言切换显示）**：`Theme/Fonts/NotoSansSC-Regular.otf`（Noto Sans CJK SC Regular，SIL OFL 1.1，`OFL.txt` 随附）由 `DebugUiThemeBuilder` 生成 2048×2048 动态 SDF TMP 字体资产（`AtlasPopulationMode.Dynamic`，多图集）；所有 Prefab TMP_Text 共用该字体，运行时按需补齐字形。符号使用字体实际包含的 `▶/▼/■/□/●/✓`（避免 `▸/▾/☐/☑` 缺字）。
+- **多语言切换**：`DebugLocalization` 提供 `DebugUiLanguage { Chinese, English }`、`LanguageChanged` 事件与 `T(zh,en)`；静态文案由 `LocalizedText` 订阅刷新，动态视图（Quality/Display/Pipeline/Tools/StatusBar/Transition/字段原因/组标题/只读/ConfirmDialog/行徽标）随事件重渲染；Header `LanguageButton` 显示 `中/EN` 切换。默认中文，与既有测试/验收口径一致。
+- **卡片与 Toast 安全宽度**：`ConfirmDialog` 为遮罩下居中的 420×220 Card（标题/消息/取消/确认，窄屏按 `min(420, 0.92*safeWidth)` 夹紧）；`ToastLayer` 底部居中，宽 `min(520, 0.86*safeWidth)`；两者由 `ResponsiveLayoutController.Apply` 按安全区宽度更新。
+- **交互反馈**：按钮按下缩放 0.97；页面切换 0.1s 交叉淡化；横屏抽屉从右侧滑入、竖屏底部抽屉从下方滑入（0.18s EaseOutCubic）+ 球淡出；收起反向。所有动画只改 `anchoredPosition`/`CanvasGroup.alpha`，不触发布局重建。
+- 中英文：标签保留 HDRP 字段英文原名的 tooltip 便于对照。
 - 触摸与鼠标统一用 UGUI Pointer 事件；所有可点击元素最小可点击区域 ≥ `UiMetrics.MinTouch`（§5.7）；禁用态/不可用态必须同时有视觉差异与 tooltip 文案。
 
 ### 5.3 悬浮球状态机（`FloatingBallView`）
@@ -654,7 +657,7 @@ PointerUp:
 #### 5.7.1 参考坐标系与缩放度量（`UiMetrics`）
 
 - CanvasScaler 固定：`ScaleWithScreenSize`、`referenceResolution = 1920×1080`、`matchWidthOrHeight = 0.5`、`dynamicPixelsPerUnit = 1`。**不随横竖屏改 match**（改 match 会让竖屏 UI 相对过放大）；由求解器按真实可用空间重排。
-- 由 `UiViewportWatcher` 提供输入：`screenW/screenH`（px）、`safeArea`（px，`Screen.safeArea`）、`dpi`（`Screen.dpi`）、`scaleFactor`（`CanvasScaler.scaleFactor`）、`textScale`（主题，0.9–1.2）。
+- 由 `UiViewportWatcher` 提供输入：`screenW/screenH`（px）、`safeArea`（px，`Screen.safeArea`）、`dpi`（`Screen.dpi`）、`scaleFactor`（**`Canvas.scaleFactor`**；实现校正：`ScaleWithScreenSize` 模式下 UGUI `CanvasScaler.scaleFactor` 字段保持序列化初值 1，只有 `Canvas.scaleFactor` 反映当前 UI 缩放，因此 `ResponsiveLayoutController.ReadMetrics` 读取缓存的 Canvas 实际缩放）、`textScale`（主题，0.9–1.2）。
 - 派生变量（全部为 UI 参考单位）：
   - `safeW = safeArea.width / scaleFactor`，`safeH = safeArea.height / scaleFactor`；`aspect = screenW / screenH`。
   - 最小触点：`dpiScale = dpi > 0 ? dpi / 160f : 1f`；`MinTouch = clamp(48 * dpiScale / scaleFactor, 44, 120)`。
@@ -696,7 +699,7 @@ public struct LayoutPlan
 
 #### 5.7.3 视口变化事件与折叠屏（`UiViewportWatcher` + `ResponsiveLayoutController`）
 
-- 检测（轻量、无每帧分配）：每帧比较缓存值 `Screen.width/height`、`Screen.safeArea`、`CanvasScaler.scaleFactor`、`Screen.dpi`（值类型比较）；同时监听 Canvas 的 `OnRectTransformDimensionsChange` 作为兜底。**不依赖 `Screen.orientation` 事件**（折叠屏/分屏/多窗口可能不改变 orientation）。
+- 检测（轻量、无每帧分配）：每帧比较缓存值 `Screen.width/height`、`Screen.safeArea`、`Canvas.scaleFactor`（经 `ReadMetrics`）、`Screen.dpi`（值类型比较）；同时监听 Canvas 的 `OnRectTransformDimensionsChange` 作为兜底。**不依赖 `Screen.orientation` 事件**（折叠屏/分屏/多窗口可能不改变 orientation）。
 - 合并：变化发生后延迟 1 帧应用（避免折叠/拖拽窗口期间每帧重排抖动）；应用一次后缓存新值，稳态 0 分配。
 - 应用顺序：
   1. 取消进行中的手势（球拖拽/吸附、滑条拖动、滚动惯性）——不向调度器提交半成品命令；
@@ -888,6 +891,8 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 | V12 | PlayMode + Player 抽检 | 响应式 prefab 断言（关键节点 Rect 在安全区/面板内、无控件重叠、文本不越界）；模拟视口序列 2208×1768→904×2208→2208×1768 调用 `Apply(plan)` 验证 R3 状态保持；Player 中实际切换窗口/分辨率做 R1/R2/R4 抽检 | R1–R9 全部通过或如实记录差异；resize 后 1 帧内重排；Tab/草稿/展开态保留；无 Error/Exception、无 Busy 卡死 |
 | V13 | 收尾核对 | 清理与留存清单（§8.3）：`git status` 仅预期文件、无临时 harness/构建产物/原始大日志入库、验证证据齐全、TearDown 恢复验证、执行命令已记录 | 全项通过；B3 签收前完成 |
 | V14 | EditMode/Editor | Feature Coverage 面板资产选择与标签同步：仅 Apply 后改显式选择资产的 `HDRP:IncludeInBuild` 标签、保留其它标签、只撤销本工具添加的标签、不改 `allowShaderVariantStripping`；生成器反映 HDRP 实际资产并集 | 预览/应用行为正确；预置标签不被误删；生成 Coverage 与选中资产一致；无非预期资产改动 |
+
+**W3 验收状态（2026-12-19）**：V1–V14 均已通过并留证；最终门禁 EditMode 65/65、PlayMode 15/15；Player V9（30 帧 0 B/帧 GC、0 次布局重算）与 V12（1280×720/1024×768/800×600/600×800/1280×720 五轮 90/90 检查）通过；V13 清理核对完成。详见 `HANDOFF.md` 验收台账与 `validation/B3/Summary.md`。已知未做项：Display/Pipeline 控件 Dropdown/InputField 形态（可选打磨）、Android 真机（Q4）、真机刘海安全区抽检（由 EditMode/PlayMode 矩阵覆盖）。
 
 ### 8.1 验证与收尾流程
 

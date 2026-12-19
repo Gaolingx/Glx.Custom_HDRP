@@ -110,6 +110,9 @@ namespace Glx.GraphicsDebug.UI
                     {
                         list = new List<RpFieldViewState>();
                         _grouped.Add(groupId, list);
+                    }
+                    if (list.Count == 0)
+                    {
                         _groupOrder.Add(groupId);
                     }
                     list.Add(state);
@@ -147,7 +150,8 @@ namespace Glx.GraphicsDebug.UI
                 }
                 bool expanded = _expanded.Contains(groupId);
                 InspectorGroupView captured = view;
-                view.Render(DisplayGroupName(groupId) + " · " + groupId, fields.Count, anyDirty, expanded, () => ToggleGroup(groupId));
+                string displayName = DisplayGroupName(groupId) + " · " + groupId;
+                view.Render(displayName, fields.Count, anyDirty, expanded, () => ToggleGroup(groupId));
                 if (!captured.gameObject.activeSelf)
                     captured.gameObject.SetActive(true);
             }
@@ -249,14 +253,14 @@ namespace Glx.GraphicsDebug.UI
         {
             switch (groupId)
             {
-                case "LightLoop": return "光照循环";
-                case "Shadows": return "阴影";
-                case "PostProcess": return "后处理";
-                case "Decals": return "贴花";
-                case "Features": return "特性";
-                case "DynamicRes": return "动态分辨率";
-                case "Rendering": return "渲染";
-                case "Scalable": return "可伸缩";
+                case "LightLoop": return DebugLocalization.T("光照循环", "Light Loop");
+                case "Shadows": return DebugLocalization.T("阴影", "Shadows");
+                case "PostProcess": return DebugLocalization.T("后处理", "Post Process");
+                case "Decals": return DebugLocalization.T("贴花", "Decals");
+                case "Features": return DebugLocalization.T("特性", "Features");
+                case "DynamicRes": return DebugLocalization.T("动态分辨率", "Dynamic Res");
+                case "Rendering": return DebugLocalization.T("渲染", "Rendering");
+                case "Scalable": return DebugLocalization.T("可伸缩", "Scalable");
                 default: return groupId;
             }
         }

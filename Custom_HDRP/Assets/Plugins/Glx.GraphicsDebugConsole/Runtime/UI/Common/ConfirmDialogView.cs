@@ -8,16 +8,37 @@ namespace Glx.GraphicsDebug.UI
     public sealed class ConfirmDialogView : MonoBehaviour
     {
         [SerializeField] private CanvasGroup group;
+        [SerializeField] private RectTransform card;
         [SerializeField] private TMP_Text titleText;
         [SerializeField] private TMP_Text messageText;
         [SerializeField] private Button cancelButton;
         [SerializeField] private Button confirmButton;
+        [SerializeField] private float maxWidthRatio = 0.92f;
         private Action _confirmAction;
         private bool _wired;
 
         public bool IsOpen
         {
             get { return group != null && group.blocksRaycasts; }
+        }
+
+        public RectTransform Card
+        {
+            get { return card; }
+        }
+
+        public void SetAvailableWidth(float availableWidth)
+        {
+            if (card == null || availableWidth <= 0f)
+                return;
+            float maxWidth = Mathf.Max(0f, availableWidth * maxWidthRatio);
+            float width = Mathf.Min(UiConstants.DefaultConfirmWidth, maxWidth);
+            Vector2 size = card.sizeDelta;
+            if (!Mathf.Approximately(size.x, width))
+            {
+                size.x = width;
+                card.sizeDelta = size;
+            }
         }
 
         private void Awake()

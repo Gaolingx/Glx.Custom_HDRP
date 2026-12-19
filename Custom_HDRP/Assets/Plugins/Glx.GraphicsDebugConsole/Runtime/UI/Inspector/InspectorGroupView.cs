@@ -30,7 +30,7 @@ namespace Glx.GraphicsDebug.UI
             Wire();
             _clicked = onClicked;
             if (arrowText != null)
-                arrowText.text = expanded ? "▾" : "▸";
+                arrowText.text = expanded ? "▼" : "▶";
             if (titleText != null)
                 titleText.text = title;
             if (countText != null)
@@ -45,7 +45,7 @@ namespace Glx.GraphicsDebug.UI
         public void SetExpanded(bool expanded)
         {
             if (arrowText != null)
-                arrowText.text = expanded ? "▾" : "▸";
+                arrowText.text = expanded ? "▼" : "▶";
         }
 
         private void Wire()

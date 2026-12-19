@@ -123,8 +123,8 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
             if (panel != null)
             {
                 panel.LayoutApplied += plan => pipelinePage?.SetMinTouch(plan.MinTouch);
-                panel.TabChanged += _ => UpdatePerfSampling(panel, facade);
-                panel.ExpandedChanged += _ => UpdatePerfSampling(panel, facade);
+                panel.TabChanged += _ => UpdateStreamingState(panel, facade);
+                panel.ExpandedChanged += _ => UpdateStreamingState(panel, facade);
             }
             if (controller != null && controller.HasPlan && pipelinePage != null)
                 pipelinePage.SetMinTouch(controller.CurrentPlan.MinTouch);
@@ -137,11 +137,13 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
             }
         }
 
-        private static void UpdatePerfSampling(DebugPanelView panel, DebugConsoleFacade facade)
+        private static void UpdateStreamingState(DebugPanelView panel, DebugConsoleFacade facade)
         {
             if (panel == null || facade == null)
                 return;
-            bool toolsVisible = panel.IsExpanded && panel.ActiveTab == 3;
+            bool expanded = panel.IsExpanded;
+            bool toolsVisible = expanded && panel.ActiveTab == 3;
+            facade.Commands.Send(new DebugCommand(CommandKind.SetPanelExpanded, CommandPhase.Immediate, "panel", expanded));
             facade.Commands.Send(new DebugCommand(CommandKind.SetPerfSampling, CommandPhase.Immediate, "perfsampling", toolsVisible));
         }
     }

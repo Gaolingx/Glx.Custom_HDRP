@@ -16,6 +16,17 @@ namespace Glx.GraphicsDebug.Editor
         private const string PrefabPath = "Assets/Plugins/Glx.GraphicsDebugConsole/Prefabs/GraphicsDebugConsole.prefab";
         private const string CoverageAssetPath = "Assets/Plugins/Glx.GraphicsDebugConsole/Config/DebugFeatureCoverage.asset";
 
+        private enum TextStyle
+        {
+            Title,
+            Body,
+            Caption,
+            Button,
+            Hud
+        }
+
+        private static DebugUiTheme s_Theme;
+
         [MenuItem("Tools/GraphicsDebugConsole/Build Prefab")]
         public static void BuildMenu()
         {
@@ -25,6 +36,12 @@ namespace Glx.GraphicsDebug.Editor
         public static GameObject BuildPrefab()
         {
             EnsureFolder("Assets/Plugins/Glx.GraphicsDebugConsole", "Prefabs");
+            s_Theme = DebugUiThemeBuilder.EnsureTheme();
+            if (s_Theme == null)
+            {
+                Debug.LogError("[GraphicsDebugConsole] DebugUiTheme or font asset is missing; run Rebuild Theme & Font first.");
+                return null;
+            }
 
             GameObject root = CreateObject("GraphicsDebugConsole", null);
             Canvas canvas = root.AddComponent<Canvas>();
@@ -46,7 +63,7 @@ namespace Glx.GraphicsDebug.Editor
             RectTransform backdropRect = backdropObject.GetComponent<RectTransform>();
             Stretch(backdropRect);
             Image backdropImage = backdropObject.AddComponent<Image>();
-            backdropImage.color = new Color(0f, 0f, 0f, 0.35f);
+            backdropImage.color = s_Theme.backdropOverlay;
             CanvasGroup backdropGroup = backdropObject.AddComponent<CanvasGroup>();
 
             GameObject panelObject = CreateObject("DebugPanel", safeRoot);
@@ -57,7 +74,7 @@ namespace Glx.GraphicsDebug.Editor
             panelRect.sizeDelta = new Vector2(UiConstants.LandscapePanelWidth, 720f);
             panelRect.anchoredPosition = new Vector2(-UiConstants.LandscapePanelMargin, 0f);
             Image panelImage = panelObject.AddComponent<Image>();
-            panelImage.color = new Color(0.055f, 0.07f, 0.09f, 0.96f);
+            panelImage.color = s_Theme.panelBackground;
             CanvasGroup panelGroup = panelObject.AddComponent<CanvasGroup>();
             VerticalLayoutGroup panelLayout = panelObject.AddComponent<VerticalLayoutGroup>();
             panelLayout.childControlWidth = true;
@@ -78,11 +95,15 @@ namespace Glx.GraphicsDebug.Editor
             headerLayout.childForceExpandHeight = true;
             headerLayout.spacing = 8f;
             headerLayout.padding = new RectOffset(16, 8, 8, 8);
-            TMP_Text titleText = CreateText("Title", header.transform, "Graphics Debug");
+            TMP_Text titleText = CreateLocalizedText("Title", header.transform, "图形调试", "Graphics Debug", TextStyle.Title);
             SetFlexibleWidth(titleText.gameObject, 1f);
-            TMP_Text presetChip = CreateText("PresetChip", header.transform, "Quality");
+            titleText.alignment = TextAlignmentOptions.MidlineLeft;
+            TMP_Text presetChip = CreateText("PresetChip", header.transform, "Quality", TextStyle.Body);
             SetPreferredWidth(presetChip.gameObject, 150f);
-            Button closeButton = CreateButton("CloseButton", header.transform, "×");
+            Button languageButton = CreateButton("LanguageButton", header.transform, "中", TextStyle.Button);
+            SetPreferredWidth(languageButton.gameObject, 60f);
+            TMP_Text languageButtonLabel = languageButton.GetComponentInChildren<TMP_Text>(true);
+            Button closeButton = CreateButton("CloseButton", header.transform, "×", TextStyle.Button);
             SetPreferredWidth(closeButton.gameObject, 44f);
 
             GameObject tabObject = CreateObject("TabBar", panelObject.transform);
@@ -98,10 +119,11 @@ namespace Glx.GraphicsDebug.Editor
             TabBarView tabBar = tabObject.AddComponent<TabBarView>();
             Button[] tabButtons = new Button[4];
             GameObject[] selectedVisuals = new GameObject[4];
-            string[] tabNames = { "Quality", "Display", "Pipeline", "Tools" };
-            for (int i = 0; i < tabNames.Length; i++)
+            string[] tabZh = { "画质", "显示", "管线", "工具" };
+            string[] tabEn = { "Quality", "Display", "Pipeline", "Tools" };
+            for (int i = 0; i < tabEn.Length; i++)
             {
-                tabButtons[i] = CreateButton("TabButton" + i, tabObject.transform, tabNames[i]);
+                tabButtons[i] = CreateButtonLocalized("TabButton" + i, tabObject.transform, tabZh[i], tabEn[i], TextStyle.Button);
                 LayoutElement tabElement = tabButtons[i].gameObject.AddComponent<LayoutElement>();
                 tabElement.minWidth = 88f;
                 tabElement.minHeight = UiConstants.MinTouchLowerBound;
@@ -112,7 +134,7 @@ namespace Glx.GraphicsDebug.Editor
                 underline.anchorMax = new Vector2(1f, 0f);
                 underline.pivot = new Vector2(0.5f, 0f);
                 underline.sizeDelta = new Vector2(0f, 2f);
-                selectedVisuals[i].AddComponent<Image>().color = new Color(0.2f, 0.65f, 1f, 1f);
+                selectedVisuals[i].AddComponent<Image>().color = s_Theme.accent;
             }
             SetObjectReference(tabBar, "tabButtons", tabButtons);
             SetObjectReference(tabBar, "tabSelectedVisuals", selectedVisuals);
@@ -145,9 +167,9 @@ namespace Glx.GraphicsDebug.Editor
             statusLayout.childForceExpandHeight = true;
             statusLayout.padding = new RectOffset(12, 12, 2, 2);
             statusLayout.spacing = 8f;
-            TMP_Text statusText = CreateText("StatusText", status.transform, "Idle · 就绪");
+            TMP_Text statusText = CreateText("StatusText", status.transform, "Idle · 就绪", TextStyle.Caption);
             SetFlexibleWidth(statusText.gameObject, 1f);
-            TMP_Text busyIndicator = CreateText("BusyIndicator", status.transform, "");
+            TMP_Text busyIndicator = CreateText("BusyIndicator", status.transform, string.Empty, TextStyle.Caption);
             SetPreferredWidth(busyIndicator.gameObject, 110f);
             StatusBarView statusBarView = status.AddComponent<StatusBarView>();
             SetObjectReference(statusBarView, "statusText", statusText);
@@ -158,7 +180,7 @@ namespace Glx.GraphicsDebug.Editor
             floatingRect.sizeDelta = new Vector2(UiConstants.DefaultBallSize, UiConstants.DefaultBallSize);
             CanvasGroup floatingGroup = floatingObject.AddComponent<CanvasGroup>();
             Image floatingImage = floatingObject.AddComponent<Image>();
-            floatingImage.color = new Color(0.1f, 0.55f, 0.95f, 0.88f);
+            floatingImage.color = s_Theme.ballBackground;
             FloatingBallView floatingBall = floatingObject.AddComponent<FloatingBallView>();
             GameObject hitAreaObject = CreateObject("HitArea", floatingObject.transform);
             RectTransform hitArea = hitAreaObject.GetComponent<RectTransform>();
@@ -166,7 +188,9 @@ namespace Glx.GraphicsDebug.Editor
             hitArea.anchorMax = new Vector2(0.5f, 0.5f);
             hitArea.pivot = new Vector2(0.5f, 0.5f);
             hitArea.sizeDelta = new Vector2(UiConstants.MinTouchLowerBound, UiConstants.MinTouchLowerBound);
-            hitAreaObject.AddComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
+            Image hitAreaImage = hitAreaObject.AddComponent<Image>();
+            hitAreaImage.color = new Color(1f, 1f, 1f, 0f);
+            hitAreaImage.raycastTarget = true;
             SetObjectReference(floatingBall, "safeRoot", safeRoot);
             SetObjectReference(floatingBall, "hitArea", hitArea);
             SetObjectReference(floatingBall, "rootCanvas", canvas);
@@ -180,7 +204,7 @@ namespace Glx.GraphicsDebug.Editor
             hudRect.anchoredPosition = new Vector2(12f, -12f);
             hudRect.sizeDelta = new Vector2(620f, 48f);
             CanvasGroup hudGroup = perfHud.AddComponent<CanvasGroup>();
-            TMP_Text hudText = CreateText("Items", perfHud.transform, "FPS · DC · Batches · Tris · Mem");
+            TMP_Text hudText = CreateText("Items", perfHud.transform, "FPS · DC · Batches · Tris · Mem", TextStyle.Hud);
             Stretch(hudText.rectTransform);
             PerfHudView perfHudView = perfHud.AddComponent<PerfHudView>();
             SetObjectReference(perfHudView, "group", hudGroup);
@@ -188,6 +212,12 @@ namespace Glx.GraphicsDebug.Editor
             perfHud.SetActive(false);
 
             GameObject toastLayer = CreateObject("ToastLayer", safeRoot);
+            RectTransform toastLayerRect = toastLayer.GetComponent<RectTransform>();
+            toastLayerRect.anchorMin = new Vector2(0.5f, 0f);
+            toastLayerRect.anchorMax = new Vector2(0.5f, 0f);
+            toastLayerRect.pivot = new Vector2(0.5f, 0f);
+            toastLayerRect.anchoredPosition = new Vector2(0f, 24f);
+            toastLayerRect.sizeDelta = new Vector2(UiConstants.DefaultToastWidth, UiConstants.DefaultToastHeight);
             ToastItem[] toastItems =
             {
                 CreateToastItem(toastLayer.transform, "ToastItem0"),
@@ -199,22 +229,64 @@ namespace Glx.GraphicsDebug.Editor
             GameObject transition = CreateObject("TransitionOverlay", root.transform);
             Stretch(transition.GetComponent<RectTransform>());
             CanvasGroup transitionGroup = transition.AddComponent<CanvasGroup>();
-            transition.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.35f);
+            Image transitionImage = transition.AddComponent<Image>();
+            transitionImage.color = s_Theme.backdropOverlay;
             TransitionOverlayView transitionView = transition.AddComponent<TransitionOverlayView>();
+            TMP_Text busyCardText = CreateText("BusyCard", transition.transform, "Applying pipeline…", TextStyle.Hud);
+            RectTransform busyCardRect = busyCardText.rectTransform;
+            busyCardRect.anchorMin = new Vector2(0.5f, 0.5f);
+            busyCardRect.anchorMax = new Vector2(0.5f, 0.5f);
+            busyCardRect.pivot = new Vector2(0.5f, 0.5f);
+            busyCardRect.anchoredPosition = Vector2.zero;
+            busyCardRect.sizeDelta = new Vector2(520f, 120f);
+            busyCardText.alignment = TextAlignmentOptions.Center;
             SetObjectReference(transitionView, "group", transitionGroup);
-            SetObjectReference(transitionView, "reasonText", CreateText("BusyCard", transition.transform, "Applying pipeline…"));
+            SetObjectReference(transitionView, "reasonText", busyCardText);
             transition.SetActive(false);
 
             GameObject confirm = CreateObject("ConfirmDialog", safeRoot);
             Stretch(confirm.GetComponent<RectTransform>());
             CanvasGroup confirmGroup = confirm.AddComponent<CanvasGroup>();
-            confirm.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.55f);
+            Image confirmDim = confirm.AddComponent<Image>();
+            confirmDim.color = s_Theme.confirmOverlay;
             ConfirmDialogView confirmView = confirm.AddComponent<ConfirmDialogView>();
-            TMP_Text confirmTitle = CreateText("Title", confirm.transform, "Confirm");
-            TMP_Text confirmMessage = CreateText("Message", confirm.transform, "");
-            Button cancel = CreateButton("CancelButton", confirm.transform, "Cancel");
-            Button confirmButton = CreateButton("ConfirmButton", confirm.transform, "Confirm");
+
+            GameObject cardObject = CreateObject("Card", confirm.transform);
+            RectTransform cardRect = cardObject.GetComponent<RectTransform>();
+            cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRect.pivot = new Vector2(0.5f, 0.5f);
+            cardRect.anchoredPosition = Vector2.zero;
+            cardRect.sizeDelta = new Vector2(UiConstants.DefaultConfirmWidth, UiConstants.DefaultConfirmHeight);
+            Image cardImage = cardObject.AddComponent<Image>();
+            cardImage.color = s_Theme.cardBackground;
+            VerticalLayoutGroup cardLayout = cardObject.AddComponent<VerticalLayoutGroup>();
+            cardLayout.childControlWidth = true;
+            cardLayout.childControlHeight = true;
+            cardLayout.childForceExpandWidth = true;
+            cardLayout.childForceExpandHeight = false;
+            cardLayout.spacing = 10f;
+            cardLayout.padding = new RectOffset(16, 16, 14, 14);
+            TMP_Text confirmTitle = CreateText("Title", cardObject.transform, "确认", TextStyle.Title);
+            confirmTitle.alignment = TextAlignmentOptions.Center;
+            SetPreferredHeight(confirmTitle.gameObject, 36f);
+            TMP_Text confirmMessage = CreateText("Message", cardObject.transform, string.Empty, TextStyle.Body);
+            confirmMessage.alignment = TextAlignmentOptions.Center;
+            SetPreferredHeight(confirmMessage.gameObject, 56f);
+            GameObject confirmButtons = CreateObject("Buttons", cardObject.transform);
+            HorizontalLayoutGroup confirmButtonLayout = confirmButtons.AddComponent<HorizontalLayoutGroup>();
+            confirmButtonLayout.childControlWidth = true;
+            confirmButtonLayout.childControlHeight = true;
+            confirmButtonLayout.childForceExpandWidth = true;
+            confirmButtonLayout.childForceExpandHeight = true;
+            confirmButtonLayout.spacing = 12f;
+            LayoutElement confirmButtonsElement = confirmButtons.AddComponent<LayoutElement>();
+            confirmButtonsElement.minHeight = UiConstants.MinTouchLowerBound;
+            confirmButtonsElement.preferredHeight = UiConstants.MinTouchLowerBound;
+            Button cancel = CreateButtonLocalized("CancelButton", confirmButtons.transform, "取消", "Cancel", TextStyle.Button);
+            Button confirmButton = CreateButtonLocalized("ConfirmButton", confirmButtons.transform, "确认", "Confirm", TextStyle.Button);
             SetObjectReference(confirmView, "group", confirmGroup);
+            SetObjectReference(confirmView, "card", cardRect);
             SetObjectReference(confirmView, "titleText", confirmTitle);
             SetObjectReference(confirmView, "messageText", confirmMessage);
             SetObjectReference(confirmView, "cancelButton", cancel);
@@ -236,6 +308,8 @@ namespace Glx.GraphicsDebug.Editor
             SetObjectReference(panelView, "floatingBall", floatingBall);
             SetObjectReference(panelView, "presetChipText", presetChip);
             SetObjectReference(panelView, "closeButton", closeButton);
+            SetObjectReference(panelView, "languageButton", languageButton);
+            SetObjectReference(panelView, "languageButtonLabel", languageButtonLabel);
 
             ResponsiveLayoutController controller = root.AddComponent<ResponsiveLayoutController>();
             UiViewportWatcher watcher = root.AddComponent<UiViewportWatcher>();
@@ -244,6 +318,8 @@ namespace Glx.GraphicsDebug.Editor
             SetObjectReference(controller, "debugPanelView", panelView);
             SetObjectReference(controller, "floatingBall", floatingBall);
             SetObjectReference(controller, "canvasScaler", scaler);
+            SetObjectReference(controller, "confirmDialog", confirmView);
+            SetObjectReference(controller, "toastLayer", toastLayerRect);
             SetObjectReference(watcher, "controller", controller);
 
             SetObjectReference(bootstrap, "featureCoverage", AssetDatabase.LoadAssetAtPath<FeatureCoverageAsset>(CoverageAssetPath));
@@ -277,11 +353,11 @@ namespace Glx.GraphicsDebug.Editor
             GameObject card = CreateCard("CurrentCard", content, 132f);
             VerticalLayoutGroup cardLayout = card.AddComponent<VerticalLayoutGroup>();
             ConfigureVerticalLayout(cardLayout, 8f, new RectOffset(12, 12, 8, 8));
-            TMP_Text cardTitle = CreateText("CardTitle", card.transform, "当前配置");
-            TMP_Text currentPreset = CreateText("CurrentPresetText", card.transform, "当前预设: N/A");
-            TMP_Text currentAsset = CreateText("CurrentAssetText", card.transform, "绑定资产: N/A");
-            TMP_Text activePipeline = CreateText("ActivePipelineText", card.transform, "生效管线: N/A");
-            TMP_Text profile = CreateText("ProfileText", card.transform, "Profile");
+            TMP_Text cardTitle = CreateLocalizedText("CardTitle", card.transform, "当前配置", "Current Configuration", TextStyle.Body);
+            TMP_Text currentPreset = CreateText("CurrentPresetText", card.transform, "当前预设: N/A", TextStyle.Body);
+            TMP_Text currentAsset = CreateText("CurrentAssetText", card.transform, "绑定资产: N/A", TextStyle.Body);
+            TMP_Text activePipeline = CreateText("ActivePipelineText", card.transform, "生效管线: N/A", TextStyle.Body);
+            TMP_Text profile = CreateText("ProfileText", card.transform, "Profile", TextStyle.Caption);
 
             GameObject presetList = CreateObject("PresetList", content);
             ConfigureVerticalLayout(presetList.AddComponent<VerticalLayoutGroup>(), 4f, new RectOffset(0, 0, 0, 0));
@@ -291,9 +367,9 @@ namespace Glx.GraphicsDebug.Editor
             GameObject templates = CreateTemplatesRoot(page.transform);
             GameObject rowTemplate = CreateObject("PresetRowTemplate", templates.transform);
             RectTransform rowRect = rowTemplate.GetComponent<RectTransform>();
-            rowRect.sizeDelta = new Vector2(600f, 56f);
+            rowRect.sizeDelta = new Vector2(600f, s_Theme.rowHeight);
             Image rowBackground = rowTemplate.AddComponent<Image>();
-            rowBackground.color = new Color(0.09f, 0.12f, 0.16f, 1f);
+            rowBackground.color = s_Theme.rowBackground;
             Button rowButton = rowTemplate.AddComponent<Button>();
             rowButton.targetGraphic = rowBackground;
             HorizontalLayoutGroup rowLayout = rowTemplate.AddComponent<HorizontalLayoutGroup>();
@@ -303,11 +379,11 @@ namespace Glx.GraphicsDebug.Editor
             rowLayout.childForceExpandHeight = true;
             rowLayout.padding = new RectOffset(12, 12, 4, 4);
             rowLayout.spacing = 8f;
-            TMP_Text nameText = CreateText("NameText", rowTemplate.transform, "Low");
+            TMP_Text nameText = CreateText("NameText", rowTemplate.transform, "Low", TextStyle.Body);
             SetFlexibleWidth(nameText.gameObject, 1f);
-            TMP_Text assetText = CreateText("AssetText", rowTemplate.transform, "HDRP Performant");
+            TMP_Text assetText = CreateText("AssetText", rowTemplate.transform, "HDRP Performant", TextStyle.Body);
             SetFlexibleWidth(assetText.gameObject, 1.4f);
-            TMP_Text badgeText = CreateText("BadgeText", rowTemplate.transform, "当前");
+            TMP_Text badgeText = CreateText("BadgeText", rowTemplate.transform, "当前", TextStyle.Caption);
             SetPreferredWidth(badgeText.gameObject, 56f);
             PresetRowView rowView = rowTemplate.AddComponent<PresetRowView>();
             SetObjectReference(rowView, "button", rowButton);
@@ -315,6 +391,8 @@ namespace Glx.GraphicsDebug.Editor
             SetObjectReference(rowView, "nameText", nameText);
             SetObjectReference(rowView, "assetText", assetText);
             SetObjectReference(rowView, "badgeText", badgeText);
+            SetColor(rowView, "normalColor", s_Theme.rowBackground);
+            SetColor(rowView, "activeColor", s_Theme.rowActiveBackground);
             rowTemplate.SetActive(false);
 
             SetObjectReference(view, "currentPresetText", currentPreset);
@@ -336,18 +414,21 @@ namespace Glx.GraphicsDebug.Editor
             TMP_Text frameRateValue;
             Button frameRatePrev;
             Button frameRateNext;
-            GameObject frameRateRow = CreateStepperRow(content, "FrameRateRow", "目标帧率", out frameRateValue, out frameRatePrev, out frameRateNext);
-            CreateText("FrameRateHint", content, "vSyncCount > 0 时目标帧率可能被垂直同步覆盖");
+            GameObject frameRateRow = CreateStepperRow(content, "FrameRateRow", "目标帧率", "Target FPS", out frameRateValue, out frameRatePrev, out frameRateNext);
+            TMP_Text frameRateHint = CreateLocalizedText("FrameRateHint", content,
+                "vSyncCount > 0 时目标帧率可能被垂直同步覆盖",
+                "Target FPS may be overridden by vSync when vSyncCount > 0",
+                TextStyle.Caption);
 
             TMP_Text vsyncValue;
             Button vsyncPrev;
             Button vsyncNext;
-            CreateStepperRow(content, "VSyncRow", "VSync", out vsyncValue, out vsyncPrev, out vsyncNext);
+            CreateStepperRow(content, "VSyncRow", "VSync", "VSync", out vsyncValue, out vsyncPrev, out vsyncNext);
 
             TMP_Text fullScreenValue;
             Button fullScreenPrev;
             Button fullScreenNext;
-            CreateStepperRow(content, "FullScreenModeRow", "全屏模式", out fullScreenValue, out fullScreenPrev, out fullScreenNext);
+            CreateStepperRow(content, "FullScreenModeRow", "全屏模式", "Fullscreen Mode", out fullScreenValue, out fullScreenPrev, out fullScreenNext);
 
             GameObject quickRow = CreateObject("ResolutionQuickRow", content);
             HorizontalLayoutGroup quickLayout = quickRow.AddComponent<HorizontalLayoutGroup>();
@@ -357,9 +438,9 @@ namespace Glx.GraphicsDebug.Editor
             quickLayout.childForceExpandHeight = true;
             quickLayout.spacing = 8f;
             LayoutElement quickElement = quickRow.AddComponent<LayoutElement>();
-            quickElement.minHeight = 44f;
-            quickElement.preferredHeight = 44f;
-            Button nativeButton = CreateFlexibleButton("NativeButton", quickRow.transform, "原生");
+            quickElement.minHeight = UiConstants.MinTouchLowerBound;
+            quickElement.preferredHeight = UiConstants.MinTouchLowerBound;
+            Button nativeButton = CreateFlexibleButtonLocalized("NativeButton", quickRow.transform, "原生", "Native");
             Button res1920 = CreateFlexibleButton("Res1920Button", quickRow.transform, "1920×1080");
             Button res1600 = CreateFlexibleButton("Res1600Button", quickRow.transform, "1600×900");
             Button res1280 = CreateFlexibleButton("Res1280Button", quickRow.transform, "1280×720");
@@ -372,9 +453,9 @@ namespace Glx.GraphicsDebug.Editor
             customLayout.childForceExpandHeight = true;
             customLayout.spacing = 8f;
             LayoutElement customElement = customRow.AddComponent<LayoutElement>();
-            customElement.minHeight = 44f;
-            customElement.preferredHeight = 44f;
-            TMP_Text customLabel = CreateText("CustomLabel", customRow.transform, "自定义宽高");
+            customElement.minHeight = UiConstants.MinTouchLowerBound;
+            customElement.preferredHeight = UiConstants.MinTouchLowerBound;
+            TMP_Text customLabel = CreateLocalizedText("CustomLabel", customRow.transform, "自定义宽高", "Custom Size", TextStyle.Body);
             SetPreferredWidth(customLabel.gameObject, 140f);
             TMP_InputField widthInput = CreateInputField("CustomWidthInput", customRow.transform, "1920");
             SetFlexibleWidth(widthInput.gameObject, 1f);
@@ -384,12 +465,15 @@ namespace Glx.GraphicsDebug.Editor
             TMP_Text resolutionListText;
             Button resolutionPrev;
             Button resolutionNext;
-            CreateStepperRow(content, "ResolutionListRow", "分辨率列表", out resolutionListText, out resolutionPrev, out resolutionNext);
+            CreateStepperRow(content, "ResolutionListRow", "分辨率列表", "Resolution List", out resolutionListText, out resolutionPrev, out resolutionNext);
 
-            TMP_Text actualState = CreateText("ActualStateReadout", content, "当前: N/A");
-            TMP_Text hint = CreateText("HintText", content, "Apply Display 将应用全屏模式与选定分辨率");
+            TMP_Text actualState = CreateText("ActualStateReadout", content, "当前: N/A", TextStyle.Body);
+            TMP_Text hint = CreateLocalizedText("HintText", content,
+                "Apply Display 将应用全屏模式与选定分辨率",
+                "Apply Display applies the fullscreen mode and selected resolution",
+                TextStyle.Caption);
 
-            Button applyButton = CreateButton("ApplyDisplayButton", content, "Apply Display");
+            Button applyButton = CreateButtonLocalized("ApplyDisplayButton", content, "应用显示", "Apply Display", TextStyle.Button);
             LayoutElement applyElement = applyButton.gameObject.AddComponent<LayoutElement>();
             applyElement.minHeight = 48f;
             applyElement.preferredHeight = 48f;
@@ -428,9 +512,9 @@ namespace Glx.GraphicsDebug.Editor
             GameObject card = CreateCard("AssetCard", page.transform, 96f);
             VerticalLayoutGroup cardLayout = card.AddComponent<VerticalLayoutGroup>();
             ConfigureVerticalLayout(cardLayout, 2f, new RectOffset(12, 12, 8, 8));
-            TMP_Text assetName = CreateText("AssetNameText", card.transform, "HDRP Asset");
-            TMP_Text assetMeta = CreateText("AssetMetaText", card.transform, "ID: -");
-            TMP_Text coverageHint = CreateText("CoverageHintText", card.transform, "Feature Coverage: -");
+            TMP_Text assetName = CreateText("AssetNameText", card.transform, "HDRP Asset", TextStyle.Body);
+            TMP_Text assetMeta = CreateText("AssetMetaText", card.transform, "ID: -", TextStyle.Caption);
+            TMP_Text coverageHint = CreateText("CoverageHintText", card.transform, "Feature Coverage: -", TextStyle.Caption);
 
             GameObject scrollObject = CreateObject("FieldScroll", page.transform);
             LayoutElement scrollElement = scrollObject.AddComponent<LayoutElement>();
@@ -453,16 +537,16 @@ namespace Glx.GraphicsDebug.Editor
             footerLayout.childForceExpandWidth = false;
             footerLayout.childForceExpandHeight = false;
             footerLayout.spacing = 8f;
-            TMP_Text pendingLabel = CreateText("PendingLabel", footer.transform, "无待应用修改");
+            TMP_Text pendingLabel = CreateText("PendingLabel", footer.transform, "无待应用修改", TextStyle.Body);
             SetFlexibleWidth(pendingLabel.gameObject, 1f);
-            Button applyButton = CreateButton("ApplyButton", footer.transform, "Apply (0)");
+            Button applyButton = CreateButton("ApplyButton", footer.transform, "应用 (0)", TextStyle.Button);
             SetPreferredWidth(applyButton.gameObject, 110f);
             SetPreferredHeight(applyButton.gameObject, 44f);
             TMP_Text applyLabel = applyButton.GetComponentInChildren<TMP_Text>(true);
-            Button resetButton = CreateButton("ResetButton", footer.transform, "Reset");
+            Button resetButton = CreateButtonLocalized("ResetButton", footer.transform, "重置", "Reset", TextStyle.Button);
             SetPreferredWidth(resetButton.gameObject, 96f);
             SetPreferredHeight(resetButton.gameObject, 44f);
-            Button restoreButton = CreateButton("RestoreButton", footer.transform, "Restore");
+            Button restoreButton = CreateButtonLocalized("RestoreButton", footer.transform, "恢复原始", "Restore", TextStyle.Button);
             SetPreferredWidth(restoreButton.gameObject, 96f);
             SetPreferredHeight(restoreButton.gameObject, 44f);
 
@@ -470,18 +554,18 @@ namespace Glx.GraphicsDebug.Editor
 
             GameObject groupTemplate = CreateObject("GroupHeaderTemplate", templates.transform);
             Image groupBg = groupTemplate.AddComponent<Image>();
-            groupBg.color = new Color(0.1f, 0.14f, 0.19f, 1f);
+            groupBg.color = s_Theme.groupHeaderBackground;
             Button groupButton = groupTemplate.AddComponent<Button>();
             groupButton.targetGraphic = groupBg;
             HorizontalLayoutGroup groupLayout = groupTemplate.AddComponent<HorizontalLayoutGroup>();
             ConfigureHorizontalLayout(groupLayout, 4f, new RectOffset(8, 8, 4, 4), true, true);
-            TMP_Text arrowText = CreateText("ArrowText", groupTemplate.transform, "▸");
+            TMP_Text arrowText = CreateText("ArrowText", groupTemplate.transform, "▶", TextStyle.Body);
             SetPreferredWidth(arrowText.gameObject, 24f);
-            TMP_Text titleText = CreateText("TitleText", groupTemplate.transform, "Group");
+            TMP_Text titleText = CreateText("TitleText", groupTemplate.transform, "Group", TextStyle.Body);
             SetFlexibleWidth(titleText.gameObject, 1f);
-            TMP_Text countText = CreateText("CountText", groupTemplate.transform, "(0)");
+            TMP_Text countText = CreateText("CountText", groupTemplate.transform, "(0)", TextStyle.Caption);
             SetPreferredWidth(countText.gameObject, 60f);
-            TMP_Text dirtyDot = CreateText("DirtyDot", groupTemplate.transform, "●");
+            TMP_Text dirtyDot = CreateText("DirtyDot", groupTemplate.transform, "●", TextStyle.Body);
             SetPreferredWidth(dirtyDot.gameObject, 24f);
             InspectorGroupView groupView = groupTemplate.AddComponent<InspectorGroupView>();
             SetObjectReference(groupView, "headerButton", groupButton);
@@ -494,14 +578,14 @@ namespace Glx.GraphicsDebug.Editor
             GameObject boolTemplate = CreateObject("BoolRowTemplate", templates.transform);
             HorizontalLayoutGroup boolLayout = boolTemplate.AddComponent<HorizontalLayoutGroup>();
             ConfigureHorizontalLayout(boolLayout, 4f, new RectOffset(8, 8, 2, 2), true, true);
-            TMP_Text boolLabel = CreateText("LabelText", boolTemplate.transform, "Feature");
+            TMP_Text boolLabel = CreateText("LabelText", boolTemplate.transform, "Feature", TextStyle.Body);
             SetFlexibleWidth(boolLabel.gameObject, 1.4f);
-            Button boolToggle = CreateButton("ToggleButton", boolTemplate.transform, "☐");
+            Button boolToggle = CreateButton("ToggleButton", boolTemplate.transform, "□", TextStyle.Button);
             SetPreferredWidth(boolToggle.gameObject, 44f);
             TMP_Text boolValueText = boolToggle.GetComponentInChildren<TMP_Text>(true);
-            TMP_Text boolDirtyDot = CreateText("DirtyDot", boolTemplate.transform, "●");
+            TMP_Text boolDirtyDot = CreateText("DirtyDot", boolTemplate.transform, "●", TextStyle.Body);
             SetPreferredWidth(boolDirtyDot.gameObject, 20f);
-            TMP_Text boolReason = CreateText("ReasonText", boolTemplate.transform, "");
+            TMP_Text boolReason = CreateText("ReasonText", boolTemplate.transform, string.Empty, TextStyle.Caption);
             SetFlexibleWidth(boolReason.gameObject, 1f);
             InspectorBoolFieldView boolView = boolTemplate.AddComponent<InspectorBoolFieldView>();
             SetObjectReference(boolView, "labelText", boolLabel);
@@ -514,17 +598,17 @@ namespace Glx.GraphicsDebug.Editor
             GameObject numberTemplate = CreateObject("NumberRowTemplate", templates.transform);
             HorizontalLayoutGroup numberLayout = numberTemplate.AddComponent<HorizontalLayoutGroup>();
             ConfigureHorizontalLayout(numberLayout, 4f, new RectOffset(8, 8, 2, 2), true, true);
-            TMP_Text numberLabel = CreateText("LabelText", numberTemplate.transform, "Field");
+            TMP_Text numberLabel = CreateText("LabelText", numberTemplate.transform, "Field", TextStyle.Body);
             SetFlexibleWidth(numberLabel.gameObject, 1.4f);
-            Button minusButton = CreateButton("MinusButton", numberTemplate.transform, "-");
+            Button minusButton = CreateButton("MinusButton", numberTemplate.transform, "-", TextStyle.Button);
             SetPreferredWidth(minusButton.gameObject, 44f);
-            TMP_Text numberValueText = CreateText("ValueText", numberTemplate.transform, "0");
+            TMP_Text numberValueText = CreateText("ValueText", numberTemplate.transform, "0", TextStyle.Body);
             SetPreferredWidth(numberValueText.gameObject, 96f);
-            Button plusButton = CreateButton("PlusButton", numberTemplate.transform, "+");
+            Button plusButton = CreateButton("PlusButton", numberTemplate.transform, "+", TextStyle.Button);
             SetPreferredWidth(plusButton.gameObject, 44f);
-            TMP_Text numberDirtyDot = CreateText("DirtyDot", numberTemplate.transform, "●");
+            TMP_Text numberDirtyDot = CreateText("DirtyDot", numberTemplate.transform, "●", TextStyle.Body);
             SetPreferredWidth(numberDirtyDot.gameObject, 20f);
-            TMP_Text numberReason = CreateText("ReasonText", numberTemplate.transform, "");
+            TMP_Text numberReason = CreateText("ReasonText", numberTemplate.transform, string.Empty, TextStyle.Caption);
             SetFlexibleWidth(numberReason.gameObject, 1f);
             InspectorNumberFieldView numberView = numberTemplate.AddComponent<InspectorNumberFieldView>();
             SetObjectReference(numberView, "labelText", numberLabel);
@@ -538,11 +622,11 @@ namespace Glx.GraphicsDebug.Editor
             GameObject readOnlyTemplate = CreateObject("ReadOnlyRowTemplate", templates.transform);
             HorizontalLayoutGroup readOnlyLayout = readOnlyTemplate.AddComponent<HorizontalLayoutGroup>();
             ConfigureHorizontalLayout(readOnlyLayout, 4f, new RectOffset(8, 8, 2, 2), true, true);
-            TMP_Text readOnlyLabel = CreateText("LabelText", readOnlyTemplate.transform, "Field");
+            TMP_Text readOnlyLabel = CreateText("LabelText", readOnlyTemplate.transform, "Field", TextStyle.Body);
             SetFlexibleWidth(readOnlyLabel.gameObject, 1.2f);
-            TMP_Text readOnlyValue = CreateText("ValueText", readOnlyTemplate.transform, "N/A");
+            TMP_Text readOnlyValue = CreateText("ValueText", readOnlyTemplate.transform, "N/A", TextStyle.Body);
             SetFlexibleWidth(readOnlyValue.gameObject, 1f);
-            TMP_Text readOnlyReason = CreateText("ReasonText", readOnlyTemplate.transform, "只读");
+            TMP_Text readOnlyReason = CreateText("ReasonText", readOnlyTemplate.transform, "只读", TextStyle.Caption);
             SetFlexibleWidth(readOnlyReason.gameObject, 1f);
             InspectorReadOnlyFieldView readOnlyView = readOnlyTemplate.AddComponent<InspectorReadOnlyFieldView>();
             SetObjectReference(readOnlyView, "labelText", readOnlyLabel);
@@ -581,12 +665,12 @@ namespace Glx.GraphicsDebug.Editor
             HorizontalLayoutGroup perfHeaderLayout = perfHeader.AddComponent<HorizontalLayoutGroup>();
             ConfigureHorizontalLayout(perfHeaderLayout, 8f, new RectOffset(0, 0, 0, 0), true, true);
             SetPreferredHeight(perfHeader, 44f);
-            TMP_Text perfTitle = CreateText("PerfTitle", perfHeader.transform, "性能");
+            TMP_Text perfTitle = CreateLocalizedText("PerfTitle", perfHeader.transform, "性能", "Performance", TextStyle.Body);
             SetFlexibleWidth(perfTitle.gameObject, 1f);
-            Button hudToggle = CreateButton("PerfHudToggle", perfHeader.transform, "Perf HUD: Off");
+            Button hudToggle = CreateButton("PerfHudToggle", perfHeader.transform, "性能 HUD: 关", TextStyle.Button);
             SetPreferredWidth(hudToggle.gameObject, 150f);
             TMP_Text hudToggleLabel = hudToggle.GetComponentInChildren<TMP_Text>(true);
-            TMP_Text perfText = CreateText("PerfText", perfSection.transform, "FPS: N/A");
+            TMP_Text perfText = CreateText("PerfText", perfSection.transform, "FPS: N/A", TextStyle.Caption);
 
             GameObject sysSection = CreateCard("SysInfoSection", content, 220f);
             VerticalLayoutGroup sysLayout = sysSection.AddComponent<VerticalLayoutGroup>();
@@ -595,11 +679,11 @@ namespace Glx.GraphicsDebug.Editor
             HorizontalLayoutGroup sysHeaderLayout = sysHeader.AddComponent<HorizontalLayoutGroup>();
             ConfigureHorizontalLayout(sysHeaderLayout, 8f, new RectOffset(0, 0, 0, 0), true, true);
             SetPreferredHeight(sysHeader, 44f);
-            TMP_Text sysTitle = CreateText("SysTitle", sysHeader.transform, "系统信息");
+            TMP_Text sysTitle = CreateLocalizedText("SysTitle", sysHeader.transform, "系统信息", "System Info", TextStyle.Body);
             SetFlexibleWidth(sysTitle.gameObject, 1f);
-            Button copyButton = CreateButton("CopyButton", sysHeader.transform, "复制");
+            Button copyButton = CreateButtonLocalized("CopyButton", sysHeader.transform, "复制", "Copy", TextStyle.Button);
             SetPreferredWidth(copyButton.gameObject, 96f);
-            TMP_Text sysInfoText = CreateText("SysInfoText", sysSection.transform, "N/A");
+            TMP_Text sysInfoText = CreateText("SysInfoText", sysSection.transform, "N/A", TextStyle.Caption);
             SetFlexibleHeight(sysInfoText.gameObject, 1f);
 
             GameObject logSection = CreateCard("LogSection", content, 110f);
@@ -609,22 +693,25 @@ namespace Glx.GraphicsDebug.Editor
             HorizontalLayoutGroup logHeaderLayout = logHeader.AddComponent<HorizontalLayoutGroup>();
             ConfigureHorizontalLayout(logHeaderLayout, 8f, new RectOffset(0, 0, 0, 0), true, true);
             SetPreferredHeight(logHeader, 44f);
-            TMP_Text logTitle = CreateText("LogTitle", logHeader.transform, "日志");
+            TMP_Text logTitle = CreateLocalizedText("LogTitle", logHeader.transform, "日志", "Logs", TextStyle.Body);
             SetFlexibleWidth(logTitle.gameObject, 1f);
-            Button exportButton = CreateButton("ExportButton", logHeader.transform, "Export Logs");
+            Button exportButton = CreateButtonLocalized("ExportButton", logHeader.transform, "导出日志", "Export Logs", TextStyle.Button);
             SetPreferredWidth(exportButton.gameObject, 130f);
-            TMP_Text exportStatus = CreateText("ExportStatusText", logSection.transform, "未导出");
+            TMP_Text exportStatus = CreateText("ExportStatusText", logSection.transform, "未导出", TextStyle.Caption);
 
             GameObject exitSection = CreateCard("ExitSection", content, 76f);
             HorizontalLayoutGroup exitLayout = exitSection.AddComponent<HorizontalLayoutGroup>();
             ConfigureHorizontalLayout(exitLayout, 8f, new RectOffset(12, 12, 8, 8), true, true);
-            TMP_Text exitHint = CreateText("ExitHint", exitSection.transform, "退出前恢复初始质量档、RP 设置与帧率/VSync");
+            TMP_Text exitHint = CreateLocalizedText("ExitHint", exitSection.transform,
+                "退出前恢复初始质量档、RP 设置与帧率/VSync",
+                "Restores initial quality, RP settings, FPS and VSync on exit",
+                TextStyle.Caption);
             SetFlexibleWidth(exitHint.gameObject, 1f);
-            Button exitButton = CreateButton("ExitButton", exitSection.transform, "Exit Game");
+            Button exitButton = CreateButtonLocalized("ExitButton", exitSection.transform, "退出游戏", "Exit Game", TextStyle.Button);
             SetPreferredWidth(exitButton.gameObject, 140f);
             Image exitImage = exitButton.GetComponent<Image>();
             if (exitImage != null)
-                exitImage.color = new Color(0.45f, 0.12f, 0.12f, 1f);
+                exitImage.color = s_Theme.dangerButtonBackground;
 
             SetObjectReference(view, "perfHudToggleButton", hudToggle);
             SetObjectReference(view, "perfHudToggleLabel", hudToggleLabel);
@@ -695,7 +782,7 @@ namespace Glx.GraphicsDebug.Editor
         {
             GameObject card = CreateObject(name, parent);
             Image image = card.AddComponent<Image>();
-            image.color = new Color(0.085f, 0.11f, 0.145f, 1f);
+            image.color = s_Theme.cardBackground;
             LayoutElement element = card.AddComponent<LayoutElement>();
             element.minHeight = preferredHeight;
             element.preferredHeight = preferredHeight;
@@ -703,22 +790,22 @@ namespace Glx.GraphicsDebug.Editor
             return card;
         }
 
-        private static GameObject CreateStepperRow(Transform parent, string name, string label, out TMP_Text valueText, out Button prevButton, out Button nextButton)
+        private static GameObject CreateStepperRow(Transform parent, string name, string zhLabel, string enLabel, out TMP_Text valueText, out Button prevButton, out Button nextButton)
         {
             GameObject row = CreateObject(name, parent);
             HorizontalLayoutGroup layout = row.AddComponent<HorizontalLayoutGroup>();
             ConfigureHorizontalLayout(layout, 8f, new RectOffset(0, 0, 0, 0), true, true);
             LayoutElement element = row.AddComponent<LayoutElement>();
-            element.minHeight = 44f;
-            element.preferredHeight = 44f;
-            TMP_Text labelText = CreateText(name + "Label", row.transform, label);
+            element.minHeight = UiConstants.MinTouchLowerBound;
+            element.preferredHeight = UiConstants.MinTouchLowerBound;
+            TMP_Text labelText = CreateLocalizedText(name + "Label", row.transform, zhLabel, enLabel, TextStyle.Body);
             SetPreferredWidth(labelText.gameObject, 140f);
-            TMP_Text value = CreateText(name + "Value", row.transform, "N/A");
+            TMP_Text value = CreateText(name + "Value", row.transform, "N/A", TextStyle.Body);
             SetFlexibleWidth(value.gameObject, 1f);
             value.alignment = TextAlignmentOptions.Center;
-            Button prev = CreateButton(name + "PrevButton", row.transform, "◀");
+            Button prev = CreateButton(name + "PrevButton", row.transform, "◀", TextStyle.Button);
             SetPreferredWidth(prev.gameObject, 44f);
-            Button next = CreateButton(name + "NextButton", row.transform, "▶");
+            Button next = CreateButton(name + "NextButton", row.transform, "▶", TextStyle.Button);
             SetPreferredWidth(next.gameObject, 44f);
             valueText = value;
             prevButton = prev;
@@ -728,11 +815,21 @@ namespace Glx.GraphicsDebug.Editor
 
         private static Button CreateFlexibleButton(string name, Transform parent, string label)
         {
-            Button button = CreateButton(name, parent, label);
+            Button button = CreateButton(name, parent, label, TextStyle.Button);
             LayoutElement element = button.gameObject.AddComponent<LayoutElement>();
             element.flexibleWidth = 1f;
-            element.minHeight = 44f;
-            element.preferredHeight = 44f;
+            element.minHeight = UiConstants.MinTouchLowerBound;
+            element.preferredHeight = UiConstants.MinTouchLowerBound;
+            return button;
+        }
+
+        private static Button CreateFlexibleButtonLocalized(string name, Transform parent, string zh, string en)
+        {
+            Button button = CreateButtonLocalized(name, parent, zh, en, TextStyle.Button);
+            LayoutElement element = button.gameObject.AddComponent<LayoutElement>();
+            element.flexibleWidth = 1f;
+            element.minHeight = UiConstants.MinTouchLowerBound;
+            element.preferredHeight = UiConstants.MinTouchLowerBound;
             return button;
         }
 
@@ -740,7 +837,7 @@ namespace Glx.GraphicsDebug.Editor
         {
             GameObject inputObject = CreateObject(name, parent);
             Image image = inputObject.AddComponent<Image>();
-            image.color = new Color(0.12f, 0.15f, 0.2f, 1f);
+            image.color = s_Theme.inputBackground;
             TMP_InputField input = inputObject.AddComponent<TMP_InputField>();
             input.contentType = TMP_InputField.ContentType.IntegerNumber;
             input.lineType = TMP_InputField.LineType.SingleLine;
@@ -751,15 +848,15 @@ namespace Glx.GraphicsDebug.Editor
             textAreaRect.offsetMin = new Vector2(8f, 4f);
             textAreaRect.offsetMax = new Vector2(-8f, -4f);
             textArea.AddComponent<RectMask2D>();
-            TMP_Text text = CreateText("Text", textArea.transform, initialValue);
+            TMP_Text text = CreateText("Text", textArea.transform, initialValue, TextStyle.Body);
             Stretch(text.rectTransform);
             text.alignment = TextAlignmentOptions.MidlineLeft;
             input.textViewport = textAreaRect;
             input.textComponent = text;
             input.text = initialValue;
             LayoutElement element = inputObject.AddComponent<LayoutElement>();
-            element.minHeight = 44f;
-            element.preferredHeight = 44f;
+            element.minHeight = UiConstants.MinTouchLowerBound;
+            element.preferredHeight = UiConstants.MinTouchLowerBound;
             return input;
         }
 
@@ -786,6 +883,11 @@ namespace Glx.GraphicsDebug.Editor
         private static ToastItem CreateToastItem(Transform parent, string name)
         {
             GameObject item = CreateObject(name, parent);
+            RectTransform itemRect = item.GetComponent<RectTransform>();
+            Stretch(itemRect);
+            Image background = item.AddComponent<Image>();
+            background.color = s_Theme.toastBackground;
+            background.raycastTarget = false;
             CanvasGroup group = item.AddComponent<CanvasGroup>();
             ToastItem toastItem = item.AddComponent<ToastItem>();
             if (toastItem == null || MonoScript.FromMonoBehaviour(toastItem) == null)
@@ -798,31 +900,82 @@ namespace Glx.GraphicsDebug.Editor
                 return null;
             }
             SetObjectReference(toastItem, "group", group);
-            SetObjectReference(toastItem, "messageText", CreateText("Message", item.transform, ""));
+            TMP_Text message = CreateText("Message", item.transform, string.Empty, TextStyle.Hud);
+            Stretch(message.rectTransform);
+            messageRectPadding(message);
+            message.alignment = TextAlignmentOptions.Center;
+            SetObjectReference(toastItem, "messageText", message);
             item.SetActive(false);
             return toastItem;
         }
 
-        private static TMP_Text CreateText(string name, Transform parent, string text)
+        private static void messageRectPadding(TMP_Text text)
+        {
+            text.rectTransform.offsetMin = new Vector2(12f, 4f);
+            text.rectTransform.offsetMax = new Vector2(-12f, -4f);
+        }
+
+        private static TMP_Text CreateText(string name, Transform parent, string text, TextStyle style = TextStyle.Body)
         {
             GameObject textObject = CreateObject(name, parent);
             TMP_Text textComponent = textObject.AddComponent<TextMeshProUGUI>();
             textComponent.text = text;
             textComponent.raycastTarget = false;
-            textComponent.fontSize = 16f;
+            if (s_Theme != null)
+            {
+                textComponent.font = s_Theme.font;
+                textComponent.fontSize = FontSizeFor(style);
+                textComponent.color = style == TextStyle.Caption ? s_Theme.secondaryText : s_Theme.primaryText;
+            }
+            else
+            {
+                textComponent.fontSize = 16f;
+            }
             return textComponent;
         }
 
-        private static Button CreateButton(string name, Transform parent, string label)
+        private static float FontSizeFor(TextStyle style)
+        {
+            switch (style)
+            {
+                case TextStyle.Title: return s_Theme.titleFontSize;
+                case TextStyle.Caption: return s_Theme.captionFontSize;
+                case TextStyle.Button: return s_Theme.buttonFontSize;
+                case TextStyle.Hud: return s_Theme.hudFontSize;
+                default: return s_Theme.bodyFontSize;
+            }
+        }
+
+        private static TMP_Text CreateLocalizedText(string name, Transform parent, string zh, string en, TextStyle style = TextStyle.Body)
+        {
+            TMP_Text text = CreateText(name, parent, zh, style);
+            LocalizedText localized = text.gameObject.AddComponent<LocalizedText>();
+            localized.Configure(text, zh, en);
+            return text;
+        }
+
+        private static Button CreateButton(string name, Transform parent, string label, TextStyle style = TextStyle.Button)
         {
             GameObject buttonObject = CreateObject(name, parent);
             Image image = buttonObject.AddComponent<Image>();
-            image.color = new Color(0.12f, 0.16f, 0.2f, 1f);
+            image.color = s_Theme != null ? s_Theme.buttonBackground : Color.gray;
             Button button = buttonObject.AddComponent<Button>();
             button.targetGraphic = image;
-            TMP_Text text = CreateText("Label", buttonObject.transform, label);
+            TMP_Text text = CreateText("Label", buttonObject.transform, label, style);
             Stretch(text.rectTransform);
             text.alignment = TextAlignmentOptions.Center;
+            return button;
+        }
+
+        private static Button CreateButtonLocalized(string name, Transform parent, string zh, string en, TextStyle style = TextStyle.Button)
+        {
+            Button button = CreateButton(name, parent, zh, style);
+            TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+            {
+                LocalizedText localized = label.gameObject.AddComponent<LocalizedText>();
+                localized.Configure(label, zh, en);
+            }
             return button;
         }
 
@@ -903,6 +1056,17 @@ namespace Glx.GraphicsDebug.Editor
             if (property != null)
             {
                 property.objectReferenceValue = value;
+                serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        private static void SetColor(UnityEngine.Object target, string propertyName, Color value)
+        {
+            SerializedObject serializedObject = new SerializedObject(target);
+            SerializedProperty property = serializedObject.FindProperty(propertyName);
+            if (property != null)
+            {
+                property.colorValue = value;
                 serializedObject.ApplyModifiedPropertiesWithoutUndo();
             }
         }

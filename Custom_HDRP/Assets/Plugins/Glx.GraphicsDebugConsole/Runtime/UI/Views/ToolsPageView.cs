@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using System.Text;
 using TMPro;
@@ -61,14 +62,30 @@ namespace Glx.GraphicsDebug.UI
 
         private void OnEnable()
         {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
+            DebugLocalization.LanguageChanged += HandleLanguageChanged;
+            UpdateHudButtonLabel();
             if (_states != null && _states.Current != null)
                 HandleStateChanged(_states.Current);
         }
 
+        private void OnDisable()
+        {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
+        }
+
         private void OnDestroy()
         {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
             if (_states != null)
                 _states.Changed -= HandleStateChanged;
+        }
+
+        private void HandleLanguageChanged()
+        {
+            UpdateHudButtonLabel();
+            if (_lastState != null)
+                HandleStateChanged(_lastState);
         }
 
         private void Wire()
@@ -98,14 +115,13 @@ namespace Glx.GraphicsDebug.UI
             if (sysInfoText != null)
                 sysInfoText.text = sysInfo;
             if (exportStatusText != null)
-                exportStatusText.text = string.IsNullOrEmpty(state.ExportStatus) ? "未导出" : state.ExportStatus;
+                exportStatusText.text = FormatExportStatus(state.ExportStatus);
         }
 
         private void ToggleHud()
         {
             _hudVisible = !_hudVisible;
-            if (perfHudToggleLabel != null)
-                perfHudToggleLabel.text = _hudVisible ? "Perf HUD: On" : "Perf HUD: Off";
+            UpdateHudButtonLabel();
             if (perfHud != null)
             {
                 perfHud.SetVisible(_hudVisible);
@@ -115,13 +131,21 @@ namespace Glx.GraphicsDebug.UI
             Send(CommandKind.TogglePerfHud, CommandPhase.Immediate, "perfhud", _hudVisible);
         }
 
+        private void UpdateHudButtonLabel()
+        {
+            if (perfHudToggleLabel != null)
+                perfHudToggleLabel.text = _hudVisible
+                    ? DebugLocalization.T("性能 HUD: 开", "Perf HUD: On")
+                    : DebugLocalization.T("性能 HUD: 关", "Perf HUD: Off");
+        }
+
         private void CopySystemInfo()
         {
             if (string.IsNullOrEmpty(_sysInfoCopy))
                 return;
             GUIUtility.systemCopyBuffer = _sysInfoCopy;
             if (toast != null)
-                toast.Show("已复制系统信息");
+                toast.Show(DebugLocalization.T("已复制系统信息", "System info copied"));
         }
 
         private void RequestExport()
@@ -133,12 +157,28 @@ namespace Glx.GraphicsDebug.UI
         {
             if (confirmDialog != null)
             {
-                confirmDialog.Open("退出游戏？", "将结束当前进程", () => Send(CommandKind.QuitGame, CommandPhase.Immediate, "quit", null));
+                confirmDialog.Open(
+                    DebugLocalization.T("退出游戏？", "Quit game?"),
+                    DebugLocalization.T("将结束当前进程", "The current process will exit."),
+                    () => Send(CommandKind.QuitGame, CommandPhase.Immediate, "quit", null));
             }
             else
             {
                 Send(CommandKind.QuitGame, CommandPhase.Immediate, "quit", null);
             }
+        }
+
+        private static string FormatExportStatus(string status)
+        {
+            if (string.IsNullOrEmpty(status))
+                return DebugLocalization.T("未导出", "Not exported");
+            const string exported = "Exported: ";
+            if (status.StartsWith(exported, StringComparison.Ordinal))
+                return DebugLocalization.T("已导出: ", "Exported: ") + status.Substring(exported.Length);
+            const string failed = "Export failed: ";
+            if (status.StartsWith(failed, StringComparison.Ordinal))
+                return DebugLocalization.T("导出失败: ", "Export failed: ") + status.Substring(failed.Length);
+            return status;
         }
 
         private void Send(CommandKind kind, CommandPhase phase, string key, object payload)

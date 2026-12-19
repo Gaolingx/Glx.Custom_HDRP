@@ -39,7 +39,7 @@ namespace Glx.GraphicsDebug.UI
                 assetText.text = preset != null ? preset.RpAssetName : string.Empty;
             if (badgeText != null)
             {
-                badgeText.text = active ? "当前" : string.Empty;
+                badgeText.text = active ? DebugLocalization.T("当前", "Current") : string.Empty;
                 badgeText.gameObject.SetActive(active);
             }
             if (background != null)

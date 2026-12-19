@@ -55,6 +55,29 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
         }
 
         [UnityTest]
+        public IEnumerator LayoutMetricsUseCanvasScaleFactor()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            yield return null;
+
+            ResponsiveLayoutController controller = instance.GetComponentInChildren<ResponsiveLayoutController>(true);
+            Canvas canvas = instance.GetComponent<Canvas>();
+            Assert.IsNotNull(controller);
+            Assert.IsNotNull(canvas);
+            ViewportMetrics metrics = controller.ReadMetrics();
+            Assert.AreEqual(canvas.scaleFactor, metrics.ScaleFactor, 0.001f, "Layout metrics must use the canvas scale factor.");
+            Assert.IsTrue(controller.HasPlan);
+            LayoutPlan expected = ResponsiveLayoutSolver.Solve(metrics);
+            Assert.AreEqual(expected.Mode, controller.CurrentPlan.Mode);
+            Assert.AreEqual(expected.PanelSize.x, controller.CurrentPlan.PanelSize.x, 0.01f);
+            Assert.AreEqual(expected.PanelSize.y, controller.CurrentPlan.PanelSize.y, 0.01f);
+            RectTransform panelRect = instance.GetComponentInChildren<DebugPanelView>(true).transform as RectTransform;
+            Assert.AreEqual(expected.PanelSize, panelRect.sizeDelta);
+        }
+
+        [UnityTest]
         public IEnumerator BallClickOpensPanelTabsSwitchAndCloseButtonCloses()
         {
             GameObject instance = InstantiatePrefab();

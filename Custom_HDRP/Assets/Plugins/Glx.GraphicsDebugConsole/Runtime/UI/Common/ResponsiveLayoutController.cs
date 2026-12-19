@@ -10,9 +10,13 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private DebugPanelView debugPanelView;
         [SerializeField] private FloatingBallView floatingBall;
         [SerializeField] private CanvasScaler canvasScaler;
+        [SerializeField] private ConfirmDialogView confirmDialog;
+        [SerializeField] private RectTransform toastLayer;
         [SerializeField, Range(UiConstants.TextScaleMin, UiConstants.TextScaleMax)] private float textScale = 1f;
+        private Canvas _canvas;
         private LayoutPlan _lastPlan;
         private bool _hasPlan;
+        private int _applyCount;
 
         public LayoutPlan CurrentPlan
         {
@@ -24,6 +28,11 @@ namespace Glx.GraphicsDebug.UI
             get { return _hasPlan; }
         }
 
+        public int ApplyCount
+        {
+            get { return _applyCount; }
+        }
+
         public void SetReferences(RectTransform safeRootTransform, RectTransform panel, FloatingBallView ball, CanvasScaler scaler)
         {
             safeRoot = safeRootTransform;
@@ -31,6 +40,7 @@ namespace Glx.GraphicsDebug.UI
             debugPanelView = panel != null ? panel.GetComponent<DebugPanelView>() : null;
             floatingBall = ball;
             canvasScaler = scaler;
+            _canvas = null;
         }
 
         public void SetTextScale(float value)
@@ -52,6 +62,7 @@ namespace Glx.GraphicsDebug.UI
         {
             _lastPlan = plan;
             _hasPlan = true;
+            _applyCount++;
             if (safeRoot != null)
             {
                 safeRoot.anchorMin = plan.SafeAnchorMin;
@@ -80,16 +91,43 @@ namespace Glx.GraphicsDebug.UI
                 floatingBall.CancelGesture();
                 floatingBall.ApplyLayout(plan);
             }
+            float safeWidth = (plan.SafeAnchorMax.x - plan.SafeAnchorMin.x) * CanvasWidth();
+            if (confirmDialog != null)
+            {
+                confirmDialog.SetAvailableWidth(safeWidth);
+            }
+            if (toastLayer != null && safeWidth > 0f)
+            {
+                float width = Mathf.Min(UiConstants.DefaultToastWidth, 0.86f * safeWidth);
+                toastLayer.sizeDelta = new Vector2(Mathf.Max(0f, width), UiConstants.DefaultToastHeight);
+            }
+        }
+
+        private float CanvasWidth()
+        {
+            if (safeRoot == null)
+                return 0f;
+            RectTransform parent = safeRoot.parent as RectTransform;
+            return parent != null ? parent.rect.width : 0f;
+        }
+
+        private float CanvasScaleFactor()
+        {
+            if (canvasScaler == null)
+                return 1f;
+            if (_canvas == null)
+                _canvas = canvasScaler.GetComponent<Canvas>();
+            float scale = _canvas != null ? _canvas.scaleFactor : canvasScaler.scaleFactor;
+            return scale > 0f && !float.IsNaN(scale) && !float.IsInfinity(scale) ? scale : 1f;
         }
 
         public ViewportMetrics ReadMetrics()
         {
-            float scale = canvasScaler != null ? canvasScaler.scaleFactor : 1f;
             return new ViewportMetrics(
                 new Vector2(Screen.width, Screen.height),
                 Screen.safeArea,
                 Screen.dpi,
-                scale,
+                CanvasScaleFactor(),
                 textScale);
         }
     }

@@ -70,11 +70,11 @@ namespace Glx.GraphicsDebug.UI
             switch (availability)
             {
                 case RpFieldAvailability.DisabledByBuildCoverage:
-                    return "构建覆盖未声明（请重建 Feature Coverage）";
+                    return DebugLocalization.T("构建覆盖未声明（请重建 Feature Coverage）", "Feature not declared in build coverage (rebuild Feature Coverage)");
                 case RpFieldAvailability.NotSupportedOnPipeline:
-                    return "当前管线不是 HDRP";
+                    return DebugLocalization.T("当前管线不是 HDRP", "Active pipeline is not HDRP");
                 case RpFieldAvailability.ReadOnly:
-                    return "只读";
+                    return DebugLocalization.T("只读", "Read-only");
                 default:
                     return string.Empty;
             }

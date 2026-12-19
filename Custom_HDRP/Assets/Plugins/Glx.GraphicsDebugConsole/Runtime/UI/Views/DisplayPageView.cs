@@ -84,14 +84,28 @@ namespace Glx.GraphicsDebug.UI
 
         private void OnEnable()
         {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
+            DebugLocalization.LanguageChanged += HandleLanguageChanged;
             if (_states != null && _states.Current != null)
                 HandleStateChanged(_states.Current);
         }
 
+        private void OnDisable()
+        {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
+        }
+
         private void OnDestroy()
         {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
             if (_states != null)
                 _states.Changed -= HandleStateChanged;
+        }
+
+        private void HandleLanguageChanged()
+        {
+            if (_display != null)
+                RenderDisplayTexts();
         }
 
         private void Wire()
@@ -140,7 +154,13 @@ namespace Glx.GraphicsDebug.UI
             _pendingWidth = _display.Width;
             _pendingHeight = _display.Height;
             _resolutionIndex = -1;
+            RenderDisplayTexts();
+        }
 
+        private void RenderDisplayTexts()
+        {
+            if (_display == null)
+                return;
             if (frameRateValueText != null)
                 frameRateValueText.text = FormatFrameRate(_display.TargetFrameRate);
             if (vsyncValueText != null)
@@ -155,8 +175,9 @@ namespace Glx.GraphicsDebug.UI
                 resolutionListText.text = FormatResolution(_pendingWidth, _pendingHeight);
             if (actualStateText != null)
             {
-                actualStateText.text = "当前: " + _display.Width + "x" + _display.Height + "@" + _display.RefreshRate +
-                                       " · " + _display.FullScreenMode + " · 目标帧率 " + FormatFrameRate(_display.TargetFrameRate) +
+                actualStateText.text = DebugLocalization.T("当前: ", "Current: ") + _display.Width + "x" + _display.Height + "@" + _display.RefreshRate +
+                                       " · " + _display.FullScreenMode + " · " +
+                                       DebugLocalization.T("目标帧率 ", "Target FPS ") + FormatFrameRate(_display.TargetFrameRate) +
                                        " · VSync " + FormatVSync(_display.VSyncCount);
             }
         }

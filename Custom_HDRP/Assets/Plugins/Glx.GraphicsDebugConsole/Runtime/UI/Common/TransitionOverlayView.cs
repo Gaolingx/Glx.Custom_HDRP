@@ -8,6 +8,7 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private CanvasGroup group;
         [SerializeField] private TMP_Text reasonText;
         [SerializeField] private string defaultReason = "Applying pipeline…";
+        private string _lastReason;
 
         public bool IsVisible
         {
@@ -24,11 +25,30 @@ namespace Glx.GraphicsDebug.UI
                 Hide();
         }
 
+        private void OnEnable()
+        {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
+            DebugLocalization.LanguageChanged += HandleLanguageChanged;
+        }
+
+        private void OnDisable()
+        {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
+        }
+
+        private void HandleLanguageChanged()
+        {
+            if (reasonText != null && IsVisible)
+                reasonText.text = StatusBarView.LocalizeReason(_lastReason, StatusBarView.LocalizeReason(defaultReason, defaultReason));
+        }
+
         public void Show(string reason)
         {
+            _lastReason = reason;
+            string display = StatusBarView.LocalizeReason(reason, StatusBarView.LocalizeReason(defaultReason, defaultReason));
             if (reasonText != null)
             {
-                reasonText.text = string.IsNullOrEmpty(reason) ? defaultReason : reason;
+                reasonText.text = display;
             }
             SetVisible(true);
         }

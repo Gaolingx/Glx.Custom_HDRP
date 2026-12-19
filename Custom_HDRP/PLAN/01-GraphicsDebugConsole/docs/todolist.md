@@ -1,6 +1,6 @@
 # 01-GraphicsDebugConsole 任务实施计划
 
-**状态：W0（设计冻结）完成，B0 通过；W1 实现与 B1 门禁证据已完成，V14 与 S4 已闭环；W2 页面/字段树/PerfHUD/Tools 已实现，B2 门禁（EditMode 58/58、PlayMode 6/6）已通过，W3/B3 待进行。** 全部来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)；本文定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收”。任务 ID 是可独立复跑的工作单元；任何签名以 DESIGN §4 冻结契约为准。
+**状态：W0（设计冻结）完成，B0 通过；W1/B1、W2/B2 与 W3/B3 全部完成（最终门禁 EditMode 65/65、PlayMode 15/15；Player V9/V12 通过；V13 清理核对完成）。** 全部来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)；本文定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收”。任务 ID 是可独立复跑的工作单元；任何签名以 DESIGN §4 冻结契约为准。
 
 ---
 
@@ -250,7 +250,7 @@ WP: <编号>  状态: ready | blocked
 | U6 Quality/Display 页 | ✅ 完成（2026-12-19，B2） | WP-E | QualityPageView/PresetRowView/DisplayPageView；PlayMode 预设行与响应式用例通过 |
 | U5 Pipeline 页/字段树 | ✅ 完成（2026-12-19，B2） | WP-F | PipelinePageView + InspectorTreeView/字段行；草稿/只读/未覆盖提示；EditMode 草稿用例 5 项与 PlayMode 草稿重排用例通过 |
 | U7 Tools/PerfHud | ✅ 完成（2026-12-19，B2） | WP-G | ToolsPageView/PerfHudView/StatusBarView；HUD/退出确认 PlayMode 用例通过 |
-| I1–I7 集成、验收、清理/留存 | 🔄 部分（I1/I2/I3 完成；V7/V8 完成；I4/I5/I7 待收尾） | 集成者 | Prefab/Coverage 已重建；V7 Editor PlayMode E2E（8/8）与 V8 Windows Player 冒烟通过；V9 开销、V10 非 HDRP 负向与 V13 清理待收尾；证据见 `validation/B2/`、`V7/`、`V8/` |
+| I1–I7 集成、验收、清理/留存 | ✅ 完成（2026-12-19，B3） | 集成者 | I1 Prefab/Theme/Coverage 重建；I2 V7（PlayMode 15 项内 2 项 E2E）；I3 V8 Player 冒烟；I4 V9 空闲 0 B/帧；I5 V10 三降级路径；I6 HANDOFF/DESIGN/todolist 同步；I7 V13 清理核对。证据：`validation/B2/`、`V7/`、`V8/`、`V9/`、`V10/`、`V12/`、`V13/`、`B3/` |
 
 **W0 完成记录（2026-12-19）**：读取参考计划 `E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/20-Ray_tracing`（HANDOFF/todolist/research 结构），核实项目 Unity 2022.3.62f1 / HDRP 14.0.12 / Quality 6 档 3 资产映射 / 4 个 HDRP 资产特性开关 / 旧 Input Manager / Test Framework 1.1.33 / IngameDebugConsole v1.9.1 API / HDRP 运行时写回与构建期变体裁剪源码行号；输出 DESIGN.md、research.md、todolist.md、HANDOFF.md。未修改任何代码/资产/包。
 
@@ -274,4 +274,10 @@ WP: <编号>  状态: ready | blocked
 [2026-12-19] B2 完成：修复编译阻塞（SystemInfoSnapshot 歧义、测试 asmdef 与 Editable 字段、FloatingBall 零尺寸 clamp）；实现草稿模型、告警/Toast、SetPerfSampling；四页/字段树/PerfHUD/StatusBar 与 Prefab 四页骨架落盘；ToastItem 拆分与 ConfirmDialog/Transition 激活修复；Coverage 重建 4 资产 15 特性；EditMode 58/58、PlayMode 6/6 通过。已知限制：缺 CJK TMP 字体（中文显示占位符）待 owner 决策。证据：validation/B2/。
 [2026-12-19] V7 完成：Editor PlayMode 端到端（真实资产切档 Low↔Medium、RP 草稿 Apply/Restore 与 Busy/Idle 收敛）2 项通过，PlayMode 总计 8/8；无重建超时警告。证据：validation/V7/。
 [2026-12-19] V8 完成：Windows Standalone Development Player 构建 Succeeded（errors=0）；Player 冒烟通过（bootstrap/EventSystem/四页/页签/HUD/退出确认取消/日志导出回退路径），退出码 0；临时探针/场景/构建输出/本地导出已清理，脱敏样本见 validation/V8/。V13 阶段核对：validation/V13/Cleanup.md；待收尾：V9 开销、V10 非 HDRP 负向、最终 B3 签收。
+[2026-12-19] W3/B3 完成：
+  1) V9/I4 空闲开销：修复 CommandCoalescer 空队列分配、PublishState 每帧构建、周期刷新无门控；Player 30 帧托管/Profile GC 0 B、watcher 布局重算 0、平均 16.644ms；5 轮分辨率后稳态 10 帧 0 B/0 重算。证据 validation/V9/。
+  2) V10/I5 负向降级：HdrpPipelineBackend 注入 provider；EditMode NegativePathTests 4 项 + PlayMode InteractionDegradeTests 3 项；空覆盖拒绝（既有）与无控制台 ring buffer 回退（V8）沿用。证据 validation/V10/。
+  3) 中文字体/主题/多语言（owner：先引入中文字体，然后做多语言切换显示）：Noto Sans SC Regular OTF（OFL，Theme/Fonts/OFL.txt）+ DebugUiThemeBuilder 生成 2048 动态 SDF 字体资产；DebugUiTheme token 化构建器；DebugLocalization/LocalizedText 中/EN 切换 + Header LanguageButton；ConfirmDialog Card/Toast 安全宽度、符号替换；LocalizationFontTests 2 项通过，PlayMode/Player 缺字警告 0。
+  4) V12 Player 分辨率抽检：5 轮（1280x720/1024x768/800x600/600x800/1280x720）90/90 PASS；发现并修复 ResponsiveLayoutController.ReadMetrics 误读 CanvasScaler.scaleFactor（ScaleWithScreenSize 下恒为 1）导致非 1080p 面板比例错误，改为 Canvas.scaleFactor 并新增 PlayMode LayoutMetricsUseCanvasScaleFactor 回归。证据 validation/V12/Summary.md + PlayerVerify.log。
+  5) 最终门禁：EditMode 65/65、PlayMode 15/15（validation/B3/EditMode.xml、PlayMode.xml）；临时探针/临时场景/Player 构建输出/原始日志已清理；V13 核对更新（validation/V13/Cleanup.md）；文档同步（HANDOFF rev8、DESIGN、todolist）。B3 通过。
 ```

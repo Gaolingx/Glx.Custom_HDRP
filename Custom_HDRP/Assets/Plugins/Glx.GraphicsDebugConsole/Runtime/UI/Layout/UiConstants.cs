@@ -36,5 +36,9 @@ namespace Glx.GraphicsDebug.UI
         public const float DefaultFieldHeight = 44f;
         public const float DefaultAnimationDuration = 0.18f;
         public const float DefaultToastDuration = 2.5f;
+        public const float DefaultToastWidth = 520f;
+        public const float DefaultToastHeight = 44f;
+        public const float DefaultConfirmWidth = 420f;
+        public const float DefaultConfirmHeight = 220f;
     }
 }

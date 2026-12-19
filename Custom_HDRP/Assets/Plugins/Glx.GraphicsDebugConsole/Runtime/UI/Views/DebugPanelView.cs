@@ -16,6 +16,8 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private FloatingBallView floatingBall;
         [SerializeField] private TMP_Text presetChipText;
         [SerializeField] private Button closeButton;
+        [SerializeField] private Button languageButton;
+        [SerializeField] private TMP_Text languageButtonLabel;
         [SerializeField] private float animationDuration = UiConstants.DefaultAnimationDuration;
         [SerializeField] private int activeTab;
         private Vector2 _visiblePosition;
@@ -75,6 +77,13 @@ namespace Glx.GraphicsDebug.UI
         private void OnEnable()
         {
             WireReferences();
+            DebugLocalization.LanguageChanged += HandleLanguageChanged;
+            UpdateLanguageButtonLabel();
+        }
+
+        private void OnDisable()
+        {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
         }
 
         private void Update()
@@ -247,9 +256,32 @@ namespace Glx.GraphicsDebug.UI
                 closeButton.onClick.AddListener(Close);
                 _closeWired = true;
             }
+            if (languageButton != null && !_languageWired)
+            {
+                languageButton.onClick.AddListener(HandleLanguageToggle);
+                _languageWired = true;
+            }
         }
 
         private bool _closeWired;
+        private bool _languageWired;
+
+        private void HandleLanguageToggle()
+        {
+            DebugLocalization.Toggle();
+        }
+
+        private void HandleLanguageChanged()
+        {
+            UpdateLanguageButtonLabel();
+        }
+
+        private void UpdateLanguageButtonLabel()
+        {
+            if (languageButtonLabel == null)
+                return;
+            languageButtonLabel.text = DebugLocalization.IsChinese ? "中" : "EN";
+        }
 
         private void HandleTabSelected(int index)
         {

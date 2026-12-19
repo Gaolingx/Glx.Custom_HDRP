@@ -26,7 +26,7 @@ namespace Glx.GraphicsDebug.UI
             if (reasonText != null)
             {
                 string reason = RpValueFormatter.LocalizeAvailability(state.Availability);
-                reasonText.text = string.IsNullOrEmpty(reason) ? "只读" : reason;
+                reasonText.text = string.IsNullOrEmpty(reason) ? DebugLocalization.T("只读", "Read-only") : reason;
                 reasonText.gameObject.SetActive(true);
             }
         }

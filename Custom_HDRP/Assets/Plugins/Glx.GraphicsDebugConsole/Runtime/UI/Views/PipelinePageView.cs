@@ -55,14 +55,27 @@ namespace Glx.GraphicsDebug.UI
 
         private void OnEnable()
         {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
+            DebugLocalization.LanguageChanged += HandleLanguageChanged;
             if (_states != null && _states.Current != null)
                 HandleStateChanged(_states.Current);
         }
 
+        private void OnDisable()
+        {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
+        }
+
         private void OnDestroy()
         {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
             if (_states != null)
                 _states.Changed -= HandleStateChanged;
+        }
+
+        private void HandleLanguageChanged()
+        {
+            Render();
         }
 
         private void Wire()
@@ -92,11 +105,13 @@ namespace Glx.GraphicsDebug.UI
             PipelineSnapshot snapshot = _snapshot;
             bool isHdrp = snapshot != null && snapshot.IsHdrp;
             if (assetNameText != null)
-                assetNameText.text = snapshot != null && !string.IsNullOrEmpty(snapshot.AssetName) ? snapshot.AssetName : "无生效管线资产";
+                assetNameText.text = snapshot != null && !string.IsNullOrEmpty(snapshot.AssetName)
+                    ? snapshot.AssetName
+                    : DebugLocalization.T("无生效管线资产", "No active pipeline asset");
             if (assetMetaText != null)
             {
                 assetMetaText.text = snapshot != null
-                    ? "ID: " + snapshot.AssetId + " · " + (isHdrp ? "HDRP" : "非 HDRP 管线")
+                    ? "ID: " + snapshot.AssetId + " · " + (isHdrp ? "HDRP" : DebugLocalization.T("非 HDRP 管线", "Non-HDRP Pipeline"))
                     : "N/A";
             }
             int dirtyCount = 0;
@@ -117,18 +132,21 @@ namespace Glx.GraphicsDebug.UI
             if (coverageHintText != null)
             {
                 if (!isHdrp)
-                    coverageHintText.text = "当前管线不是 HDRP，仅支持只读查看。";
+                    coverageHintText.text = DebugLocalization.T("当前管线不是 HDRP，仅支持只读查看。", "Active pipeline is not HDRP; view is read-only.");
                 else if (unavailableCount > 0)
-                    coverageHintText.text = "Feature Coverage: " + unavailableCount + " 项特性未声明（请重建 Feature Coverage）";
+                    coverageHintText.text = "Feature Coverage: " + unavailableCount +
+                                            DebugLocalization.T(" 项特性未声明（请重建 Feature Coverage）", " feature(s) not declared (rebuild Feature Coverage)");
                 else
-                    coverageHintText.text = "Feature Coverage: 已覆盖";
+                    coverageHintText.text = DebugLocalization.T("Feature Coverage: 已覆盖", "Feature Coverage: Covered");
             }
             if (tree != null)
                 tree.Render(snapshot, _commands, _busy);
             if (pendingLabelText != null)
-                pendingLabelText.text = dirtyCount > 0 ? "待应用 " + dirtyCount + " 项 · 需重建" : "无待应用修改";
+                pendingLabelText.text = dirtyCount > 0
+                    ? DebugLocalization.T("待应用 ", "Pending ") + dirtyCount + DebugLocalization.T(" 项 · 需重建", " item(s) · Rebuild required")
+                    : DebugLocalization.T("无待应用修改", "No pending changes");
             if (applyButtonLabel != null)
-                applyButtonLabel.text = "Apply (" + dirtyCount + ")";
+                applyButtonLabel.text = DebugLocalization.T("应用 (", "Apply (") + dirtyCount + ")";
             if (applyButton != null)
                 applyButton.interactable = dirtyCount > 0 && !_busy && isHdrp;
             if (resetButton != null)

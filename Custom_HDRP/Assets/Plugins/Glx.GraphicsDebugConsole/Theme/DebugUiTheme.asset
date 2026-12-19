@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ffe8bb70c1cd4042b7c82c705bc1e6e, type: 3}
+  m_Name: DebugUiTheme
+  m_EditorClassIdentifier: 
+  panelBackground: {r: 0.055, g: 0.07, b: 0.09, a: 0.96}
+  cardBackground: {r: 0.085, g: 0.11, b: 0.145, a: 1}
+  rowBackground: {r: 0.09, g: 0.12, b: 0.16, a: 1}
+  rowActiveBackground: {r: 0.14, g: 0.28, b: 0.42, a: 1}
+  groupHeaderBackground: {r: 0.1, g: 0.14, b: 0.19, a: 1}
+  buttonBackground: {r: 0.12, g: 0.16, b: 0.2, a: 1}
+  inputBackground: {r: 0.12, g: 0.15, b: 0.2, a: 1}
+  dangerButtonBackground: {r: 0.45, g: 0.12, b: 0.12, a: 1}
+  accent: {r: 0.2, g: 0.65, b: 1, a: 1}
+  ballBackground: {r: 0.1, g: 0.55, b: 0.95, a: 0.88}
+  backdropOverlay: {r: 0, g: 0, b: 0, a: 0.35}
+  confirmOverlay: {r: 0, g: 0, b: 0, a: 0.55}
+  primaryText: {r: 0.93, g: 0.95, b: 0.98, a: 1}
+  secondaryText: {r: 0.65, g: 0.72, b: 0.8, a: 1}
+  toastBackground: {r: 0.08, g: 0.1, b: 0.14, a: 0.92}
+  font: {fileID: 11400000, guid: 725a2ec27dd3e854e92ca2df393ac0bb, type: 2}
+  titleFontSize: 24
+  bodyFontSize: 18
+  captionFontSize: 14
+  buttonFontSize: 16
+  hudFontSize: 16
+  panelCornerRadius: 12
+  cardCornerRadius: 8
+  buttonCornerRadius: 6
+  rowHeight: 56
+  fieldHeight: 44
+  spacing: 8

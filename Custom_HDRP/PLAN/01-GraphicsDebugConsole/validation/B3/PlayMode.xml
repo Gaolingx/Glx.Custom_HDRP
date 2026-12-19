@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="15" result="Passed" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:56Z" duration="2.9054863">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:56Z" duration="2.905486" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1022" name="Glx.GraphicsDebug.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.GraphicsDebug.PlayModeTests.dll" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:56Z" duration="2.898272" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="51852" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1023" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:56Z" duration="2.897667" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1024" name="GraphicsDebug" fullname="Glx.GraphicsDebug" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:56Z" duration="2.897245" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1025" name="Tests" fullname="Glx.GraphicsDebug.Tests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:56Z" duration="2.896714" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1026" name="PlayMode" fullname="Glx.GraphicsDebug.Tests.PlayMode" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:56Z" duration="2.896296" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1028" name="WP_B" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_B" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:55Z" duration="1.474636" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1015" name="InteractionDegradeTests" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.InteractionDegradeTests" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.InteractionDegradeTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:54Z" duration="0.674724" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1016" name="NonHdrpPipelinePageIsReadOnlyAndQualitySwitchStillSendsCommand" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.InteractionDegradeTests.NonHdrpPipelinePageIsReadOnlyAndQualitySwitchStillSendsCommand" methodname="NonHdrpPipelinePageIsReadOnlyAndQualitySwitchStillSendsCommand" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.InteractionDegradeTests" runstate="Runnable" seed="1004739368" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:54Z" duration="0.318459" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1018" name="NonHdrpStringsSwitchWithLanguageToggle" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.InteractionDegradeTests.NonHdrpStringsSwitchWithLanguageToggle" methodname="NonHdrpStringsSwitchWithLanguageToggle" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.InteractionDegradeTests" runstate="Runnable" seed="556167744" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:54Z" duration="0.312216" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1017" name="UncoveredFeatureShowsDisabledRowAndCoverageHint" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.InteractionDegradeTests.UncoveredFeatureShowsDisabledRowAndCoverageHint" methodname="UncoveredFeatureShowsDisabledRowAndCoverageHint" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.InteractionDegradeTests" runstate="Runnable" seed="605103522" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:54Z" duration="0.032706" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1019" name="RealAssetEndToEndTests" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.RealAssetEndToEndTests" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.RealAssetEndToEndTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:55Z" duration="0.798670" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1020" name="QualitySwitchBetweenDistinctAssetsUpdatesQualityAndClearsBusy" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.RealAssetEndToEndTests.QualitySwitchBetweenDistinctAssetsUpdatesQualityAndClearsBusy" methodname="QualitySwitchBetweenDistinctAssetsUpdatesQualityAndClearsBusy" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.RealAssetEndToEndTests" runstate="Runnable" seed="984907616" result="Passed" start-time="2026-12-19 04:17:54Z" end-time="2026-12-19 04:17:55Z" duration="0.467307" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1021" name="RpDraftApplyTriggersRebuildAndRestoreOriginalReturnsBaseline" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.RealAssetEndToEndTests.RpDraftApplyTriggersRebuildAndRestoreOriginalReturnsBaseline" methodname="RpDraftApplyTriggersRebuildAndRestoreOriginalReturnsBaseline" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_B.RealAssetEndToEndTests" runstate="Runnable" seed="824056741" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:55Z" duration="0.330351" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestSuite" id="1027" name="WP_C" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:56Z" duration="1.421108" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1001" name="IdleLayoutTests" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.IdleLayoutTests" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.IdleLayoutTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:55Z" duration="0.042311" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1002" name="SteadyStateDoesNotReapplyLayout" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.IdleLayoutTests.SteadyStateDoesNotReapplyLayout" methodname="SteadyStateDoesNotReapplyLayout" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.IdleLayoutTests" runstate="Runnable" seed="1695113127" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:55Z" duration="0.041636" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1003" name="LocalizationFontTests" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.LocalizationFontTests" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.LocalizationFontTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:55Z" duration="0.363713" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1005" name="LanguageButtonSwitchesStaticAndDynamicTexts" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.LocalizationFontTests.LanguageButtonSwitchesStaticAndDynamicTexts" methodname="LanguageButtonSwitchesStaticAndDynamicTexts" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.LocalizationFontTests" runstate="Runnable" seed="835561291" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:55Z" duration="0.329828" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1004" name="PrefabTextsUseThemeFontWithChineseGlyphs" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.LocalizationFontTests.PrefabTextsUseThemeFontWithChineseGlyphs" methodname="PrefabTextsUseThemeFontWithChineseGlyphs" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.LocalizationFontTests" runstate="Runnable" seed="1686627473" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:55Z" duration="0.033096" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1006" name="ResponsivePrefabSmokeTests" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabSmokeTests" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabSmokeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:55Z" duration="0.002513" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1007" name="ResponsiveSolverCanRunInPlayerAssembly" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabSmokeTests.ResponsiveSolverCanRunInPlayerAssembly" methodname="ResponsiveSolverCanRunInPlayerAssembly" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabSmokeTests" runstate="Runnable" seed="1557237505" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:55Z" duration="0.001765" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1008" name="ResponsivePrefabTests" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:56Z" duration="1.011890" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1011" name="BallClickOpensPanelTabsSwitchAndCloseButtonCloses" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests.BallClickOpensPanelTabsSwitchAndCloseButtonCloses" methodname="BallClickOpensPanelTabsSwitchAndCloseButtonCloses" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests" runstate="Runnable" seed="2017811490" result="Passed" start-time="2026-12-19 04:17:55Z" end-time="2026-12-19 04:17:56Z" duration="0.304057" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1010" name="LayoutMetricsUseCanvasScaleFactor" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests.LayoutMetricsUseCanvasScaleFactor" methodname="LayoutMetricsUseCanvasScaleFactor" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests" runstate="Runnable" seed="419560554" result="Passed" start-time="2026-12-19 04:17:56Z" end-time="2026-12-19 04:17:56Z" duration="0.032961" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1009" name="PrefabInstantiatesWithCoreViewsAndEventSystem" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests.PrefabInstantiatesWithCoreViewsAndEventSystem" methodname="PrefabInstantiatesWithCoreViewsAndEventSystem" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests" runstate="Runnable" seed="1504806443" result="Passed" start-time="2026-12-19 04:17:56Z" end-time="2026-12-19 04:17:56Z" duration="0.030181" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1012" name="QualityPageShowsPresetRowsForAllQualityLevels" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests.QualityPageShowsPresetRowsForAllQualityLevels" methodname="QualityPageShowsPresetRowsForAllQualityLevels" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests" runstate="Runnable" seed="1860145430" result="Passed" start-time="2026-12-19 04:17:56Z" end-time="2026-12-19 04:17:56Z" duration="0.029880" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1013" name="ResponseReflowPreservesTabDraftAndNodeCount" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests.ResponseReflowPreservesTabDraftAndNodeCount" methodname="ResponseReflowPreservesTabDraftAndNodeCount" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests" runstate="Runnable" seed="1132763070" result="Passed" start-time="2026-12-19 04:17:56Z" end-time="2026-12-19 04:17:56Z" duration="0.323531" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1014" name="ToolsPageTogglesHudAndCancelClosesExitDialog" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests.ToolsPageTogglesHudAndCancelClosesExitDialog" methodname="ToolsPageTogglesHudAndCancelClosesExitDialog" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.ResponsivePrefabTests" runstate="Runnable" seed="1015457919" result="Passed" start-time="2026-12-19 04:17:56Z" end-time="2026-12-19 04:17:56Z" duration="0.289799" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

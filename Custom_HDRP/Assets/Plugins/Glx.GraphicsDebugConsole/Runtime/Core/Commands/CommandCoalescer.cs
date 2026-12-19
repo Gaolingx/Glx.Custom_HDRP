@@ -46,22 +46,39 @@ namespace Glx.GraphicsDebug.Core
             _entries.Add(new Entry { Command = command, Order = _nextOrder++ });
         }
 
+        private static readonly DebugCommand[] EmptyCommands = Array.Empty<DebugCommand>();
+
         public IReadOnlyList<DebugCommand> DrainPhase(CommandPhase phase)
         {
-            List<Entry> selected = new List<Entry>();
-            for (int i = _entries.Count - 1; i >= 0; --i)
+            int count = _entries.Count;
+            if (count == 0)
+            {
+                return EmptyCommands;
+            }
+            int matchCount = 0;
+            for (int i = 0; i < count; ++i)
             {
                 if (_entries[i].Command.Phase == phase)
                 {
-                    selected.Add(_entries[i]);
-                    _entries.RemoveAt(i);
+                    matchCount++;
                 }
             }
-            selected.Sort((a, b) => a.Order.CompareTo(b.Order));
-            List<DebugCommand> result = new List<DebugCommand>(selected.Count);
-            for (int i = 0; i < selected.Count; ++i)
+            if (matchCount == 0)
             {
-                result.Add(selected[i].Command);
+                return EmptyCommands;
+            }
+            List<DebugCommand> result = new List<DebugCommand>(matchCount);
+            for (int i = 0; i < _entries.Count;)
+            {
+                if (_entries[i].Command.Phase == phase)
+                {
+                    result.Add(_entries[i].Command);
+                    _entries.RemoveAt(i);
+                }
+                else
+                {
+                    ++i;
+                }
             }
             return result;
         }

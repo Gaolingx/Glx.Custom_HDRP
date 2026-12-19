@@ -15,6 +15,7 @@ namespace Glx.GraphicsDebug.Core
         SetVSync,
         TogglePerfHud,
         SetPerfSampling,
+        SetPanelExpanded,
         SetFullScreenMode,
         SetResolution,
         SwitchQualityPreset,

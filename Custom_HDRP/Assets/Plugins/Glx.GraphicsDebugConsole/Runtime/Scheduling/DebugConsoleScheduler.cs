@@ -22,6 +22,10 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
         private bool _stateDirty;
         private bool _hudVisible;
         private bool _perfSamplingRequested;
+        private bool _panelExpanded;
+        private bool _hasPublished;
+        private SchedulerState _lastPublishedState;
+        private bool _lastPublishedBusy;
         private string _exportStatus = string.Empty;
 
         public SchedulerState State => _core != null ? _core.State : SchedulerState.Suspended;
@@ -70,6 +74,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             _pipeline.CaptureSessionBaseline();
             _installed = true;
             _stateDirty = true;
+            UpdatePeriodicRefresh();
             PublishState(true);
         }
 
@@ -142,6 +147,10 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             _stateDirty = false;
             _hudVisible = false;
             _perfSamplingRequested = false;
+            _panelExpanded = false;
+            _hasPublished = false;
+            _lastPublishedState = SchedulerState.Idle;
+            _lastPublishedBusy = false;
             _exportStatus = string.Empty;
             CurrentState = null;
         }
@@ -162,9 +171,14 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                     bool visible = command.Payload is bool ? (bool)command.Payload : !_hudVisible;
                     SetPerfVisible(visible);
                     break;
+                case CommandKind.SetPanelExpanded:
+                    _panelExpanded = command.Payload is bool && (bool)command.Payload;
+                    UpdatePeriodicRefresh();
+                    break;
                 case CommandKind.SetPerfSampling:
                     _perfSamplingRequested = command.Payload is bool && (bool)command.Payload;
                     UpdatePerfSamplerVisibility();
+                    UpdatePeriodicRefresh();
                     break;
                 case CommandKind.ExportLogs:
                     ExportLogs();
@@ -186,6 +200,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
         {
             _hudVisible = visible;
             UpdatePerfSamplerVisibility();
+            UpdatePeriodicRefresh();
             _stateDirty = true;
         }
 
@@ -193,6 +208,13 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
         {
             if (_perfSampler != null)
                 _perfSampler.SetVisible(_hudVisible || _perfSamplingRequested);
+        }
+
+        private void UpdatePeriodicRefresh()
+        {
+            if (_core == null)
+                return;
+            _core.SetPeriodicRefresh(_panelExpanded || _perfSamplingRequested || _hudVisible);
         }
 
         public ExportResult ExportLogs()
@@ -228,10 +250,16 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                 return;
             bool displaySettling = _display != null && _display.IsSettling;
             bool busy = _core.IsBusy || displaySettling;
+            SchedulerState state = _core.State;
+            if (!force && !_stateDirty && _hasPublished && state == _lastPublishedState && busy == _lastPublishedBusy)
+                return;
             string reason = _core.IsBusy
                 ? "Applying pipeline..."
                 : (displaySettling ? "Applying display..." : string.Empty);
-            DebugStateSnapshot next = _stateBuilder.Build(_core.State, busy, reason);
+            DebugStateSnapshot next = _stateBuilder.Build(state, busy, reason);
+            _hasPublished = true;
+            _lastPublishedState = state;
+            _lastPublishedBusy = busy;
             if (force || _stateDirty || !DebugStateSnapshot.AreEqual(CurrentState, next))
             {
                 CurrentState = next;

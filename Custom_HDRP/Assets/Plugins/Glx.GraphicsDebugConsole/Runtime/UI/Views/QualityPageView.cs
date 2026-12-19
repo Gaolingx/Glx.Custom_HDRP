@@ -17,6 +17,7 @@ namespace Glx.GraphicsDebug.UI
         private readonly List<string> _rowKeys = new List<string>();
         private IStateSource _states;
         private ICommandBus _commands;
+        private DebugStateSnapshot _lastState;
 
         public void Bind(IStateSource states, ICommandBus commands)
         {
@@ -34,20 +35,35 @@ namespace Glx.GraphicsDebug.UI
 
         private void OnEnable()
         {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
+            DebugLocalization.LanguageChanged += HandleLanguageChanged;
             if (_states != null && _states.Current != null)
                 HandleStateChanged(_states.Current);
         }
 
+        private void OnDisable()
+        {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
+        }
+
         private void OnDestroy()
         {
+            DebugLocalization.LanguageChanged -= HandleLanguageChanged;
             if (_states != null)
                 _states.Changed -= HandleStateChanged;
+        }
+
+        private void HandleLanguageChanged()
+        {
+            if (_lastState != null)
+                HandleStateChanged(_lastState);
         }
 
         private void HandleStateChanged(DebugStateSnapshot state)
         {
             if (state == null)
                 return;
+            _lastState = state;
             RenderSummary(state);
             RenderPresets(state);
         }
@@ -71,21 +87,21 @@ namespace Glx.GraphicsDebug.UI
             if (currentPresetText != null)
             {
                 currentPresetText.text = active != null
-                    ? "当前预设: " + active.QualityName + " [" + active.Type + "]"
-                    : "当前预设: N/A";
+                    ? DebugLocalization.T("当前预设: ", "Current Preset: ") + active.QualityName + " [" + active.Type + "]"
+                    : DebugLocalization.T("当前预设: N/A", "Current Preset: N/A");
             }
             if (currentAssetText != null)
-                currentAssetText.text = "绑定资产: " + (active != null ? active.RpAssetName : "N/A");
+                currentAssetText.text = DebugLocalization.T("绑定资产: ", "Bound Asset: ") + (active != null ? active.RpAssetName : "N/A");
             if (activePipelineText != null)
             {
                 string pipeline = state.SysInfo != null && !string.IsNullOrEmpty(state.SysInfo.Pipeline)
                     ? state.SysInfo.Pipeline
                     : (state.Pipeline != null && !string.IsNullOrEmpty(state.Pipeline.AssetName) ? state.Pipeline.AssetName : "N/A");
-                activePipelineText.text = "生效管线: " + pipeline;
+                activePipelineText.text = DebugLocalization.T("生效管线: ", "Active Pipeline: ") + pipeline;
             }
             if (profileText != null && state.Display != null)
             {
-                profileText.text = "目标帧率 " + state.Display.TargetFrameRate + " · VSync " + state.Display.VSyncCount +
+                profileText.text = DebugLocalization.T("目标帧率 ", "Target FPS ") + state.Display.TargetFrameRate + " · VSync " + state.Display.VSyncCount +
                                    " · " + state.Display.Width + "x" + state.Display.Height;
             }
         }

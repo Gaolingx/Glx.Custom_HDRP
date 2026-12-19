@@ -43,7 +43,7 @@ namespace Glx.GraphicsDebug.UI
             if (labelText != null)
                 labelText.text = state.Descriptor.Label;
             if (valueText != null)
-                valueText.text = _displayedValue ? "☑" : "☐";
+                valueText.text = _displayedValue ? "■" : "□";
             if (dirtyDot != null)
             {
                 dirtyDot.text = "●";

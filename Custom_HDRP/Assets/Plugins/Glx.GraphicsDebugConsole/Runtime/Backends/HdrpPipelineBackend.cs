@@ -54,6 +54,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
         private readonly IFeatureCoverage _coverage;
         private readonly IQualityBackend _quality;
         private readonly Action<string> _log;
+        private readonly Func<RenderPipelineAsset> _activePipelineProvider;
         private RenderPipeline _pipelineBeforeApply;
         private int _expectedAssetId;
         private int _applyFrame;
@@ -61,11 +62,12 @@ namespace Glx.GraphicsDebug.Runtime.Backends
         private bool _hasCurrentFrame;
         private bool _refreshAttempted;
 
-        public HdrpPipelineBackend(IFeatureCoverage coverage = null, Action<string> log = null, IQualityBackend quality = null)
+        public HdrpPipelineBackend(IFeatureCoverage coverage = null, Action<string> log = null, IQualityBackend quality = null, Func<RenderPipelineAsset> activePipelineProvider = null)
         {
             _coverage = coverage;
             _log = log;
             _quality = quality;
+            _activePipelineProvider = activePipelineProvider ?? (() => GraphicsSettings.currentRenderPipeline);
         }
 
         public IReadOnlyDictionary<int, RenderPipelineSettings> Originals => _originals;
@@ -94,7 +96,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
 
         public PipelineReadResult ReadCurrent()
         {
-            RenderPipelineAsset active = GraphicsSettings.currentRenderPipeline;
+            RenderPipelineAsset active = ActivePipelineAsset();
             HDRenderPipelineAsset asset = active as HDRenderPipelineAsset;
             return new PipelineReadResult(asset != null, asset, active);
         }
@@ -277,7 +279,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
 
         public bool VerifyRebuild(int expectedAssetId, int frame, float now)
         {
-            RenderPipelineAsset activeAsset = GraphicsSettings.currentRenderPipeline;
+            RenderPipelineAsset activeAsset = ActivePipelineAsset();
             RenderPipeline currentPipeline = RenderPipelineManager.currentPipeline;
             bool pipelineChanged = currentPipeline != null && !ReferenceEquals(currentPipeline, _pipelineBeforeApply);
             bool assetReady = activeAsset != null && activeAsset.GetInstanceID() == expectedAssetId && currentPipeline != null;
@@ -314,7 +316,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             if (!_modifiedAssets.Contains(assetId))
                 return false;
 
-            bool active = GraphicsSettings.currentRenderPipeline == asset;
+            bool active = ActivePipelineAsset() == asset;
             if (active)
                 PrepareRebuild(assetId, frame);
             try
@@ -347,7 +349,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                     _modifiedAssets.Remove(assetId);
                     continue;
                 }
-                bool active = GraphicsSettings.currentRenderPipeline == asset;
+                bool active = ActivePipelineAsset() == asset;
                 if (active)
                     PrepareRebuild(assetId, frame);
                 try
@@ -500,10 +502,15 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             return _hasCurrentFrame ? _currentFrame : Time.frameCount;
         }
 
-        private static int ActiveAssetId()
+        private int ActiveAssetId()
         {
-            RenderPipelineAsset active = GraphicsSettings.currentRenderPipeline;
+            RenderPipelineAsset active = ActivePipelineAsset();
             return active != null ? active.GetInstanceID() : 0;
+        }
+
+        private RenderPipelineAsset ActivePipelineAsset()
+        {
+            return _activePipelineProvider != null ? _activePipelineProvider() : GraphicsSettings.currentRenderPipeline;
         }
 
         private static bool TryFindQualitySwitch(IReadOnlyList<DebugCommand> commands, out int qualityIndex)

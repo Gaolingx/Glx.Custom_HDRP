@@ -23,12 +23,28 @@ namespace Glx.GraphicsDebug.Core
         private int _displaySettleUntilFrame = -1;
         private float _lastStateRefreshTime = float.NegativeInfinity;
         private bool _ticking;
+        private bool _periodicRefreshEnabled = true;
 
         public SchedulerState State { get; private set; }
         public event Action StateInvalidated;
         public event Action<string> Warning;
         public int PendingCommandCount { get { return _queue.Count; } }
         public bool IsBusy { get { return State == SchedulerState.Rebuilding || State == SchedulerState.Verifying; } }
+        public bool PeriodicRefreshEnabled { get { return _periodicRefreshEnabled; } }
+
+        public void SetPeriodicRefresh(bool enabled)
+        {
+            if (_periodicRefreshEnabled == enabled)
+            {
+                return;
+            }
+            _periodicRefreshEnabled = enabled;
+            if (enabled)
+            {
+                _lastStateRefreshTime = float.NegativeInfinity;
+                Invalidate();
+            }
+        }
 
         public DebugSchedulerCore(IPipelineBackend pipeline)
             : this(null, null, pipeline, null, null, null)
@@ -192,6 +208,10 @@ namespace Glx.GraphicsDebug.Core
 
         private void RefreshState(float now)
         {
+            if (!_periodicRefreshEnabled)
+            {
+                return;
+            }
             if (now - _lastStateRefreshTime >= _config.StateRefreshInterval)
             {
                 _lastStateRefreshTime = now;
