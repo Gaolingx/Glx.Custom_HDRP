@@ -15,6 +15,7 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private TMP_Text validationText;
         private ICommandBus _commands;
         private RpFieldDescriptor _descriptor;
+        private string _commandKey;
         private object _displayedValue;
         private RpValueKind _contentKind = RpValueKind.Int;
         private string _pendingSubmitFieldId;
@@ -48,11 +49,12 @@ namespace Glx.GraphicsDebug.UI
                 return;
             Wire();
             _descriptor = state.Descriptor;
+            _commandKey = BuildCommandKey(state);
             _displayedValue = DisplayedValue(state);
             _pendingSubmitFieldId = null;
             _pendingSubmitText = null;
             if (labelText != null)
-                labelText.text = state.Descriptor.Label;
+                labelText.text = DisplayLabel(state);
             SyncContentType(state.Descriptor.Kind);
             if (inputField != null)
             {
@@ -153,7 +155,7 @@ namespace Glx.GraphicsDebug.UI
             AcceptInput(RpValueFormatter.Format(_descriptor, next));
             _pendingSubmitFieldId = FieldId;
             _pendingSubmitText = text;
-            _commands.Send(new DebugCommand(CommandKind.EditRpField, CommandPhase.Pipeline, "rp:" + FieldId, next));
+            _commands.Send(new DebugCommand(_descriptor.EditCommand, _descriptor.EditPhase, _commandKey, next));
         }
 
         private bool InRange(double value)

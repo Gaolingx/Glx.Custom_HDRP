@@ -161,10 +161,10 @@ namespace Glx.GraphicsDebug.Editor
             tabLayout.childForceExpandHeight = true;
             tabLayout.spacing = 0f;
             TabBarView tabBar = tabObject.AddComponent<TabBarView>();
-            Button[] tabButtons = new Button[4];
-            GameObject[] selectedVisuals = new GameObject[4];
-            string[] tabZh = { "画质", "显示", "管线", "工具" };
-            string[] tabEn = { "Quality", "Display", "Pipeline", "Tools" };
+            Button[] tabButtons = new Button[5];
+            GameObject[] selectedVisuals = new GameObject[5];
+            string[] tabZh = { "画质", "显示", "管线", "体积", "工具" };
+            string[] tabEn = { "Quality", "Display", "Pipeline", "Volume", "Tools" };
             for (int i = 0; i < tabEn.Length; i++)
             {
                 tabButtons[i] = CreateButtonLocalized("TabButton" + i, tabObject.transform, tabZh[i], tabEn[i], TextStyle.Button);
@@ -192,11 +192,12 @@ namespace Glx.GraphicsDebug.Editor
             SetFlexibleHeight(content, 1f);
             content.AddComponent<RectMask2D>();
 
-            GameObject[] pages = new GameObject[4];
+            GameObject[] pages = new GameObject[5];
             pages[0] = BuildQualityPage(content.transform);
             pages[1] = BuildDisplayPage(content.transform);
             pages[2] = BuildPipelinePage(content.transform);
-            pages[3] = BuildToolsPage(content.transform);
+            pages[3] = BuildVolumePage(content.transform);
+            pages[4] = BuildToolsPage(content.transform);
             for (int i = 0; i < pages.Length; i++)
                 pages[i].SetActive(i == 0);
 
@@ -376,7 +377,7 @@ namespace Glx.GraphicsDebug.Editor
 
             SetObjectReference(bootstrap, "featureCoverage", AssetDatabase.LoadAssetAtPath<FeatureCoverageAsset>(CoverageAssetPath));
             SetBool(bootstrap, "installOnAwake", true);
-            SetObjectReference(pages[3], confirmView, perfHudView, toastView);
+            SetObjectReference(pages[4], confirmView, perfHudView, toastView);
 
             PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             UnityEngine.Object.DestroyImmediate(root);
@@ -715,6 +716,179 @@ namespace Glx.GraphicsDebug.Editor
             SetObjectReference(view, "applyButton", applyButton);
             SetObjectReference(view, "applyButtonLabel", applyLabel);
             SetObjectReference(view, "resetButton", resetButton);
+            SetObjectReference(view, "restoreButton", restoreButton);
+            return page;
+        }
+
+        private static GameObject BuildVolumePage(Transform parent)
+        {
+            GameObject page = CreatePageRoot("VolumePage", parent);
+            VerticalLayoutGroup pageLayout = page.AddComponent<VerticalLayoutGroup>();
+            ConfigureVerticalLayout(pageLayout, Spacing, Padded(Spacing * 1.5f, Spacing * 1.5f));
+            pageLayout.childForceExpandHeight = false;
+            VolumePageView view = page.AddComponent<VolumePageView>();
+
+            GameObject card = CreateCard("VolumeSummaryCard", page.transform, RowHeight * 1.45f);
+            VerticalLayoutGroup cardLayout = card.AddComponent<VerticalLayoutGroup>();
+            ConfigureVerticalLayout(cardLayout, HalfSpacing, Padded(Spacing * 1.5f, Spacing));
+            TMP_Text summary = CreateText("SummaryText", card.transform, "0 个 Volume · 0 个已修改", TextStyle.Body);
+            TMP_Text hint = CreateLocalizedText("HintText", card.transform,
+                "扫描场景全部 Volume（含禁用）；修改即时生效，仅作用于运行时副本，不写回资产。",
+                "Scans all scene Volumes (including disabled). Edits apply immediately to a runtime copy and never write assets.",
+                TextStyle.Caption);
+
+            GameObject scrollObject = CreateObject("VolumeScroll", page.transform);
+            LayoutElement scrollElement = scrollObject.AddComponent<LayoutElement>();
+            scrollElement.flexibleHeight = 1f;
+            scrollElement.flexibleWidth = 1f;
+            ScrollRect scroll = ConfigureVerticalScroll(scrollObject, HalfSpacing, new RectOffset(0, 0, 0, 0));
+            RectTransform treeContainer = scroll.content;
+            VolumeTreeView tree = scrollObject.AddComponent<VolumeTreeView>();
+            SetObjectReference(tree, "container", treeContainer);
+
+            GameObject footer = CreateObject("VolumeFooter", page.transform);
+            RectTransform footerRect = footer.GetComponent<RectTransform>();
+            footerRect.sizeDelta = new Vector2(0f, UiConstants.DefaultFooterHeight);
+            LayoutElement footerElement = footer.AddComponent<LayoutElement>();
+            footerElement.minHeight = UiConstants.DefaultFooterHeight;
+            footerElement.preferredHeight = UiConstants.DefaultFooterHeight;
+            footerElement.flexibleHeight = 0f;
+            HorizontalLayoutGroup footerLayout = footer.AddComponent<HorizontalLayoutGroup>();
+            footerLayout.childControlWidth = true;
+            footerLayout.childControlHeight = true;
+            footerLayout.childForceExpandWidth = false;
+            footerLayout.childForceExpandHeight = false;
+            footerLayout.spacing = Spacing;
+            TMP_Text pendingLabel = CreateText("PendingLabel", footer.transform, "未修改", TextStyle.Body);
+            SetFlexibleWidth(pendingLabel.gameObject, 1f);
+            Button restoreButton = CreateButtonLocalized("RestoreVolumeButton", footer.transform, "恢复原始", "Restore", TextStyle.Button);
+            SetPreferredWidth(restoreButton.gameObject, 110f);
+            SetPreferredHeight(restoreButton.gameObject, FieldHeight);
+
+            GameObject templates = CreateTemplatesRoot(page.transform);
+
+            GameObject groupTemplate = CreateObject("GroupHeaderTemplate", templates.transform);
+            Image groupBg = groupTemplate.AddComponent<Image>();
+            groupBg.color = s_Theme.groupHeaderBackground;
+            ApplyRounded(groupBg, s_Theme.cardSprite);
+            Button groupButton = groupTemplate.AddComponent<Button>();
+            groupButton.targetGraphic = groupBg;
+            HorizontalLayoutGroup groupLayout = groupTemplate.AddComponent<HorizontalLayoutGroup>();
+            ConfigureHorizontalLayout(groupLayout, HalfSpacing, Padded(Spacing, HalfSpacing), true, true);
+            LayoutElement groupElement = groupTemplate.AddComponent<LayoutElement>();
+            groupElement.minHeight = FieldHeight;
+            groupElement.preferredHeight = FieldHeight;
+            groupElement.flexibleHeight = 0f;
+            TMP_Text arrowText = CreateText("ArrowText", groupTemplate.transform, "▶", TextStyle.Body);
+            SetPreferredWidth(arrowText.gameObject, 24f);
+            TMP_Text titleText = CreateText("TitleText", groupTemplate.transform, "Volume", TextStyle.Body);
+            SetFlexibleWidth(titleText.gameObject, 1f);
+            TMP_Text countText = CreateText("CountText", groupTemplate.transform, "(0)", TextStyle.Caption);
+            SetPreferredWidth(countText.gameObject, 60f);
+            TMP_Text dirtyDot = CreateText("DirtyDot", groupTemplate.transform, "●", TextStyle.Body);
+            SetPreferredWidth(dirtyDot.gameObject, 24f);
+            InspectorGroupView groupView = groupTemplate.AddComponent<InspectorGroupView>();
+            SetObjectReference(groupView, "headerButton", groupButton);
+            SetObjectReference(groupView, "arrowText", arrowText);
+            SetObjectReference(groupView, "titleText", titleText);
+            SetObjectReference(groupView, "countText", countText);
+            SetObjectReference(groupView, "dirtyDot", dirtyDot);
+            groupTemplate.SetActive(false);
+
+            GameObject boolTemplate = CreateObject("BoolRowTemplate", templates.transform);
+            Transform boolLabelHost;
+            Transform boolControlsHost;
+            SetupTwoLineRow(boolTemplate, -1f, -1f, 1.2f, out boolLabelHost, out boolControlsHost);
+            TMP_Text boolLabel = CreateText("LabelText", boolLabelHost, "Feature", TextStyle.Body);
+            Stretch(boolLabel.rectTransform);
+            boolLabel.alignment = TextAlignmentOptions.MidlineLeft;
+            Button boolToggle = CreateButton("ToggleButton", boolControlsHost, "□", TextStyle.Button);
+            SetPreferredWidth(boolToggle.gameObject, FieldHeight);
+            TMP_Text boolValueText = boolToggle.GetComponentInChildren<TMP_Text>(true);
+            TMP_Text boolDirtyDot = CreateText("DirtyDot", boolControlsHost, "●", TextStyle.Body);
+            SetPreferredWidth(boolDirtyDot.gameObject, 20f);
+            TMP_Text boolReason = CreateText("ReasonText", boolControlsHost, string.Empty, TextStyle.Caption);
+            SetFlexibleWidth(boolReason.gameObject, 1f);
+            InspectorBoolFieldView boolView = boolTemplate.AddComponent<InspectorBoolFieldView>();
+            SetObjectReference(boolView, "labelText", boolLabel);
+            SetObjectReference(boolView, "valueText", boolValueText);
+            SetObjectReference(boolView, "toggleButton", boolToggle);
+            SetObjectReference(boolView, "dirtyDot", boolDirtyDot);
+            SetObjectReference(boolView, "reasonText", boolReason);
+            boolTemplate.SetActive(false);
+
+            GameObject enumTemplate = CreateObject("EnumRowTemplate", templates.transform);
+            Transform enumLabelHost;
+            Transform enumControlsHost;
+            SetupTwoLineRow(enumTemplate, -1f, -1f, 1.2f, out enumLabelHost, out enumControlsHost);
+            TMP_Text enumLabel = CreateText("LabelText", enumLabelHost, "Field", TextStyle.Body);
+            Stretch(enumLabel.rectTransform);
+            enumLabel.alignment = TextAlignmentOptions.MidlineLeft;
+            TMP_Dropdown enumDropdown = CreateDropdown("Dropdown", enumControlsHost);
+            SetFlexibleWidth(enumDropdown.gameObject, 1f);
+            TMP_Text enumDirtyDot = CreateText("DirtyDot", enumControlsHost, "●", TextStyle.Body);
+            SetPreferredWidth(enumDirtyDot.gameObject, 20f);
+            TMP_Text enumReason = CreateText("ReasonText", enumControlsHost, string.Empty, TextStyle.Caption);
+            SetFlexibleWidth(enumReason.gameObject, 1f);
+            InspectorEnumFieldView enumView = enumTemplate.AddComponent<InspectorEnumFieldView>();
+            SetObjectReference(enumView, "labelText", enumLabel);
+            SetObjectReference(enumView, "dropdown", enumDropdown);
+            SetObjectReference(enumView, "dirtyDot", enumDirtyDot);
+            SetObjectReference(enumView, "reasonText", enumReason);
+            enumTemplate.SetActive(false);
+
+            GameObject numberTemplate = CreateObject("NumberRowTemplate", templates.transform);
+            Transform numberLabelHost;
+            Transform numberControlsHost;
+            SetupTwoLineRow(numberTemplate, -1f, -1f, 1.2f, out numberLabelHost, out numberControlsHost);
+            TMP_Text numberLabel = CreateText("LabelText", numberLabelHost, "Field", TextStyle.Body);
+            Stretch(numberLabel.rectTransform);
+            numberLabel.alignment = TextAlignmentOptions.MidlineLeft;
+            TMP_InputField numberInput = CreateInputField("InputField", numberControlsHost, "0");
+            SetFlexibleWidth(numberInput.gameObject, 1f);
+            TMP_Text numberDirtyDot = CreateText("DirtyDot", numberControlsHost, "●", TextStyle.Body);
+            SetPreferredWidth(numberDirtyDot.gameObject, 20f);
+            TMP_Text numberReason = CreateText("ReasonText", numberControlsHost, string.Empty, TextStyle.Caption);
+            SetFlexibleWidth(numberReason.gameObject, 1f);
+            TMP_Text numberValidation = CreateText("ValidationText", numberControlsHost, string.Empty, TextStyle.Caption);
+            numberValidation.color = s_Theme.accent;
+            SetFlexibleWidth(numberValidation.gameObject, 1f);
+            numberValidation.gameObject.SetActive(false);
+            InspectorNumberFieldView numberView = numberTemplate.AddComponent<InspectorNumberFieldView>();
+            SetObjectReference(numberView, "labelText", numberLabel);
+            SetObjectReference(numberView, "inputField", numberInput);
+            SetObjectReference(numberView, "dirtyDot", numberDirtyDot);
+            SetObjectReference(numberView, "reasonText", numberReason);
+            SetObjectReference(numberView, "validationText", numberValidation);
+            numberTemplate.SetActive(false);
+
+            GameObject readOnlyTemplate = CreateObject("ReadOnlyRowTemplate", templates.transform);
+            Transform readOnlyLabelHost;
+            Transform readOnlyControlsHost;
+            SetupTwoLineRow(readOnlyTemplate, -1f, -1f, 1.2f, out readOnlyLabelHost, out readOnlyControlsHost);
+            TMP_Text readOnlyLabel = CreateText("LabelText", readOnlyLabelHost, "Field", TextStyle.Body);
+            Stretch(readOnlyLabel.rectTransform);
+            readOnlyLabel.alignment = TextAlignmentOptions.MidlineLeft;
+            TMP_Text readOnlyValue = CreateText("ValueText", readOnlyControlsHost, "N/A", TextStyle.Body);
+            SetFlexibleWidth(readOnlyValue.gameObject, 1f);
+            TMP_Text readOnlyReason = CreateText("ReasonText", readOnlyControlsHost, "只读", TextStyle.Caption);
+            SetFlexibleWidth(readOnlyReason.gameObject, 1f);
+            InspectorReadOnlyFieldView readOnlyView = readOnlyTemplate.AddComponent<InspectorReadOnlyFieldView>();
+            SetObjectReference(readOnlyView, "labelText", readOnlyLabel);
+            SetObjectReference(readOnlyView, "valueText", readOnlyValue);
+            SetObjectReference(readOnlyView, "reasonText", readOnlyReason);
+            readOnlyTemplate.SetActive(false);
+
+            SetObjectReference(tree, "groupTemplate", groupView);
+            SetObjectReference(tree, "boolTemplate", boolView);
+            SetObjectReference(tree, "enumTemplate", enumView);
+            SetObjectReference(tree, "numberTemplate", numberView);
+            SetObjectReference(tree, "readOnlyTemplate", readOnlyView);
+
+            SetObjectReference(view, "summaryText", summary);
+            SetObjectReference(view, "hintText", hint);
+            SetObjectReference(view, "tree", tree);
+            SetObjectReference(view, "pendingLabelText", pendingLabel);
             SetObjectReference(view, "restoreButton", restoreButton);
             return page;
         }

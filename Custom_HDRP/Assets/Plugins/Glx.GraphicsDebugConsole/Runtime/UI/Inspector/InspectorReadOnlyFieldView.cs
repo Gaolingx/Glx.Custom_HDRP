@@ -20,7 +20,7 @@ namespace Glx.GraphicsDebug.UI
             if (state == null || state.Descriptor == null)
                 return;
             if (labelText != null)
-                labelText.text = state.Descriptor.Label;
+                labelText.text = DisplayLabel(state);
             if (valueText != null)
                 valueText.text = RpValueFormatter.Format(state.Descriptor, state.Value);
             if (reasonText != null)

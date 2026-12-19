@@ -6,8 +6,8 @@ namespace Glx.GraphicsDebug.UI
 {
     public sealed class TabBarView : MonoBehaviour
     {
-        [SerializeField] private Button[] tabButtons = new Button[4];
-        [SerializeField] private GameObject[] tabSelectedVisuals = new GameObject[4];
+        [SerializeField] private Button[] tabButtons = new Button[5];
+        [SerializeField] private GameObject[] tabSelectedVisuals = new GameObject[5];
         [SerializeField] private int selectedIndex;
         private bool _wired;
 

@@ -22,5 +22,22 @@ namespace Glx.GraphicsDebug.UI
                 return null;
             return state.IsDirty && state.PendingValue != null ? state.PendingValue : state.Value;
         }
+
+        protected static string DisplayLabel(RpFieldViewState state)
+        {
+            if (state == null || state.Descriptor == null)
+                return string.Empty;
+            if (!state.ShowOverrideState)
+                return state.Descriptor.Label;
+            return (state.OverrideState ? "● " : "○ ") + state.Descriptor.Label;
+        }
+
+        protected static string BuildCommandKey(RpFieldViewState state)
+        {
+            if (state == null || state.Descriptor == null)
+                return string.Empty;
+            string prefix = state.Descriptor.CommandKeyPrefix ?? "rp:";
+            return prefix + state.Descriptor.Id;
+        }
     }
 }

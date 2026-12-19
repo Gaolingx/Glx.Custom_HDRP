@@ -24,7 +24,10 @@ namespace Glx.GraphicsDebug.Core
         ResetRpDrafts,
         RestoreRpOriginal,
         ExportLogs,
-        QuitGame
+        QuitGame,
+        EditVolumeField,
+        RestoreVolumeEdits,
+        SetVolumeScanning
     }
 
     public readonly struct DebugCommand

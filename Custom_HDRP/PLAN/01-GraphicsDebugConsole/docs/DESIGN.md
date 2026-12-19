@@ -1000,3 +1000,14 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 - 第三方资源与 API 源码证据：[research.md](research.md)
 - 任务拆分、并行波次与 Barrier：[todolist.md](todolist.md)
 - 当前状态与继续方式：[HANDOFF.md](HANDOFF.md)
+
+---
+
+## 12. W5 增量：Volume 页（体积）
+
+- **位置**：页签顺序 `画质 / 显示 / 管线 / 体积 / 工具`（Volume 索引 3，Tools 索引 4）；`DebugPanelView.pages` 与 `TabBarView` 扩为 5。
+- **扫描**：`VolumeBackend.BuildSnapshot` 使用 `FindObjectsByType<Volume>(FindObjectsInactive.Include, FindObjectsSortMode.None)` 收集已加载场景全部 Volume（含禁用组件与非激活 GameObject），按层级路径 + InstanceID 稳定排序；仅当 Volume 页签可见时扫描（`CommandKind.SetVolumeScanning`，Immediate），面板收起/其它页签返回 `VolumeSnapshot.Empty`。
+- **命令**：`EditVolumeField`（Immediate，Key = 字段 Id：`vol:{id}:prop:{name}` / `vol:{id}:comp:{type}:active` / `vol:{id}:comp:{type}:param:{path}`）、`RestoreVolumeEdits`（Immediate）；`SetVolumeScanning`（Immediate）。均不进入 `Pipeline` 重建状态机。
+- **可编辑范围**：Volume 属性 `Enabled / Global / Weight[0,1] / Priority[-10000,10000] / BlendDistance[0,10000]`；Feature `Active`；参数支持 Bool / Int / Float / Enum（`Clamped*`/`Min*`/`Max*` 使用其 `min/max` 校验，HDRP 自定义枚举参数按 `Enum.GetValues` 索引映射）。Color / Vector / Texture / Object 及 `[Obsolete]` 字段（`m_Obsolete*`）不参与编辑；非标量参数只读展示。参数编辑自动置 `overrideState=true`，行首以 `●/○` 指示 override 状态（`RpFieldViewState.OverrideState/ShowOverrideState`）。
+- **Profile 隔离与恢复**：读取不实例化克隆；首次编辑某 Volume 时记录属性基线及原内部 Profile 引用，并以 `Object.Instantiate(VolumeComponent)` 深拷贝当前生效 Profile 赋给 `volume.profile`，`sharedProfile` 资产保持不变；`RestoreVolumeEdits` 或控制台 `Shutdown` 恢复属性、还原原内部 Profile 引用并销毁运行时副本。快照 `IsDirty/Modified` 对比基线（属性）/共享或原内部 Profile（Feature 与参数含 overrideState）。
+- **UI**：`VolumePageView`（摘要卡 + 提示 + `VolumeTreeView` + 底部“恢复原始”）与 `VolumeTreeView`（Volume → Feature → 参数三层折叠，复用 Inspector 行模板与 Compact/MinTouch 指标）；`RpFieldDescriptor` 增加 `EditCommand/EditPhase/CommandKeyPrefix`（默认 `EditRpField/Pipeline/rp:`）使既有行视图可直接用于 Volume 参数。

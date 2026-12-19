@@ -13,6 +13,8 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private TMP_Text dirtyDot;
         [SerializeField] private TMP_Text reasonText;
         private ICommandBus _commands;
+        private RpFieldDescriptor _descriptor;
+        private string _commandKey;
         private bool _displayedValue;
         private bool _wired;
 
@@ -38,10 +40,12 @@ namespace Glx.GraphicsDebug.UI
             if (state == null || state.Descriptor == null)
                 return;
             Wire();
+            _descriptor = state.Descriptor;
+            _commandKey = BuildCommandKey(state);
             object displayed = DisplayedValue(state);
             _displayedValue = displayed is bool && (bool)displayed;
             if (labelText != null)
-                labelText.text = state.Descriptor.Label;
+                labelText.text = DisplayLabel(state);
             if (valueText != null)
                 valueText.text = _displayedValue ? "■" : "□";
             if (dirtyDot != null)
@@ -71,9 +75,9 @@ namespace Glx.GraphicsDebug.UI
 
         private void HandleToggle()
         {
-            if (_commands == null || string.IsNullOrEmpty(FieldId))
+            if (_commands == null || _descriptor == null || string.IsNullOrEmpty(_commandKey))
                 return;
-            _commands.Send(new DebugCommand(CommandKind.EditRpField, CommandPhase.Pipeline, "rp:" + FieldId, !_displayedValue));
+            _commands.Send(new DebugCommand(_descriptor.EditCommand, _descriptor.EditPhase, _commandKey, !_displayedValue));
         }
     }
 }

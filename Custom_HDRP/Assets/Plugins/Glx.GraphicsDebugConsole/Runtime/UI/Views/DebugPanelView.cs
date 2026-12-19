@@ -12,7 +12,7 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private CanvasGroup backdropGroup;
         [SerializeField] private RectTransform panelRect;
         [SerializeField] private TabBarView tabBar;
-        [SerializeField] private GameObject[] pages = new GameObject[4];
+        [SerializeField] private GameObject[] pages = new GameObject[5];
         [SerializeField] private FloatingBallView floatingBall;
         [SerializeField] private TMP_Text presetChipText;
         [SerializeField] private Button closeButton;
@@ -185,7 +185,8 @@ namespace Glx.GraphicsDebug.UI
 
         private void SetTab(int index, bool notify)
         {
-            activeTab = Mathf.Clamp(index, 0, 3);
+            int maxTab = pages != null && pages.Length > 0 ? pages.Length - 1 : 4;
+            activeTab = Mathf.Clamp(index, 0, maxTab);
             if (tabBar != null)
             {
                 tabBar.SetSelectedSilently(activeTab);

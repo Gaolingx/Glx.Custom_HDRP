@@ -45,6 +45,9 @@ namespace Glx.GraphicsDebug.Core
         public double Max;
         public double Step;
         public string[] EnumNames;
+        public CommandKind EditCommand = CommandKind.EditRpField;
+        public CommandPhase EditPhase = CommandPhase.Pipeline;
+        public string CommandKeyPrefix = "rp:";
     }
 
     public sealed class RpFieldEdit
@@ -73,6 +76,8 @@ namespace Glx.GraphicsDebug.Core
         public bool IsDirty;
         public RpFieldAvailability Availability;
         public string AvailabilityReason;
+        public bool OverrideState;
+        public bool ShowOverrideState;
     }
 
     public sealed class DisplaySnapshot : IEquatable<DisplaySnapshot>
@@ -207,6 +212,7 @@ namespace Glx.GraphicsDebug.Core
         public int ActiveQualityIndex;
         public DisplaySnapshot Display;
         public PipelineSnapshot Pipeline;
+        public VolumeSnapshot Volumes;
         public PerfSnapshot Perf;
         public SystemInfoSnapshot SysInfo;
         public string ExportStatus;
@@ -223,6 +229,7 @@ namespace Glx.GraphicsDebug.Core
                    PresetListsEqual(left.Presets, right.Presets) &&
                    DisplaySnapshot.AreEqual(left.Display, right.Display) &&
                    PipelineSnapshotsEqual(left.Pipeline, right.Pipeline) &&
+                   VolumeSnapshotsEqual(left.Volumes, right.Volumes) &&
                    PerfSnapshotsEqual(left.Perf, right.Perf) &&
                    SystemInfoSnapshotsEqual(left.SysInfo, right.SysInfo);
         }
@@ -280,7 +287,66 @@ namespace Glx.GraphicsDebug.Core
                     !object.Equals(leftField.PendingValue, rightField.PendingValue) ||
                     leftField.IsDirty != rightField.IsDirty ||
                     leftField.Availability != rightField.Availability ||
-                    !string.Equals(leftField.AvailabilityReason, rightField.AvailabilityReason, StringComparison.Ordinal))
+                    !string.Equals(leftField.AvailabilityReason, rightField.AvailabilityReason, StringComparison.Ordinal) ||
+                    leftField.OverrideState != rightField.OverrideState ||
+                    leftField.ShowOverrideState != rightField.ShowOverrideState)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool VolumeSnapshotsEqual(VolumeSnapshot left, VolumeSnapshot right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null) return false;
+            IReadOnlyList<VolumeItemViewState> leftItems = left.Volumes;
+            IReadOnlyList<VolumeItemViewState> rightItems = right.Volumes;
+            if (ReferenceEquals(leftItems, rightItems)) return true;
+            if (leftItems == null || rightItems == null || leftItems.Count != rightItems.Count) return false;
+            for (int i = 0; i < leftItems.Count; ++i)
+            {
+                VolumeItemViewState leftItem = leftItems[i];
+                VolumeItemViewState rightItem = rightItems[i];
+                if (ReferenceEquals(leftItem, rightItem)) continue;
+                if (leftItem == null || rightItem == null ||
+                    leftItem.InstanceId != rightItem.InstanceId ||
+                    !string.Equals(leftItem.Name, rightItem.Name, StringComparison.Ordinal) ||
+                    !string.Equals(leftItem.HierarchyPath, rightItem.HierarchyPath, StringComparison.Ordinal) ||
+                    leftItem.GameObjectActive != rightItem.GameObjectActive ||
+                    leftItem.Enabled != rightItem.Enabled ||
+                    leftItem.IsGlobal != rightItem.IsGlobal ||
+                    !FloatEquals(leftItem.Weight, rightItem.Weight) ||
+                    !FloatEquals(leftItem.Priority, rightItem.Priority) ||
+                    !FloatEquals(leftItem.BlendDistance, rightItem.BlendDistance) ||
+                    !string.Equals(leftItem.ProfileName, rightItem.ProfileName, StringComparison.Ordinal) ||
+                    leftItem.UsesRuntimeProfile != rightItem.UsesRuntimeProfile ||
+                    leftItem.Modified != rightItem.Modified ||
+                    !FieldViewStateListsEqual(leftItem.PropertyFields, rightItem.PropertyFields) ||
+                    !VolumeFeatureListsEqual(leftItem.Features, rightItem.Features))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool VolumeFeatureListsEqual(IReadOnlyList<VolumeFeatureViewState> left, IReadOnlyList<VolumeFeatureViewState> right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null || left.Count != right.Count) return false;
+            for (int i = 0; i < left.Count; ++i)
+            {
+                VolumeFeatureViewState leftFeature = left[i];
+                VolumeFeatureViewState rightFeature = right[i];
+                if (ReferenceEquals(leftFeature, rightFeature)) continue;
+                if (leftFeature == null || rightFeature == null ||
+                    !string.Equals(leftFeature.TypeName, rightFeature.TypeName, StringComparison.Ordinal) ||
+                    !string.Equals(leftFeature.DisplayName, rightFeature.DisplayName, StringComparison.Ordinal) ||
+                    leftFeature.Active != rightFeature.Active ||
+                    leftFeature.Modified != rightFeature.Modified ||
+                    !FieldViewStateListsEqual(leftFeature.Fields, rightFeature.Fields))
                 {
                     return false;
                 }
@@ -302,6 +368,9 @@ namespace Glx.GraphicsDebug.Core
                    left.Min == right.Min &&
                    left.Max == right.Max &&
                    left.Step == right.Step &&
+                   left.EditCommand == right.EditCommand &&
+                   left.EditPhase == right.EditPhase &&
+                   string.Equals(left.CommandKeyPrefix, right.CommandKeyPrefix, StringComparison.Ordinal) &&
                    StringListsEqual(left.EnumNames, right.EnumNames);
         }
 

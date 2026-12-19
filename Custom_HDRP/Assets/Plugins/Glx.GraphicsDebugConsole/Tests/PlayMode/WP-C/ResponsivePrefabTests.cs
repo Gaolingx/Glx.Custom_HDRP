@@ -201,7 +201,7 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
             DebugPanelView panel = instance.GetComponentInChildren<DebugPanelView>(true);
             panel.Open();
             yield return new WaitForSecondsRealtime(0.25f);
-            Button toolsTab = FindByName<Button>(instance.transform, "TabButton3");
+            Button toolsTab = FindByName<Button>(instance.transform, "TabButton4");
             Assert.IsNotNull(toolsTab);
             toolsTab.onClick.Invoke();
             yield return null;

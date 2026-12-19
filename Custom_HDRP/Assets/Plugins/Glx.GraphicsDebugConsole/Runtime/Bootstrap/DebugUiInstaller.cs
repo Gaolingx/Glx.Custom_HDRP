@@ -10,6 +10,9 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
 {
     public static class DebugUiInstaller
     {
+        private const int VolumeTabIndex = 3;
+        private const int ToolsTabIndex = 4;
+
         public static DebugConsoleFacade Install(DebugConsoleBootstrap bootstrap, FeatureCoverageAsset coverage = null)
         {
             return Install(bootstrap, null, coverage, true);
@@ -72,6 +75,7 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
             QualityPageView qualityPage = bootstrap.GetComponentInChildren<QualityPageView>(true);
             DisplayPageView displayPage = bootstrap.GetComponentInChildren<DisplayPageView>(true);
             PipelinePageView pipelinePage = bootstrap.GetComponentInChildren<PipelinePageView>(true);
+            VolumePageView volumePage = bootstrap.GetComponentInChildren<VolumePageView>(true);
             ToolsPageView toolsPage = bootstrap.GetComponentInChildren<ToolsPageView>(true);
             if (facade == null)
                 return;
@@ -82,6 +86,8 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
                 displayPage.Bind(facade.States, facade.Commands);
             if (pipelinePage != null)
                 pipelinePage.Bind(facade.States, facade.Commands);
+            if (volumePage != null)
+                volumePage.Bind(facade.States, facade.Commands);
             if (toolsPage != null)
             {
                 toolsPage.ConfigureOverlays(confirmDialog, perfHud, toast);
@@ -124,13 +130,13 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
             {
                 panel.LayoutApplied += plan =>
                 {
-                    ApplyLayoutPlanToRows(plan, displayPage, pipelinePage);
+                    ApplyLayoutPlanToRows(plan, displayPage, pipelinePage, volumePage);
                 };
                 panel.TabChanged += _ => UpdateStreamingState(panel, facade);
                 panel.ExpandedChanged += _ => UpdateStreamingState(panel, facade);
             }
             if (controller != null && controller.HasPlan)
-                ApplyLayoutPlanToRows(controller.CurrentPlan, displayPage, pipelinePage);
+                ApplyLayoutPlanToRows(controller.CurrentPlan, displayPage, pipelinePage, volumePage);
             if (facade.States.Current != null)
             {
                 if (statusBar != null)
@@ -140,7 +146,7 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
             }
         }
 
-        private static void ApplyLayoutPlanToRows(LayoutPlan plan, DisplayPageView displayPage, PipelinePageView pipelinePage)
+        private static void ApplyLayoutPlanToRows(LayoutPlan plan, DisplayPageView displayPage, PipelinePageView pipelinePage, VolumePageView volumePage)
         {
             if (displayPage != null)
             {
@@ -152,6 +158,11 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
                 pipelinePage.SetMinTouch(plan.MinTouch);
                 pipelinePage.SetCompact(plan.Compact);
             }
+            if (volumePage != null)
+            {
+                volumePage.SetMinTouch(plan.MinTouch);
+                volumePage.SetCompact(plan.Compact);
+            }
         }
 
         private static void UpdateStreamingState(DebugPanelView panel, DebugConsoleFacade facade)
@@ -159,8 +170,10 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
             if (panel == null || facade == null)
                 return;
             bool expanded = panel.IsExpanded;
-            bool toolsVisible = expanded && panel.ActiveTab == 3;
+            bool volumeVisible = expanded && panel.ActiveTab == VolumeTabIndex;
+            bool toolsVisible = expanded && panel.ActiveTab == ToolsTabIndex;
             facade.Commands.Send(new DebugCommand(CommandKind.SetPanelExpanded, CommandPhase.Immediate, "panel", expanded));
+            facade.Commands.Send(new DebugCommand(CommandKind.SetVolumeScanning, CommandPhase.Immediate, "volumescan", volumeVisible));
             facade.Commands.Send(new DebugCommand(CommandKind.SetPerfSampling, CommandPhase.Immediate, "perfsampling", toolsVisible));
         }
     }

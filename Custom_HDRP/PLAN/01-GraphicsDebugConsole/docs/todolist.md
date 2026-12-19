@@ -1,6 +1,6 @@
 # 01-GraphicsDebugConsole 任务实施计划
 
-**状态：W0（设计冻结）完成，B0 通过；W1/B1、W2/B2、W3/B3 与 W4/B4 全部完成（最终门禁 EditMode 66/66、PlayMode 23/23；Player V9/V12/V17/V18 通过；V13 清理核对完成；P2 owner 决策项待定）。** 全部来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)；本文定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收”。任务 ID 是可独立复跑的工作单元；任何签名以 DESIGN §4 冻结契约为准。
+**状态：W0（设计冻结）完成，B0 通过；W1/B1、W2/B2、W3/B3、W4/B4 与 W5/B5（Volume 体积页）全部完成（最终门禁 EditMode 73/73、PlayMode 26/26；Player V9/V12/V17/V18 通过；V13 清理核对完成；P2 owner 决策项待定）。** 全部来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)；本文定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收”。任务 ID 是可独立复跑的工作单元；任何签名以 DESIGN §4 冻结契约为准。
 
 ---
 
@@ -256,6 +256,9 @@ WP: <编号>  状态: ready | blocked
 | W4 P1 V17 展开态开销（V9b） | ✅ 完成（2026-12-19，B4） | 集成者 | Player 展开 Pipeline 29 字段 120 帧：111 帧 0 B、刷新帧 9×约 15KB/次、平均 16.672ms；滚动最大 16.750ms；`validation/V17/` |
 | W4 P1 V18 Coverage 开发包 | ✅ 完成（2026-12-19，B4） | 集成者 | 4 资产 15 特性 Coverage 构建 Player；已覆盖 SSR 关→开重建渲染正常；未覆盖 SSRTransparent 拒绝；标签/Coverage 恢复；`validation/V18/` |
 | W4 最终门禁与清理 | ✅ 完成（2026-12-19，B4） | 集成者 | Builder 返回码 0；EditMode 66/66、PlayMode 23/23（含真实射线点击、Dropdown 弹层与顶部区域高度回归）；缺字警告 0；临时产物清理；`validation/B4/`、`validation/V13/Cleanup.md` |
+| W5 Volume 体积页 Core/Runtime（扫描、编辑、克隆、恢复） | ✅ 完成（2026-12-19，B5） | 集成者 | `VolumeModels.cs` + `VolumeBackend.cs`；扫描场景全部 Volume（含禁用/非激活），运行时 Profile 克隆隔离；EditMode `VolumeBackendTests` 7 项通过 |
+| W5 Volume 体积页 UI/Prefab（页签、三层树、恢复） | ✅ 完成（2026-12-19，B5） | 集成者 | `VolumePageView`/`VolumeTreeView`；第 4 页签“体积”（索引 3），工具页延至 4；`DebugConsolePrefabBuilder` 重建 Prefab；PlayMode `VolumePageTests` 3 项通过 |
+| W5 最终门禁与清理 | ✅ 完成（2026-12-19，B5） | 集成者 | Builder 返回码 0；EditMode 73/73、PlayMode 26/26；缺字警告 0；证据 `validation/B5/`、`validation/V13/Cleanup.md` |
 | P2 owner 决策项 | ⬜ 待 owner 决策 | owner | 字体/包体精简、Android/IL2CPP 真机/安全区验收；本轮未实现，v1 沿用 Q4 |
 
 **W0 完成记录（2026-12-19）**：读取参考计划 `E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/20-Ray_tracing`（HANDOFF/todolist/research 结构），核实项目 Unity 2022.3.62f1 / HDRP 14.0.12 / Quality 6 档 3 资产映射 / 4 个 HDRP 资产特性开关 / 旧 Input Manager / Test Framework 1.1.33 / IngameDebugConsole v1.9.1 API / HDRP 运行时写回与构建期变体裁剪源码行号；输出 DESIGN.md、research.md、todolist.md、HANDOFF.md。未修改任何代码/资产/包。
@@ -308,4 +311,8 @@ WP: <编号>  状态: ready | blocked
   2) 根因：LayoutElement.flexibleHeight 默认 -1 被忽略，回退使用 Header/TabBar/StatusBar 自身 HorizontalLayoutGroup 上报的弹性高度，被 DebugPanel VerticalLayoutGroup 分配剩余空间。
   3) 修复：DebugConsolePrefabBuilder.SetPreferredHeight 统一 flexibleHeight=0，并对 ConfirmButtons/PresetRowTemplate/DisplayQuickRow/PipelineFooter/GroupHeaderTemplate/CreateCard/SetupTwoLineRow 固定高度 LayoutElement 写 flexibleHeight=0；重建 Prefab。
   4) 回归与门禁：新增 HeaderTabsAndStatusKeepCompactHeightForContent（Header=56/TabBar=max(44,Field)/Status=32/Content=剩余且 >75% 面板）；EditMode 66/66、PlayMode 23/23；B4 XML/Summary、HANDOFF、DESIGN、V13 更新；本地提交（不 push）。
+[2026-12-19] W5/B5 完成（Volume 体积页）：
+  1) Core/Runtime：新增 VolumeSnapshot/VolumeItemViewState/VolumeFeatureViewState、命令 EditVolumeField/RestoreVolumeEdits/SetVolumeScanning（Immediate）；RpFieldDescriptor 增加 EditCommand/EditPhase/CommandKeyPrefix 向后兼容字段；VolumeBackend 扫描场景全部 Volume（FindObjectsByType + FindObjectsInactive.Include）并稳定排序；属性 Enabled/Global/Weight/Priority/BlendDistance 与 Feature Active/参数（Bool/Int/Float/Enum）可编辑，Color/Vector/Texture 只读；Profile 编辑通过 volume.profile 运行时深拷贝，不写回 sharedProfile；首次编辑记录基线，RestoreVolumeEdits/Shutdown 恢复属性、还原内部 Profile 并销毁副本；仅 Volume 页签可见时扫描。
+  2) UI/Prefab：新增第 4 页签“体积/Volume”（索引 3，工具页顺延索引 4）；VolumePageView + VolumeTreeView 三层折叠树（复用 Inspector 行模板，●/○ 指示 overrideState）；摘要卡与“恢复原始”按钮；DebugPanelView/TabBarView 扩至 5 页；DebugUiInstaller 绑定、MinTouch/Compact 与页签流控索引更新；ResponsivePrefabTests 工具页签改 TabButton4；DebugConsolePrefabBuilder 重建 Prefab（含 VolumePage/TabButton4）。
+  3) 测试与门禁：EditMode 新增 VolumeBackendTests 7 项；PlayMode 新增 VolumePageTests 3 项；最终 EditMode 73/73、PlayMode 26/26；builder 返回码 0；PlayMode 缺字警告 0、无异常；证据 validation/B5/、V13 更新。v1 限制：非标量参数只读、暂不能关闭 overrideState、仅已加载场景 Volume。
 ```

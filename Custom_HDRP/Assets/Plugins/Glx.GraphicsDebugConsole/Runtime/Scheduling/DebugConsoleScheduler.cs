@@ -12,6 +12,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
         private QualitySettingsBackend _quality;
         private DisplayBackend _display;
         private HdrpPipelineBackend _pipeline;
+        private VolumeBackend _volumes;
         private DebugStateBuilder _stateBuilder;
         private PerfSampler _perfSampler;
         private SystemInfoProvider _systemInfoProvider;
@@ -43,6 +44,8 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             _quality = new QualitySettingsBackend(message => Warn(message));
             _display = new DisplayBackend(() => Time.frameCount, message => Warn(message));
             _pipeline = new HdrpPipelineBackend(coverage, message => Warn(message), _quality);
+            _volumes = new VolumeBackend(message => Warn(message));
+            _volumes.ScanningEnabled = false;
             _systemInfoProvider = new SystemInfoProvider();
             _perfSampler = new PerfSampler();
             _logExportService = new LogExportService(_systemInfoProvider);
@@ -58,7 +61,8 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                 coverage,
                 _perfSampler,
                 _systemInfoProvider,
-                () => _exportStatus);
+                () => _exportStatus,
+                _volumes);
             _core = new DebugSchedulerCore(
                 this,
                 _display,
@@ -121,6 +125,8 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             }
             if (_pipeline != null)
                 _pipeline.RestoreAll(Time.frameCount);
+            if (_volumes != null)
+                _volumes.RestoreAll();
             if (_baseline.IsValid)
             {
                 _baseline.Restore(
@@ -137,6 +143,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             _quality = null;
             _display = null;
             _pipeline = null;
+            _volumes = null;
             _stateBuilder = null;
             _perfSampler = null;
             _systemInfoProvider = null;
@@ -191,6 +198,18 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                 case CommandKind.SetFullScreenMode:
                     if (_display != null)
                         _display.Apply(new[] { command });
+                    break;
+                case CommandKind.EditVolumeField:
+                    if (_volumes != null && command.Payload != null)
+                        _volumes.ApplyEdit(command.Key, command.Payload);
+                    break;
+                case CommandKind.RestoreVolumeEdits:
+                    if (_volumes != null)
+                        _volumes.RestoreAll();
+                    break;
+                case CommandKind.SetVolumeScanning:
+                    if (_volumes != null)
+                        _volumes.ScanningEnabled = command.Payload is bool && (bool)command.Payload;
                     break;
             }
             _stateDirty = true;

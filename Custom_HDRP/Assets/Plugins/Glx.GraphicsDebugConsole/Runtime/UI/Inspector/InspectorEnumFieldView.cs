@@ -13,6 +13,7 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private TMP_Text reasonText;
         private ICommandBus _commands;
         private RpFieldDescriptor _descriptor;
+        private string _commandKey;
         private string[] _optionNames;
         private bool _updating;
         private bool _wired;
@@ -40,8 +41,9 @@ namespace Glx.GraphicsDebug.UI
                 return;
             Wire();
             _descriptor = state.Descriptor;
+            _commandKey = BuildCommandKey(state);
             if (labelText != null)
-                labelText.text = state.Descriptor.Label;
+                labelText.text = DisplayLabel(state);
             SyncOptions(state.Descriptor);
             object displayed = DisplayedValue(state);
             int selected = RpValueFormatter.ToInt(displayed);
@@ -112,7 +114,7 @@ namespace Glx.GraphicsDebug.UI
                 return;
             if (_descriptor.EnumNames != null && (index < 0 || index >= _descriptor.EnumNames.Length))
                 return;
-            _commands.Send(new DebugCommand(CommandKind.EditRpField, CommandPhase.Pipeline, "rp:" + FieldId, index));
+            _commands.Send(new DebugCommand(_descriptor.EditCommand, _descriptor.EditPhase, _commandKey, index));
         }
     }
 }

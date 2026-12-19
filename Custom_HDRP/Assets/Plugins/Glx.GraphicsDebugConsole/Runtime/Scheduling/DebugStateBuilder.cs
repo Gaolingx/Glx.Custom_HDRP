@@ -21,6 +21,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
         private readonly PerfSampler _perfSampler;
         private readonly SystemInfoProvider _systemInfoProvider;
         private readonly Func<string> _exportStatusProvider;
+        private readonly VolumeBackend _volumes;
 
         public DebugStateBuilder(
             QualitySettingsBackend quality,
@@ -29,7 +30,8 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             IFeatureCoverage coverage = null,
             PerfSampler perfSampler = null,
             SystemInfoProvider systemInfoProvider = null,
-            Func<string> exportStatusProvider = null)
+            Func<string> exportStatusProvider = null,
+            VolumeBackend volumes = null)
         {
             _quality = quality;
             _display = display;
@@ -38,6 +40,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             _perfSampler = perfSampler;
             _systemInfoProvider = systemInfoProvider;
             _exportStatusProvider = exportStatusProvider;
+            _volumes = volumes;
         }
 
         public DebugStateSnapshot Build(SchedulerState state, bool busy, string busyReason = null)
@@ -51,6 +54,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                 ActiveQualityIndex = _quality != null ? _quality.GetCurrentIndex() : -1,
                 Display = _display != null ? _display.ReadCurrent() : EmptyDisplay(),
                 Pipeline = BuildPipeline(state),
+                Volumes = _volumes != null ? _volumes.BuildSnapshot() : VolumeSnapshot.Empty,
                 Perf = BuildPerf(),
                 SysInfo = BuildSystemInfo(),
                 ExportStatus = _exportStatusProvider != null ? (_exportStatusProvider() ?? string.Empty) : string.Empty

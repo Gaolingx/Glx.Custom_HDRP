@@ -61,3 +61,12 @@
 ## 状态
 
 - V13 通过；V7–V13/V17/V18 与 B3/B4 验收台账见 `HANDOFF.md`；最终提交为本地提交，未 push。
+
+## W5（Volume 体积页）清理核对
+
+- 新增/修改仅限 `Assets/Plugins/Glx.GraphicsDebugConsole/**`（Core 模型/命令、`Runtime/Backends/VolumeBackend.cs`、`Runtime/UI/Views/Volume{Page,Tree}View.cs`、`Editor/DebugConsolePrefabBuilder.cs`、Prefab 重建、Inspector 行视图命令键通用化、Installer/Panel/TabBar、EditMode `WP-B/VolumeBackendTests.cs`、PlayMode `WP-C/VolumePageTests.cs`）与 `PLAN/01-GraphicsDebugConsole/**`（docs、validation/B5、V13 本记录）。
+- `Theme/Fonts/NotoSansSC-Regular SDF.asset` 为由 Prefab/PlayMode 动态字形补齐产生的既有资产更新（新增“体积”等字形），随提交入库。
+- `GraphicsDebugConsole.prefab` 由 `DebugConsolePrefabBuilder.BuildMenu` 重新生成，未手写 YAML。
+- 临时原始日志位于 `Logs/`，未入库；`validation/B5/EditMode.xml`（73/73）与 `PlayMode.xml`（26/26）为最终门禁原样复制。
+- 既有噪声文件 `DefaultSettingsVolumeProfile.asset`、`GraphicsSettings.asset` 仍保持 unstaged；无临时探针/场景/构建输出残留。
+- 状态：W5/B5 通过（EditMode 73/73、PlayMode 26/26；builder 返回码 0；PlayMode 缺字警告 0、无异常）。
