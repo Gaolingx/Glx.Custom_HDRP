@@ -1055,7 +1055,7 @@ namespace Glx.GraphicsDebug.Editor
 
             scroll.viewport = viewportRect;
             scroll.content = contentRect;
-            TMP_Dropdown dropdown = root.AddComponent<TMP_Dropdown>();
+            TMP_Dropdown dropdown = root.AddComponent<DebugDropdown>();
             dropdown.targetGraphic = background;
             dropdown.template = templateRect;
             dropdown.captionText = label;

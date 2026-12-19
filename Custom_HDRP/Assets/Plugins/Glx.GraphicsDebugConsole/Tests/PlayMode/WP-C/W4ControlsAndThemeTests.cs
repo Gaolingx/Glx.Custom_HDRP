@@ -441,6 +441,81 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
             Assert.IsFalse(panel.IsExpanded, "Raycast click on close button must collapse the panel");
         }
 
+        [UnityTest]
+        public IEnumerator DropdownPopupRendersAbovePanelAndReceivesClicks()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            yield return null;
+            DebugPanelView panel = instance.GetComponentInChildren<DebugPanelView>(true);
+            panel.Open();
+            panel.SetTab(1);
+            yield return new WaitForSecondsRealtime(0.25f);
+            DisplayPageView view = instance.GetComponentInChildren<DisplayPageView>(true);
+            Assert.IsNotNull(view);
+            FakeStateSource states = new FakeStateSource();
+            RecordingCommandBus commands = new RecordingCommandBus();
+            view.Bind(states, commands);
+            states.Raise(BuildDisplayState(false));
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            TMP_Dropdown frameRate = FindByName<TMP_Dropdown>(view.transform, "FrameRateRowDropdown");
+            Assert.IsNotNull(frameRate);
+            Canvas rootCanvas = instance.GetComponent<Canvas>();
+            GraphicRaycaster raycaster = instance.GetComponent<GraphicRaycaster>();
+            Assert.IsNotNull(rootCanvas);
+            Assert.IsNotNull(raycaster);
+
+            GameObject dropdownTop = RaycastTop(raycaster, frameRate.transform);
+            GameObject dropdownHandler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(dropdownTop);
+            Assert.IsNotNull(dropdownHandler, "Dropdown header raycast missed; top=" + NameOf(dropdownTop));
+            ExecuteEvents.Execute(dropdownHandler, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+            yield return new WaitForSecondsRealtime(0.2f);
+
+            Transform list = frameRate.transform.Find("Dropdown List");
+            Assert.IsNotNull(list, "Dropdown list was not created after click");
+            Canvas listCanvas = list.GetComponent<Canvas>();
+            Assert.IsNotNull(listCanvas);
+            Assert.IsTrue(listCanvas.overrideSorting, "Dropdown list must use override sorting");
+            Assert.Greater(listCanvas.sortingOrder, rootCanvas.sortingOrder, "Dropdown list canvas must sort above the root panel canvas");
+
+            Toggle targetItem = null;
+            Toggle[] toggles = list.GetComponentsInChildren<Toggle>(false);
+            for (int i = 0; i < toggles.Length; i++)
+            {
+                TMP_Text label = toggles[i].GetComponentInChildren<TMP_Text>(true);
+                if (label != null && label.text == "90")
+                {
+                    targetItem = toggles[i];
+                    break;
+                }
+            }
+            Assert.IsNotNull(targetItem, "Dropdown list must contain the 90 fps option");
+            RectTransform itemRect = (RectTransform)targetItem.transform;
+            Vector2 itemScreen = RectTransformUtility.WorldToScreenPoint(null, itemRect.TransformPoint(itemRect.rect.center));
+            PointerEventData click = new PointerEventData(EventSystem.current)
+            {
+                position = itemScreen,
+                button = PointerEventData.InputButton.Left
+            };
+            List<RaycastResult> results = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(click, results);
+            Assert.Greater(results.Count, 0, "No raycast hits over dropdown option");
+            Assert.IsTrue(results[0].gameObject.transform.IsChildOf(list), "Dropdown option must receive the top raycast hit; top=" + NameOf(results[0].gameObject));
+            GameObject itemHandler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(results[0].gameObject);
+            Assert.IsNotNull(itemHandler, "Dropdown option has no click handler; top=" + NameOf(results[0].gameObject));
+            ExecuteEvents.Execute(itemHandler, click, ExecuteEvents.pointerClickHandler);
+            yield return null;
+            AssertLastCommand(commands, CommandKind.SetTargetFrameRate, 90);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Transform listAfterClose = frameRate.transform.Find("Dropdown List");
+            Assert.IsTrue(listAfterClose == null || !listAfterClose.gameObject.activeSelf, "Dropdown list should close after selecting an option");
+        }
+
         private static GameObject RaycastTop(GraphicRaycaster raycaster, Transform target)
         {
             RectTransform rect = target as RectTransform;
