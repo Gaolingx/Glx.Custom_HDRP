@@ -911,7 +911,7 @@ namespace Glx.GraphicsDebug.Editor
             RectTransform content = scroll.content;
             ToolsPageView view = page.AddComponent<ToolsPageView>();
 
-            GameObject perfSection = CreateCard("PerfSection", content, FieldHeight * 3.4f);
+            GameObject perfSection = CreateCard("PerfSection", content, 0f);
             VerticalLayoutGroup perfLayout = perfSection.AddComponent<VerticalLayoutGroup>();
             ConfigureVerticalLayout(perfLayout, HalfSpacing, Padded(Spacing * 1.5f, Spacing));
             GameObject perfHeader = CreateObject("PerfHeader", perfSection.transform);
@@ -936,8 +936,10 @@ namespace Glx.GraphicsDebug.Editor
             SetFlexibleWidth(sysTitle.gameObject, 1f);
             Button copyButton = CreateButtonLocalized("CopyButton", sysHeader.transform, "复制", "Copy", TextStyle.Button);
             SetPreferredWidth(copyButton.gameObject, 96f);
-            TMP_Text sysInfoText = CreateText("SysInfoText", sysSection.transform, "N/A", TextStyle.Caption);
-            SetFlexibleHeight(sysInfoText.gameObject, 1f);
+            GameObject sysScrollObject = CreateObject("SysInfoScroll", sysSection.transform);
+            SetFlexibleHeight(sysScrollObject, 1f);
+            ScrollRect sysScroll = ConfigureVerticalScroll(sysScrollObject, 0f, new RectOffset(0, 0, 0, 0));
+            TMP_Text sysInfoText = CreateText("SysInfoText", sysScroll.content, "N/A", TextStyle.Caption);
 
             GameObject logSection = CreateCard("LogSection", content, RowHeight * 2f);
             VerticalLayoutGroup logLayout = logSection.AddComponent<VerticalLayoutGroup>();
@@ -1108,8 +1110,11 @@ namespace Glx.GraphicsDebug.Editor
             image.color = s_Theme.cardBackground;
             ApplyRounded(image, s_Theme.cardSprite);
             LayoutElement element = card.AddComponent<LayoutElement>();
-            element.minHeight = preferredHeight;
-            element.preferredHeight = preferredHeight;
+            if (preferredHeight > 0f)
+            {
+                element.minHeight = preferredHeight;
+                element.preferredHeight = preferredHeight;
+            }
             element.flexibleWidth = 1f;
             element.flexibleHeight = 0f;
             return card;

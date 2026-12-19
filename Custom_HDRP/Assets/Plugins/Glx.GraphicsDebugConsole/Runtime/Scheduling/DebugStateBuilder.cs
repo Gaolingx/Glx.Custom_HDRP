@@ -166,7 +166,18 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                     Batches = -1,
                     SetPassCalls = -1,
                     Triangles = -1,
-                    Vertices = -1
+                    Vertices = -1,
+                    ShadowCasters = -1,
+                    ParticleCount = -1,
+                    ParticleEmitterCount = -1,
+                    ScreenWidth = -1,
+                    ScreenHeight = -1,
+                    RenderWidth = -1,
+                    RenderHeight = -1,
+                    UsedMemoryBytes = -1,
+                    ReservedMemoryBytes = -1,
+                    CpuLoadPercent = float.NaN,
+                    GpuLoadPercent = float.NaN
                 };
             }
 
@@ -179,7 +190,18 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                 Batches = ToInt(sample.Batches),
                 SetPassCalls = ToInt(sample.SetPassCalls),
                 Triangles = ToInt(sample.Triangles),
-                Vertices = ToInt(sample.Vertices)
+                Vertices = ToInt(sample.Vertices),
+                ShadowCasters = ToInt(sample.ShadowCasters),
+                ParticleCount = sample.ParticleCount,
+                ParticleEmitterCount = sample.ParticleEmitterCount,
+                ScreenWidth = sample.ScreenWidth,
+                ScreenHeight = sample.ScreenHeight,
+                RenderWidth = sample.RenderWidth,
+                RenderHeight = sample.RenderHeight,
+                UsedMemoryBytes = sample.SystemMemoryBytes,
+                ReservedMemoryBytes = sample.ReservedMemoryBytes,
+                CpuLoadPercent = sample.CpuLoadPercent,
+                GpuLoadPercent = sample.GpuLoadPercent
             };
         }
 

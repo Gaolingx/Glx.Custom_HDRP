@@ -93,6 +93,15 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_A
             AssertSnapshotsDiffer(snapshot => snapshot.Pipeline.Groups[0].AvailabilityReason = "Different");
             AssertSnapshotsDiffer(snapshot => snapshot.Perf.FrameMs = 20f);
             AssertSnapshotsDiffer(snapshot => snapshot.Perf.DrawCalls = 99);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.ShadowCasters = 12);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.ParticleCount = 34);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.ParticleEmitterCount = 2);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.ScreenWidth = 2560);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.RenderHeight = 1080);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.UsedMemoryBytes = 1024L);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.ReservedMemoryBytes = 2048L);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.CpuLoadPercent = 12.5f);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.GpuLoadPercent = 48f);
             AssertSnapshotsDiffer(snapshot => snapshot.SysInfo.DeviceName = "Different Device");
             AssertSnapshotsDiffer(snapshot => snapshot.SysInfo.GraphicsMemoryMb = 4096);
         }

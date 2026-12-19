@@ -218,7 +218,11 @@ namespace Glx.GraphicsDebug.UI
             return "FPS: " + FormatFloat(perf.Fps) + " (" + FormatFloat(perf.FrameMs) + " ms)\n" +
                    "Main Thread: " + main + " ms\n" +
                    "DC: " + FormatInt(perf.DrawCalls) + " · Batches: " + FormatInt(perf.Batches) + " · SetPass: " + FormatInt(perf.SetPassCalls) + "\n" +
-                   "Tris: " + FormatInt(perf.Triangles) + " · Verts: " + FormatInt(perf.Vertices);
+                   "Tris: " + FormatInt(perf.Triangles) + " · Verts: " + FormatInt(perf.Vertices) + " · Shadow Casters: " + FormatInt(perf.ShadowCasters) + "\n" +
+                   "Particles: " + FormatInt(perf.ParticleCount) + " · Emitters: " + FormatInt(perf.ParticleEmitterCount) + "\n" +
+                   "Screen: " + FormatResolution(perf.ScreenWidth, perf.ScreenHeight) + " · Render: " + FormatRenderResolution(perf) + "\n" +
+                   "Used Mem: " + FormatBytes(perf.UsedMemoryBytes) + " · Reserved Mem: " + FormatBytes(perf.ReservedMemoryBytes) + "\n" +
+                   "CPU: " + FormatPercent(perf.CpuLoadPercent) + " · GPU: " + FormatPercent(perf.GpuLoadPercent);
         }
 
         private static string BuildSystemInfoText(DebugStateSnapshot state)
@@ -270,6 +274,43 @@ namespace Glx.GraphicsDebug.UI
         private static string FormatInt(int value)
         {
             return value < 0 ? "N/A" : value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string FormatResolution(int width, int height)
+        {
+            if (width <= 0 || height <= 0)
+                return "N/A";
+            return width.ToString(CultureInfo.InvariantCulture) + "x" + height.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string FormatRenderResolution(PerfSnapshot perf)
+        {
+            string resolution = FormatResolution(perf.RenderWidth, perf.RenderHeight);
+            if (resolution == "N/A" || perf.ScreenWidth <= 0)
+                return resolution;
+            float scale = perf.RenderWidth / (float)perf.ScreenWidth * 100f;
+            return resolution + " (" + scale.ToString("0", CultureInfo.InvariantCulture) + "%)";
+        }
+
+        private static string FormatBytes(long bytes)
+        {
+            if (bytes < 0)
+                return "N/A";
+            double value = bytes;
+            if (value < 1024d)
+                return bytes.ToString(CultureInfo.InvariantCulture) + " B";
+            if (value < 1024d * 1024d)
+                return (value / 1024d).ToString("0.0", CultureInfo.InvariantCulture) + " KB";
+            if (value < 1024d * 1024d * 1024d)
+                return (value / (1024d * 1024d)).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
+            return (value / (1024d * 1024d * 1024d)).ToString("0.00", CultureInfo.InvariantCulture) + " GB";
+        }
+
+        private static string FormatPercent(float value)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+                return "N/A";
+            return value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
         }
 
         private static string FormatFloat(float value)

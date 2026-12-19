@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Glx.GraphicsDebug.Runtime
 {
@@ -19,6 +20,15 @@ namespace Glx.GraphicsDebug.Runtime
         public readonly long SetPassCalls;
         public readonly long Triangles;
         public readonly long Vertices;
+        public readonly long ShadowCasters;
+        public readonly int ParticleCount;
+        public readonly int ParticleEmitterCount;
+        public readonly int ScreenWidth;
+        public readonly int ScreenHeight;
+        public readonly int RenderWidth;
+        public readonly int RenderHeight;
+        public readonly float CpuLoadPercent;
+        public readonly float GpuLoadPercent;
 
         public PerfSample(
             bool isAvailable,
@@ -32,7 +42,16 @@ namespace Glx.GraphicsDebug.Runtime
             long batches,
             long setPassCalls,
             long triangles,
-            long vertices)
+            long vertices,
+            long shadowCasters,
+            int particleCount,
+            int particleEmitterCount,
+            int screenWidth,
+            int screenHeight,
+            int renderWidth,
+            int renderHeight,
+            float cpuLoadPercent,
+            float gpuLoadPercent)
         {
             IsAvailable = isAvailable;
             Fps = fps;
@@ -46,6 +65,15 @@ namespace Glx.GraphicsDebug.Runtime
             SetPassCalls = setPassCalls;
             Triangles = triangles;
             Vertices = vertices;
+            ShadowCasters = shadowCasters;
+            ParticleCount = particleCount;
+            ParticleEmitterCount = particleEmitterCount;
+            ScreenWidth = screenWidth;
+            ScreenHeight = screenHeight;
+            RenderWidth = renderWidth;
+            RenderHeight = renderHeight;
+            CpuLoadPercent = cpuLoadPercent;
+            GpuLoadPercent = gpuLoadPercent;
         }
 
         public static PerfSample NotAvailable
@@ -64,7 +92,16 @@ namespace Glx.GraphicsDebug.Runtime
                     -1,
                     -1,
                     -1,
-                    -1);
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    float.NaN,
+                    float.NaN);
             }
         }
     }
@@ -94,9 +131,11 @@ namespace Glx.GraphicsDebug.Runtime
             new RecorderSlot(ProfilerCategory.Render, "Batches Count"),
             new RecorderSlot(ProfilerCategory.Render, "SetPass Calls Count"),
             new RecorderSlot(ProfilerCategory.Render, "Triangles Count"),
-            new RecorderSlot(ProfilerCategory.Render, "Vertices Count")
+            new RecorderSlot(ProfilerCategory.Render, "Vertices Count"),
+            new RecorderSlot(ProfilerCategory.Render, "Shadow Casters Count")
         };
 
+        private readonly SystemLoadSampler loadSampler = new SystemLoadSampler();
         private bool disposed;
         private bool visible;
         private bool running;
@@ -106,6 +145,8 @@ namespace Glx.GraphicsDebug.Runtime
         private float completedFps = float.NaN;
         private float completedFrameMs = float.NaN;
         private float completedWorstFrameMs = float.NaN;
+        private int particleCount = -1;
+        private int particleEmitterCount = -1;
         private PerfSample lastSample = PerfSample.NotAvailable;
 
         public bool IsVisible { get { return visible; } }
@@ -132,8 +173,18 @@ namespace Glx.GraphicsDebug.Runtime
             visible = true;
             ResetWindow();
             ResetCompletedWindow();
+            particleCount = -1;
+            particleEmitterCount = -1;
             lastSample = PerfSample.NotAvailable;
             running = true;
+            UpdateParticleStats();
+            try
+            {
+                loadSampler.Start();
+            }
+            catch
+            {
+            }
             for (int i = 0; i < recorders.Count; i++)
             {
                 RecorderSlot slot = recorders[i];
@@ -161,6 +212,13 @@ namespace Glx.GraphicsDebug.Runtime
 
         public void Stop()
         {
+            try
+            {
+                loadSampler.Stop();
+            }
+            catch
+            {
+            }
             if (!running)
             {
                 lastSample = PerfSample.NotAvailable;
@@ -188,6 +246,8 @@ namespace Glx.GraphicsDebug.Runtime
 
             running = false;
             lastSample = PerfSample.NotAvailable;
+            particleCount = -1;
+            particleEmitterCount = -1;
             ResetWindow();
             ResetCompletedWindow();
         }
@@ -215,7 +275,23 @@ namespace Glx.GraphicsDebug.Runtime
                 completedFrameMs = 1000f / completedFps;
                 completedWorstFrameMs = worstFrameMs;
                 ResetWindow();
+                UpdateParticleStats();
             }
+
+            try
+            {
+                loadSampler.Sample();
+            }
+            catch
+            {
+            }
+
+            int screenWidth;
+            int screenHeight;
+            ReadScreenSize(out screenWidth, out screenHeight);
+            float scale = ReadDynamicResolutionScale();
+            int renderWidth = screenWidth > 0 ? Mathf.Clamp(Mathf.RoundToInt(screenWidth * scale), 1, screenWidth) : -1;
+            int renderHeight = screenHeight > 0 ? Mathf.Clamp(Mathf.RoundToInt(screenHeight * scale), 1, screenHeight) : -1;
 
             lastSample = new PerfSample(
                 true,
@@ -229,7 +305,16 @@ namespace Glx.GraphicsDebug.Runtime
                 ReadValue(4),
                 ReadValue(5),
                 ReadValue(6),
-                ReadValue(7));
+                ReadValue(7),
+                ReadValue(8),
+                particleCount,
+                particleEmitterCount,
+                screenWidth,
+                screenHeight,
+                renderWidth,
+                renderHeight,
+                loadSampler.CpuPercent,
+                loadSampler.GpuPercent);
             return lastSample;
         }
 
@@ -239,8 +324,76 @@ namespace Glx.GraphicsDebug.Runtime
                 return;
 
             Stop();
+            try
+            {
+                loadSampler.Dispose();
+            }
+            catch
+            {
+            }
             disposed = true;
             visible = false;
+        }
+
+        private void UpdateParticleStats()
+        {
+            try
+            {
+                ParticleSystem[] systems = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                int emitters = 0;
+                int particles = 0;
+                for (int i = 0; i < systems.Length; i++)
+                {
+                    ParticleSystem system = systems[i];
+                    if (system == null || !system.gameObject.activeInHierarchy)
+                        continue;
+                    emitters++;
+                    particles += system.particleCount;
+                }
+                particleEmitterCount = emitters;
+                particleCount = particles;
+            }
+            catch
+            {
+                particleEmitterCount = -1;
+                particleCount = -1;
+            }
+        }
+
+        private static void ReadScreenSize(out int width, out int height)
+        {
+            try
+            {
+                width = Screen.width;
+                height = Screen.height;
+            }
+            catch
+            {
+                width = -1;
+                height = -1;
+            }
+            if (width <= 0)
+                width = -1;
+            if (height <= 0)
+                height = -1;
+        }
+
+        private static float ReadDynamicResolutionScale()
+        {
+            try
+            {
+                DynamicResolutionHandler handler = DynamicResolutionHandler.instance;
+                if (handler == null)
+                    return 1f;
+                float scale = handler.GetCurrentScale();
+                if (float.IsNaN(scale) || float.IsInfinity(scale) || scale <= 0f)
+                    return 1f;
+                return scale > 1f ? 1f : scale;
+            }
+            catch
+            {
+                return 1f;
+            }
         }
 
         private bool HasValidRecorder()

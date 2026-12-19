@@ -188,6 +188,17 @@ namespace Glx.GraphicsDebug.Core
         public int SetPassCalls;
         public int Triangles;
         public int Vertices;
+        public int ShadowCasters;
+        public int ParticleCount;
+        public int ParticleEmitterCount;
+        public int ScreenWidth;
+        public int ScreenHeight;
+        public int RenderWidth;
+        public int RenderHeight;
+        public long UsedMemoryBytes;
+        public long ReservedMemoryBytes;
+        public float CpuLoadPercent;
+        public float GpuLoadPercent;
     }
 
     public sealed class SystemInfoSnapshot
@@ -396,7 +407,18 @@ namespace Glx.GraphicsDebug.Core
                    left.Batches == right.Batches &&
                    left.SetPassCalls == right.SetPassCalls &&
                    left.Triangles == right.Triangles &&
-                   left.Vertices == right.Vertices;
+                   left.Vertices == right.Vertices &&
+                   left.ShadowCasters == right.ShadowCasters &&
+                   left.ParticleCount == right.ParticleCount &&
+                   left.ParticleEmitterCount == right.ParticleEmitterCount &&
+                   left.ScreenWidth == right.ScreenWidth &&
+                   left.ScreenHeight == right.ScreenHeight &&
+                   left.RenderWidth == right.RenderWidth &&
+                   left.RenderHeight == right.RenderHeight &&
+                   left.UsedMemoryBytes == right.UsedMemoryBytes &&
+                   left.ReservedMemoryBytes == right.ReservedMemoryBytes &&
+                   FloatEquals(left.CpuLoadPercent, right.CpuLoadPercent) &&
+                   FloatEquals(left.GpuLoadPercent, right.GpuLoadPercent);
         }
 
         private static bool FloatEquals(float left, float right)
