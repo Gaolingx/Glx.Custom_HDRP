@@ -996,6 +996,12 @@ namespace Glx.GraphicsDebug.Editor
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.inertia = true;
             scroll.scrollSensitivity = 20f;
+            if (target.GetComponent<Image>() == null)
+            {
+                Image raycastCatcher = target.AddComponent<Image>();
+                raycastCatcher.color = new Color(0f, 0f, 0f, 0f);
+                raycastCatcher.raycastTarget = true;
+            }
 
             GameObject viewport = CreateObject("Viewport", target.transform);
             RectTransform viewportRect = viewport.GetComponent<RectTransform>();
