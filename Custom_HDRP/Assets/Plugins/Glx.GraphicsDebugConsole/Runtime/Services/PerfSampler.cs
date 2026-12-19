@@ -103,6 +103,9 @@ namespace Glx.GraphicsDebug.Runtime
         private float windowSeconds;
         private int windowFrames;
         private float worstFrameMs;
+        private float completedFps = float.NaN;
+        private float completedFrameMs = float.NaN;
+        private float completedWorstFrameMs = float.NaN;
         private PerfSample lastSample = PerfSample.NotAvailable;
 
         public bool IsVisible { get { return visible; } }
@@ -128,6 +131,7 @@ namespace Glx.GraphicsDebug.Runtime
 
             visible = true;
             ResetWindow();
+            ResetCompletedWindow();
             lastSample = PerfSample.NotAvailable;
             running = true;
             for (int i = 0; i < recorders.Count; i++)
@@ -161,6 +165,7 @@ namespace Glx.GraphicsDebug.Runtime
             {
                 lastSample = PerfSample.NotAvailable;
                 ResetWindow();
+                ResetCompletedWindow();
                 return;
             }
 
@@ -184,6 +189,7 @@ namespace Glx.GraphicsDebug.Runtime
             running = false;
             lastSample = PerfSample.NotAvailable;
             ResetWindow();
+            ResetCompletedWindow();
         }
 
         public PerfSample Sample(float unscaledDeltaTime)
@@ -203,22 +209,19 @@ namespace Glx.GraphicsDebug.Runtime
                     worstFrameMs = frameMs;
             }
 
-            float fps = float.NaN;
-            float averageFrameMs = float.NaN;
-            float windowWorstFrameMs = float.NaN;
             if (windowSeconds >= 0.5f && windowFrames > 0)
             {
-                fps = windowFrames / windowSeconds;
-                averageFrameMs = 1000f / fps;
-                windowWorstFrameMs = worstFrameMs;
+                completedFps = windowFrames / windowSeconds;
+                completedFrameMs = 1000f / completedFps;
+                completedWorstFrameMs = worstFrameMs;
                 ResetWindow();
             }
 
             lastSample = new PerfSample(
                 true,
-                fps,
-                averageFrameMs,
-                windowWorstFrameMs,
+                completedFps,
+                completedFrameMs,
+                completedWorstFrameMs,
                 ReadMilliseconds(0),
                 ReadValue(1),
                 ReadValue(2),
@@ -291,6 +294,13 @@ namespace Glx.GraphicsDebug.Runtime
             windowSeconds = 0f;
             windowFrames = 0;
             worstFrameMs = 0f;
+        }
+
+        private void ResetCompletedWindow()
+        {
+            completedFps = float.NaN;
+            completedFrameMs = float.NaN;
+            completedWorstFrameMs = float.NaN;
         }
     }
 }

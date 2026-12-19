@@ -67,6 +67,35 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_D
         }
 
         [Test]
+        public void SamplerHoldsCompletedWindowMetricsBetweenWindows()
+        {
+            using (var sampler = new PerfSampler())
+            {
+                sampler.Start();
+                sampler.Sample(0.25f);
+                PerfSample completed = sampler.Sample(0.25f);
+                Assert.IsTrue(completed.IsAvailable, "Profiler recorders must be valid to assert perf window behavior");
+                Assert.That(completed.Fps, Is.EqualTo(4f).Within(0.001f));
+                Assert.That(completed.FrameMs, Is.EqualTo(250f).Within(0.001f));
+
+                PerfSample held = sampler.Sample(0.1f);
+                Assert.IsTrue(held.IsAvailable);
+                Assert.That(held.Fps, Is.EqualTo(4f).Within(0.001f), "FPS must persist after the window resets");
+                Assert.That(held.FrameMs, Is.EqualTo(250f).Within(0.001f));
+                Assert.That(held.WorstFrameMs, Is.EqualTo(250f).Within(0.001f));
+
+                sampler.Sample(0.15f);
+                PerfSample nextCompleted = sampler.Sample(0.25f);
+                Assert.That(nextCompleted.Fps, Is.EqualTo(6f).Within(0.001f), "Next completed window must replace held FPS");
+
+                sampler.SetVisible(false);
+                sampler.SetVisible(true);
+                PerfSample restarted = sampler.Sample(0.1f);
+                Assert.IsTrue(float.IsNaN(restarted.Fps), "Restart must clear held window metrics");
+            }
+        }
+
+        [Test]
         public void SamplerCompletesHalfSecondWindowWithoutFpsDependency()
         {
             using (var sampler = new PerfSampler())
