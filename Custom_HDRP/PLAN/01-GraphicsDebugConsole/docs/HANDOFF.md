@@ -1,6 +1,6 @@
 # 01 · GraphicsDebugConsole：交接与状态入口
 
-**状态（2026-12-19 rev8）：B0–B3 全部通过，W3 验收闭环完成。** W0 设计冻结；B1（EditMode/覆盖面板/S4/Prefab）与 W1 完成；W2 页面/字段树/PerfHUD/Tools 与 B2（EditMode 58/58、PlayMode 6/6）完成；W3 完成 V7（Editor PlayMode E2E）、V8（Windows Player 冒烟）、V9（空闲 30 帧 0 B/帧 GC、0 次布局重算）、V10（非 HDRP/空覆盖/无控制台降级）、V12（Player 5 轮分辨率切换 90/90 通过）与 V13 清理核对；最终门禁 EditMode 65/65、PlayMode 15/15；中文字体与主题/多语言按 owner 决策落盘（Noto Sans SC 动态 SDF + `DebugUiTheme` token 化 + 中/EN 切换，TMP 缺字警告 0）。已知限制：Display/Pipeline 控件形态仍为步进按钮（Dropdown/InputField 为可选打磨）；纯色直角 Image 未应用主题圆角/部分间距 token；v1 不含 Android 真机验收（Q4）。
+**状态（2026-12-19 rev9）：B0–B4 全部通过，W4 验收闭环完成。** W0 设计冻结；B1（EditMode/覆盖面板/S4/Prefab）与 W1 完成；W2 页面/字段树/PerfHUD/Tools 与 B2（EditMode 58/58、PlayMode 6/6）完成；W3 完成 V7（Editor PlayMode E2E）、V8（Windows Player 冒烟）、V9（空闲 30 帧 0 B/帧 GC、0 次布局重算）、V10（非 HDRP/空覆盖/无控制台降级）、V12（Player 5 轮分辨率切换 90/90 通过）与 V13 清理核对；W4 完成主题 9-slice 圆角精灵与间距/字段高/行高 token 消费、Display/Pipeline Dropdown/InputField + 校验与 Compact 两行布局、4Hz 无变化不重发布、V17 展开态开销（29 字段：111/120 帧 0 B，刷新帧约 15KB/次、平均 16.672ms；滚动最大 16.750ms）与 V18 Coverage 开发包（已覆盖 SSR 重建渲染正常，未覆盖 SSRTransparent 拒绝）；最终门禁 EditMode 66/66、PlayMode 20/20；中文字体与主题/多语言按 owner 决策落盘（Noto Sans SC 动态 SDF + `DebugUiTheme` token 化 + 中/EN 切换，TMP 缺字警告 0）。待 owner 决策 P2（字体/包体精简、Android/IL2CPP 真机/安全区验收，v1 沿用 Q4 不含 Android 真机）。
 
 | 阅读顺序 | 决策归属 |
 |---|---|
@@ -61,8 +61,9 @@
 - W1 交付已落盘：各 WP 脚本与测试、Feature Coverage/Prefab 生成资产、S4 Editor/Player 实测报告。
 - W2 交付已落盘：Quality/Display/Pipeline/Tools 页、字段树与行视图、PerfHUD/StatusBar、草稿模型与告警链路、Prefab 构建器四页骨架、B2 验证证据（`validation/B2/`）。
 - W3 交付已落盘：空闲开销优化（命令排空零分配/脏才发布/周期刷新门控）、非 HDRP 可注入 provider 与降级交互用例、中文字体/主题/多语言（`Theme/Fonts/NotoSansSC-Regular.otf` + 动态 SDF 资产 + `Theme/DebugUiTheme.asset` + `Runtime/UI/Localization/*`）、响应式 Canvas 缩放修复、ConfirmDialog 卡片/Toast 安全宽度适配；V9/V10/V12/B3 证据见 `validation/`。
-- 未修改产品现有脚本、场景、资产、`Packages`、`ThirdParty`、`ProjectSettings`（仅保留 2 个既有换行噪声文件）；W3 运行期间产生的临时探针、临时场景、Player 构建输出和原始日志已按清理规则处理。
-- 提交状态：W1 已提交（`3e30bdb`）；W2 已提交（`c3eb33d`）；W3 改动、字体/主题资产与证据在当前工作区，待创建收尾本地提交（不 push）。工作区仅保留 `DefaultSettingsVolumeProfile.asset` 与 `GraphicsSettings.asset` 的换行噪声改动。
+- W4 交付已落盘：`DebugUiTheme` 增加 `panelSprite/cardSprite/buttonSprite` 并由 `DebugUiThemeBuilder` 生成 `Theme/Sprites/Rounded{Panel,Card,Button}.png`（9-slice，border=radius+1）；`DebugConsolePrefabBuilder` 应用 Sliced 精灵并消费 `spacing/fieldHeight/rowHeight` token；Display 页枚举/分辨率/帧率/VSync 改 `TMP_Dropdown`、自定义宽高改校验 `TMP_InputField`，Pipeline 枚举改 `InspectorEnumFieldView`、数值改 `InspectorNumberFieldView`（校验/提交/脏点/不可用原因）；新增 `CompactRowLayout` 实现 Compact 两行布局并接入 `SetMinTouch/SetCompact`；`DebugConsoleScheduler.PublishState` 不在快照未变时重复发布、Perf 不可用 NaN 相等比较；新增 PlayMode `W4ControlsAndThemeTests` 5 项与 EditMode `SnapshotsWithUnavailablePerfAreEqual`；V17/V18/B4 证据见 `validation/`。
+- 未修改产品现有脚本、场景、资产、`Packages`、`ThirdParty`、`ProjectSettings`（仅保留 2 个既有换行噪声文件）；W3/W4 运行期间产生的临时探针、临时场景、Player 构建输出和原始日志已按清理规则处理。动态 SDF 字体资产在 PlayMode 字形补齐后随本轮更新入库。
+- 提交状态：W1 已提交（`3e30bdb`）；W2 已提交（`c3eb33d`）；W3 已提交（`b9e55f4`）；W4 改动、主题精灵/字体更新与证据在当前工作区，待创建收尾本地提交（不 push）。工作区仅保留 `DefaultSettingsVolumeProfile.asset` 与 `GraphicsSettings.asset` 的换行噪声改动。
 
 ---
 
@@ -105,12 +106,13 @@
 | `QualitySettings.GetRenderPipelineAssetAt` 在 Player 行为 | 未实测（HDRP 源码仅 Editor 侧使用） | S1 首轮 Editor+Player 实测；兜底见 DESIGN §4.1 | 档位→资产展示 |
 | 测试/清理失控（误写资产、临时产物入库、TearDown 未恢复） | 未发生（尚无测试） | V13/I7 + B1–B3 清理检查；DESIGN §8.2/§8.3 | 基线漂移/仓库污染 |
 | 当前三质量资产 SSR/RT 均为 0 时，SSR/RT 覆盖如何纳入构建 | Q2 已决定由用户在 Feature Coverage 面板显式选择现有 HDRP Asset；面板应用 HDRP build label，默认不自动选择额外资产 | S3/V14 记录实际 IncludedAssetPaths 并验证面板标签同步；I3 开发包验证 | 未选择包含 SSR/RT 的资产时，运行时仍默认拒绝从关→开；不改 stripping 开关 |
-| 空闲 GC/耗时 | 已测：30 帧托管分配 0 B、Profiler GC 0 B、布局重算 0；平均 16.644ms | I4/V9 已完成 | 满足预算 |
-| 响应式（横竖屏/折叠/安全区/触控尺寸/字号缩放） | U8 + V11 已实现；V12 PlayMode 与 Player 抽检通过（修复 `Canvas.scaleFactor` 读取缺陷后 90/90） | U8 + V11/V12 + I3 已完成 | 安全区挖孔由 EditMode/PlayMode 矩阵覆盖，真机未抽检 |
+| 空闲 GC/耗时 | 已测：收起 30 帧托管分配 0 B、Profiler GC 0 B、布局重算 0；W4 展开 Pipeline 29 字段 120 帧：111 帧 0 B、4Hz 刷新帧 9 帧（约 15KB/次）、平均 16.672ms、滚动最大 16.750ms | I4/V9/V17 已完成 | 刷新帧仍有轻量分配，已隔离在刷新帧 |
+| Coverage 开发包验证 | W4 V18：显式选择 4 个 HDRP 资产生成 Coverage（15 特性）构建 Development Player；已覆盖 SSR 关→开重建/渲染正常，未覆盖 SSRTransparent 拒绝；标签/EditorPrefs/Coverage 已恢复 | V18 已完成（`validation/V18/`） | 真机/Android 不在 v1 |
+| 响应式（横竖屏/折叠/安全区/触控尺寸/字号缩放） | U8 + V11 已实现；V12 PlayMode 与 Player 抽检通过（修复 `Canvas.scaleFactor` 读取缺陷后 90/90）；W4 Compact 两行布局与主题精灵变更后 PlayMode R1–R9 回归通过 | U8 + V11/V12 + I3 + W4 回归完成 | 安全区挖孔由 EditMode/PlayMode 矩阵覆盖，真机未抽检 |
 | UI 与 IngameDebugConsole 共存 | 设计已约定，V6 已验证无冲突 | V6 已完成 | — |
-| 中文 UI 文案字体 | owner 决策：先引入中文字体，再做多语言切换；已引入 Noto Sans SC（OFL）动态 SDF 并实现中/EN 切换，缺字警告 0 | 本轮完成 | 字体/SDF 约 24MB，发布体积敏感时可后续精简 |
-| W2 控件形态 | 枚举/数值使用步进/循环按钮而非 TMP Dropdown | 可选打磨，本轮未做 | 交互一致性 |
-| Android/IL2CPP 行为 | 仅 API 约束记录 | Q4（不在 v1） | 平台范围 |
+| 中文 UI 文案字体 | owner 决策：先引入中文字体，再做多语言切换；已引入 Noto Sans SC（OFL）动态 SDF 并实现中/EN 切换，缺字警告 0 | 已完成 | 字体/SDF 约 24MB，P2 字体/包体精简待 owner 决策 |
+| W2 控件形态 | W4 已将 Display/Pipeline 枚举/数值改为 `TMP_Dropdown`/`TMP_InputField`（校验/键盘提交/禁用态/Compact 两行），草稿语义与既有 15 项回归通过 | W4 已完成 | 无 |
+| Android/IL2CPP 行为 | 仅 API 约束记录 | Q4（不在 v1）；P2 待 owner 决策 | 平台范围 |
 
 ---
 
@@ -137,6 +139,10 @@
 | V12 Player/PlayMode 响应式（R1–R9） | ✅ 2026-12-19 | `validation/V12/Summary.md`、`validation/V12/PlayerVerify.log`（5 轮真实分辨率切换 90/90 PASS，修复 Canvas.scaleFactor 缺陷并回归） |
 | V13 清理/留存核对 | ✅ 2026-12-19 | `validation/V13/Cleanup.md`（临时探针/场景/构建输出/原始日志已清理；仅预期文件 + 2 既有噪声文件） |
 | B3 W3 验收（V9–V13 + 负向 + 文档 + 清理/留存） | ✅ 2026-12-19 | `validation/B3/Summary.md`、`validation/B3/EditMode.xml`（65/65）、`validation/B3/PlayMode.xml`（15/15）、`validation/V9|V10|V12/Summary.md` |
+| V17 展开态稳态开销（V9b） | ✅ 2026-12-19 | `validation/V17/Summary.md`、`validation/V17/PlayerVerify.log`（29 字段 120 帧 111 帧 0 B；刷新帧 9×约 15KB；滚动 56/60 帧 0 B、最大 16.750ms） |
+| V18 Coverage 开发包 | ✅ 2026-12-19 | `validation/V18/Summary.md`、`validation/V18/PlayerVerify.log`（构建 errors=0；覆盖 SSR 可用并重建渲染正常；未覆盖 SSRTransparent 拒绝；标签/Coverage 恢复） |
+| B4 W4 验收（主题 9-slice/token + Dropdown/InputField/Compact + V17/V18 + 清理） | ✅ 2026-12-19 | `validation/B4/Summary.md`、`validation/B4/EditMode.xml`（66/66）、`validation/B4/PlayMode.xml`（20/20）、`validation/V13/Cleanup.md` |
+| P2 owner 决策项（字体/包体精简、Android/IL2CPP 真机/安全区） | ⬜ 待 owner 决策（v1 不含） | 本轮未实现；保留 v1 范围与 Q4 口径 |
 | 可选审查子代理结论 | ⬜ 未执行（可选） | 集成者已按“声称→代码→证据”自审；无阻断项 |
 
 ---
@@ -159,3 +165,11 @@
   - 响应式（V12）：Player 抽检发现 `CanvasScaler.scaleFactor` 在 ScaleWithScreenSize 下不更新导致非 1080p 布局比例错误，改为读取 `Canvas.scaleFactor` 并加 PlayMode 回归；5 轮真实分辨率切换 90/90 通过。
   - 最终门禁：EditMode 65/65、PlayMode 15/15；PlayMode/Player 缺字警告 0；临时探针/场景/构建输出/原始日志已清理；证据归档 `validation/V9|V10|V12|B3/` 与 `V13/Cleanup.md`。
   - 未决/限制：Display/Pipeline 的 Dropdown/InputField 形态打磨未做（可选）；主题圆角/字段高/部分间距 token 已定义但构建器未全部消费（纯色直角 Image）；CJK 字体与动态 SDF 使仓库/包体增加约 24MB；v1 不含 Android 真机（Q4）。
+- **2026-12-19 · W4/B4**：
+  - 主题 token 消费（P0）：`DebugUiTheme` 新增 `panelSprite/cardSprite/buttonSprite`；`DebugUiThemeBuilder` 生成三张 64×64 9-slice 圆角精灵；`DebugConsolePrefabBuilder` 应用 Sliced 精灵并消费 `spacing/fieldHeight/rowHeight` token；PlayMode `PrefabUsesThemeSpritesAndLayoutTokens` 断言引用/布局，R1–R9 回归通过。
+  - 控件打磨（P0）：Display/Pipeline 枚举/帧率/VSync/全屏/分辨率改 `TMP_Dropdown`，自定义宽高与数值字段改 `TMP_InputField`（`onEndEdit`/`onSubmit` 双提交去重、范围校验、本地化校验文本、禁用态、草稿/脏点语义保持）；新增 `CompactRowLayout` 实现 Compact 两行布局并接入 `SetMinTouch/SetCompact`；新增 PlayMode `W4ControlsAndThemeTests` 5 项。
+  - 稳态发布：`PublishState` 快照未变不重复发布，Perf 不可用 NaN 比较相等（新增 EditMode `SnapshotsWithUnavailablePerfAreEqual` 与 PlayMode `ExpandedPipelinePageSteadyStateDoesNotRepublishUnchangedState`）。
+  - V17（V9b）：Windows Development Player 展开 Pipeline 29 字段 120 帧，111 帧 0 B、9 个非零帧（首帧 4602 B + 8×15023 B 4Hz 刷新），刷新帧平均 16.672ms/最大 16.683ms；滚动 60 帧 56 帧 0 B、最大 16.750ms；`stateChanges=0 applyDelta=0`。分配使用 `ProfilerRecorder("GC Allocated In Frame")` 并经 64KB 自测（frame1=80752）验证（`GC.GetAllocatedBytesForCurrentThread()` 在本 Player 恒为 0）。
+  - V18：按 Q2 显式选择 4 个 HDRP 资产加 `HDRP:IncludeInBuild` 生成 Coverage（15 特性），Development Player 构建 Succeeded errors=0；Player 内已覆盖 SSR 关→开 Apply 成功、Busy/重建正常、1280×720 渲染 mean=0.1718/variance=0.0104，未覆盖 SSRTransparent 被拒绝（日志行确认）；构建后标签/EditorPrefs/Coverage 恢复且资产不变。
+  - 最终门禁：`DebugConsolePrefabBuilder.BuildMenu` 返回码 0（主题资产/精灵 PNG 哈希一致，Prefab 重建后通过 PlayMode）；EditMode 66/66、PlayMode 20/20；TMP 缺字警告 0；临时探针/临时场景/Player 构建输出/原始日志已清理；证据归档 `validation/V17|V18/B4/`，`validation/V13/Cleanup.md` 追加 W4 记录；动态 SDF 字体资产字形补齐随提交更新。
+  - 待 owner 决策（未实现）：P2 字体/包体精简、Android/IL2CPP 真机/安全区验收；v1 沿用 Q4 不含 Android 真机。

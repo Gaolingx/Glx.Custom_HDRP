@@ -35,6 +35,9 @@ namespace Glx.GraphicsDebug.UI
         public float panelCornerRadius = 12f;
         public float cardCornerRadius = 8f;
         public float buttonCornerRadius = 6f;
+        public Sprite panelSprite;
+        public Sprite cardSprite;
+        public Sprite buttonSprite;
 
         [Header("Layout")]
         public float rowHeight = 56f;

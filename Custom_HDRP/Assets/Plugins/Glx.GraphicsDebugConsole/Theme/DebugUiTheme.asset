@@ -36,6 +36,9 @@ MonoBehaviour:
   panelCornerRadius: 12
   cardCornerRadius: 8
   buttonCornerRadius: 6
+  panelSprite: {fileID: 21300000, guid: 880bf0b333e357140a569117ae7792a6, type: 3}
+  cardSprite: {fileID: 21300000, guid: 010870b386ecbed4e8ee2592aad20716, type: 3}
+  buttonSprite: {fileID: 21300000, guid: 3361e090074f32447b0bd6018a33fd1f, type: 3}
   rowHeight: 56
   fieldHeight: 44
   spacing: 8

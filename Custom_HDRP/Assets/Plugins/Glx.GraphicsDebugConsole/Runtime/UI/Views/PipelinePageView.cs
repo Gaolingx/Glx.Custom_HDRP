@@ -48,6 +48,12 @@ namespace Glx.GraphicsDebug.UI
                 tree.SetMinTouch(minTouch);
         }
 
+        public void SetCompact(bool compact)
+        {
+            if (tree != null)
+                tree.SetCompact(compact);
+        }
+
         private void Awake()
         {
             Wire();

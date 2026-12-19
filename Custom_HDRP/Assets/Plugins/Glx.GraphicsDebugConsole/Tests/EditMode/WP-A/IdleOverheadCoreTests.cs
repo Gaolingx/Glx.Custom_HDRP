@@ -51,6 +51,75 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_A
         }
 
         [Test]
+        public void SnapshotsWithUnavailablePerfAreEqual()
+        {
+            DebugStateSnapshot left = SnapshotWithUnavailablePerf();
+            DebugStateSnapshot right = SnapshotWithUnavailablePerf();
+            Assert.IsTrue(DebugStateSnapshot.AreEqual(left, right));
+
+            right.Perf.Fps = 60f;
+            Assert.IsFalse(DebugStateSnapshot.AreEqual(left, right));
+        }
+
+        private static DebugStateSnapshot SnapshotWithUnavailablePerf()
+        {
+            return new DebugStateSnapshot
+            {
+                State = SchedulerState.Idle,
+                Busy = false,
+                BusyReason = string.Empty,
+                Presets = new[]
+                {
+                    new QualityPresetInfo { Type = GraphicsType.Low, QualityIndex = 0, QualityName = "Low", RpAssetName = "HDRP Performant", IsActive = true }
+                },
+                ActiveQualityIndex = 0,
+                Display = new DisplaySnapshot
+                {
+                    TargetFrameRate = -1,
+                    VSyncCount = 0,
+                    Width = 1280,
+                    Height = 720,
+                    FullScreenMode = FullScreenModeValue.Windowed,
+                    RefreshRate = 60,
+                    QuickResolutions = new[] { new ResolutionValue(1280, 720, 60) }
+                },
+                Pipeline = new PipelineSnapshot
+                {
+                    AssetName = "HDRP Performant",
+                    AssetId = 1,
+                    IsHdrp = true,
+                    Groups = new RpFieldViewState[0],
+                    AnyDirty = false,
+                    AnyRebuildPending = false
+                },
+                Perf = new PerfSnapshot
+                {
+                    Fps = float.NaN,
+                    FrameMs = float.NaN,
+                    MainThreadMs = float.NaN,
+                    DrawCalls = -1,
+                    Batches = -1,
+                    SetPassCalls = -1,
+                    Triangles = -1,
+                    Vertices = -1
+                },
+                SysInfo = new SystemInfoSnapshot
+                {
+                    DeviceName = "Device",
+                    OperatingSystem = "OS",
+                    Processor = "CPU",
+                    GraphicsDevice = "GPU",
+                    GraphicsApi = "API",
+                    Pipeline = "HDRP",
+                    UnityVersion = "2022.3",
+                    SystemMemoryMb = 1024,
+                    GraphicsMemoryMb = 512
+                },
+                ExportStatus = string.Empty
+            };
+        }
+
+        [Test]
         public void PeriodicRefreshHonorsIntervalAndCanBeDisabled()
         {
             var scheduler = new DebugSchedulerCore(null, null, null, new DebugSchedulerConfig { StateRefreshInterval = 0.25f });

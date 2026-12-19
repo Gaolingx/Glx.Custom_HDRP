@@ -12,6 +12,7 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private InspectorGroupView groupTemplate;
         [SerializeField] private InspectorBoolFieldView boolTemplate;
         [SerializeField] private InspectorNumberFieldView numberTemplate;
+        [SerializeField] private InspectorEnumFieldView enumTemplate;
         [SerializeField] private InspectorReadOnlyFieldView readOnlyTemplate;
         private readonly Dictionary<string, InspectorGroupView> _groupViews = new Dictionary<string, InspectorGroupView>(StringComparer.Ordinal);
         private readonly Dictionary<string, InspectorFieldView> _fieldViews = new Dictionary<string, InspectorFieldView>(StringComparer.Ordinal);
@@ -22,6 +23,7 @@ namespace Glx.GraphicsDebug.UI
         private ICommandBus _commands;
         private bool _busy;
         private float _minTouch = UiConstants.DefaultFieldHeight;
+        private bool _compact;
         private string _structureKey;
         private bool _orderDirty;
 
@@ -42,9 +44,18 @@ namespace Glx.GraphicsDebug.UI
                 return;
             _minTouch = value;
             foreach (KeyValuePair<string, InspectorFieldView> pair in _fieldViews)
-                ApplyRowHeight(pair.Value.gameObject, _minTouch);
+                ApplyRowMetrics(pair.Value.gameObject);
             foreach (KeyValuePair<string, InspectorGroupView> pair in _groupViews)
                 ApplyRowHeight(pair.Value.gameObject, _minTouch);
+        }
+
+        public void SetCompact(bool compact)
+        {
+            if (_compact == compact)
+                return;
+            _compact = compact;
+            foreach (KeyValuePair<string, InspectorFieldView> pair in _fieldViews)
+                ApplyRowMetrics(pair.Value.gameObject);
         }
 
         public void Render(PipelineSnapshot snapshot, ICommandBus commands, bool busy)
@@ -197,11 +208,14 @@ namespace Glx.GraphicsDebug.UI
             RpFieldDescriptor descriptor = state.Descriptor;
             bool editable = descriptor.Editable && state.Availability != RpFieldAvailability.ReadOnly;
             bool isBool = descriptor.Kind == RpValueKind.Bool || descriptor.Kind == RpValueKind.BoolScalable;
+            bool isEnum = descriptor.Kind == RpValueKind.Enum;
             InspectorFieldView view = null;
             if (!editable && readOnlyTemplate != null)
                 view = Instantiate(readOnlyTemplate, container);
             else if (isBool && boolTemplate != null)
                 view = Instantiate(boolTemplate, container);
+            else if (isEnum && enumTemplate != null)
+                view = Instantiate(enumTemplate, container);
             else if (numberTemplate != null)
                 view = Instantiate(numberTemplate, container);
             else if (readOnlyTemplate != null)
@@ -210,7 +224,7 @@ namespace Glx.GraphicsDebug.UI
                 return null;
             view.gameObject.name = "Field_" + descriptor.Id;
             view.gameObject.SetActive(true);
-            ApplyRowHeight(view.gameObject, _minTouch);
+            ApplyRowMetrics(view.gameObject);
             return view;
         }
 
@@ -236,6 +250,17 @@ namespace Glx.GraphicsDebug.UI
                         fieldView.transform.SetSiblingIndex(index++);
                 }
             }
+        }
+
+        private void ApplyRowMetrics(GameObject target)
+        {
+            if (target == null)
+                return;
+            CompactRowLayout row = target.GetComponent<CompactRowLayout>();
+            if (row != null)
+                row.SetLayout(_compact, _minTouch);
+            else
+                ApplyRowHeight(target, _minTouch);
         }
 
         private void ApplyRowHeight(GameObject target, float height)

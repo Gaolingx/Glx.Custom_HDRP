@@ -1,7 +1,7 @@
 using System;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using Glx.GraphicsDebug.Core;
 
 namespace Glx.GraphicsDebug.UI
@@ -9,14 +9,17 @@ namespace Glx.GraphicsDebug.UI
     public sealed class InspectorNumberFieldView : InspectorFieldView
     {
         [SerializeField] private TMP_Text labelText;
-        [SerializeField] private TMP_Text valueText;
-        [SerializeField] private Button minusButton;
-        [SerializeField] private Button plusButton;
+        [SerializeField] private TMP_InputField inputField;
         [SerializeField] private TMP_Text dirtyDot;
         [SerializeField] private TMP_Text reasonText;
+        [SerializeField] private TMP_Text validationText;
         private ICommandBus _commands;
         private RpFieldDescriptor _descriptor;
         private object _displayedValue;
+        private RpValueKind _contentKind = RpValueKind.Int;
+        private string _pendingSubmitFieldId;
+        private string _pendingSubmitText;
+        private string _validationMessage;
         private bool _wired;
 
         private void Awake()
@@ -34,6 +37,9 @@ namespace Glx.GraphicsDebug.UI
             Wire();
             FieldId = state != null && state.Descriptor != null ? state.Descriptor.Id : null;
             _commands = commands;
+            _pendingSubmitFieldId = null;
+            _pendingSubmitText = null;
+            SetValidation(null);
         }
 
         public override void Refresh(RpFieldViewState state, bool busy)
@@ -43,10 +49,18 @@ namespace Glx.GraphicsDebug.UI
             Wire();
             _descriptor = state.Descriptor;
             _displayedValue = DisplayedValue(state);
+            _pendingSubmitFieldId = null;
+            _pendingSubmitText = null;
             if (labelText != null)
                 labelText.text = state.Descriptor.Label;
-            if (valueText != null)
-                valueText.text = RpValueFormatter.Format(state.Descriptor, _displayedValue);
+            SyncContentType(state.Descriptor.Kind);
+            if (inputField != null)
+            {
+                if (!inputField.isFocused)
+                    inputField.text = RpValueFormatter.Format(state.Descriptor, _displayedValue);
+                bool available = state.Availability == RpFieldAvailability.Available && state.Descriptor.Editable && !busy;
+                inputField.interactable = available;
+            }
             if (dirtyDot != null)
             {
                 dirtyDot.text = "●";
@@ -58,64 +72,133 @@ namespace Glx.GraphicsDebug.UI
                 reasonText.text = reason;
                 reasonText.gameObject.SetActive(!string.IsNullOrEmpty(reason));
             }
-            bool available = state.Availability == RpFieldAvailability.Available && state.Descriptor.Editable && !busy;
-            if (minusButton != null)
-                minusButton.interactable = available;
-            if (plusButton != null)
-                plusButton.interactable = available;
+            SetValidation(_validationMessage);
         }
 
         private void Wire()
         {
             if (_wired)
                 return;
-            if (minusButton != null)
-                minusButton.onClick.AddListener(() => Step(-1));
-            if (plusButton != null)
-                plusButton.onClick.AddListener(() => Step(1));
+            if (inputField != null)
+            {
+                inputField.onEndEdit.AddListener(HandleSubmit);
+                inputField.onSubmit.AddListener(HandleSubmit);
+            }
             _wired = true;
         }
 
-        private void Step(int direction)
+        private void SyncContentType(RpValueKind kind)
+        {
+            if (inputField == null || kind == _contentKind)
+                return;
+            _contentKind = kind;
+            bool integer = kind == RpValueKind.Int || kind == RpValueKind.Enum || kind == RpValueKind.IntScalable;
+            inputField.contentType = integer ? TMP_InputField.ContentType.IntegerNumber : TMP_InputField.ContentType.DecimalNumber;
+            inputField.characterLimit = integer ? 10 : 14;
+        }
+
+        private void HandleSubmit(string raw)
         {
             if (_commands == null || _descriptor == null || string.IsNullOrEmpty(FieldId))
                 return;
+            string text = raw != null ? raw.Trim() : string.Empty;
+            if (string.Equals(_pendingSubmitFieldId, FieldId, StringComparison.Ordinal) &&
+                string.Equals(_pendingSubmitText, text, StringComparison.Ordinal))
+                return;
+
+            bool integer = _descriptor.Kind == RpValueKind.Int || _descriptor.Kind == RpValueKind.Enum || _descriptor.Kind == RpValueKind.IntScalable;
             object next;
-            switch (_descriptor.Kind)
+            if (integer)
             {
-                case RpValueKind.Enum:
+                int parsed;
+                if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed))
                 {
-                    int count = _descriptor.EnumNames != null ? _descriptor.EnumNames.Length : 0;
-                    int current = RpValueFormatter.ToInt(_displayedValue);
-                    int value = count > 0 ? ((current + direction) % count + count) % count : current + direction;
-                    if (direction > 0 && current == count - 1)
-                        value = 0;
-                    else if (direction < 0 && current == 0 && count > 0)
-                        value = count - 1;
-                    next = value;
-                    break;
+                    RejectInput(DebugLocalization.T("请输入有效整数", "Enter a valid integer"));
+                    return;
                 }
-                case RpValueKind.Float:
-                case RpValueKind.FloatScalable:
+                if (!InRange(parsed))
                 {
-                    double step = _descriptor.Step > 0 ? _descriptor.Step : 0.01;
-                    double value = RpValueFormatter.ToFloat(_displayedValue) + direction * step;
-                    if (_descriptor.Max > _descriptor.Min)
-                        value = Math.Max(_descriptor.Min, Math.Min(_descriptor.Max, value));
-                    next = (float)value;
-                    break;
+                    RejectInput(RangeMessage());
+                    return;
                 }
-                default:
+                if (parsed == RpValueFormatter.ToInt(_displayedValue))
                 {
-                    double step = _descriptor.Step > 0 ? _descriptor.Step : 1;
-                    double value = RpValueFormatter.ToInt(_displayedValue) + direction * step;
-                    if (_descriptor.Max > _descriptor.Min)
-                        value = Math.Max(_descriptor.Min, Math.Min(_descriptor.Max, value));
-                    next = (int)Math.Round(value);
-                    break;
+                    AcceptInput(RpValueFormatter.Format(_descriptor, parsed));
+                    return;
                 }
+                next = parsed;
             }
+            else
+            {
+                float parsed;
+                if (!float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) ||
+                    float.IsNaN(parsed) || float.IsInfinity(parsed))
+                {
+                    RejectInput(DebugLocalization.T("请输入有效数字", "Enter a valid number"));
+                    return;
+                }
+                if (!InRange(parsed))
+                {
+                    RejectInput(RangeMessage());
+                    return;
+                }
+                if (Math.Abs(parsed - RpValueFormatter.ToFloat(_displayedValue)) < 0.000001f)
+                {
+                    AcceptInput(RpValueFormatter.Format(_descriptor, parsed));
+                    return;
+                }
+                next = parsed;
+            }
+
+            AcceptInput(RpValueFormatter.Format(_descriptor, next));
+            _pendingSubmitFieldId = FieldId;
+            _pendingSubmitText = text;
             _commands.Send(new DebugCommand(CommandKind.EditRpField, CommandPhase.Pipeline, "rp:" + FieldId, next));
+        }
+
+        private bool InRange(double value)
+        {
+            if (_descriptor == null || _descriptor.Max <= _descriptor.Min)
+                return true;
+            return value >= _descriptor.Min && value <= _descriptor.Max;
+        }
+
+        private string RangeMessage()
+        {
+            string min = FormatNumber(_descriptor.Min);
+            string max = FormatNumber(_descriptor.Max);
+            return DebugLocalization.T("超出范围 (" + min + "–" + max + ")", "Out of range (" + min + "–" + max + ")");
+        }
+
+        private static string FormatNumber(double value)
+        {
+            if (Math.Abs(value - Math.Round(value)) < 0.000001)
+                return Math.Round(value).ToString(CultureInfo.InvariantCulture);
+            return value.ToString("0.###", CultureInfo.InvariantCulture);
+        }
+
+        private void RejectInput(string message)
+        {
+            SetValidation(message);
+            if (inputField != null && _descriptor != null)
+                inputField.text = RpValueFormatter.Format(_descriptor, _displayedValue);
+        }
+
+        private void AcceptInput(string formatted)
+        {
+            SetValidation(null);
+            if (inputField != null)
+                inputField.text = formatted;
+        }
+
+        private void SetValidation(string message)
+        {
+            _validationMessage = message;
+            if (validationText == null)
+                return;
+            bool visible = !string.IsNullOrEmpty(message);
+            validationText.text = visible ? message : string.Empty;
+            validationText.gameObject.SetActive(visible);
         }
     }
 }

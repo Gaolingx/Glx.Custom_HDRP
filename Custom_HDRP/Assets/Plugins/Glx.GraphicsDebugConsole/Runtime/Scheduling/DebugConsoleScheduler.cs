@@ -260,10 +260,10 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             _hasPublished = true;
             _lastPublishedState = state;
             _lastPublishedBusy = busy;
-            if (force || _stateDirty || !DebugStateSnapshot.AreEqual(CurrentState, next))
+            _stateDirty = false;
+            if (force || !DebugStateSnapshot.AreEqual(CurrentState, next))
             {
                 CurrentState = next;
-                _stateDirty = false;
                 StateChanged?.Invoke(next);
             }
         }

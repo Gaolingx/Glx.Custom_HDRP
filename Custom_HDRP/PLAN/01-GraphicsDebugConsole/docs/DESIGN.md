@@ -1,6 +1,6 @@
 # 01 · GraphicsDebugConsole 最终设计文档（运行时图形管线调试台）
 
-**状态：W0 设计冻结（2026-12-19）；W1/B1、W2/B2、W3/B3 均已实现并验收通过（最终 EditMode 65/65、PlayMode 15/15、Player V9/V12 通过），实现校正已回填 §5.2/§5.7/§8。** 本文是最终设计口径：与实现冲突时以本文为准并先修文档；与仓库源码/实测冲突时以证据为准并更新本文。**（W0 rev1：补充 §5.1 详细 prefab 层级与线框示意图、§5.1.2 布局参数、§5.7 响应式/比例/折叠屏规范与 R1–R9 验收标准，同步 V11/V12 任务与门禁；W3：补充中文字体/主题 token/多语言实现、Canvas 实际缩放读取校正、Player V9/V12 结果。）**
+**状态：W0 设计冻结（2026-12-19）；W1/B1、W2/B2、W3/B3 与 W4/B4 均已实现并验收通过（最终 EditMode 66/66、PlayMode 20/20；Player V9/V12/V17/V18 通过），实现校正已回填 §5.2/§5.7/§8。** 本文是最终设计口径：与实现冲突时以本文为准并先修文档；与仓库源码/实测冲突时以证据为准并更新本文。**（W0 rev1：补充 §5.1 详细 prefab 层级与线框示意图、§5.1.2 布局参数、§5.7 响应式/比例/折叠屏规范与 R1–R9 验收标准，同步 V11/V12 任务与门禁；W3：补充中文字体/主题 token/多语言实现、Canvas 实际缩放读取校正、Player V9/V12 结果；W4：补充主题 9-slice 精灵与间距/字段高/行高 token 消费、Display/Pipeline Dropdown/InputField 与校验、Compact 两行布局、4Hz 无变化不重发布、V17 展开态开销与 V18 Coverage 开发包验证。）**
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -579,7 +579,8 @@ Toast：底部居中（安全区+24），最多同时 2 条，逐条 2.5s 消失
 
 ### 5.2 视觉与交互规范
 
-- 主题资源 `DebugUiTheme`（ScriptableObject）：面板底色（深色半透明 `#101216E6`）、卡片色、行/按钮/输入/强调/文本/HUD 球/遮罩/Toast 色、TMP 字体资产引用、字号 token（标题 24、正文 18、辅助 14、按钮 16、HUD 16）、圆角（面板 12 / 卡片 8 / 按钮 6）、行高 56/字段高 44/间距 8 token。UI 构建器 `DebugConsolePrefabBuilder` 读取主题的颜色/字体/字号/行高 token，不硬编码字体名或色值（透明射线热区 `Color(1,1,1,0)` 除外）；圆角与字段高/间距 token 已在主题中定义作为设计基准，但当前纯色 UGUI Image 未生成 9-slice 圆角精灵、部分容器间距仍为布局字面量（已知限制）；`DebugUiThemeBuilder`（`Tools/GraphicsDebugConsole/Rebuild Theme & Font`）负责生成/刷新主题与字体资产。
+- 主题资源 `DebugUiTheme`（ScriptableObject）：面板底色（深色半透明 `#101216E6`）、卡片色、行/按钮/输入/强调/文本/HUD 球/遮罩/Toast 色、TMP 字体资产引用、字号 token（标题 24、正文 18、辅助 14、按钮 16、HUD 16）、圆角（面板 12 / 卡片 8 / 按钮 6）、9-slice 圆角精灵引用（`panelSprite/cardSprite/buttonSprite`）、行高 56/字段高 44/间距 8 token。UI 构建器 `DebugConsolePrefabBuilder` 读取主题的颜色/字体/字号/圆角精灵/行高/字段高/间距 token，不硬编码字体名或色值（透明射线热区 `Color(1,1,1,0)` 除外）；面板/卡片/行/按钮/输入框/Dropdown/Toast/Busy/Confirm 应用对应 Sliced 精灵，间距/字段高/行高布局值取自主题 token。`DebugUiThemeBuilder`（`Tools/GraphicsDebugConsole/Rebuild Theme & Font`）负责生成/刷新主题、三张 64×64 9-slice 圆角精灵（`Theme/Sprites/Rounded{Panel,Card,Button}.png`，border=radius+1）与字体资产。
+- **Display/Pipeline 控件**：Display 页帧率/VSync/全屏模式/分辨率使用 `TMP_Dropdown`，自定义宽/高使用 `TMP_InputField`（`onEndEdit`/`onSubmit` 双提交去重、范围 320–16384、非法显示本地化校验文本并回退、Busy 时禁用）；Pipeline 枚举字段使用 `TMP_Dropdown`（`InspectorEnumFieldView`），数值字段使用 `TMP_InputField`（`InspectorNumberFieldView`，整数/小数、Min/Max 校验、提交进入草稿、脏点/不可用原因），提交/失焦即更新草稿并保持既有 Apply/Reset/Restore 语义。Compact 断点下 Display/Pipeline 行通过 `CompactRowLayout`（`ILayoutGroup`）切换为“标签在上、控件在下”两行式并保留 `MinTouch`。
 - 基准分辨率 1920×1080，`CanvasScaler` 固定 `ScaleWithScreenSize / ref 1920×1080 / match=0.5`（不随横竖屏切换 match，具体适配由 §5.7 的布局求解器完成）。
 - 字号 token（ref 单位）按上面取值；不启用 TMP auto-size；主题提供 `textScale` 0.9–1.2（默认 1.0），所有布局在 0.9 与 1.2 下不得裁切控件（宽度不足时按文本省略规则处理）。
 - **中文字体（owner 决策：先引入中文字体，然后做多语言切换显示）**：`Theme/Fonts/NotoSansSC-Regular.otf`（Noto Sans CJK SC Regular，SIL OFL 1.1，`OFL.txt` 随附）由 `DebugUiThemeBuilder` 生成 2048×2048 动态 SDF TMP 字体资产（`AtlasPopulationMode.Dynamic`，多图集）；所有 Prefab TMP_Text 共用该字体，运行时按需补齐字形。符号使用字体实际包含的 `▶/▼/■/□/●/✓`（避免 `▸/▾/☐/☑` 缺字）。
@@ -891,8 +892,12 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 | V12 | PlayMode + Player 抽检 | 响应式 prefab 断言（关键节点 Rect 在安全区/面板内、无控件重叠、文本不越界）；模拟视口序列 2208×1768→904×2208→2208×1768 调用 `Apply(plan)` 验证 R3 状态保持；Player 中实际切换窗口/分辨率做 R1/R2/R4 抽检 | R1–R9 全部通过或如实记录差异；resize 后 1 帧内重排；Tab/草稿/展开态保留；无 Error/Exception、无 Busy 卡死 |
 | V13 | 收尾核对 | 清理与留存清单（§8.3）：`git status` 仅预期文件、无临时 harness/构建产物/原始大日志入库、验证证据齐全、TearDown 恢复验证、执行命令已记录 | 全项通过；B3 签收前完成 |
 | V14 | EditMode/Editor | Feature Coverage 面板资产选择与标签同步：仅 Apply 后改显式选择资产的 `HDRP:IncludeInBuild` 标签、保留其它标签、只撤销本工具添加的标签、不改 `allowShaderVariantStripping`；生成器反映 HDRP 实际资产并集 | 预览/应用行为正确；预置标签不被误删；生成 Coverage 与选中资产一致；无非预期资产改动 |
+| V17 | Player/Profiler（W4，V9b） | 展开态开销：面板展开、Pipeline 字段树 29 字段、4Hz 刷新开启，120 帧记录 GC 分配/帧耗时/状态发布/布局重算；另测滚动 60 帧与空闲对照；ProfilerRecorder `GC Allocated In Frame` + 自测有效性 | 刷新间隔帧 0 B/帧、无布局重算、无状态重复发布；刷新帧开销隔离且帧时间无明显卡顿；滚动平滑 |
+| V18 | Player（W4，Coverage 开发包） | 按 Q2 显式选择 HDRP 资产（`HDRP:IncludeInBuild`）生成 Coverage 后构建 Development Player；Player 内开启已覆盖特性并观察重建/渲染，尝试未覆盖特性；构建后恢复标签/EditorPrefs/Coverage | 已覆盖特性 Apply 成功、Busy/重建正常、渲染无缺着色器/错误；未覆盖仍禁用/拒绝；恢复后资产无漂移 |
 
-**W3 验收状态（2026-12-19）**：V1–V14 均已通过并留证；最终门禁 EditMode 65/65、PlayMode 15/15；Player V9（30 帧 0 B/帧 GC、0 次布局重算）与 V12（1280×720/1024×768/800×600/600×800/1280×720 五轮 90/90 检查）通过；V13 清理核对完成。详见 `HANDOFF.md` 验收台账与 `validation/B3/Summary.md`。已知未做项：Display/Pipeline 控件 Dropdown/InputField 形态（可选打磨）、Android 真机（Q4）、真机刘海安全区抽检（由 EditMode/PlayMode 矩阵覆盖）。
+**W3 验收状态（2026-12-19）**：V1–V14 均已通过并留证；最终门禁 EditMode 65/65、PlayMode 15/15；Player V9（30 帧 0 B/帧 GC、0 次布局重算）与 V12（1280×720/1024×768/800×600/600×800/1280×720 五轮 90/90 检查）通过；V13 清理核对完成。详见 `HANDOFF.md` 验收台账与 `validation/B3/Summary.md`。
+
+**W4 验收状态（2026-12-19）**：主题 9-slice 精灵/间距字段高行高 token 消费、Display/Pipeline Dropdown/InputField 与校验、Compact 两行布局完成；最终门禁 EditMode 66/66、PlayMode 20/20；Player V17（展开 Pipeline 29 字段 120 帧：111 帧 0 B、4Hz 刷新帧 9 帧约 15KB/次、平均 16.672ms；滚动最大 16.750ms）与 V18（Coverage 开发包：已覆盖 SSR 关→开重建渲染正常，未覆盖 SSRTransparent 拒绝，标签/Coverage 恢复）通过；详见 `HANDOFF.md` 验收台账与 `validation/B4/Summary.md`、`validation/V17|V18/Summary.md`。已知未做项：P2 字体/包体精简与 Android/IL2CPP 真机/安全区验收待 owner 决策（v1 沿用 Q4 不含 Android 真机）。
 
 ### 8.1 验证与收尾流程
 
@@ -984,6 +989,7 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 - Q2（已确认）：新增 Feature Coverage Editor 面板，供用户显式选择 HDRP Asset 并管理其 `HDRP:IncludeInBuild` 标签；默认不额外选择资产，沿用项目各资产当前 `allowShaderVariantStripping`，不自动关闭裁剪。生成的 `DebugFeatureCoverage` 仍以 HDRP 实际纳入构建的资产并集为准，不能声明资产本身未启用的 Feature。
 - Q3（已确认）：销毁/退出时自动恢复初始 Quality 档与当前资产 RP 原始设置，以及被控制台改写的帧率/VSync；不强制回滚分辨率。
 - Q4（已确认）：Android/IL2CPP 真机验收不纳入 v1；保留平台无关实现及安全区适配，不报错作为兼容目标。
+- P2（待 owner 决策）：字体/包体精简（当前 CJK OTF + 动态 SDF 约 24MB）与 Android/IL2CPP 真机/安全区验收不在 v1 实现范围内；在 owner 明确纳入前保持现有 v1 范围与 Q4 决策。
 
 ---
 

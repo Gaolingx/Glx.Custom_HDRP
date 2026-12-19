@@ -122,18 +122,35 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
 
             if (panel != null)
             {
-                panel.LayoutApplied += plan => pipelinePage?.SetMinTouch(plan.MinTouch);
+                panel.LayoutApplied += plan =>
+                {
+                    ApplyLayoutPlanToRows(plan, displayPage, pipelinePage);
+                };
                 panel.TabChanged += _ => UpdateStreamingState(panel, facade);
                 panel.ExpandedChanged += _ => UpdateStreamingState(panel, facade);
             }
-            if (controller != null && controller.HasPlan && pipelinePage != null)
-                pipelinePage.SetMinTouch(controller.CurrentPlan.MinTouch);
+            if (controller != null && controller.HasPlan)
+                ApplyLayoutPlanToRows(controller.CurrentPlan, displayPage, pipelinePage);
             if (facade.States.Current != null)
             {
                 if (statusBar != null)
                     statusBar.Render(facade.States.Current);
                 if (perfHud != null)
                     perfHud.Render(facade.States.Current);
+            }
+        }
+
+        private static void ApplyLayoutPlanToRows(LayoutPlan plan, DisplayPageView displayPage, PipelinePageView pipelinePage)
+        {
+            if (displayPage != null)
+            {
+                displayPage.SetMinTouch(plan.MinTouch);
+                displayPage.SetCompact(plan.Compact);
+            }
+            if (pipelinePage != null)
+            {
+                pipelinePage.SetMinTouch(plan.MinTouch);
+                pipelinePage.SetCompact(plan.Compact);
             }
         }
 

@@ -1,0 +1,17 @@
+GDC_W4_BUILD result=Succeeded errors=0 warnings=1 size=165562172
+GDC_PROFILER gcAllocatedInFrameValid=True
+GDC_V17_IDLE frames=60 gcAllocatedSum=984 min=0 max=984 nonZeroFrames=1 avgFrameMs=16.674 maxFrameMs=17.133 series=0,984,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+GDC_CHECK v17_ui_ready=PASS expanded=True tab=2 fields=29 scroll=True
+GDC_V17_DIAG panelExpanded=True periodic=True
+GDC_V17_SERIES frames=120 gcAllocatedSum=124786 min=0 max=15023 nonZeroFrames=9 avgFrameMs=16.667 maxFrameMs=16.683 series=0,4602,0,0,0,0,0,0,0,15023,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15023,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15023,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15023,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15023,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15023,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15023,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15023
+GDC_V17 frames=120 fields=29 expanded=True profilerGcValid=True gcAllocatedSum=124786 gcAllocatedMax=15023 nonZeroFrames=9 zeroFrames=111 zeroAllocMax=0 largeFrames=9 largeSum=124786 largeStrideAvgMs=245.8 avgFrameMs=16.667 maxFrameMs=16.683 zeroAvgMs=16.666 zeroMaxMs=16.683 refreshAvgMs=16.672 refreshMaxMs=16.683 totalMemDelta=155648 stateChanges=0 applyDelta=0
+GDC_V17_SCROLL_SERIES frames=60 gcAllocatedSum=64251 min=0 max=19182 nonZeroFrames=4 avgFrameMs=16.667 maxFrameMs=16.750 series=19182,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15023,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15023,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15023,0,0,0,0,0,0,0,0,0,0,0,0,0
+GDC_V17_SCROLL frames=60 gcAllocatedSum=64251 nonZeroFrames=4 zeroFrames=56 avgFrameMs=16.667 maxFrameMs=16.750 refreshMaxMs=16.650 zeroMaxMs=16.750
+GDC_V17_SELFTEST allocBytes=65536 totalMemDelta=114688 profilerFrame1=80752 profilerFrame2=0
+GDC_V17_FORCED_REFRESH frame1=18113 frame2=14643
+GDC_CHECK v17_profiler_valid=PASS valid=True selfTest=True
+GDC_CHECK v17_between_refresh_frames_zero_alloc=PASS zeroFrames=111 zeroAllocMax=0
+GDC_CHECK v17_refresh_isolated=PASS largeFrames=9 strideAvgMs=245.8
+GDC_CHECK v17_no_state_churn=PASS stateChanges=0
+GDC_CHECK v17_no_layout_recalc=PASS applyDelta=0
+GDC_CHECK v17_scroll_smooth=PASS maxFrameMs=16.750

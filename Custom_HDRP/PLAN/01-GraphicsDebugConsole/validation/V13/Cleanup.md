@@ -1,7 +1,26 @@
 # V13 清理与留存核对
 
 日期：2026-12-19
-范围：W3（V9/V10/V12 + 字体/主题/多语言）+ 最终 B3 签收工作区改动
+范围：W3（V9/V10/V12 + 字体/主题/多语言）+ W4（主题 9-slice/token、Dropdown/InputField/Compact、V17/V18）+ 最终 B3/B4 签收工作区改动
+
+## W4 留存与清理记录（2026-12-19）
+
+- 入库（W4 增量）：
+  - Editor：`DebugUiThemeBuilder.cs`（生成 3 张 9-slice PNG）、`DebugConsolePrefabBuilder.cs`（应用 Sliced 精灵、消费 spacing/fieldHeight/rowHeight、Dropdown/InputField 模板与 Compact 行）。
+  - Runtime：`Theme/DebugUiTheme.cs`、`UI/Common/CompactRowLayout.cs(.meta)`、`UI/Inspector/InspectorEnumFieldView.cs(.meta)`、`UI/Inspector/InspectorNumberFieldView.cs`、`UI/Inspector/InspectorTreeView.cs`、`UI/Views/DisplayPageView.cs`、`UI/Views/PipelinePageView.cs`、`Bootstrap/DebugUiInstaller.cs`、`Scheduling/DebugConsoleScheduler.cs`、`Core/Model/StateModels.cs`。
+  - Theme：`Theme/DebugUiTheme.asset`、`Theme/Sprites.meta`、`Theme/Sprites/Rounded{Panel,Card,Button}.png(.meta)`；`Theme/Fonts/NotoSansSC-Regular SDF.asset` 因 PlayMode 动态字形补齐更新（git diff --numstat：613 行新增/81 行删除）。
+  - Tests：`Tests/PlayMode/WP-C/W4ControlsAndThemeTests.cs(.meta)`、`Tests/EditMode/WP-A/IdleOverheadCoreTests.cs`（新增 NaN Perf 相等用例）。
+  - 生成物：`Prefabs/GraphicsDebugConsole.prefab` 由 `DebugConsolePrefabBuilder.BuildMenu` 重新生成（未手写 YAML）。
+  - 证据：`validation/V17/{Summary.md,PlayerVerify.log}`、`validation/V18/{Summary.md,PlayerVerify.log}`、`validation/B4/{Summary.md,EditMode.xml,PlayMode.xml}`。
+- W4 临时产物已删除（测后核对无残留）：
+  - `Runtime/Verify/PlayerVerifyW4Probe.cs(.meta)` 与 `Runtime/Verify/`、`Runtime/Verify.meta`；
+  - `Editor/PlayerVerifyW4Harness.cs(.meta)`；
+  - 临时场景/材质目录 `VerifyTemp/`（`VerifyW4.unity`、`VerifyW4Lit.mat`）；
+  - Player 构建输出 `Logs/PlayerVerifyW4/`、原始构建/运行日志与 `Logs/GraphicsDebugConsole-*w4*.log`。
+- 资产恢复：`HDRP:IncludeInBuild` 标签已撤销（4 个 HDRP 资产原标签为空）、EditorPrefs ManagedPaths 已恢复、Coverage 资产未变化（4 资产/15 特性）；`HDRenderPipelineAsset.asset.meta` 意外换行差异已用 `git checkout --` 还原。
+- 归档证据：`validation/V17|V18/PlayerVerify.log` 仅含脱敏 `GDC_*` 检查行；`validation/B4/Summary.md` 记录 builder/测试命令与数值；测试 XML 从最终门禁原样复制。
+- 最终门禁：`DebugConsolePrefabBuilder.BuildMenu` 返回码 0；EditMode 66/66、PlayMode 20/20 通过（`validation/B4/*.xml`）；PlayMode 日志 TMP 缺字警告 0；无 Exception/NullReference。
+- 最终 `git status` 核对：仅插件实现/主题资产/精灵/字体更新/测试/计划文档与证据（W4 增量 + W3 已有）+ 2 既有噪声文件（`DefaultSettingsVolumeProfile.asset`、`GraphicsSettings.asset`）；无临时探针/场景/构建输出/原始日志。
 
 ## 留存（入库）
 
@@ -24,7 +43,7 @@
 
 ## 测试收尾
 
-- 最终门禁：EditMode 65/65、PlayMode 15/15 通过（`validation/B3/EditMode.xml`、`validation/B3/PlayMode.xml`）。
+- 最终门禁：EditMode 66/66、PlayMode 20/20 通过（`validation/B4/EditMode.xml`、`validation/B4/PlayMode.xml`；W3 基线 65/65、15/15 见 `validation/B3/`）。
 - PlayMode 日志 TMP 缺字警告 0 条；Player 日志缺字警告 0 条、无 Exception/NullReference。
 - 所有 PlayMode 测试通过 `UnityTearDown` 销毁 Prefab 实例并恢复初始 Quality 档位与 HDRP 资产内存设置（V7 断言恢复后值等于基线）；EditMode 测试仅操作值拷贝/草稿字典，不写磁盘资产。
 - 本轮无未恢复的资产或场景改动。
@@ -32,12 +51,12 @@
 ## 最终 git status 核对
 
 - 预期改动/新增：
-  - `Custom_HDRP/Assets/Plugins/Glx.GraphicsDebugConsole/**`（含 Theme 资产与字体/OFL，需随提交入库；字体资产约 24MB）；
-  - `Custom_HDRP/PLAN/01-GraphicsDebugConsole/**`（docs 与 validation）。
+  - `Custom_HDRP/Assets/Plugins/Glx.GraphicsDebugConsole/**`（含 Theme 资产、圆角精灵、字体/OFL 与动态字形更新，需随提交入库；字体资产约 24MB）；
+  - `Custom_HDRP/PLAN/01-GraphicsDebugConsole/**`（docs 与 validation，含 V17/V18/B4）。
 - 未入库且不属于本轮：
   - `DefaultSettingsVolumeProfile.asset`、`GraphicsSettings.asset`（既有换行噪声，保持 unstaged）。
 - 不包含任何临时探针/场景/构建输出/原始日志路径。
 
 ## 状态
 
-- V13 通过；V7–V13 与 B3 验收台账见 `HANDOFF.md`；最终提交为本地提交，未 push。
+- V13 通过；V7–V13/V17/V18 与 B3/B4 验收台账见 `HANDOFF.md`；最终提交为本地提交，未 push。

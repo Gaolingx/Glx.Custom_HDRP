@@ -1,0 +1,14 @@
+GDC_W4_BUILD result=Succeeded errors=0 warnings=1 size=165562172
+GDC_V18_SELECTION labels=HDRP:IncludeInBuild included=Assets/Art/ClassicSponza/Settings/HDRP/HDRP Balanced.asset;Assets/Art/ClassicSponza/Settings/HDRP/HDRP High Fidelity.asset;Assets/Art/ClassicSponza/Settings/HDRP/HDRP Performant.asset;Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset features=Decals,Distortion,DitheringCrossFade,LightLayers,MotionVectors,RT,ShadowMask,SSAO,SSGI,SSR,SubsurfaceScattering,TransparentBackface,TransparentDepthPostpass,TransparentDepthPrepass,Volumetrics
+GDC_V18_RESTORE labels= included=Assets/Art/ClassicSponza/Settings/HDRP/HDRP Balanced.asset;Assets/Art/ClassicSponza/Settings/HDRP/HDRP High Fidelity.asset;Assets/Art/ClassicSponza/Settings/HDRP/HDRP Performant.asset;Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset features=Decals,Distortion,DitheringCrossFade,LightLayers,MotionVectors,RT,ShadowMask,SSAO,SSGI,SSR,SubsurfaceScattering,TransparentBackface,TransparentDepthPostpass,TransparentDepthPrepass,Volumetrics
+GDC_CHECK v18_state_ready=PASS hdrp=True asset=HDRP High Fidelity ssrValue=False ssrAvail=Available ssrTransparentAvail=DisabledByBuildCoverage
+GDC_CHECK v18_coverage_gate=PASS ssrAvail=Available ssrTransparentAvail=DisabledByBuildCoverage ssrTransparentValue=False
+GDC_V18_RENDER width=1280 height=720 pixels=921600 mean=0.1718 variance=0.0104
+GDC_CHECK v18_draft_toggle=PASS anyDirty=True pending=True
+GDC_V18_RENDER width=1280 height=720 pixels=921600 mean=0.1718 variance=0.0104
+GDC_V18_APPLY applied=True sawBusy=True warnings=0 value=True errorsDelta=0 renderBeforeMean=0.1718 renderAfterMean=0.1718 renderAfterMin=0.0409 renderAfterMax=1.0000 renderAfterVariance=0.0104
+GDC_CHECK v18_covered_feature_apply=PASS applied=True sawBusy=True warnings=0
+GDC_CHECK v18_render_after_rebuild=PASS valid=True mean=0.1718 errorsDelta=0
+GDC_CHECK v18_uncovered_rejected=PASS anyDirty=False warnDelta=0 errorDelta=0 lastWarning=-
+GDC_CHECK v18_restore=PASS value=False warnings=0
+GDC_RESULT=PASS v17=PASS v18=PASS errorLogs=0

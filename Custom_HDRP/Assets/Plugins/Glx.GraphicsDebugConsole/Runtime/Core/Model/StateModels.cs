@@ -320,14 +320,19 @@ namespace Glx.GraphicsDebug.Core
         {
             if (ReferenceEquals(left, right)) return true;
             if (left == null || right == null) return false;
-            return left.Fps == right.Fps &&
-                   left.FrameMs == right.FrameMs &&
-                   left.MainThreadMs == right.MainThreadMs &&
+            return FloatEquals(left.Fps, right.Fps) &&
+                   FloatEquals(left.FrameMs, right.FrameMs) &&
+                   FloatEquals(left.MainThreadMs, right.MainThreadMs) &&
                    left.DrawCalls == right.DrawCalls &&
                    left.Batches == right.Batches &&
                    left.SetPassCalls == right.SetPassCalls &&
                    left.Triangles == right.Triangles &&
                    left.Vertices == right.Vertices;
+        }
+
+        private static bool FloatEquals(float left, float right)
+        {
+            return (float.IsNaN(left) && float.IsNaN(right)) || left == right;
         }
 
         private static bool SystemInfoSnapshotsEqual(SystemInfoSnapshot left, SystemInfoSnapshot right)
