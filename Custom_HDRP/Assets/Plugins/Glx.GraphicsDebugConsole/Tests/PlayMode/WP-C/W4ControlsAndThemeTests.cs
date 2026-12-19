@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Glx.GraphicsDebug.Core;
@@ -389,6 +390,80 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
             yield return new WaitForSecondsRealtime(0.65f);
             console.States.Changed -= handler;
             Assert.AreEqual(0, changes, "Expanded steady state must not republish identical snapshots on the 4Hz refresh tick.");
+        }
+
+        [UnityTest]
+        public IEnumerator RealPointerClicksReachBallTabsAndCloseButton()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            yield return null;
+            DebugPanelView panel = instance.GetComponentInChildren<DebugPanelView>(true);
+            Assert.IsNotNull(panel);
+            yield return new WaitForSecondsRealtime(0.05f);
+            Assert.IsFalse(panel.IsExpanded, "Panel should start collapsed");
+
+            Transform hitArea = FindByName<Transform>(instance.transform, "HitArea");
+            Assert.IsNotNull(hitArea);
+            GraphicRaycaster raycaster = instance.GetComponent<GraphicRaycaster>();
+            Assert.IsNotNull(raycaster);
+            Assert.IsNotNull(EventSystem.current, "Bootstrap must provide an EventSystem");
+
+            GameObject ballTop = RaycastTop(raycaster, hitArea);
+            GameObject ballHandler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(ballTop);
+            Assert.IsNotNull(ballHandler, "Ball raycast did not hit a click handler; top=" + NameOf(ballTop));
+            Assert.IsNotNull(ballHandler.GetComponentInParent<FloatingBallView>(), "Ball top hit should belong to FloatingBallView; top=" + NameOf(ballTop));
+            ExecuteEvents.Execute(ballHandler, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Assert.IsTrue(panel.IsExpanded, "Clicking the ball through raycast must expand the panel");
+
+            Button tabButton = FindByName<Button>(instance.transform, "TabButton2");
+            Assert.IsNotNull(tabButton);
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+            GameObject tabTop = RaycastTop(raycaster, tabButton.transform);
+            GameObject tabHandler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(tabTop);
+            Assert.AreEqual(tabButton.gameObject, tabHandler, "Panel click was blocked; top hit=" + NameOf(tabTop));
+            ExecuteEvents.Execute(tabHandler, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+            yield return null;
+            Assert.AreEqual(2, panel.ActiveTab, "Raycast click on tab must switch pages");
+
+            Button closeButton = FindByName<Button>(instance.transform, "CloseButton");
+            Assert.IsNotNull(closeButton);
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+            GameObject closeTop = RaycastTop(raycaster, closeButton.transform);
+            GameObject closeHandler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(closeTop);
+            Assert.AreEqual(closeButton.gameObject, closeHandler, "Close click was blocked; top hit=" + NameOf(closeTop));
+            ExecuteEvents.Execute(closeHandler, new PointerEventData(EventSystem.current), ExecuteEvents.pointerClickHandler);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Assert.IsFalse(panel.IsExpanded, "Raycast click on close button must collapse the panel");
+        }
+
+        private static GameObject RaycastTop(GraphicRaycaster raycaster, Transform target)
+        {
+            RectTransform rect = target as RectTransform;
+            Assert.IsNotNull(rect, "Raycast target missing RectTransform");
+            Vector2 screenPoint = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+            PointerEventData data = new PointerEventData(EventSystem.current)
+            {
+                position = screenPoint,
+                button = PointerEventData.InputButton.Left
+            };
+            List<RaycastResult> results = new List<RaycastResult>();
+            raycaster.Raycast(data, results);
+            if (results.Count == 0)
+                Assert.Fail("Raycast returned no hits at " + screenPoint + " for " + target.name);
+            return results[0].gameObject;
+        }
+
+        private static string NameOf(GameObject target)
+        {
+            if (target == null)
+                return "<null>";
+            Transform parent = target.transform.parent;
+            return parent != null ? parent.name + "/" + target.name : target.name;
         }
 
         private static void AssertSprites(DebugUiTheme theme)

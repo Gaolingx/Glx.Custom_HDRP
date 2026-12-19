@@ -24,7 +24,7 @@ Unity.exe -batchmode -projectPath <proj> -runTests -testPlatform PlayMode \
 |---|---|---|
 | 编译 | EditMode/PlayMode 均 0 error（返回码 0） | 门禁日志 |
 | EditMode | 66/66 passed，failed=0（新增 1 项） | `validation/B4/EditMode.xml` |
-| PlayMode | 20/20 passed，failed=0（新增 5 项） | `validation/B4/PlayMode.xml` |
+| PlayMode | 21/21 passed，failed=0（新增 6 项，含真实射线点击回归） | `validation/B4/PlayMode.xml` |
 | TMP 缺字警告 | PlayMode 最终日志 0 条 | 门禁日志 |
 | Prefab/Theme 重建 | `BuildMenu` 返回码 0；重建后主题资产与 3 张精灵 PNG 字节一致；Prefab 由 builder 重新生成（Unity 每次重建会重排对象 fileID/顺序），重建后全部 PlayMode 用例通过 | builder 日志、哈希对比、`validation/B4/PlayMode.xml` |
 | V17（V9b 展开态开销） | 120 帧展开 Pipeline（29 字段）：111 帧 0 B；4Hz 刷新帧 9 帧（首帧 4602 B + 8×15023 B），刷新帧平均 16.672ms/最大 16.683ms；滚动 60 帧 56 帧 0 B、最大 16.750ms；`stateChanges=0 applyDelta=0` | `validation/V17/Summary.md`、`validation/V17/PlayerVerify.log` |
@@ -45,6 +45,11 @@ Unity.exe -batchmode -projectPath <proj> -runTests -testPlatform PlayMode \
 - **4Hz 稳态发布（P1/V17）**：`DebugConsoleScheduler.PublishState` 仅在 `force` 或快照与当前不相等时替换/通知，并在构建后清脏；`DebugStateSnapshot.PerfSnapshotsEqual` 对不可用 Perf 的 NaN 比较相等（EditMode `IdleOverheadCoreTests.SnapshotsWithUnavailablePerfAreEqual`）。PlayMode `ExpandedPipelinePageSteadyStateDoesNotRepublishUnchangedState` 断言展开 Pipeline 稳态不重复发布/不触发变更事件。
 - **V18 开发包验证（P1）**：按 Q2 显式选择 HDRP 资产并管理 `HDRP:IncludeInBuild` 标签生成 Coverage；Development Player 中已覆盖特性可写回重建并正常渲染，未覆盖特性仍被拒绝；构建后标签/EditorPrefs/覆盖恢复。
 - **P2 owner 决策项（未实现，沿用 v1 范围）**：字体/包体精简（当前 CJK OTF + 动态 SDF 约 24MB）与 Android/IL2CPP 真机/安全区验收不在本轮 v1 实施范围内，待 owner 决策；v1 仍按 Q4 保留平台无关实现与安全区适配。
+- **真实点击回归修复（W4 追加）**：
+  - 现象：Prefab 拖入场景进入 PlayMode，悬浮球可打开面板，但面板内页签/按钮点击无效。
+  - 根因：`DebugConsolePrefabBuilder` 将 `Backdrop` 创建在 `SafeRoot` 之后；UGUI 后兄弟节点绘制并优先接收射线。面板展开时 `Backdrop` CanvasGroup `blocksRaycasts=true`，全屏遮罩盖住 `SafeRoot`（面板/Toast/Confirm），真实点击顶部命中 `GraphicsDebugConsole(Clone)/Backdrop`（复现断言：`Panel click was blocked; top hit=GraphicsDebugConsole(Clone)/Backdrop`）。此前 15+5 项测试主要直接调用 `onClick.Invoke()`，未覆盖 GraphicRaycaster 真实射线路径。
+  - 修复：`DebugConsolePrefabBuilder` 先创建 `Backdrop`（初始 `alpha=0, interactable=false, blocksRaycasts=false`）再创建 `SafeRoot`，与 DESIGN §5.1 层级一致：Backdrop → SafeRoot(Panel/Ball/Toast/Confirm) → TransitionOverlay/EventSystem/Services。重新运行 `BuildMenu` 生成 Prefab。
+  - 回归：新增 PlayMode `RealPointerClicksReachBallTabsAndCloseButton`：经 `GraphicRaycaster.Raycast` + `ExecuteEvents.GetEventHandler<IPointerClickHandler>` 真实点击悬浮球打开面板，再点击 `TabButton2` 与 `CloseButton`，断言顶部命中不被 Backdrop 屏蔽、页签切换为 2、关闭成功。修复前该用例失败，修复后通过；最终门禁 EditMode 66/66、PlayMode 21/21。
 
 ## 已知限制
 
@@ -57,4 +62,4 @@ Unity.exe -batchmode -projectPath <proj> -runTests -testPlatform PlayMode \
 
 ## 结论
 
-B4 通过：W4 的 P0（主题 9-slice/间距 token 消费、Display/Pipeline Dropdown/InputField 与校验、Compact 两行布局）与 P1（V17 展开态开销、V18 Coverage 开发包验证）均有代码、PlayMode 用例与 Player 证据闭环；最终门禁 EditMode 66/66、PlayMode 20/20；临时产物已清理；P2 owner 决策项保留待定。
+B4 通过：W4 的 P0（主题 9-slice/间距 token 消费、Display/Pipeline Dropdown/InputField 与校验、Compact 两行布局）与 P1（V17 展开态开销、V18 Coverage 开发包验证）均有代码、PlayMode 用例与 Player 证据闭环；追加修复 `Backdrop` 层级遮挡真实点击并纳入射线回归；最终门禁 EditMode 66/66、PlayMode 21/21；临时产物已清理；P2 owner 决策项保留待定。

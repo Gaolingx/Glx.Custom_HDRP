@@ -93,16 +93,20 @@ namespace Glx.GraphicsDebug.Editor
             DebugConsoleBootstrap bootstrap = root.AddComponent<DebugConsoleBootstrap>();
             root.AddComponent<DebugConsoleScheduler>();
 
-            RectTransform safeRoot = CreateObject("SafeRoot", root.transform).GetComponent<RectTransform>();
-            Stretch(safeRoot);
-            safeRoot.gameObject.AddComponent<SafeAreaFitter>();
-
             GameObject backdropObject = CreateObject("Backdrop", root.transform);
             RectTransform backdropRect = backdropObject.GetComponent<RectTransform>();
             Stretch(backdropRect);
+            CanvasGroup backdropGroup = backdropObject.AddComponent<CanvasGroup>();
             Image backdropImage = backdropObject.AddComponent<Image>();
             backdropImage.color = s_Theme.backdropOverlay;
-            CanvasGroup backdropGroup = backdropObject.AddComponent<CanvasGroup>();
+            backdropImage.raycastTarget = true;
+            backdropGroup.alpha = 0f;
+            backdropGroup.interactable = false;
+            backdropGroup.blocksRaycasts = false;
+
+            RectTransform safeRoot = CreateObject("SafeRoot", root.transform).GetComponent<RectTransform>();
+            Stretch(safeRoot);
+            safeRoot.gameObject.AddComponent<SafeAreaFitter>();
 
             GameObject panelObject = CreateObject("DebugPanel", safeRoot);
             RectTransform panelRect = panelObject.GetComponent<RectTransform>();

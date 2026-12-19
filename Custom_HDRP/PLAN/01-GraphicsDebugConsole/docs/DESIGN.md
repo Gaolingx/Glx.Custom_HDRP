@@ -1,6 +1,6 @@
 # 01 · GraphicsDebugConsole 最终设计文档（运行时图形管线调试台）
 
-**状态：W0 设计冻结（2026-12-19）；W1/B1、W2/B2、W3/B3 与 W4/B4 均已实现并验收通过（最终 EditMode 66/66、PlayMode 20/20；Player V9/V12/V17/V18 通过），实现校正已回填 §5.2/§5.7/§8。** 本文是最终设计口径：与实现冲突时以本文为准并先修文档；与仓库源码/实测冲突时以证据为准并更新本文。**（W0 rev1：补充 §5.1 详细 prefab 层级与线框示意图、§5.1.2 布局参数、§5.7 响应式/比例/折叠屏规范与 R1–R9 验收标准，同步 V11/V12 任务与门禁；W3：补充中文字体/主题 token/多语言实现、Canvas 实际缩放读取校正、Player V9/V12 结果；W4：补充主题 9-slice 精灵与间距/字段高/行高 token 消费、Display/Pipeline Dropdown/InputField 与校验、Compact 两行布局、4Hz 无变化不重发布、V17 展开态开销与 V18 Coverage 开发包验证。）**
+**状态：W0 设计冻结（2026-12-19）；W1/B1、W2/B2、W3/B3 与 W4/B4 均已实现并验收通过（最终 EditMode 66/66、PlayMode 21/21；Player V9/V12/V17/V18 通过），实现校正已回填 §5.2/§5.7/§8。** 本文是最终设计口径：与实现冲突时以本文为准并先修文档；与仓库源码/实测冲突时以证据为准并更新本文。**（W0 rev1：补充 §5.1 详细 prefab 层级与线框示意图、§5.1.2 布局参数、§5.7 响应式/比例/折叠屏规范与 R1–R9 验收标准，同步 V11/V12 任务与门禁；W3：补充中文字体/主题 token/多语言实现、Canvas 实际缩放读取校正、Player V9/V12 结果；W4：补充主题 9-slice 精灵与间距/字段高/行高 token 消费、Display/Pipeline Dropdown/InputField 与校验、Compact 两行布局、4Hz 无变化不重发布、V17 展开态开销与 V18 Coverage 开发包验证、Backdrop 层级遮挡点击修复。）**
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -442,6 +442,7 @@ GraphicsDebugConsole                         [DebugConsoleBootstrap, DebugConsol
 ```
 
 - Bootstrap 在 `Awake`：单例防重（`if (Instance != null && Instance != this) { Destroy(gameObject); return; }`）；`DontDestroyOnLoad(gameObject)`；若 `EventSystem.current == null` 激活 `EventSystemHolder`；调用 `DebugUiInstaller.Install(this)` 构造 Core/Runtime 对象并给视图注入引用；`OnDestroy/OnApplicationQuit` 调 `Shutdown()`。
+- 层级顺序约束：根节点子对象必须为 `Backdrop` → `SafeRoot` → `TransitionOverlay/EventSystemHolder/Services`。UGUI 后兄弟节点优先绘制/接收射线；`Backdrop` 若位于 `SafeRoot` 之后，展开时其全屏压暗 Image（`blocksRaycasts=true`）会遮挡面板/页签/关闭/确认框的真实点击。`Backdrop` 初始 `alpha=0, interactable=false, blocksRaycasts=false`，仅展开时由 `DebugPanelView` 开启。
 - 面板 `CanvasGroup` 收起时：`alpha=0, interactable=false, blocksRaycasts=false`，并禁用页面内容的 `LayoutGroup`/`ScrollRect` 刷新；悬浮球始终可交互且只有单个驱动动画。
 - 所有 `Text` 使用 `TextMeshProUGUI`；`ScrollRect` 均为 `Horizontal=false, MovementType=Clamped`；`Viewport` 使用 `RectMask2D`（不用 Mask 以减少 draw call/开销）；不启用 `ContentSizeFitter` 于 `DebugPanel` 本身（尺寸由 `ResponsiveLayoutController` 写入，避免布局循环）。
 
@@ -897,7 +898,7 @@ public sealed class DebugFeatureCoverage : ScriptableObject
 
 **W3 验收状态（2026-12-19）**：V1–V14 均已通过并留证；最终门禁 EditMode 65/65、PlayMode 15/15；Player V9（30 帧 0 B/帧 GC、0 次布局重算）与 V12（1280×720/1024×768/800×600/600×800/1280×720 五轮 90/90 检查）通过；V13 清理核对完成。详见 `HANDOFF.md` 验收台账与 `validation/B3/Summary.md`。
 
-**W4 验收状态（2026-12-19）**：主题 9-slice 精灵/间距字段高行高 token 消费、Display/Pipeline Dropdown/InputField 与校验、Compact 两行布局完成；最终门禁 EditMode 66/66、PlayMode 20/20；Player V17（展开 Pipeline 29 字段 120 帧：111 帧 0 B、4Hz 刷新帧 9 帧约 15KB/次、平均 16.672ms；滚动最大 16.750ms）与 V18（Coverage 开发包：已覆盖 SSR 关→开重建渲染正常，未覆盖 SSRTransparent 拒绝，标签/Coverage 恢复）通过；详见 `HANDOFF.md` 验收台账与 `validation/B4/Summary.md`、`validation/V17|V18/Summary.md`。已知未做项：P2 字体/包体精简与 Android/IL2CPP 真机/安全区验收待 owner 决策（v1 沿用 Q4 不含 Android 真机）。
+**W4 验收状态（2026-12-19）**：主题 9-slice 精灵/间距字段高行高 token 消费、Display/Pipeline Dropdown/InputField 与校验、Compact 两行布局完成；最终门禁 EditMode 66/66、PlayMode 21/21（含修复 `Backdrop` 兄弟顺序遮挡真实射线点击的回归用例）；Player V17（展开 Pipeline 29 字段 120 帧：111 帧 0 B、4Hz 刷新帧 9 帧约 15KB/次、平均 16.672ms；滚动最大 16.750ms）与 V18（Coverage 开发包：已覆盖 SSR 关→开重建渲染正常，未覆盖 SSRTransparent 拒绝，标签/Coverage 恢复）通过；详见 `HANDOFF.md` 验收台账与 `validation/B4/Summary.md`、`validation/V17|V18/Summary.md`。已知未做项：P2 字体/包体精简与 Android/IL2CPP 真机/安全区验收待 owner 决策（v1 沿用 Q4 不含 Android 真机）。
 
 ### 8.1 验证与收尾流程
 

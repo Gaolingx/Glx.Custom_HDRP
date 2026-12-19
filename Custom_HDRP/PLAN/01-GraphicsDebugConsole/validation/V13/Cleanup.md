@@ -19,7 +19,8 @@
   - Player 构建输出 `Logs/PlayerVerifyW4/`、原始构建/运行日志与 `Logs/GraphicsDebugConsole-*w4*.log`。
 - 资产恢复：`HDRP:IncludeInBuild` 标签已撤销（4 个 HDRP 资产原标签为空）、EditorPrefs ManagedPaths 已恢复、Coverage 资产未变化（4 资产/15 特性）；`HDRenderPipelineAsset.asset.meta` 意外换行差异已用 `git checkout --` 还原。
 - 归档证据：`validation/V17|V18/PlayerVerify.log` 仅含脱敏 `GDC_*` 检查行；`validation/B4/Summary.md` 记录 builder/测试命令与数值；测试 XML 从最终门禁原样复制。
-- 最终门禁：`DebugConsolePrefabBuilder.BuildMenu` 返回码 0；EditMode 66/66、PlayMode 20/20 通过（`validation/B4/*.xml`）；PlayMode 日志 TMP 缺字警告 0；无 Exception/NullReference。
+- 最终门禁：`DebugConsolePrefabBuilder.BuildMenu` 返回码 0；EditMode 66/66、PlayMode 21/21 通过（`validation/B4/*.xml`，含真实射线点击回归）；PlayMode 日志 TMP 缺字警告 0；无 Exception/NullReference。
+- 追加修复清理：`Backdrop` 兄弟顺序修复仅改动 `DebugConsolePrefabBuilder.cs`、重建 `GraphicsDebugConsole.prefab`、`W4ControlsAndThemeTests.cs` 与证据/文档；临时复现日志 `Logs/ClickRepro*`、`Logs/ClickFix*` 不入库。
 - 最终 `git status` 核对：仅插件实现/主题资产/精灵/字体更新/测试/计划文档与证据（W4 增量 + W3 已有）+ 2 既有噪声文件（`DefaultSettingsVolumeProfile.asset`、`GraphicsSettings.asset`）；无临时探针/场景/构建输出/原始日志。
 
 ## 留存（入库）
@@ -43,7 +44,7 @@
 
 ## 测试收尾
 
-- 最终门禁：EditMode 66/66、PlayMode 20/20 通过（`validation/B4/EditMode.xml`、`validation/B4/PlayMode.xml`；W3 基线 65/65、15/15 见 `validation/B3/`）。
+- 最终门禁：EditMode 66/66、PlayMode 21/21 通过（`validation/B4/EditMode.xml`、`validation/B4/PlayMode.xml`；W3 基线 65/65、15/15 见 `validation/B3/`）。
 - PlayMode 日志 TMP 缺字警告 0 条；Player 日志缺字警告 0 条、无 Exception/NullReference。
 - 所有 PlayMode 测试通过 `UnityTearDown` 销毁 Prefab 实例并恢复初始 Quality 档位与 HDRP 资产内存设置（V7 断言恢复后值等于基线）；EditMode 测试仅操作值拷贝/草稿字典，不写磁盘资产。
 - 本轮无未恢复的资产或场景改动。

@@ -1,6 +1,6 @@
 # 01-GraphicsDebugConsole 任务实施计划
 
-**状态：W0（设计冻结）完成，B0 通过；W1/B1、W2/B2、W3/B3 与 W4/B4 全部完成（最终门禁 EditMode 66/66、PlayMode 20/20；Player V9/V12/V17/V18 通过；V13 清理核对完成；P2 owner 决策项待定）。** 全部来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)；本文定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收”。任务 ID 是可独立复跑的工作单元；任何签名以 DESIGN §4 冻结契约为准。
+**状态：W0（设计冻结）完成，B0 通过；W1/B1、W2/B2、W3/B3 与 W4/B4 全部完成（最终门禁 EditMode 66/66、PlayMode 21/21；Player V9/V12/V17/V18 通过；V13 清理核对完成；P2 owner 决策项待定）。** 全部来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)；本文定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收”。任务 ID 是可独立复跑的工作单元；任何签名以 DESIGN §4 冻结契约为准。
 
 ---
 
@@ -255,7 +255,7 @@ WP: <编号>  状态: ready | blocked
 | W4 P0 控件打磨 | ✅ 完成（2026-12-19，B4） | 集成者 | Display/Pipeline `TMP_Dropdown`/`TMP_InputField` 校验/keyboard submit/禁用态；`CompactRowLayout` Compact 两行 + MinTouch；草稿语义与既有 15 项回归通过 |
 | W4 P1 V17 展开态开销（V9b） | ✅ 完成（2026-12-19，B4） | 集成者 | Player 展开 Pipeline 29 字段 120 帧：111 帧 0 B、刷新帧 9×约 15KB/次、平均 16.672ms；滚动最大 16.750ms；`validation/V17/` |
 | W4 P1 V18 Coverage 开发包 | ✅ 完成（2026-12-19，B4） | 集成者 | 4 资产 15 特性 Coverage 构建 Player；已覆盖 SSR 关→开重建渲染正常；未覆盖 SSRTransparent 拒绝；标签/Coverage 恢复；`validation/V18/` |
-| W4 最终门禁与清理 | ✅ 完成（2026-12-19，B4） | 集成者 | Builder 返回码 0；EditMode 66/66、PlayMode 20/20；缺字警告 0；临时产物清理；`validation/B4/`、`validation/V13/Cleanup.md` |
+| W4 最终门禁与清理 | ✅ 完成（2026-12-19，B4） | 集成者 | Builder 返回码 0；EditMode 66/66、PlayMode 21/21（含真实射线点击回归）；缺字警告 0；临时产物清理；`validation/B4/`、`validation/V13/Cleanup.md` |
 | P2 owner 决策项 | ⬜ 待 owner 决策 | owner | 字体/包体精简、Android/IL2CPP 真机/安全区验收；本轮未实现，v1 沿用 Q4 |
 
 **W0 完成记录（2026-12-19）**：读取参考计划 `E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/20-Ray_tracing`（HANDOFF/todolist/research 结构），核实项目 Unity 2022.3.62f1 / HDRP 14.0.12 / Quality 6 档 3 资产映射 / 4 个 HDRP 资产特性开关 / 旧 Input Manager / Test Framework 1.1.33 / IngameDebugConsole v1.9.1 API / HDRP 运行时写回与构建期变体裁剪源码行号；输出 DESIGN.md、research.md、todolist.md、HANDOFF.md。未修改任何代码/资产/包。
@@ -292,5 +292,10 @@ WP: <编号>  状态: ready | blocked
   3) 稳态发布（V17 相关）：PublishState 快照未变不重复发布，Perf NaN 相等比较；EditMode SnapshotsWithUnavailablePerfAreEqual + PlayMode ExpandedPipelinePageSteadyStateDoesNotRepublishUnchangedState。
   4) V17/V9b 展开态开销：Windows Development Player，面板展开 Pipeline 29 字段、4Hz；120 帧 111 帧 0 B、9 非零帧（4602 + 8×15023 B），刷新帧平均 16.672ms/最大 16.683ms，stateChanges=0/applyDelta=0；滚动 60 帧 56 帧 0 B、最大 16.750ms；ProfilerRecorder GC Allocated In Frame + 64KB 自测验证。证据 validation/V17/。
   5) V18 Coverage 开发包：Q2 显式选择 4 个 HDRP 资产（HDRP:IncludeInBuild）生成 4 资产 15 特性 Coverage；Development Player 构建 Succeeded errors=0；已覆盖 SSR 关→开 Apply 成功/Busy/重建/1280x720 渲染正常（mean=0.1718 variance=0.0104）；未覆盖 SSRTransparent 被拒绝（Player 日志行）；标签/EditorPrefs/Coverage 恢复。证据 validation/V18/。
-  6) 最终门禁：DebugConsolePrefabBuilder.BuildMenu 返回码 0（主题/精灵哈希一致；Prefab 重建后测试通过）；EditMode 66/66、PlayMode 20/20；缺字警告 0；临时探针/场景/构建输出/原始日志清理；证据 validation/B4/、V13/Cleanup.md 追加 W4 记录；文档同步（HANDOFF rev9、DESIGN、todolist）。P2（字体/包体精简、Android/IL2CPP 真机/安全区）待 owner 决策。B4 通过。
+  6) 最终门禁：DebugConsolePrefabBuilder.BuildMenu 返回码 0（主题/精灵哈希一致；Prefab 重建后测试通过）；EditMode 66/66、PlayMode 20/20（追加真实点击修复后 21/21）；缺字警告 0；临时探针/场景/构建输出/原始日志清理；证据 validation/B4/、V13/Cleanup.md 追加 W4 记录；文档同步（HANDOFF rev9、DESIGN、todolist）。P2（字体/包体精简、Android/IL2CPP 真机/安全区）待 owner 决策。B4 通过。
+[2026-12-19] W4 追加修复（真实点击）：
+  1) 复现：新增 PlayMode 射线点击用例（GraphicRaycaster + ExecuteEvents）模拟点击悬浮球打开面板→点击 TabButton2/CloseButton；修复前失败，顶部命中 `GraphicsDebugConsole(Clone)/Backdrop`。
+  2) 根因：Prefab 根子节点顺序为 SafeRoot → Backdrop → TransitionOverlay，展开时 Backdrop CanvasGroup blocksRaycasts=true 位于面板上层，全屏遮挡面板/确认框/Toast 的真实射线；旧测试均直接 onClick.Invoke 未覆盖射线路径。
+  3) 修复：DebugConsolePrefabBuilder 先创建 Backdrop（初始 alpha=0/interactable=false/blocksRaycasts=false）再创建 SafeRoot，恢复 DESIGN §5.1 的 Backdrop → SafeRoot → Overlay 顺序；重新 BuildMenu 生成 Prefab。
+  4) 回归与门禁：RealPointerClicksReachBallTabsAndCloseButton 通过；EditMode 66/66、PlayMode 21/21；B4 XML 与 Summary、HANDOFF、V13 更新；本地提交（不 push）。
 ```

@@ -1,6 +1,6 @@
 # 01 · GraphicsDebugConsole：交接与状态入口
 
-**状态（2026-12-19 rev9）：B0–B4 全部通过，W4 验收闭环完成。** W0 设计冻结；B1（EditMode/覆盖面板/S4/Prefab）与 W1 完成；W2 页面/字段树/PerfHUD/Tools 与 B2（EditMode 58/58、PlayMode 6/6）完成；W3 完成 V7（Editor PlayMode E2E）、V8（Windows Player 冒烟）、V9（空闲 30 帧 0 B/帧 GC、0 次布局重算）、V10（非 HDRP/空覆盖/无控制台降级）、V12（Player 5 轮分辨率切换 90/90 通过）与 V13 清理核对；W4 完成主题 9-slice 圆角精灵与间距/字段高/行高 token 消费、Display/Pipeline Dropdown/InputField + 校验与 Compact 两行布局、4Hz 无变化不重发布、V17 展开态开销（29 字段：111/120 帧 0 B，刷新帧约 15KB/次、平均 16.672ms；滚动最大 16.750ms）与 V18 Coverage 开发包（已覆盖 SSR 重建渲染正常，未覆盖 SSRTransparent 拒绝）；最终门禁 EditMode 66/66、PlayMode 20/20；中文字体与主题/多语言按 owner 决策落盘（Noto Sans SC 动态 SDF + `DebugUiTheme` token 化 + 中/EN 切换，TMP 缺字警告 0）。待 owner 决策 P2（字体/包体精简、Android/IL2CPP 真机/安全区验收，v1 沿用 Q4 不含 Android 真机）。
+**状态（2026-12-19 rev9）：B0–B4 全部通过，W4 验收闭环完成。** W0 设计冻结；B1（EditMode/覆盖面板/S4/Prefab）与 W1 完成；W2 页面/字段树/PerfHUD/Tools 与 B2（EditMode 58/58、PlayMode 6/6）完成；W3 完成 V7（Editor PlayMode E2E）、V8（Windows Player 冒烟）、V9（空闲 30 帧 0 B/帧 GC、0 次布局重算）、V10（非 HDRP/空覆盖/无控制台降级）、V12（Player 5 轮分辨率切换 90/90 通过）与 V13 清理核对；W4 完成主题 9-slice 圆角精灵与间距/字段高/行高 token 消费、Display/Pipeline Dropdown/InputField + 校验与 Compact 两行布局、4Hz 无变化不重发布、V17 展开态开销（29 字段：111/120 帧 0 B，刷新帧约 15KB/次、平均 16.672ms；滚动最大 16.750ms）与 V18 Coverage 开发包（已覆盖 SSR 重建渲染正常，未覆盖 SSRTransparent 拒绝）；最终门禁 EditMode 66/66、PlayMode 21/21；中文字体与主题/多语言按 owner 决策落盘（Noto Sans SC 动态 SDF + `DebugUiTheme` token 化 + 中/EN 切换，TMP 缺字警告 0）。追加修复 `Backdrop` 兄弟顺序盖住面板导致真实点击失效（复现顶部命中 Backdrop），Prefab 重建并新增射线点击回归。待 owner 决策 P2（字体/包体精简、Android/IL2CPP 真机/安全区验收，v1 沿用 Q4 不含 Android 真机）。
 
 | 阅读顺序 | 决策归属 |
 |---|---|
@@ -61,7 +61,8 @@
 - W1 交付已落盘：各 WP 脚本与测试、Feature Coverage/Prefab 生成资产、S4 Editor/Player 实测报告。
 - W2 交付已落盘：Quality/Display/Pipeline/Tools 页、字段树与行视图、PerfHUD/StatusBar、草稿模型与告警链路、Prefab 构建器四页骨架、B2 验证证据（`validation/B2/`）。
 - W3 交付已落盘：空闲开销优化（命令排空零分配/脏才发布/周期刷新门控）、非 HDRP 可注入 provider 与降级交互用例、中文字体/主题/多语言（`Theme/Fonts/NotoSansSC-Regular.otf` + 动态 SDF 资产 + `Theme/DebugUiTheme.asset` + `Runtime/UI/Localization/*`）、响应式 Canvas 缩放修复、ConfirmDialog 卡片/Toast 安全宽度适配；V9/V10/V12/B3 证据见 `validation/`。
-- W4 交付已落盘：`DebugUiTheme` 增加 `panelSprite/cardSprite/buttonSprite` 并由 `DebugUiThemeBuilder` 生成 `Theme/Sprites/Rounded{Panel,Card,Button}.png`（9-slice，border=radius+1）；`DebugConsolePrefabBuilder` 应用 Sliced 精灵并消费 `spacing/fieldHeight/rowHeight` token；Display 页枚举/分辨率/帧率/VSync 改 `TMP_Dropdown`、自定义宽高改校验 `TMP_InputField`，Pipeline 枚举改 `InspectorEnumFieldView`、数值改 `InspectorNumberFieldView`（校验/提交/脏点/不可用原因）；新增 `CompactRowLayout` 实现 Compact 两行布局并接入 `SetMinTouch/SetCompact`；`DebugConsoleScheduler.PublishState` 不在快照未变时重复发布、Perf 不可用 NaN 相等比较；新增 PlayMode `W4ControlsAndThemeTests` 5 项与 EditMode `SnapshotsWithUnavailablePerfAreEqual`；V17/V18/B4 证据见 `validation/`。
+- W4 交付已落盘：`DebugUiTheme` 增加 `panelSprite/cardSprite/buttonSprite` 并由 `DebugUiThemeBuilder` 生成 `Theme/Sprites/Rounded{Panel,Card,Button}.png`（9-slice，border=radius+1）；`DebugConsolePrefabBuilder` 应用 Sliced 精灵并消费 `spacing/fieldHeight/rowHeight` token；Display 页枚举/分辨率/帧率/VSync 改 `TMP_Dropdown`、自定义宽高改校验 `TMP_InputField`，Pipeline 枚举改 `InspectorEnumFieldView`、数值改 `InspectorNumberFieldView`（校验/提交/脏点/不可用原因）；新增 `CompactRowLayout` 实现 Compact 两行布局并接入 `SetMinTouch/SetCompact`；`DebugConsoleScheduler.PublishState` 不在快照未变时重复发布、Perf 不可用 NaN 相等比较；新增 PlayMode `W4ControlsAndThemeTests` 6 项与 EditMode `SnapshotsWithUnavailablePerfAreEqual`；V17/V18/B4 证据见 `validation/`。
+- W4 追加修复：`DebugConsolePrefabBuilder` 改为先创建 `Backdrop`（初始透明且不拦截射线）再创建 `SafeRoot`，修复面板展开后 `Backdrop` 位于上层导致真实点击命中遮罩、页签/按钮无法点击；重建 Prefab 并新增 PlayMode `RealPointerClicksReachBallTabsAndCloseButton`（GraphicRaycaster + ExecuteEvents 真实点击球/页签/关闭）。
 - 未修改产品现有脚本、场景、资产、`Packages`、`ThirdParty`、`ProjectSettings`（仅保留 2 个既有换行噪声文件）；W3/W4 运行期间产生的临时探针、临时场景、Player 构建输出和原始日志已按清理规则处理。动态 SDF 字体资产在 PlayMode 字形补齐后随本轮更新入库。
 - 提交状态：W1 已提交（`3e30bdb`）；W2 已提交（`c3eb33d`）；W3 已提交（`b9e55f4`）；W4 改动、主题精灵/字体更新与证据在当前工作区，待创建收尾本地提交（不 push）。工作区仅保留 `DefaultSettingsVolumeProfile.asset` 与 `GraphicsSettings.asset` 的换行噪声改动。
 
@@ -141,7 +142,7 @@
 | B3 W3 验收（V9–V13 + 负向 + 文档 + 清理/留存） | ✅ 2026-12-19 | `validation/B3/Summary.md`、`validation/B3/EditMode.xml`（65/65）、`validation/B3/PlayMode.xml`（15/15）、`validation/V9|V10|V12/Summary.md` |
 | V17 展开态稳态开销（V9b） | ✅ 2026-12-19 | `validation/V17/Summary.md`、`validation/V17/PlayerVerify.log`（29 字段 120 帧 111 帧 0 B；刷新帧 9×约 15KB；滚动 56/60 帧 0 B、最大 16.750ms） |
 | V18 Coverage 开发包 | ✅ 2026-12-19 | `validation/V18/Summary.md`、`validation/V18/PlayerVerify.log`（构建 errors=0；覆盖 SSR 可用并重建渲染正常；未覆盖 SSRTransparent 拒绝；标签/Coverage 恢复） |
-| B4 W4 验收（主题 9-slice/token + Dropdown/InputField/Compact + V17/V18 + 清理） | ✅ 2026-12-19 | `validation/B4/Summary.md`、`validation/B4/EditMode.xml`（66/66）、`validation/B4/PlayMode.xml`（20/20）、`validation/V13/Cleanup.md` |
+| B4 W4 验收（主题 9-slice/token + Dropdown/InputField/Compact + V17/V18 + 清理） | ✅ 2026-12-19 | `validation/B4/Summary.md`、`validation/B4/EditMode.xml`（66/66）、`validation/B4/PlayMode.xml`（21/21）、`validation/V13/Cleanup.md` |
 | P2 owner 决策项（字体/包体精简、Android/IL2CPP 真机/安全区） | ⬜ 待 owner 决策（v1 不含） | 本轮未实现；保留 v1 范围与 Q4 口径 |
 | 可选审查子代理结论 | ⬜ 未执行（可选） | 集成者已按“声称→代码→证据”自审；无阻断项 |
 
@@ -171,5 +172,6 @@
   - 稳态发布：`PublishState` 快照未变不重复发布，Perf 不可用 NaN 比较相等（新增 EditMode `SnapshotsWithUnavailablePerfAreEqual` 与 PlayMode `ExpandedPipelinePageSteadyStateDoesNotRepublishUnchangedState`）。
   - V17（V9b）：Windows Development Player 展开 Pipeline 29 字段 120 帧，111 帧 0 B、9 个非零帧（首帧 4602 B + 8×15023 B 4Hz 刷新），刷新帧平均 16.672ms/最大 16.683ms；滚动 60 帧 56 帧 0 B、最大 16.750ms；`stateChanges=0 applyDelta=0`。分配使用 `ProfilerRecorder("GC Allocated In Frame")` 并经 64KB 自测（frame1=80752）验证（`GC.GetAllocatedBytesForCurrentThread()` 在本 Player 恒为 0）。
   - V18：按 Q2 显式选择 4 个 HDRP 资产加 `HDRP:IncludeInBuild` 生成 Coverage（15 特性），Development Player 构建 Succeeded errors=0；Player 内已覆盖 SSR 关→开 Apply 成功、Busy/重建正常、1280×720 渲染 mean=0.1718/variance=0.0104，未覆盖 SSRTransparent 被拒绝（日志行确认）；构建后标签/EditorPrefs/Coverage 恢复且资产不变。
-  - 最终门禁：`DebugConsolePrefabBuilder.BuildMenu` 返回码 0（主题资产/精灵 PNG 哈希一致，Prefab 重建后通过 PlayMode）；EditMode 66/66、PlayMode 20/20；TMP 缺字警告 0；临时探针/临时场景/Player 构建输出/原始日志已清理；证据归档 `validation/V17|V18/B4/`，`validation/V13/Cleanup.md` 追加 W4 记录；动态 SDF 字体资产字形补齐随提交更新。
+  - 最终门禁：`DebugConsolePrefabBuilder.BuildMenu` 返回码 0（主题资产/精灵 PNG 哈希一致，Prefab 重建后通过 PlayMode）；EditMode 66/66、PlayMode 20/20（追加真实点击修复后 21/21）；TMP 缺字警告 0；临时探针/临时场景/Player 构建输出/原始日志已清理；证据归档 `validation/V17|V18/B4/`，`validation/V13/Cleanup.md` 追加 W4 记录；动态 SDF 字体资产字形补齐随提交更新。
+  - 追加修复：真实拖入场景 PlayMode 点击失效——根因为 Prefab 中 `Backdrop` 兄弟顺序在 `SafeRoot` 之后，展开时全屏遮罩优先接收射线（复现 `top hit=GraphicsDebugConsole(Clone)/Backdrop`）；调整 builder 为 Backdrop → SafeRoot → Overlay 顺序并初始透明不拦截，重建 Prefab；新增 PlayMode `RealPointerClicksReachBallTabsAndCloseButton`（射线点击球→页签→关闭）；最终门禁 EditMode 66/66、PlayMode 21/21。
   - 待 owner 决策（未实现）：P2 字体/包体精简、Android/IL2CPP 真机/安全区验收；v1 沿用 Q4 不含 Android 真机。
