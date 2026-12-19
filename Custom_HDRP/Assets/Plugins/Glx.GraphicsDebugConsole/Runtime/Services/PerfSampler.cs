@@ -13,14 +13,19 @@ namespace Glx.GraphicsDebug.Runtime
         public readonly float FrameMs;
         public readonly float WorstFrameMs;
         public readonly float MainThreadMs;
+        public readonly float RenderThreadMs;
         public readonly long SystemMemoryBytes;
         public readonly long ReservedMemoryBytes;
         public readonly long DrawCalls;
         public readonly long Batches;
+        public readonly long SavedByBatching;
         public readonly long SetPassCalls;
         public readonly long Triangles;
         public readonly long Vertices;
         public readonly long ShadowCasters;
+        public readonly long VisibleSkinnedMeshes;
+        public readonly int AnimationsPlaying;
+        public readonly int AnimatorsPlaying;
         public readonly int ParticleCount;
         public readonly int ParticleEmitterCount;
         public readonly int ScreenWidth;
@@ -36,14 +41,19 @@ namespace Glx.GraphicsDebug.Runtime
             float frameMs,
             float worstFrameMs,
             float mainThreadMs,
+            float renderThreadMs,
             long systemMemoryBytes,
             long reservedMemoryBytes,
             long drawCalls,
             long batches,
+            long savedByBatching,
             long setPassCalls,
             long triangles,
             long vertices,
             long shadowCasters,
+            long visibleSkinnedMeshes,
+            int animationsPlaying,
+            int animatorsPlaying,
             int particleCount,
             int particleEmitterCount,
             int screenWidth,
@@ -58,14 +68,19 @@ namespace Glx.GraphicsDebug.Runtime
             FrameMs = frameMs;
             WorstFrameMs = worstFrameMs;
             MainThreadMs = mainThreadMs;
+            RenderThreadMs = renderThreadMs;
             SystemMemoryBytes = systemMemoryBytes;
             ReservedMemoryBytes = reservedMemoryBytes;
             DrawCalls = drawCalls;
             Batches = batches;
+            SavedByBatching = savedByBatching;
             SetPassCalls = setPassCalls;
             Triangles = triangles;
             Vertices = vertices;
             ShadowCasters = shadowCasters;
+            VisibleSkinnedMeshes = visibleSkinnedMeshes;
+            AnimationsPlaying = animationsPlaying;
+            AnimatorsPlaying = animatorsPlaying;
             ParticleCount = particleCount;
             ParticleEmitterCount = particleEmitterCount;
             ScreenWidth = screenWidth;
@@ -86,6 +101,11 @@ namespace Glx.GraphicsDebug.Runtime
                     float.NaN,
                     float.NaN,
                     float.NaN,
+                    float.NaN,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
                     -1,
                     -1,
                     -1,
@@ -132,7 +152,12 @@ namespace Glx.GraphicsDebug.Runtime
             new RecorderSlot(ProfilerCategory.Render, "SetPass Calls Count"),
             new RecorderSlot(ProfilerCategory.Render, "Triangles Count"),
             new RecorderSlot(ProfilerCategory.Render, "Vertices Count"),
-            new RecorderSlot(ProfilerCategory.Render, "Shadow Casters Count")
+            new RecorderSlot(ProfilerCategory.Render, "Shadow Casters Count"),
+            new RecorderSlot(ProfilerCategory.Render, "Visible Skinned Meshes Count"),
+            new RecorderSlot(ProfilerCategory.Render, "Static Batched Draw Calls Count"),
+            new RecorderSlot(ProfilerCategory.Render, "Dynamic Batched Draw Calls Count"),
+            new RecorderSlot(ProfilerCategory.Render, "Instanced Batched Draw Calls Count"),
+            new RecorderSlot(ProfilerCategory.Render, "Render Thread")
         };
 
         private readonly SystemLoadSampler loadSampler = new SystemLoadSampler();
@@ -147,6 +172,8 @@ namespace Glx.GraphicsDebug.Runtime
         private float completedWorstFrameMs = float.NaN;
         private int particleCount = -1;
         private int particleEmitterCount = -1;
+        private int animationsPlaying = -1;
+        private int animatorsPlaying = -1;
         private PerfSample lastSample = PerfSample.NotAvailable;
 
         public bool IsVisible { get { return visible; } }
@@ -175,9 +202,11 @@ namespace Glx.GraphicsDebug.Runtime
             ResetCompletedWindow();
             particleCount = -1;
             particleEmitterCount = -1;
+            animationsPlaying = -1;
+            animatorsPlaying = -1;
             lastSample = PerfSample.NotAvailable;
             running = true;
-            UpdateParticleStats();
+            UpdateSceneStats();
             try
             {
                 loadSampler.Start();
@@ -248,6 +277,8 @@ namespace Glx.GraphicsDebug.Runtime
             lastSample = PerfSample.NotAvailable;
             particleCount = -1;
             particleEmitterCount = -1;
+            animationsPlaying = -1;
+            animatorsPlaying = -1;
             ResetWindow();
             ResetCompletedWindow();
         }
@@ -275,7 +306,7 @@ namespace Glx.GraphicsDebug.Runtime
                 completedFrameMs = 1000f / completedFps;
                 completedWorstFrameMs = worstFrameMs;
                 ResetWindow();
-                UpdateParticleStats();
+                UpdateSceneStats();
             }
 
             try
@@ -299,14 +330,19 @@ namespace Glx.GraphicsDebug.Runtime
                 completedFrameMs,
                 completedWorstFrameMs,
                 ReadMilliseconds(0),
+                ReadMilliseconds(13),
                 ReadValue(1),
                 ReadValue(2),
                 ReadValue(3),
                 ReadValue(4),
+                ReadSavedByBatching(),
                 ReadValue(5),
                 ReadValue(6),
                 ReadValue(7),
                 ReadValue(8),
+                ReadValue(9),
+                animationsPlaying,
+                animatorsPlaying,
                 particleCount,
                 particleEmitterCount,
                 screenWidth,
@@ -335,6 +371,27 @@ namespace Glx.GraphicsDebug.Runtime
             visible = false;
         }
 
+        private long ReadSavedByBatching()
+        {
+            long total = -1;
+            for (int i = 10; i <= 12; i++)
+            {
+                long value = ReadValue(i);
+                if (value < 0)
+                    continue;
+                if (total < 0)
+                    total = 0;
+                total += value;
+            }
+            return total;
+        }
+
+        private void UpdateSceneStats()
+        {
+            UpdateParticleStats();
+            UpdateAnimationStats();
+        }
+
         private void UpdateParticleStats()
         {
             try
@@ -357,6 +414,43 @@ namespace Glx.GraphicsDebug.Runtime
             {
                 particleEmitterCount = -1;
                 particleCount = -1;
+            }
+        }
+
+        private void UpdateAnimationStats()
+        {
+            try
+            {
+                Animation[] animations = UnityEngine.Object.FindObjectsByType<Animation>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                int playingAnimations = 0;
+                for (int i = 0; i < animations.Length; i++)
+                {
+                    Animation animation = animations[i];
+                    if (animation != null && animation.isActiveAndEnabled && animation.isPlaying)
+                        playingAnimations++;
+                }
+                animationsPlaying = playingAnimations;
+            }
+            catch
+            {
+                animationsPlaying = -1;
+            }
+
+            try
+            {
+                Animator[] animators = UnityEngine.Object.FindObjectsByType<Animator>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                int playingAnimators = 0;
+                for (int i = 0; i < animators.Length; i++)
+                {
+                    Animator animator = animators[i];
+                    if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null && animator.layerCount > 0)
+                        playingAnimators++;
+                }
+                animatorsPlaying = playingAnimators;
+            }
+            catch
+            {
+                animatorsPlaying = -1;
             }
         }
 

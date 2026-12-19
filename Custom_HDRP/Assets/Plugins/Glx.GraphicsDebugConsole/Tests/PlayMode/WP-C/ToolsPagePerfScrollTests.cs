@@ -73,12 +73,17 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
                 Fps = 60f,
                 FrameMs = 16.7f,
                 MainThreadMs = 8.2f,
+                RenderThreadMs = 3.4f,
                 DrawCalls = 100,
                 Batches = 90,
+                SavedByBatching = 7,
                 SetPassCalls = 12,
                 Triangles = 5000,
                 Vertices = 7000,
                 ShadowCasters = 42,
+                VisibleSkinnedMeshes = 4,
+                AnimationsPlaying = 2,
+                AnimatorsPlaying = 1,
                 ParticleCount = 120,
                 ParticleEmitterCount = 3,
                 ScreenWidth = 2560,
@@ -96,7 +101,13 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
 
             TMP_Text perfText = FindByName<TMP_Text>(page.transform, "PerfText");
             Assert.IsNotNull(perfText);
+            StringAssert.Contains("Main Thread: 8.2 ms", perfText.text);
+            StringAssert.Contains("Render Thread: 3.4 ms", perfText.text);
+            StringAssert.Contains("Saved by Batching: 7", perfText.text);
             StringAssert.Contains("Shadow Casters: 42", perfText.text);
+            StringAssert.Contains("Skinned Meshes: 4", perfText.text);
+            StringAssert.Contains("Animations: 2", perfText.text);
+            StringAssert.Contains("Animators: 1", perfText.text);
             StringAssert.Contains("Particles: 120", perfText.text);
             StringAssert.Contains("Emitters: 3", perfText.text);
             StringAssert.Contains("Screen: 2560x1440", perfText.text);
@@ -181,12 +192,17 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
                 Fps = float.NaN,
                 FrameMs = float.NaN,
                 MainThreadMs = float.NaN,
+                RenderThreadMs = float.NaN,
                 DrawCalls = -1,
                 Batches = -1,
+                SavedByBatching = -1,
                 SetPassCalls = -1,
                 Triangles = -1,
                 Vertices = -1,
                 ShadowCasters = -1,
+                VisibleSkinnedMeshes = -1,
+                AnimationsPlaying = -1,
+                AnimatorsPlaying = -1,
                 ParticleCount = -1,
                 ParticleEmitterCount = -1,
                 ScreenWidth = -1,

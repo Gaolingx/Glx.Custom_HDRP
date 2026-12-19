@@ -183,12 +183,17 @@ namespace Glx.GraphicsDebug.Core
         public float Fps;
         public float FrameMs;
         public float MainThreadMs;
+        public float RenderThreadMs;
         public int DrawCalls;
         public int Batches;
+        public int SavedByBatching;
         public int SetPassCalls;
         public int Triangles;
         public int Vertices;
         public int ShadowCasters;
+        public int VisibleSkinnedMeshes;
+        public int AnimationsPlaying;
+        public int AnimatorsPlaying;
         public int ParticleCount;
         public int ParticleEmitterCount;
         public int ScreenWidth;
@@ -403,12 +408,17 @@ namespace Glx.GraphicsDebug.Core
             return FloatEquals(left.Fps, right.Fps) &&
                    FloatEquals(left.FrameMs, right.FrameMs) &&
                    FloatEquals(left.MainThreadMs, right.MainThreadMs) &&
+                   FloatEquals(left.RenderThreadMs, right.RenderThreadMs) &&
                    left.DrawCalls == right.DrawCalls &&
                    left.Batches == right.Batches &&
+                   left.SavedByBatching == right.SavedByBatching &&
                    left.SetPassCalls == right.SetPassCalls &&
                    left.Triangles == right.Triangles &&
                    left.Vertices == right.Vertices &&
                    left.ShadowCasters == right.ShadowCasters &&
+                   left.VisibleSkinnedMeshes == right.VisibleSkinnedMeshes &&
+                   left.AnimationsPlaying == right.AnimationsPlaying &&
+                   left.AnimatorsPlaying == right.AnimatorsPlaying &&
                    left.ParticleCount == right.ParticleCount &&
                    left.ParticleEmitterCount == right.ParticleEmitterCount &&
                    left.ScreenWidth == right.ScreenWidth &&

@@ -215,10 +215,16 @@ namespace Glx.GraphicsDebug.UI
             if (perf == null)
                 return "FPS: N/A";
             string main = FormatFloat(perf.MainThreadMs);
+            string renderThread = FormatFloat(perf.RenderThreadMs);
             return "FPS: " + FormatFloat(perf.Fps) + " (" + FormatFloat(perf.FrameMs) + " ms)\n" +
                    "Main Thread: " + main + " ms\n" +
-                   "DC: " + FormatInt(perf.DrawCalls) + " · Batches: " + FormatInt(perf.Batches) + " · SetPass: " + FormatInt(perf.SetPassCalls) + "\n" +
+                   "Render Thread: " + renderThread + " ms\n" +
+                   "DC: " + FormatInt(perf.DrawCalls) + " · Batches: " + FormatInt(perf.Batches) +
+                   " · Saved by Batching: " + FormatInt(perf.SavedByBatching) + " · SetPass: " + FormatInt(perf.SetPassCalls) + "\n" +
                    "Tris: " + FormatInt(perf.Triangles) + " · Verts: " + FormatInt(perf.Vertices) + " · Shadow Casters: " + FormatInt(perf.ShadowCasters) + "\n" +
+                   "Skinned Meshes: " + FormatInt(perf.VisibleSkinnedMeshes) +
+                   " · Animations: " + FormatInt(perf.AnimationsPlaying) +
+                   " · Animators: " + FormatInt(perf.AnimatorsPlaying) + "\n" +
                    "Particles: " + FormatInt(perf.ParticleCount) + " · Emitters: " + FormatInt(perf.ParticleEmitterCount) + "\n" +
                    "Screen: " + FormatResolution(perf.ScreenWidth, perf.ScreenHeight) + " · Render: " + FormatRenderResolution(perf) + "\n" +
                    "Used Mem: " + FormatBytes(perf.UsedMemoryBytes) + " · Reserved Mem: " + FormatBytes(perf.ReservedMemoryBytes) + "\n" +

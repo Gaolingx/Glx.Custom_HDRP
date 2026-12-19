@@ -92,8 +92,13 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_A
             AssertSnapshotsDiffer(snapshot => snapshot.Pipeline.Groups[0].Availability = RpFieldAvailability.ReadOnly);
             AssertSnapshotsDiffer(snapshot => snapshot.Pipeline.Groups[0].AvailabilityReason = "Different");
             AssertSnapshotsDiffer(snapshot => snapshot.Perf.FrameMs = 20f);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.RenderThreadMs = 4.5f);
             AssertSnapshotsDiffer(snapshot => snapshot.Perf.DrawCalls = 99);
             AssertSnapshotsDiffer(snapshot => snapshot.Perf.ShadowCasters = 12);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.SavedByBatching = 5);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.VisibleSkinnedMeshes = 3);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.AnimationsPlaying = 2);
+            AssertSnapshotsDiffer(snapshot => snapshot.Perf.AnimatorsPlaying = 1);
             AssertSnapshotsDiffer(snapshot => snapshot.Perf.ParticleCount = 34);
             AssertSnapshotsDiffer(snapshot => snapshot.Perf.ParticleEmitterCount = 2);
             AssertSnapshotsDiffer(snapshot => snapshot.Perf.ScreenWidth = 2560);
