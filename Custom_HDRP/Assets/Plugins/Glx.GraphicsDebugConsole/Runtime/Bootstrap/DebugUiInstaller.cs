@@ -91,6 +91,7 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
             if (toolsPage != null)
             {
                 toolsPage.ConfigureOverlays(confirmDialog, perfHud, toast);
+                toolsPage.ConfigureLayoutController(controller);
                 toolsPage.Bind(facade.States, facade.Commands);
             }
 

@@ -17,6 +17,9 @@ namespace Glx.GraphicsDebug.UI
         private LayoutPlan _lastPlan;
         private bool _hasPlan;
         private int _applyCount;
+        private Vector2 _requestedPanelSize;
+        private bool _hasRequestedPanelSize;
+        private Vector2 _panelPositionOffset;
 
         public LayoutPlan CurrentPlan
         {
@@ -31,6 +34,111 @@ namespace Glx.GraphicsDebug.UI
         public int ApplyCount
         {
             get { return _applyCount; }
+        }
+
+        public bool HasCustomPanelSize
+        {
+            get { return _hasRequestedPanelSize; }
+        }
+
+        public Vector2 RequestedPanelSize
+        {
+            get { return _requestedPanelSize; }
+        }
+
+        public Vector2 PanelPositionOffset
+        {
+            get { return _panelPositionOffset; }
+        }
+
+        private void Awake()
+        {
+            LoadSavedPanelSize();
+        }
+
+        public void LoadSavedPanelSize()
+        {
+            if (PanelSizePreference.TryLoad(out Vector2 saved))
+            {
+                _requestedPanelSize = saved;
+                _hasRequestedPanelSize = true;
+            }
+            else
+            {
+                _requestedPanelSize = Vector2.zero;
+                _hasRequestedPanelSize = false;
+            }
+            _panelPositionOffset = Vector2.zero;
+        }
+
+        public void SetPanelSize(Vector2 requestedSize, bool persist = false)
+        {
+            if (!IsValidSize(requestedSize.x) || !IsValidSize(requestedSize.y))
+                return;
+            _requestedPanelSize = requestedSize;
+            _hasRequestedPanelSize = true;
+            ApplyCurrentPlan();
+            if (persist)
+                PanelSizePreference.Save(_requestedPanelSize);
+        }
+
+        public void SetPanelLayout(Vector2 requestedSize, Vector2 anchoredPosition)
+        {
+            if (!IsValidSize(requestedSize.x) || !IsValidSize(requestedSize.y))
+                return;
+            if (!IsFinite(anchoredPosition))
+                return;
+            ViewportMetrics metrics = ReadMetrics();
+            LayoutPlan basePlan = ResponsiveLayoutSolver.Solve(metrics, requestedSize);
+            Vector2 offset = anchoredPosition - basePlan.PanelAnchoredPosition;
+            LayoutPlan plan = ResponsiveLayoutSolver.Solve(metrics, requestedSize, offset);
+            _requestedPanelSize = plan.PanelSize;
+            _hasRequestedPanelSize = true;
+            _panelPositionOffset = plan.PanelAnchoredPosition - basePlan.PanelAnchoredPosition;
+            Apply(plan);
+        }
+
+        public void SetPanelOffset(Vector2 offset)
+        {
+            if (!IsFinite(offset))
+                return;
+            ViewportMetrics metrics = ReadMetrics();
+            Vector2? sizeOverride = _hasRequestedPanelSize ? _requestedPanelSize : (Vector2?)null;
+            LayoutPlan basePlan = ResponsiveLayoutSolver.Solve(metrics, sizeOverride);
+            LayoutPlan plan = ResponsiveLayoutSolver.Solve(metrics, sizeOverride, offset);
+            _panelPositionOffset = plan.PanelAnchoredPosition - basePlan.PanelAnchoredPosition;
+            Apply(plan);
+        }
+
+        public void PersistPanelSize()
+        {
+            if (!_hasRequestedPanelSize)
+                return;
+            Vector2 size = _hasPlan && _lastPlan.PanelSize.x > 0f && _lastPlan.PanelSize.y > 0f
+                ? _lastPlan.PanelSize
+                : _requestedPanelSize;
+            PanelSizePreference.Save(size);
+        }
+
+        public void ResetPanelSize(bool persist)
+        {
+            _requestedPanelSize = Vector2.zero;
+            _hasRequestedPanelSize = false;
+            _panelPositionOffset = Vector2.zero;
+            if (persist)
+                PanelSizePreference.Clear();
+            ApplyCurrentPlan();
+        }
+
+        private static bool IsValidSize(float value)
+        {
+            return value > 0f && !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
+        private static bool IsFinite(Vector2 value)
+        {
+            return !float.IsNaN(value.x) && !float.IsNaN(value.y)
+                && !float.IsInfinity(value.x) && !float.IsInfinity(value.y);
         }
 
         public void SetReferences(RectTransform safeRootTransform, RectTransform panel, FloatingBallView ball, CanvasScaler scaler)
@@ -50,7 +158,10 @@ namespace Glx.GraphicsDebug.UI
 
         public LayoutPlan CalculateCurrentPlan()
         {
-            return ResponsiveLayoutSolver.Solve(ReadMetrics());
+            return ResponsiveLayoutSolver.Solve(
+                ReadMetrics(),
+                _hasRequestedPanelSize ? _requestedPanelSize : (Vector2?)null,
+                _panelPositionOffset);
         }
 
         public void ApplyCurrentPlan()

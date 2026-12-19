@@ -69,6 +69,13 @@ namespace Glx.GraphicsDebug.UI
                 ApplyRowMetrics(pair.Value.gameObject);
         }
 
+        private void OnEnable()
+        {
+            _headerTitleWidths.Clear();
+            if (_snapshot != null)
+                Render(_snapshot, _commands, _busy);
+        }
+
         public void Render(VolumeSnapshot snapshot, ICommandBus commands, bool busy)
         {
             if (container == null)
@@ -132,6 +139,8 @@ namespace Glx.GraphicsDebug.UI
 
         private void RecordHeaderTitleWidth(string key, InspectorGroupView view, string title)
         {
+            if (view == null)
+                return;
             string existing;
             if (_headerTitles.TryGetValue(key, out existing) &&
                 string.Equals(existing, title, StringComparison.Ordinal) &&
@@ -139,6 +148,8 @@ namespace Glx.GraphicsDebug.UI
             {
                 return;
             }
+            if (!view.gameObject.activeInHierarchy)
+                return;
             _headerTitles[key] = title;
             _headerTitleWidths[key] = view.MeasureTitleWidth(title);
         }

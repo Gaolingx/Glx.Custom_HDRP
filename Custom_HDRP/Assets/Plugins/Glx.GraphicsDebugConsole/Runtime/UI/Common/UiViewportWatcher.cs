@@ -53,7 +53,7 @@ namespace Glx.GraphicsDebug.UI
                 _pending = false;
                 _dimensionsChanged = false;
                 _applying = true;
-                controller.Apply(ResponsiveLayoutSolver.Solve(_observed));
+                controller.Apply(controller.CalculateCurrentPlan());
                 _applying = false;
                 _dimensionsChanged = false;
             }

@@ -59,6 +59,13 @@ namespace Glx.GraphicsDebug.UI
                 ApplyRowMetrics(pair.Value.gameObject);
         }
 
+        private void OnEnable()
+        {
+            _titleWidths.Clear();
+            if (_snapshot != null)
+                Render(_snapshot, _commands, _busy);
+        }
+
         public void Render(PipelineSnapshot snapshot, ICommandBus commands, bool busy)
         {
             if (container == null)
@@ -167,11 +174,15 @@ namespace Glx.GraphicsDebug.UI
                 view.Render(displayName, fields.Count, anyDirty, expanded, () => ToggleGroup(groupId));
                 if (!captured.gameObject.activeSelf)
                     captured.gameObject.SetActive(true);
-                float titleWidth;
+                float titleWidth = 0f;
                 if (!_titleWidths.TryGetValue(displayName, out titleWidth))
                 {
-                    titleWidth = view.MeasureTitleWidth(displayName);
-                    _titleWidths[displayName] = titleWidth;
+                    titleWidth = 0f;
+                    if (view.gameObject.activeInHierarchy)
+                    {
+                        titleWidth = view.MeasureTitleWidth(displayName);
+                        _titleWidths[displayName] = titleWidth;
+                    }
                 }
                 if (titleWidth > maxTitleWidth)
                     maxTitleWidth = titleWidth;

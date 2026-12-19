@@ -9,6 +9,10 @@ namespace Glx.GraphicsDebug.UI
         public const float PortraitPanelHeightRatio = 0.72f;
         public const float PortraitPanelMinHeightRatio = 0.55f;
         public const float PortraitPanelMaxHeightRatio = 0.86f;
+        public const float PanelMinWidth = 420f;
+        public const float PanelMinHeight = 400f;
+        public const float PanelResizeEdgeThickness = 16f;
+        public const float PanelResizeCornerSize = 32f;
         public const float LandscapePanelMargin = 12f;
         public const float PortraitPanelMargin = 8f;
         public const float PortraitPanelHorizontalMargin = 8f;

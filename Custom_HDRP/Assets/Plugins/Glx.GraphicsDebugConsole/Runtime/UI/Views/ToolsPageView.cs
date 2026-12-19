@@ -18,6 +18,8 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private Button exportButton;
         [SerializeField] private TMP_Text exportStatusText;
         [SerializeField] private Button exitButton;
+        [SerializeField] private Button resetPanelSizeButton;
+        [SerializeField] private ResponsiveLayoutController layoutController;
         [SerializeField] private ConfirmDialogView confirmDialog;
         [SerializeField] private PerfHudView perfHud;
         [SerializeField] private ToastView toast;
@@ -53,6 +55,11 @@ namespace Glx.GraphicsDebug.UI
             confirmDialog = dialog;
             perfHud = hud;
             toast = toastView;
+        }
+
+        public void ConfigureLayoutController(ResponsiveLayoutController controller)
+        {
+            layoutController = controller;
         }
 
         private void Awake()
@@ -100,6 +107,8 @@ namespace Glx.GraphicsDebug.UI
                 exportButton.onClick.AddListener(RequestExport);
             if (exitButton != null)
                 exitButton.onClick.AddListener(RequestExit);
+            if (resetPanelSizeButton != null)
+                resetPanelSizeButton.onClick.AddListener(ResetPanelSize);
             _wired = true;
         }
 
@@ -166,6 +175,18 @@ namespace Glx.GraphicsDebug.UI
             {
                 Send(CommandKind.QuitGame, CommandPhase.Immediate, "quit", null);
             }
+        }
+
+        private void ResetPanelSize()
+        {
+            if (layoutController == null)
+                layoutController = GetComponentInParent<ResponsiveLayoutController>();
+            if (layoutController == null)
+                layoutController = FindObjectOfType<ResponsiveLayoutController>();
+            if (layoutController != null)
+                layoutController.ResetPanelSize(true);
+            if (toast != null)
+                toast.Show(DebugLocalization.T("已恢复默认窗口尺寸", "Window size reset"));
         }
 
         private static string FormatExportStatus(string status)

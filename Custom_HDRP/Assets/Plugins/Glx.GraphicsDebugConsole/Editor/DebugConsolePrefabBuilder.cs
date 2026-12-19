@@ -138,9 +138,15 @@ namespace Glx.GraphicsDebug.Editor
             headerLayout.childForceExpandHeight = true;
             headerLayout.spacing = Spacing;
             headerLayout.padding = new RectOffset(Round(Spacing * 2f), Round(Spacing), Round(Spacing), Round(Spacing));
+            Image headerDragSurface = header.AddComponent<Image>();
+            headerDragSurface.color = new Color(0f, 0f, 0f, 0f);
+            headerDragSurface.raycastTarget = true;
+            DebugPanelDragHandle headerDrag = header.AddComponent<DebugPanelDragHandle>();
             TMP_Text titleText = CreateLocalizedText("Title", header.transform, "图形调试", "Graphics Debug", TextStyle.Title);
             SetFlexibleWidth(titleText.gameObject, 1f);
             titleText.alignment = TextAlignmentOptions.MidlineLeft;
+            titleText.enableWordWrapping = false;
+            titleText.overflowMode = TextOverflowModes.Ellipsis;
             TMP_Text presetChip = CreateText("PresetChip", header.transform, "Quality", TextStyle.Body);
             SetPreferredWidth(presetChip.gameObject, 150f);
             Button languageButton = CreateButton("LanguageButton", header.transform, "中", TextStyle.Button);
@@ -219,6 +225,14 @@ namespace Glx.GraphicsDebug.Editor
             StatusBarView statusBarView = status.AddComponent<StatusBarView>();
             SetObjectReference(statusBarView, "statusText", statusText);
             SetObjectReference(statusBarView, "busyIndicatorText", busyIndicator);
+
+            GameObject resizeRoot = CreateObject("ResizeHandles", panelObject.transform);
+            Stretch(resizeRoot.GetComponent<RectTransform>());
+            LayoutElement resizeRootElement = resizeRoot.AddComponent<LayoutElement>();
+            resizeRootElement.ignoreLayout = true;
+            DebugPanelResizeHandle resizeLeft = CreateResizeHandle(resizeRoot.transform, "ResizeHandleLeft", true, false, false);
+            DebugPanelResizeHandle resizeBottom = CreateResizeHandle(resizeRoot.transform, "ResizeHandleBottom", false, true, false);
+            DebugPanelResizeHandle resizeCorner = CreateResizeHandle(resizeRoot.transform, "ResizeHandleCorner", true, true, true);
 
             GameObject floatingObject = CreateObject("FloatingBall", safeRoot);
             RectTransform floatingRect = floatingObject.GetComponent<RectTransform>();
@@ -374,6 +388,13 @@ namespace Glx.GraphicsDebug.Editor
             SetObjectReference(controller, "confirmDialog", confirmView);
             SetObjectReference(controller, "toastLayer", toastLayerRect);
             SetObjectReference(watcher, "controller", controller);
+            resizeLeft.SetReferences(controller, canvas);
+            resizeBottom.SetReferences(controller, canvas);
+            resizeCorner.SetReferences(controller, canvas);
+            headerDrag.SetReferences(controller, canvas);
+            ToolsPageView toolsView = pages[4] != null ? pages[4].GetComponent<ToolsPageView>() : null;
+            if (toolsView != null)
+                toolsView.ConfigureLayoutController(controller);
 
             SetObjectReference(bootstrap, "featureCoverage", AssetDatabase.LoadAssetAtPath<FeatureCoverageAsset>(CoverageAssetPath));
             SetBool(bootstrap, "installOnAwake", true);
@@ -945,6 +966,18 @@ namespace Glx.GraphicsDebug.Editor
             if (exitImage != null)
                 exitImage.color = s_Theme.dangerButtonBackground;
 
+            GameObject sizeSection = CreateCard("WindowSizeSection", content, FieldHeight * 1.7f);
+            HorizontalLayoutGroup sizeLayout = sizeSection.AddComponent<HorizontalLayoutGroup>();
+            ConfigureHorizontalLayout(sizeLayout, Spacing, Padded(Spacing * 1.5f, Spacing), true, true);
+            TMP_Text sizeHint = CreateLocalizedText("WindowSizeHint", sizeSection.transform,
+                "拖拽面板左缘 / 下缘 / 左下角调整窗口尺寸",
+                "Drag the panel's left edge, bottom edge or corner to resize",
+                TextStyle.Caption);
+            SetFlexibleWidth(sizeHint.gameObject, 1f);
+            Button resetPanelSizeButton = CreateButtonLocalized("ResetPanelSizeButton", sizeSection.transform, "恢复默认尺寸", "Reset Size", TextStyle.Button);
+            SetPreferredWidth(resetPanelSizeButton.gameObject, 140f);
+            SetPreferredHeight(resetPanelSizeButton.gameObject, FieldHeight);
+
             SetObjectReference(view, "perfHudToggleButton", hudToggle);
             SetObjectReference(view, "perfHudToggleLabel", hudToggleLabel);
             SetObjectReference(view, "perfText", perfText);
@@ -953,7 +986,59 @@ namespace Glx.GraphicsDebug.Editor
             SetObjectReference(view, "exportButton", exportButton);
             SetObjectReference(view, "exportStatusText", exportStatus);
             SetObjectReference(view, "exitButton", exitButton);
+            SetObjectReference(view, "resetPanelSizeButton", resetPanelSizeButton);
             return page;
+        }
+
+        private static DebugPanelResizeHandle CreateResizeHandle(Transform parent, string name, bool resizeWidth, bool resizeHeight, bool corner)
+        {
+            GameObject handle = CreateObject(name, parent);
+            RectTransform rect = handle.GetComponent<RectTransform>();
+            if (corner)
+            {
+                rect.anchorMin = new Vector2(0f, 0f);
+                rect.anchorMax = new Vector2(0f, 0f);
+                rect.pivot = new Vector2(0f, 0f);
+                rect.sizeDelta = new Vector2(UiConstants.PanelResizeCornerSize, UiConstants.PanelResizeCornerSize);
+                rect.anchoredPosition = Vector2.zero;
+            }
+            else if (resizeWidth)
+            {
+                rect.anchorMin = new Vector2(0f, 0f);
+                rect.anchorMax = new Vector2(0f, 1f);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.sizeDelta = new Vector2(UiConstants.PanelResizeEdgeThickness, 0f);
+                rect.anchoredPosition = Vector2.zero;
+            }
+            else
+            {
+                rect.anchorMin = new Vector2(0f, 0f);
+                rect.anchorMax = new Vector2(1f, 0f);
+                rect.pivot = new Vector2(0.5f, 0f);
+                rect.sizeDelta = new Vector2(0f, UiConstants.PanelResizeEdgeThickness);
+                rect.anchoredPosition = Vector2.zero;
+            }
+            Image image = handle.AddComponent<Image>();
+            image.color = new Color(1f, 1f, 1f, 0f);
+            image.raycastTarget = true;
+            if (corner)
+            {
+                GameObject grip = CreateObject("Grip", handle.transform);
+                RectTransform gripRect = grip.GetComponent<RectTransform>();
+                gripRect.anchorMin = new Vector2(0f, 0f);
+                gripRect.anchorMax = new Vector2(0f, 0f);
+                gripRect.pivot = new Vector2(0f, 0f);
+                gripRect.sizeDelta = new Vector2(12f, 12f);
+                gripRect.anchoredPosition = new Vector2(2f, 2f);
+                Image gripImage = grip.AddComponent<Image>();
+                gripImage.color = new Color(s_Theme.accent.r, s_Theme.accent.g, s_Theme.accent.b, 0.55f);
+                gripImage.raycastTarget = false;
+                ApplyRounded(gripImage, s_Theme.buttonSprite);
+            }
+            DebugPanelResizeHandle component = handle.AddComponent<DebugPanelResizeHandle>();
+            SetBool(component, "resizeWidth", resizeWidth);
+            SetBool(component, "resizeHeight", resizeHeight);
+            return component;
         }
 
         private static GameObject CreatePageRoot(string name, Transform parent)
