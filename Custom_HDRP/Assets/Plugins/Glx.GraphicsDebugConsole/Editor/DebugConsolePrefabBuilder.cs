@@ -334,6 +334,7 @@ namespace Glx.GraphicsDebug.Editor
             LayoutElement confirmButtonsElement = confirmButtons.AddComponent<LayoutElement>();
             confirmButtonsElement.minHeight = FieldHeight;
             confirmButtonsElement.preferredHeight = FieldHeight;
+            confirmButtonsElement.flexibleHeight = 0f;
             Button cancel = CreateButtonLocalized("CancelButton", confirmButtons.transform, "取消", "Cancel", TextStyle.Button);
             Button confirmButton = CreateButtonLocalized("ConfirmButton", confirmButtons.transform, "确认", "Confirm", TextStyle.Button);
             SetObjectReference(confirmView, "group", confirmGroup);
@@ -423,6 +424,7 @@ namespace Glx.GraphicsDebug.Editor
             rowTemplateElement.minHeight = RowHeight;
             rowTemplateElement.preferredHeight = RowHeight;
             rowTemplateElement.flexibleWidth = 1f;
+            rowTemplateElement.flexibleHeight = 0f;
             Image rowBackground = rowTemplate.AddComponent<Image>();
             rowBackground.color = s_Theme.rowBackground;
             ApplyRounded(rowBackground, s_Theme.cardSprite);
@@ -486,6 +488,7 @@ namespace Glx.GraphicsDebug.Editor
             LayoutElement quickElement = quickRow.AddComponent<LayoutElement>();
             quickElement.minHeight = FieldHeight;
             quickElement.preferredHeight = FieldHeight;
+            quickElement.flexibleHeight = 0f;
             Button nativeButton = CreateFlexibleButtonLocalized("NativeButton", quickRow.transform, "原生", "Native");
             Button res1920 = CreateFlexibleButton("Res1920Button", quickRow.transform, "1920×1080");
             Button res1600 = CreateFlexibleButton("Res1600Button", quickRow.transform, "1600×900");
@@ -564,6 +567,7 @@ namespace Glx.GraphicsDebug.Editor
             LayoutElement footerElement = footer.AddComponent<LayoutElement>();
             footerElement.minHeight = UiConstants.DefaultFooterHeight;
             footerElement.preferredHeight = UiConstants.DefaultFooterHeight;
+            footerElement.flexibleHeight = 0f;
             HorizontalLayoutGroup footerLayout = footer.AddComponent<HorizontalLayoutGroup>();
             footerLayout.childControlWidth = true;
             footerLayout.childControlHeight = true;
@@ -596,6 +600,7 @@ namespace Glx.GraphicsDebug.Editor
             LayoutElement groupElement = groupTemplate.AddComponent<LayoutElement>();
             groupElement.minHeight = FieldHeight;
             groupElement.preferredHeight = FieldHeight;
+            groupElement.flexibleHeight = 0f;
             TMP_Text arrowText = CreateText("ArrowText", groupTemplate.transform, "▶", TextStyle.Body);
             SetPreferredWidth(arrowText.gameObject, 24f);
             TMP_Text titleText = CreateText("TitleText", groupTemplate.transform, "Group", TextStyle.Body);
@@ -851,6 +856,7 @@ namespace Glx.GraphicsDebug.Editor
             element.minHeight = preferredHeight;
             element.preferredHeight = preferredHeight;
             element.flexibleWidth = 1f;
+            element.flexibleHeight = 0f;
             return card;
         }
 
@@ -875,6 +881,7 @@ namespace Glx.GraphicsDebug.Editor
                 rowElement = row.AddComponent<LayoutElement>();
             rowElement.minHeight = FieldHeight;
             rowElement.preferredHeight = FieldHeight;
+            rowElement.flexibleHeight = 0f;
 
             GameObject labelObject = CreateObject("Label", row.transform);
             RectTransform labelRect = labelObject.GetComponent<RectTransform>();
@@ -1228,6 +1235,7 @@ namespace Glx.GraphicsDebug.Editor
                 layoutElement = target.AddComponent<LayoutElement>();
             layoutElement.minHeight = height;
             layoutElement.preferredHeight = height;
+            layoutElement.flexibleHeight = 0f;
         }
 
         private static void SetPreferredWidth(GameObject target, float width)

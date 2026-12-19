@@ -24,7 +24,7 @@ Unity.exe -batchmode -projectPath <proj> -runTests -testPlatform PlayMode \
 |---|---|---|
 | 编译 | EditMode/PlayMode 均 0 error（返回码 0） | 门禁日志 |
 | EditMode | 66/66 passed，failed=0（新增 1 项） | `validation/B4/EditMode.xml` |
-| PlayMode | 22/22 passed，failed=0（新增 7 项，含真实射线点击与 Dropdown 弹层回归） | `validation/B4/PlayMode.xml` |
+| PlayMode | 23/23 passed，failed=0（新增 8 项，含真实射线点击、Dropdown 弹层与顶部区域高度回归） | `validation/B4/PlayMode.xml` |
 | TMP 缺字警告 | PlayMode 最终日志 0 条 | 门禁日志 |
 | Prefab/Theme 重建 | `BuildMenu` 返回码 0；重建后主题资产与 3 张精灵 PNG 字节一致；Prefab 由 builder 重新生成（Unity 每次重建会重排对象 fileID/顺序），重建后全部 PlayMode 用例通过 | builder 日志、哈希对比、`validation/B4/PlayMode.xml` |
 | V17（V9b 展开态开销） | 120 帧展开 Pipeline（29 字段）：111 帧 0 B；4Hz 刷新帧 9 帧（首帧 4602 B + 8×15023 B），刷新帧平均 16.672ms/最大 16.683ms；滚动 60 帧 56 帧 0 B、最大 16.750ms；`stateChanges=0 applyDelta=0` | `validation/V17/Summary.md`、`validation/V17/PlayerVerify.log` |
@@ -55,6 +55,11 @@ Unity.exe -batchmode -projectPath <proj> -runTests -testPlatform PlayMode \
   - 根因：`TMP_Dropdown.SetupTemplate` 在首次 Show 时将弹层 `Canvas.overrideSorting=true, sortingOrder=30000`，与本系统根 Canvas 的 `sortingOrder=30000` 相同；弹层 Canvas 与根 Canvas 同序导致列表绘制在根面板之下（探针观测：`list order=30000 override=True`，根 Canvas `order=30000`）。
   - 修复：新增 `Runtime/UI/Common/DebugDropdown.cs`（`TMP_Dropdown` 子类）覆写 `CreateDropdownList`，将弹层 Canvas `sortingOrder` 设为 `rootCanvas.sortingOrder + 10`（根 30000 → 弹层 30010，TMP 全屏 Blocker 自动为 30009 位于面板之上、弹层之下）；`DebugConsolePrefabBuilder` 所有 Dropdown 改用 `DebugDropdown` 并重建 Prefab。
   - 回归：新增 PlayMode `DropdownPopupRendersAbovePanelAndReceivesClicks`：真实射线点击打开 Display 帧率 Dropdown，断言弹层 Canvas `overrideSorting` 且 `sortingOrder > rootCanvas.sortingOrder`，在弹层选项中用 `EventSystem.RaycastAll` 射线点击 `90`，断言顶部命中属于 Dropdown List、发出 `SetTargetFrameRate=90` 命令且弹层关闭。修复前失败（`Expected: greater than 30000 But was: 30000`），修复后通过；最终门禁 EditMode 66/66、PlayMode 22/22。
+- **顶部 Header/TabBar 区域高度被弹性拉伸修复（W4 追加）**：
+  - 现象：面板 Header 与 TabBar 占据约一半面板高度，下方 Content/Inspector 只剩约 1/4 高度。
+  - 根因：运行时探针显示 `Header=309.83`、`TabBar=297.83`、`StatusBar=285.83`（`LayoutElement` 明明设了 `min/pref=56/44/32`）。`LayoutElement.flexibleHeight` 默认 `-1` 会被布局系统忽略，而 Header/TabBar/StatusBar 自身挂有 `HorizontalLayoutGroup(childForceExpandHeight=true)`，其上报的 `flexibleHeight`（子控件数量）被 DebugPanel 的 VerticalLayoutGroup 当作弹性需求分配剩余空间，挤占 `Content`（仅剩 253.83）。
+  - 修复：`DebugConsolePrefabBuilder.SetPreferredHeight` 统一写入 `flexibleHeight=0`，并对 ConfirmButtons、PresetRowTemplate、DisplayQuickRow、PipelineFooter、GroupHeaderTemplate、CreateCard、SetupTwoLineRow 等固定高度 LayoutElement 显式 `flexibleHeight=0`，确保固定高度区域不参与弹性分配；重新运行 `BuildMenu` 生成 Prefab。
+  - 回归：新增 PlayMode `HeaderTabsAndStatusKeepCompactHeightForContent`：展开面板后断言 Header=`theme.rowHeight`(56)、TabBar=`max(44, fieldHeight)`、StatusBar=32、三者 `flexibleHeight=0`，Content 高度等于面板剩余高度且占面板 >75%（修复前约 22%，修复后约 88%）；最终门禁 EditMode 66/66、PlayMode 23/23。
 
 ## 已知限制
 
@@ -67,4 +72,4 @@ Unity.exe -batchmode -projectPath <proj> -runTests -testPlatform PlayMode \
 
 ## 结论
 
-B4 通过：W4 的 P0（主题 9-slice/间距 token 消费、Display/Pipeline Dropdown/InputField 与校验、Compact 两行布局）与 P1（V17 展开态开销、V18 Coverage 开发包验证）均有代码、PlayMode 用例与 Player 证据闭环；追加修复 `Backdrop` 层级遮挡真实点击与 Dropdown 弹层 Canvas 同序被面板遮挡并纳入射线回归；最终门禁 EditMode 66/66、PlayMode 22/22；临时产物已清理；P2 owner 决策项保留待定。
+B4 通过：W4 的 P0（主题 9-slice/间距 token 消费、Display/Pipeline Dropdown/InputField 与校验、Compact 两行布局）与 P1（V17 展开态开销、V18 Coverage 开发包验证）均有代码、PlayMode 用例与 Player 证据闭环；追加修复 `Backdrop` 层级遮挡真实点击、Dropdown 弹层 Canvas 同序被面板遮挡与顶部 Header/TabBar 被弹性拉伸挤占 Inspector 空间并纳入回归；最终门禁 EditMode 66/66、PlayMode 23/23；临时产物已清理；P2 owner 决策项保留待定。

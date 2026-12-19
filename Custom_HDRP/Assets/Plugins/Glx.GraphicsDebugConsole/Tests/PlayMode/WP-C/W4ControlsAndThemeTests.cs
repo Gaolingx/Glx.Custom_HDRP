@@ -442,6 +442,48 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
         }
 
         [UnityTest]
+        public IEnumerator HeaderTabsAndStatusKeepCompactHeightForContent()
+        {
+#if UNITY_EDITOR
+            DebugUiTheme theme = AssetDatabase.LoadAssetAtPath<DebugUiTheme>(ThemePath);
+            Assert.IsNotNull(theme);
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            DebugPanelView panel = instance.GetComponentInChildren<DebugPanelView>(true);
+            panel.Open();
+            panel.SetTab(2);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            RectTransform panelRect = (RectTransform)panel.transform;
+            RectTransform header = (RectTransform)FindByName<Transform>(instance.transform, "Header");
+            RectTransform tabBar = (RectTransform)FindByName<Transform>(instance.transform, "TabBar");
+            RectTransform statusBar = (RectTransform)FindByName<Transform>(instance.transform, "StatusBar");
+            RectTransform content = (RectTransform)FindByName<Transform>(panel.transform, "Content");
+            Assert.IsNotNull(header);
+            Assert.IsNotNull(tabBar);
+            Assert.IsNotNull(statusBar);
+            Assert.IsNotNull(content);
+
+            float expectedTabBar = Mathf.Max(UiConstants.DefaultTabBarHeight, theme.fieldHeight);
+            Assert.AreEqual(theme.rowHeight, header.rect.height, 1f, "Header must keep the theme rowHeight token");
+            Assert.AreEqual(expectedTabBar, tabBar.rect.height, 1f, "TabBar must keep the tab height token");
+            Assert.AreEqual(UiConstants.DefaultStatusBarHeight, statusBar.rect.height, 1f, "StatusBar must keep the status height token");
+            Assert.AreEqual(0f, header.GetComponent<LayoutElement>().flexibleHeight, 0.001f, "Header must not take flexible height");
+            Assert.AreEqual(0f, tabBar.GetComponent<LayoutElement>().flexibleHeight, 0.001f, "TabBar must not take flexible height");
+            Assert.AreEqual(0f, statusBar.GetComponent<LayoutElement>().flexibleHeight, 0.001f, "StatusBar must not take flexible height");
+
+            float expectedContent = panelRect.rect.height - theme.rowHeight - expectedTabBar - UiConstants.DefaultStatusBarHeight;
+            Assert.AreEqual(expectedContent, content.rect.height, 2f, "Content must receive the remaining panel height");
+            Assert.Greater(content.rect.height, panelRect.rect.height * 0.75f, "Inspector/content area must keep the majority of panel height");
+#else
+            yield return null;
+#endif
+        }
+
+        [UnityTest]
         public IEnumerator DropdownPopupRendersAbovePanelAndReceivesClicks()
         {
             GameObject instance = InstantiatePrefab();
