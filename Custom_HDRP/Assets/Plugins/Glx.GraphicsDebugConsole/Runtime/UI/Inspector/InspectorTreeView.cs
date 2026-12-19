@@ -18,6 +18,7 @@ namespace Glx.GraphicsDebug.UI
         private readonly Dictionary<string, InspectorFieldView> _fieldViews = new Dictionary<string, InspectorFieldView>(StringComparer.Ordinal);
         private readonly Dictionary<string, List<RpFieldViewState>> _grouped = new Dictionary<string, List<RpFieldViewState>>(StringComparer.Ordinal);
         private readonly List<string> _groupOrder = new List<string>();
+        private readonly Dictionary<string, float> _titleWidths = new Dictionary<string, float>(StringComparer.Ordinal);
         private readonly HashSet<string> _expanded = new HashSet<string>(StringComparer.Ordinal) { "LightLoop", "Features" };
         private PipelineSnapshot _snapshot;
         private ICommandBus _commands;
@@ -135,6 +136,7 @@ namespace Glx.GraphicsDebug.UI
         {
             if (groupTemplate == null)
                 return;
+            float maxTitleWidth = 0f;
             for (int i = 0; i < _groupOrder.Count; i++)
             {
                 string groupId = _groupOrder[i];
@@ -165,6 +167,20 @@ namespace Glx.GraphicsDebug.UI
                 view.Render(displayName, fields.Count, anyDirty, expanded, () => ToggleGroup(groupId));
                 if (!captured.gameObject.activeSelf)
                     captured.gameObject.SetActive(true);
+                float titleWidth;
+                if (!_titleWidths.TryGetValue(displayName, out titleWidth))
+                {
+                    titleWidth = view.MeasureTitleWidth(displayName);
+                    _titleWidths[displayName] = titleWidth;
+                }
+                if (titleWidth > maxTitleWidth)
+                    maxTitleWidth = titleWidth;
+            }
+            float columnWidth = maxTitleWidth > 0f ? Mathf.Ceil(maxTitleWidth) + 2f : 0f;
+            foreach (KeyValuePair<string, InspectorGroupView> pair in _groupViews)
+            {
+                if (pair.Value != null)
+                    pair.Value.SetTitleColumnWidth(columnWidth);
             }
         }
 

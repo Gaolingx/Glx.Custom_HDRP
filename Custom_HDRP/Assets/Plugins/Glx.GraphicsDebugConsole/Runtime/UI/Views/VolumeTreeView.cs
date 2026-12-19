@@ -20,6 +20,8 @@ namespace Glx.GraphicsDebug.UI
         private readonly HashSet<string> _expandedFeatures = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _seenHeaders = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _activeHeaders = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _headerTitles = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, float> _headerTitleWidths = new Dictionary<string, float>(StringComparer.Ordinal);
         private readonly HashSet<string> _seenFields = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _activeFields = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<GameObject> _orderedObjects = new List<GameObject>();
@@ -104,11 +106,41 @@ namespace Glx.GraphicsDebug.UI
 
             CleanupStaleHeaders();
             CleanupStaleFields();
+            ApplyHeaderColumnWidths();
             for (int i = 0; i < _orderedObjects.Count; i++)
             {
                 if (_orderedObjects[i] != null)
                     _orderedObjects[i].transform.SetSiblingIndex(i);
             }
+        }
+
+        private void ApplyHeaderColumnWidths()
+        {
+            float maxTitleWidth = 0f;
+            foreach (KeyValuePair<string, float> pair in _headerTitleWidths)
+            {
+                if (pair.Value > maxTitleWidth)
+                    maxTitleWidth = pair.Value;
+            }
+            float columnWidth = maxTitleWidth > 0f ? Mathf.Ceil(maxTitleWidth) + 2f : 0f;
+            foreach (KeyValuePair<string, InspectorGroupView> pair in _headers)
+            {
+                if (pair.Value != null)
+                    pair.Value.SetTitleColumnWidth(columnWidth);
+            }
+        }
+
+        private void RecordHeaderTitleWidth(string key, InspectorGroupView view, string title)
+        {
+            string existing;
+            if (_headerTitles.TryGetValue(key, out existing) &&
+                string.Equals(existing, title, StringComparison.Ordinal) &&
+                _headerTitleWidths.ContainsKey(key))
+            {
+                return;
+            }
+            _headerTitles[key] = title;
+            _headerTitleWidths[key] = view.MeasureTitleWidth(title);
         }
 
         public void ToggleVolume(int instanceId)
@@ -138,8 +170,10 @@ namespace Glx.GraphicsDebug.UI
                 return;
             bool expanded = _expandedVolumes.Contains(volume.InstanceId);
             int headerId = volume.InstanceId;
+            string volumeTitle = BuildVolumeTitle(volume);
+            RecordHeaderTitleWidth(volumeHeaderKey, header, volumeTitle);
             header.Render(
-                BuildVolumeTitle(volume),
+                volumeTitle,
                 volume.Features != null ? volume.Features.Count : 0,
                 volume.Modified,
                 expanded,
@@ -171,8 +205,10 @@ namespace Glx.GraphicsDebug.UI
                     if (featureVisible)
                     {
                         string key = featureKey;
+                        string featureTitle = BuildFeatureTitle(feature);
+                        RecordHeaderTitleWidth(key, featureHeader, featureTitle);
                         featureHeader.Render(
-                            BuildFeatureTitle(feature),
+                            featureTitle,
                             feature.Fields != null ? Mathf.Max(0, feature.Fields.Count - 1) : 0,
                             feature.Modified,
                             featureExpanded,
@@ -271,6 +307,8 @@ namespace Glx.GraphicsDebug.UI
                 if (_headers.TryGetValue(key, out view) && view != null)
                     Destroy(view.gameObject);
                 _headers.Remove(key);
+                _headerTitles.Remove(key);
+                _headerTitleWidths.Remove(key);
             }
         }
 

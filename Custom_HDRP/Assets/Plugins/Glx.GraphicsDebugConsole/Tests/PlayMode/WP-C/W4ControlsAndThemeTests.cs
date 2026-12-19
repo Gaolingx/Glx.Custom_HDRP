@@ -300,6 +300,78 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
         }
 
         [UnityTest]
+        public IEnumerator PipelineGroupHeaderCountsAlignInOneColumn()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            DebugPanelView panel = instance.GetComponentInChildren<DebugPanelView>(true);
+            panel.SetTab(2);
+            yield return null;
+
+            PipelinePageView pipelinePage = instance.GetComponentInChildren<PipelinePageView>(true);
+            Assert.IsNotNull(pipelinePage);
+            FakeStateSource states = new FakeStateSource();
+            RecordingCommandBus commands = new RecordingCommandBus();
+            pipelinePage.Bind(states, commands);
+            states.Raise(BuildPipelineState(new List<RpFieldViewState>
+            {
+                MakeGroupBoolField("test.shadows", "Shadows"),
+                MakeGroupBoolField("test.lightloop", "LightLoop"),
+                MakeGroupBoolField("test.decals", "Decals"),
+                MakeGroupBoolField("test.postprocess", "PostProcess"),
+                MakeGroupBoolField("test.features", "Features")
+            }));
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            string[] names = { "Group_Shadows", "Group_LightLoop", "Group_Decals", "Group_PostProcess", "Group_Features" };
+            float? countLeft = null;
+            float? titleWidth = null;
+            for (int i = 0; i < names.Length; i++)
+            {
+                Transform header = FindByName<Transform>(instance.transform, names[i], true);
+                Assert.IsNotNull(header, "Group header missing: " + names[i]);
+                Transform titleTransform = FindByName<Transform>(header, "TitleText", true);
+                Transform countTransform = FindByName<Transform>(header, "CountText", true);
+                Assert.IsNotNull(titleTransform, "Title missing: " + names[i]);
+                Assert.IsNotNull(countTransform, "Count missing: " + names[i]);
+                RectTransform titleRect = (RectTransform)titleTransform;
+                RectTransform countRect = (RectTransform)countTransform;
+                float titleRight = titleRect.anchoredPosition.x + titleRect.rect.width;
+                float countX = countRect.anchoredPosition.x;
+                Assert.LessOrEqual(titleRight, countX + 0.5f, "Title must not overlap count: " + names[i]);
+                if (!countLeft.HasValue)
+                    countLeft = countX;
+                else
+                    Assert.AreEqual(countLeft.Value, countX, 0.5f, "Count column must align: " + names[i]);
+                if (!titleWidth.HasValue)
+                    titleWidth = titleRect.rect.width;
+                else
+                    Assert.AreEqual(titleWidth.Value, titleRect.rect.width, 0.5f, "Title column width must match: " + names[i]);
+            }
+        }
+
+        private static RpFieldViewState MakeGroupBoolField(string id, string groupId)
+        {
+            return new RpFieldViewState
+            {
+                Descriptor = new RpFieldDescriptor
+                {
+                    Id = id,
+                    GroupId = groupId,
+                    Label = id,
+                    Kind = RpValueKind.Bool,
+                    Editable = true
+                },
+                Value = true,
+                Availability = RpFieldAvailability.Available
+            };
+        }
+
+        [UnityTest]
         public IEnumerator CompactLayoutTurnsDisplayAndPipelineRowsIntoTwoLines()
         {
             GameObject instance = InstantiatePrefab();

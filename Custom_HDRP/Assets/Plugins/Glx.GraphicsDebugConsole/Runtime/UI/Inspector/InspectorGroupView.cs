@@ -48,6 +48,20 @@ namespace Glx.GraphicsDebug.UI
                 arrowText.text = expanded ? "▼" : "▶";
         }
 
+        public float MeasureTitleWidth(string title)
+        {
+            if (titleText == null || string.IsNullOrEmpty(title))
+                return 0f;
+            return titleText.GetPreferredValues(title).x;
+        }
+
+        public void SetTitleColumnWidth(float width)
+        {
+            GroupHeaderLayout layout = GetComponent<GroupHeaderLayout>();
+            if (layout != null)
+                layout.SetTitleColumnWidth(width);
+        }
+
         private void Wire()
         {
             if (_wired)

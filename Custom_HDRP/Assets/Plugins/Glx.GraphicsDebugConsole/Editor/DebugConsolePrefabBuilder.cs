@@ -596,20 +596,15 @@ namespace Glx.GraphicsDebug.Editor
             ApplyRounded(groupBg, s_Theme.cardSprite);
             Button groupButton = groupTemplate.AddComponent<Button>();
             groupButton.targetGraphic = groupBg;
-            HorizontalLayoutGroup groupLayout = groupTemplate.AddComponent<HorizontalLayoutGroup>();
-            ConfigureHorizontalLayout(groupLayout, HalfSpacing, Padded(Spacing, HalfSpacing), true, true);
             LayoutElement groupElement = groupTemplate.AddComponent<LayoutElement>();
             groupElement.minHeight = FieldHeight;
             groupElement.preferredHeight = FieldHeight;
             groupElement.flexibleHeight = 0f;
             TMP_Text arrowText = CreateText("ArrowText", groupTemplate.transform, "▶", TextStyle.Body);
-            SetPreferredWidth(arrowText.gameObject, 24f);
             TMP_Text titleText = CreateText("TitleText", groupTemplate.transform, "Group", TextStyle.Body);
-            SetFlexibleWidth(titleText.gameObject, 1f);
             TMP_Text countText = CreateText("CountText", groupTemplate.transform, "(0)", TextStyle.Caption);
-            SetPreferredWidth(countText.gameObject, 60f);
             TMP_Text dirtyDot = CreateText("DirtyDot", groupTemplate.transform, "●", TextStyle.Body);
-            SetPreferredWidth(dirtyDot.gameObject, 24f);
+            SetupGroupHeaderLayout(groupTemplate, arrowText, titleText, countText, dirtyDot);
             InspectorGroupView groupView = groupTemplate.AddComponent<InspectorGroupView>();
             SetObjectReference(groupView, "headerButton", groupButton);
             SetObjectReference(groupView, "arrowText", arrowText);
@@ -773,20 +768,15 @@ namespace Glx.GraphicsDebug.Editor
             ApplyRounded(groupBg, s_Theme.cardSprite);
             Button groupButton = groupTemplate.AddComponent<Button>();
             groupButton.targetGraphic = groupBg;
-            HorizontalLayoutGroup groupLayout = groupTemplate.AddComponent<HorizontalLayoutGroup>();
-            ConfigureHorizontalLayout(groupLayout, HalfSpacing, Padded(Spacing, HalfSpacing), true, true);
             LayoutElement groupElement = groupTemplate.AddComponent<LayoutElement>();
             groupElement.minHeight = FieldHeight;
             groupElement.preferredHeight = FieldHeight;
             groupElement.flexibleHeight = 0f;
             TMP_Text arrowText = CreateText("ArrowText", groupTemplate.transform, "▶", TextStyle.Body);
-            SetPreferredWidth(arrowText.gameObject, 24f);
             TMP_Text titleText = CreateText("TitleText", groupTemplate.transform, "Volume", TextStyle.Body);
-            SetFlexibleWidth(titleText.gameObject, 1f);
             TMP_Text countText = CreateText("CountText", groupTemplate.transform, "(0)", TextStyle.Caption);
-            SetPreferredWidth(countText.gameObject, 60f);
             TMP_Text dirtyDot = CreateText("DirtyDot", groupTemplate.transform, "●", TextStyle.Body);
-            SetPreferredWidth(dirtyDot.gameObject, 24f);
+            SetupGroupHeaderLayout(groupTemplate, arrowText, titleText, countText, dirtyDot);
             InspectorGroupView groupView = groupTemplate.AddComponent<InspectorGroupView>();
             SetObjectReference(groupView, "headerButton", groupButton);
             SetObjectReference(groupView, "arrowText", arrowText);
@@ -1092,6 +1082,23 @@ namespace Glx.GraphicsDebug.Editor
             SetFloat(compact, "labelCompactHeight", Mathf.Ceil(s_Theme.bodyFontSize + HalfSpacing));
             SetFloat(compact, "rowSpacing", HalfSpacing);
             return compact;
+        }
+
+        private static void SetupGroupHeaderLayout(GameObject groupTemplate, TMP_Text arrowText, TMP_Text titleText, TMP_Text countText, TMP_Text dirtyDot)
+        {
+            titleText.enableWordWrapping = false;
+            titleText.overflowMode = TextOverflowModes.Ellipsis;
+            GroupHeaderLayout layout = groupTemplate.AddComponent<GroupHeaderLayout>();
+            SetObjectReference(layout, "arrowRect", arrowText.rectTransform);
+            SetObjectReference(layout, "titleRect", titleText.rectTransform);
+            SetObjectReference(layout, "countRect", countText.rectTransform);
+            SetObjectReference(layout, "dirtyRect", dirtyDot.rectTransform);
+            SetFloat(layout, "paddingHorizontal", Spacing);
+            SetFloat(layout, "paddingVertical", HalfSpacing);
+            SetFloat(layout, "spacing", HalfSpacing);
+            SetFloat(layout, "arrowWidth", 24f);
+            SetFloat(layout, "countWidth", 60f);
+            SetFloat(layout, "dirtyWidth", 24f);
         }
 
         private static Button CreateFlexibleButton(string name, Transform parent, string label)

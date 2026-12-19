@@ -208,6 +208,201 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
         }
 
         [UnityTest]
+        public IEnumerator HeaderCountsAlignInOneColumnAndLongTitlesDoNotOverlap()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            DebugPanelView panel = instance.GetComponentInChildren<DebugPanelView>(true);
+            panel.Open();
+            panel.SetTab(3);
+            yield return new WaitForSecondsRealtime(0.25f);
+
+            VolumePageView view = instance.GetComponentInChildren<VolumePageView>(true);
+            Assert.IsNotNull(view);
+            FakeStateSource states = new FakeStateSource();
+            RecordingCommandBus commands = new RecordingCommandBus();
+            view.Bind(states, commands);
+
+            string[] normalHeaders =
+            {
+                "Header_v:201",
+                "Header_f:201:F0",
+                "Header_f:201:F1",
+                "Header_f:201:F2",
+                "Header_v:202",
+                "Header_f:202:F0"
+            };
+            states.Raise(BuildAlignmentVolumeState(false, 0));
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            float maxMeasured;
+            AssertHeadersAligned(view.transform, normalHeaders, out maxMeasured);
+            bool sawEllipsis;
+            AssertNormalHeaderColumnWidths(view.transform, normalHeaders, maxMeasured, out sawEllipsis);
+
+            states.Raise(BuildAlignmentVolumeState(true, 24));
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            float longMeasured;
+            AssertHeadersAligned(view.transform, normalHeaders, out longMeasured);
+            AssertLongHeaderClampedAndEllipsized(view.transform, normalHeaders[4], normalHeaders, longMeasured);
+        }
+
+        private static void AssertHeadersAligned(Transform root, string[] headerNames, out float maxMeasuredTitle)
+        {
+            Assert.Greater(headerNames.Length, 1);
+            maxMeasuredTitle = 0f;
+            float? countLeft = null;
+            float? titleWidth = null;
+            for (int i = 0; i < headerNames.Length; i++)
+            {
+                Transform header = FindByName<Transform>(root, headerNames[i]);
+                Assert.IsNotNull(header, "Header missing: " + headerNames[i]);
+                RectTransform titleRect = FindByName<Transform>(header, "TitleText") as RectTransform;
+                RectTransform countRect = FindByName<Transform>(header, "CountText") as RectTransform;
+                Assert.IsNotNull(titleRect, "TitleRect missing: " + headerNames[i]);
+                Assert.IsNotNull(countRect, "CountRect missing: " + headerNames[i]);
+                TMP_Text titleText = titleRect.GetComponent<TMP_Text>();
+                float measured = titleText.GetPreferredValues(titleText.text).x;
+                if (measured > maxMeasuredTitle)
+                    maxMeasuredTitle = measured;
+
+                float titleLeft = LeftEdge(titleRect);
+                float countLeftEdge = LeftEdge(countRect);
+                Assert.LessOrEqual(titleLeft + titleRect.rect.width, countLeftEdge + 0.5f,
+                    "Title must not overlap count: " + headerNames[i]);
+                Assert.LessOrEqual(countLeftEdge + countRect.rect.width + 4f + 24f + 8f,
+                    ((RectTransform)header).rect.width + 0.5f,
+                    "Count column must stay inside header: " + headerNames[i]);
+
+                if (!countLeft.HasValue)
+                    countLeft = countLeftEdge;
+                else
+                    Assert.AreEqual(countLeft.Value, countLeftEdge, 0.5f, "Count column must align: " + headerNames[i]);
+
+                if (!titleWidth.HasValue)
+                    titleWidth = titleRect.rect.width;
+                else
+                    Assert.AreEqual(titleWidth.Value, titleRect.rect.width, 0.5f, "Title column width must match: " + headerNames[i]);
+            }
+        }
+
+        private static void AssertNormalHeaderColumnWidths(Transform root, string[] headerNames, float maxMeasuredTitle, out bool sawEllipsis)
+        {
+            sawEllipsis = false;
+            for (int i = 0; i < headerNames.Length; i++)
+            {
+                Transform header = FindByName<Transform>(root, headerNames[i]);
+                Assert.IsNotNull(header);
+                RectTransform titleRect = FindByName<Transform>(header, "TitleText") as RectTransform;
+                Assert.IsNotNull(titleRect);
+                Assert.GreaterOrEqual(titleRect.rect.width, maxMeasuredTitle - 0.5f,
+                    "Title column must fit the longest title: " + headerNames[i]);
+                Assert.LessOrEqual(titleRect.rect.width, maxMeasuredTitle + 3f,
+                    "Title column should track the longest title rather than fill the row: " + headerNames[i]);
+            }
+            Transform longestHeader = FindByName<Transform>(root, "Header_v:201");
+            Assert.IsNotNull(longestHeader);
+            TMP_Text longestTitle = FindByName<TMP_Text>(longestHeader, "TitleText");
+            Assert.IsFalse(longestTitle.enableWordWrapping, "Header title must stay on one line");
+            Assert.AreEqual(TextOverflowModes.Ellipsis, longestTitle.overflowMode, "Header title must ellipsize");
+        }
+
+        private static void AssertLongHeaderClampedAndEllipsized(Transform root, string longHeaderName, string[] headerNames, float longMeasuredTitle)
+        {
+            Transform longHeader = FindByName<Transform>(root, longHeaderName);
+            Assert.IsNotNull(longHeader);
+            RectTransform longTitleRect = FindByName<Transform>(longHeader, "TitleText") as RectTransform;
+            Assert.IsNotNull(longTitleRect);
+            Assert.Less(longTitleRect.rect.width, longMeasuredTitle, "Overlong title must be clamped to the available width");
+            TMP_Text longTitle = longTitleRect.GetComponent<TMP_Text>();
+            Assert.IsFalse(longTitle.enableWordWrapping, "Overlong title must stay on one line");
+            Assert.AreEqual(TextOverflowModes.Ellipsis, longTitle.overflowMode, "Overlong title must use ellipsis");
+            for (int i = 0; i < headerNames.Length; i++)
+            {
+                Transform header = FindByName<Transform>(root, headerNames[i]);
+                Assert.IsNotNull(header);
+                RectTransform titleRect = FindByName<Transform>(header, "TitleText") as RectTransform;
+                RectTransform countRect = FindByName<Transform>(header, "CountText") as RectTransform;
+                Assert.IsNotNull(titleRect);
+                Assert.IsNotNull(countRect);
+                Assert.LessOrEqual(LeftEdge(titleRect) + titleRect.rect.width, LeftEdge(countRect) + 0.5f,
+                    "Clamped title must not overlap count: " + headerNames[i]);
+            }
+        }
+
+        private static float LeftEdge(RectTransform rect)
+        {
+            return rect.anchoredPosition.x;
+        }
+
+        private static DebugStateSnapshot BuildAlignmentVolumeState(bool extreme, int extraNameChars)
+        {
+            string secondName = "Scene Settings";
+            if (extreme)
+                secondName += new string('W', extraNameChars) + " Scene Settings Profile Overflow";
+            var volume1 = MakeVolume(201, "Post Processing", "Post Processing Profile - Day",
+                new[] { "Exposure", "Shadows, Midtones, Highlights", "Bloom" });
+            var volume2 = MakeVolume(202, secondName, "Scene Settings Profile - Day",
+                new[] { "Exposure" });
+            return new DebugStateSnapshot
+            {
+                Busy = false,
+                State = SchedulerState.Idle,
+                Presets = Array.Empty<QualityPresetInfo>(),
+                ActiveQualityIndex = -1,
+                Pipeline = new PipelineSnapshot { AssetName = "None", IsHdrp = false, Groups = Array.Empty<RpFieldViewState>() },
+                Volumes = new VolumeSnapshot { Volumes = new List<VolumeItemViewState> { volume1, volume2 } },
+                Display = new DisplaySnapshot { QuickResolutions = Array.Empty<ResolutionValue>() }
+            };
+        }
+
+        private static VolumeItemViewState MakeVolume(int id, string name, string profileName, string[] featureNames)
+        {
+            var features = new List<VolumeFeatureViewState>();
+            for (int i = 0; i < featureNames.Length; i++)
+            {
+                string prefix = "vol:" + id + ":comp:F" + i + ":";
+                features.Add(new VolumeFeatureViewState
+                {
+                    TypeName = "F" + i,
+                    DisplayName = featureNames[i],
+                    Active = true,
+                    Modified = false,
+                    Fields = new List<RpFieldViewState>
+                    {
+                        MakeBool(prefix + "active", "Active", true, false),
+                        MakeNumber(prefix + "value", "Value", 1f, 0, 10, false)
+                    }
+                });
+            }
+            return new VolumeItemViewState
+            {
+                InstanceId = id,
+                Name = name,
+                HierarchyPath = name,
+                GameObjectActive = true,
+                Enabled = true,
+                IsGlobal = true,
+                Weight = 1f,
+                Priority = 0f,
+                BlendDistance = 0f,
+                ProfileName = profileName,
+                UsesRuntimeProfile = false,
+                Modified = false,
+                PropertyFields = new List<RpFieldViewState>(),
+                Features = features
+            };
+        }
+
+        [UnityTest]
         public IEnumerator VolumeTabScansSceneAndAppliesEditsThroughScheduler()
         {
             VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
