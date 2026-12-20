@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.0990527">
+  <test-suite type="TestSuite" id="1451" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="324" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.099053" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1555" name="Glx.GraphicsDebug.EditModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.GraphicsDebug.EditModeTests.dll" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.070761" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45952" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1556" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.069346" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1557" name="GraphicsDebug" fullname="Glx.GraphicsDebug" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.066873" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1558" name="Tests" fullname="Glx.GraphicsDebug.Tests" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.063799" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1559" name="EditMode" fullname="Glx.GraphicsDebug.Tests.EditMode" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.060722" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1562" name="WP_B" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B" runstate="Runnable" testcasecount="25" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.058021" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1522" name="VolumeBackendTests" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.054120" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1525" name="EditsApplyImmediatelyOnRuntimeCloneAndRestoreOriginal" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests.EditsApplyImmediatelyOnRuntimeCloneAndRestoreOriginal" methodname="EditsApplyImmediatelyOnRuntimeCloneAndRestoreOriginal" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests" runstate="Runnable" seed="329771283" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.032251" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1526" name="PreexistingInternalProfileIsRestoredAfterEdits" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests.PreexistingInternalProfileIsRestoredAfterEdits" methodname="PreexistingInternalProfileIsRestoredAfterEdits" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests" runstate="Runnable" seed="691773442" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.001943" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1529" name="PrettyNameFormatsFieldNames" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests.PrettyNameFormatsFieldNames" methodname="PrettyNameFormatsFieldNames" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests" runstate="Runnable" seed="410344073" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.000269" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1527" name="ReadOnlyAndUnknownFieldsAreRejected" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests.ReadOnlyAndUnknownFieldsAreRejected" methodname="ReadOnlyAndUnknownFieldsAreRejected" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests" runstate="Runnable" seed="173725156" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.003160" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1528" name="ScanningDisabledReturnsEmptySnapshot" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests.ScanningDisabledReturnsEmptySnapshot" methodname="ScanningDisabledReturnsEmptySnapshot" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests" runstate="Runnable" seed="345730372" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.000953" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1524" name="SnapshotIncludesDisabledAndInactiveVolumesInStableOrder" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests.SnapshotIncludesDisabledAndInactiveVolumesInStableOrder" methodname="SnapshotIncludesDisabledAndInactiveVolumesInStableOrder" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests" runstate="Runnable" seed="1845514864" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.001565" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1523" name="SnapshotListsPropertiesFeaturesAndParameterKinds" fullname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests.SnapshotListsPropertiesFeaturesAndParameterKinds" methodname="SnapshotListsPropertiesFeaturesAndParameterKinds" classname="Glx.GraphicsDebug.Tests.EditMode.WP_B.VolumeBackendTests" runstate="Runnable" seed="1252078696" result="Passed" start-time="2026-12-19 20:27:12Z" end-time="2026-12-19 20:27:12Z" duration="0.001995" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

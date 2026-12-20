@@ -33,6 +33,9 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
         public IntParameter count = new IntParameter(3);
         public VolumeTestEnumParameter mode = new VolumeTestEnumParameter(VolumeTestMode.Beta);
         public ColorParameter tint = new ColorParameter(Color.red);
+        public Vector2Parameter offset = new Vector2Parameter(new Vector2(1f, 2f));
+        public Vector3Parameter direction = new Vector3Parameter(new Vector3(3f, 4f, 5f));
+        public Vector4Parameter plane = new Vector4Parameter(new Vector4(6f, 7f, 8f, 9f));
     }
 
     public sealed class VolumeBackendTests
@@ -100,7 +103,7 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
             Assert.IsFalse(string.IsNullOrEmpty(feature.DisplayName));
             Assert.IsTrue(feature.Active);
             Assert.IsFalse(feature.Modified);
-            Assert.AreEqual(7, feature.Fields.Count);
+            Assert.AreEqual(10, feature.Fields.Count);
 
             string prefix = "vol:" + item.InstanceId + ":comp:" + feature.TypeName + ":param:";
             RpFieldViewState exposure = FindField(feature.Fields, prefix + "exposure");
@@ -124,9 +127,20 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
 
             RpFieldViewState tint = FindField(feature.Fields, prefix + "tint");
             Assert.IsNotNull(tint);
-            Assert.IsFalse(tint.Descriptor.Editable);
-            Assert.AreEqual(RpFieldAvailability.ReadOnly, tint.Availability);
-            Assert.IsInstanceOf<string>(tint.Value);
+            Assert.AreEqual(RpValueKind.Color, tint.Descriptor.Kind);
+            Assert.IsTrue(tint.Descriptor.Editable);
+            Assert.AreEqual(RpFieldAvailability.Available, tint.Availability);
+            Assert.AreEqual(new RpVectorValue(1f, 0f, 0f, 1f), (RpVectorValue)tint.Value);
+
+            RpFieldViewState offset = FindField(feature.Fields, prefix + "offset");
+            Assert.AreEqual(RpValueKind.Vector2, offset.Descriptor.Kind);
+            Assert.AreEqual(new RpVectorValue(1f, 2f), (RpVectorValue)offset.Value);
+            RpFieldViewState direction = FindField(feature.Fields, prefix + "direction");
+            Assert.AreEqual(RpValueKind.Vector3, direction.Descriptor.Kind);
+            Assert.AreEqual(new RpVectorValue(3f, 4f, 5f), (RpVectorValue)direction.Value);
+            RpFieldViewState plane = FindField(feature.Fields, prefix + "plane");
+            Assert.AreEqual(RpValueKind.Vector4, plane.Descriptor.Kind);
+            Assert.AreEqual(new RpVectorValue(6f, 7f, 8f, 9f), (RpVectorValue)plane.Value);
         }
 
         [Test]
@@ -186,6 +200,10 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
             Assert.IsTrue(backend.ApplyEdit(prefix + "param:enabled", true));
             Assert.IsTrue(backend.ApplyEdit(prefix + "param:count", 12));
             Assert.IsTrue(backend.ApplyEdit(prefix + "param:mode", 2));
+            Assert.IsTrue(backend.ApplyEdit(prefix + "param:tint", new RpVectorValue(0.1f, 0.2f, 0.3f, 0.4f)));
+            Assert.IsTrue(backend.ApplyEdit(prefix + "param:offset", new RpVectorValue(-1f, 2f)));
+            Assert.IsTrue(backend.ApplyEdit(prefix + "param:direction", new RpVectorValue(3.5f, 4.5f, 5.5f)));
+            Assert.IsTrue(backend.ApplyEdit(prefix + "param:plane", new RpVectorValue(6.5f, 7.5f, 8.5f, 9.5f)));
             Assert.IsTrue(volume.HasInstantiatedProfile());
             Assert.IsFalse(ReferenceEquals(volume.profile, sharedProfile));
 
@@ -198,9 +216,16 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
             Assert.AreEqual(12, clone.count.value);
             Assert.AreEqual(VolumeTestMode.Gamma, clone.mode.value);
             Assert.IsTrue(clone.mode.overrideState);
+            Assert.AreEqual(new Color(0.1f, 0.2f, 0.3f, 0.4f), clone.tint.value);
+            Assert.IsTrue(clone.tint.overrideState);
+            Assert.AreEqual(new Vector2(-1f, 2f), clone.offset.value);
+            Assert.AreEqual(new Vector3(3.5f, 4.5f, 5.5f), clone.direction.value);
+            Assert.AreEqual(new Vector4(6.5f, 7.5f, 8.5f, 9.5f), clone.plane.value);
 
             Assert.AreEqual(1f, sharedComponent.exposure.value, 0.0001f);
             Assert.IsFalse(sharedComponent.exposure.overrideState);
+            Assert.AreEqual(Color.red, sharedComponent.tint.value);
+            Assert.AreEqual(new Vector3(3f, 4f, 5f), sharedComponent.direction.value);
             Assert.AreEqual(VolumeTestMode.Beta, sharedComponent.mode.value);
             Assert.IsFalse(sharedComponent.enabled.value);
 
@@ -274,7 +299,7 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
             int id = volume.GetInstanceID();
             string prefix = "vol:" + id + ":comp:" + typeof(VolumeTestComponent).FullName + ":";
 
-            Assert.IsFalse(backend.ApplyEdit(prefix + "param:tint", 5f));
+            Assert.IsFalse(backend.ApplyEdit(prefix + "param:tint", new RpVectorValue(1f, 2f)));
             Assert.IsFalse(backend.ApplyEdit(prefix + "param:missing", 1f));
             Assert.IsFalse(backend.ApplyEdit("vol:" + id + ":prop:unknown", 1f));
             Assert.IsFalse(backend.ApplyEdit("vol:999999:prop:weight", 1f));

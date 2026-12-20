@@ -17,6 +17,16 @@ namespace Glx.GraphicsDebug.UI
                     return descriptor.EnumNames[index];
                 return index.ToString(CultureInfo.InvariantCulture);
             }
+            if (value is RpVectorValue)
+            {
+                RpVectorValue vector = (RpVectorValue)value;
+                string text = vector.X.ToString("R", CultureInfo.InvariantCulture) + ", " + vector.Y.ToString("R", CultureInfo.InvariantCulture);
+                if (vector.Dimensions >= 3)
+                    text += ", " + vector.Z.ToString("R", CultureInfo.InvariantCulture);
+                if (vector.Dimensions == 4)
+                    text += ", " + vector.W.ToString("R", CultureInfo.InvariantCulture);
+                return text;
+            }
             if (value is bool)
                 return (bool)value ? "true" : "false";
             if (value is int)
@@ -26,6 +36,31 @@ namespace Glx.GraphicsDebug.UI
             if (value is double)
                 return FormatFloat((float)(double)value);
             return value.ToString();
+        }
+
+        public static bool TryParseVector(RpValueKind kind, string text, out RpVectorValue value)
+        {
+            value = default(RpVectorValue);
+            int count = RpVectorValue.ComponentCount(kind);
+            if (count == 0 || string.IsNullOrWhiteSpace(text))
+                return false;
+            text = text.Trim();
+            if (text.StartsWith("(", StringComparison.Ordinal) && text.EndsWith(")", StringComparison.Ordinal))
+                text = text.Substring(1, text.Length - 2);
+            string[] parts = text.Split(',');
+            if (parts.Length != count)
+                return false;
+            var components = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                if (!float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out components[i]) ||
+                    float.IsNaN(components[i]) || float.IsInfinity(components[i]))
+                    return false;
+            }
+            value = count == 2 ? new RpVectorValue(components[0], components[1]) :
+                count == 3 ? new RpVectorValue(components[0], components[1], components[2]) :
+                new RpVectorValue(components[0], components[1], components[2], components[3]);
+            return true;
         }
 
         public static int ToInt(object value)

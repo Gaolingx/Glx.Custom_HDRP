@@ -52,7 +52,6 @@ namespace Glx.GraphicsDebug.Runtime.Backends
         {
             public RpValueKind Kind;
             public bool Editable;
-            public Type EnumType;
             public Array EnumValues;
             public string[] EnumNames;
             public PropertyInfo ValueProperty;
@@ -523,6 +522,9 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             ParameterMeta meta = ResolveMeta(sourceParameter);
             if (!meta.Editable)
                 return Reject("Volume profile parameter is read-only: " + parameterPath);
+            object normalized;
+            if (!TryNormalizeValue(sourceParameter, meta, payload, out normalized))
+                return Reject("Invalid value for volume parameter: " + parameterPath);
             VolumeProfile profile = GetEditableProfile(volume);
             if (profile == null)
                 return Reject("Volume has no profile to edit.");
@@ -532,8 +534,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             VolumeParameter parameter = ResolveParameter(component, parameterPath);
             if (parameter == null)
                 return Reject("Volume profile parameter not found: " + parameterPath);
-            object normalized;
-            if (!WriteValue(parameter, ResolveMeta(parameter), payload, out normalized))
+            if (!WriteValue(parameter, ResolveMeta(parameter), normalized))
                 return Reject("Invalid value for volume parameter: " + parameterPath);
             return true;
         }
@@ -741,10 +742,29 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                 meta.Kind = RpValueKind.Float;
                 meta.Editable = true;
             }
+            else if (valueType == typeof(Vector2))
+            {
+                meta.Kind = RpValueKind.Vector2;
+                meta.Editable = true;
+            }
+            else if (valueType == typeof(Vector3))
+            {
+                meta.Kind = RpValueKind.Vector3;
+                meta.Editable = true;
+            }
+            else if (valueType == typeof(Vector4))
+            {
+                meta.Kind = RpValueKind.Vector4;
+                meta.Editable = true;
+            }
+            else if (valueType == typeof(Color))
+            {
+                meta.Kind = RpValueKind.Color;
+                meta.Editable = true;
+            }
             else if (valueType != null && valueType.IsEnum)
             {
                 meta.Kind = RpValueKind.Enum;
-                meta.EnumType = valueType;
                 meta.EnumValues = Enum.GetValues(valueType);
                 meta.EnumNames = Enum.GetNames(valueType);
                 meta.Editable = meta.ValueProperty != null;
@@ -800,6 +820,26 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                         return ((VolumeParameter<int>)parameter).value;
                     case RpValueKind.Float:
                         return ((VolumeParameter<float>)parameter).value;
+                    case RpValueKind.Vector2:
+                    {
+                        Vector2 value = ((VolumeParameter<Vector2>)parameter).value;
+                        return new RpVectorValue(value.x, value.y);
+                    }
+                    case RpValueKind.Vector3:
+                    {
+                        Vector3 value = ((VolumeParameter<Vector3>)parameter).value;
+                        return new RpVectorValue(value.x, value.y, value.z);
+                    }
+                    case RpValueKind.Vector4:
+                    {
+                        Vector4 value = ((VolumeParameter<Vector4>)parameter).value;
+                        return new RpVectorValue(value.x, value.y, value.z, value.w);
+                    }
+                    case RpValueKind.Color:
+                    {
+                        Color value = ((VolumeParameter<Color>)parameter).value;
+                        return new RpVectorValue(value.r, value.g, value.b, value.a);
+                    }
                     case RpValueKind.Enum:
                     {
                         if (meta.ValueProperty == null || meta.EnumValues == null)
@@ -832,9 +872,9 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             return FormatUnsupported(raw);
         }
 
-        private static bool WriteValue(VolumeParameter parameter, ParameterMeta meta, object payload, out object normalized)
+        private static bool TryNormalizeValue(VolumeParameter parameter, ParameterMeta meta, object payload, out object normalized)
         {
-            normalized = payload;
+            normalized = null;
             try
             {
                 switch (meta.Kind)
@@ -844,7 +884,6 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                         bool value;
                         if (!TryConvertBool(payload, out value))
                             return false;
-                        ((VolumeParameter<bool>)parameter).value = value;
                         normalized = value;
                         break;
                     }
@@ -853,9 +892,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                         int value;
                         if (!TryConvertInt(payload, out value))
                             return false;
-                        value = ClampInt(parameter, meta, value);
-                        ((VolumeParameter<int>)parameter).value = value;
-                        normalized = value;
+                        normalized = ClampInt(parameter, meta, value);
                         break;
                     }
                     case RpValueKind.Float:
@@ -863,8 +900,19 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                         float value;
                         if (!TryConvertFloat(payload, out value))
                             return false;
-                        value = ClampFloat(parameter, meta, value);
-                        ((VolumeParameter<float>)parameter).value = value;
+                        normalized = ClampFloat(parameter, meta, value);
+                        break;
+                    }
+                    case RpValueKind.Vector2:
+                    case RpValueKind.Vector3:
+                    case RpValueKind.Vector4:
+                    case RpValueKind.Color:
+                    {
+                        if (!(payload is RpVectorValue))
+                            return false;
+                        RpVectorValue value = (RpVectorValue)payload;
+                        if (value.Dimensions != RpVectorValue.ComponentCount(meta.Kind) || !value.IsFinite)
+                            return false;
                         normalized = value;
                         break;
                     }
@@ -876,11 +924,62 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                         if (meta.EnumValues == null || meta.EnumValues.Length == 0 || meta.ValueProperty == null)
                             return false;
                         index = Mathf.Clamp(index, 0, meta.EnumValues.Length - 1);
-                        object enumValue = Enum.ToObject(meta.EnumType, Convert.ToInt32(meta.EnumValues.GetValue(index), CultureInfo.InvariantCulture));
-                        meta.ValueProperty.SetValue(parameter, enumValue);
-                        normalized = index;
+                        normalized = meta.EnumValues.GetValue(index);
                         break;
                     }
+                    default:
+                        return false;
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool WriteValue(VolumeParameter parameter, ParameterMeta meta, object normalized)
+        {
+            try
+            {
+                switch (meta.Kind)
+                {
+                    case RpValueKind.Bool:
+                        ((VolumeParameter<bool>)parameter).value = (bool)normalized;
+                        break;
+                    case RpValueKind.Int:
+                        ((VolumeParameter<int>)parameter).value = (int)normalized;
+                        break;
+                    case RpValueKind.Float:
+                        ((VolumeParameter<float>)parameter).value = (float)normalized;
+                        break;
+                    case RpValueKind.Vector2:
+                    {
+                        RpVectorValue value = (RpVectorValue)normalized;
+                        ((VolumeParameter<Vector2>)parameter).value = new Vector2(value.X, value.Y);
+                        break;
+                    }
+                    case RpValueKind.Vector3:
+                    {
+                        RpVectorValue value = (RpVectorValue)normalized;
+                        ((VolumeParameter<Vector3>)parameter).value = new Vector3(value.X, value.Y, value.Z);
+                        break;
+                    }
+                    case RpValueKind.Vector4:
+                    {
+                        RpVectorValue value = (RpVectorValue)normalized;
+                        ((VolumeParameter<Vector4>)parameter).value = new Vector4(value.X, value.Y, value.Z, value.W);
+                        break;
+                    }
+                    case RpValueKind.Color:
+                    {
+                        RpVectorValue value = (RpVectorValue)normalized;
+                        ((VolumeParameter<Color>)parameter).value = new Color(value.X, value.Y, value.Z, value.W);
+                        break;
+                    }
+                    case RpValueKind.Enum:
+                        meta.ValueProperty.SetValue(parameter, normalized);
+                        break;
                     default:
                         return false;
                 }

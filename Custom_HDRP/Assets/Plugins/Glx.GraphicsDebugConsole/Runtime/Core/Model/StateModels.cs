@@ -20,7 +20,70 @@ namespace Glx.GraphicsDebug.Core
         Enum,
         IntScalable,
         FloatScalable,
-        BoolScalable
+        BoolScalable,
+        Vector2,
+        Vector3,
+        Vector4,
+        Color
+    }
+
+    [Serializable]
+    public struct RpVectorValue : IEquatable<RpVectorValue>
+    {
+        public int Dimensions;
+        public float X;
+        public float Y;
+        public float Z;
+        public float W;
+
+        public RpVectorValue(float x, float y) : this(x, y, 0f, 0f)
+        {
+            Dimensions = 2;
+        }
+
+        public RpVectorValue(float x, float y, float z) : this(x, y, z, 0f)
+        {
+            Dimensions = 3;
+        }
+
+        public RpVectorValue(float x, float y, float z, float w)
+        {
+            Dimensions = 4;
+            X = x;
+            Y = y;
+            Z = z;
+            W = w;
+        }
+
+        public bool Equals(RpVectorValue other)
+        {
+            return Dimensions == other.Dimensions && X.Equals(other.X) && Y.Equals(other.Y) &&
+                   Z.Equals(other.Z) && W.Equals(other.W);
+        }
+
+        public override bool Equals(object obj) { return obj is RpVectorValue && Equals((RpVectorValue)obj); }
+        public override int GetHashCode() { return ((((Dimensions * 397) ^ X.GetHashCode()) * 397 ^ Y.GetHashCode()) * 397 ^ Z.GetHashCode()) * 397 ^ W.GetHashCode(); }
+
+        public static int ComponentCount(RpValueKind kind)
+        {
+            switch (kind)
+            {
+                case RpValueKind.Vector2: return 2;
+                case RpValueKind.Vector3: return 3;
+                case RpValueKind.Vector4:
+                case RpValueKind.Color: return 4;
+                default: return 0;
+            }
+        }
+
+        public bool IsFinite
+        {
+            get
+            {
+                return !float.IsNaN(X) && !float.IsInfinity(X) && !float.IsNaN(Y) && !float.IsInfinity(Y) &&
+                       !float.IsNaN(Z) && !float.IsInfinity(Z) && !float.IsNaN(W) && !float.IsInfinity(W);
+            }
+        }
     }
 
     public enum RpFieldAvailability

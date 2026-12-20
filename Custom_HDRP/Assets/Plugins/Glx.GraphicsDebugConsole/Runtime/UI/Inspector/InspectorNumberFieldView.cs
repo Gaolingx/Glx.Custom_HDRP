@@ -20,6 +20,7 @@ namespace Glx.GraphicsDebug.UI
         private RpValueKind _contentKind = RpValueKind.Int;
         private string _pendingSubmitFieldId;
         private string _pendingSubmitText;
+        private object _pendingSubmitValue;
         private string _validationMessage;
         private bool _wired;
 
@@ -40,6 +41,7 @@ namespace Glx.GraphicsDebug.UI
             _commands = commands;
             _pendingSubmitFieldId = null;
             _pendingSubmitText = null;
+            _pendingSubmitValue = null;
             SetValidation(null);
         }
 
@@ -53,8 +55,12 @@ namespace Glx.GraphicsDebug.UI
             _displayedValue = DisplayedValue(state);
             _pendingSubmitFieldId = null;
             _pendingSubmitText = null;
+            _pendingSubmitValue = null;
             if (labelText != null)
-                labelText.text = DisplayLabel(state);
+            {
+                string components = ComponentLabels(state.Descriptor.Kind);
+                labelText.text = DisplayLabel(state) + (components != null ? " (" + components + ")" : string.Empty);
+            }
             SyncContentType(state.Descriptor.Kind);
             if (inputField != null)
             {
@@ -95,13 +101,15 @@ namespace Glx.GraphicsDebug.UI
                 return;
             _contentKind = kind;
             bool integer = kind == RpValueKind.Int || kind == RpValueKind.Enum || kind == RpValueKind.IntScalable;
-            inputField.contentType = integer ? TMP_InputField.ContentType.IntegerNumber : TMP_InputField.ContentType.DecimalNumber;
-            inputField.characterLimit = integer ? 10 : 14;
+            bool vector = RpVectorValue.ComponentCount(kind) > 0;
+            inputField.contentType = vector ? TMP_InputField.ContentType.Standard : integer ? TMP_InputField.ContentType.IntegerNumber : TMP_InputField.ContentType.DecimalNumber;
+            inputField.characterLimit = vector ? 128 : integer ? 10 : 14;
         }
 
         private void HandleSubmit(string raw)
         {
-            if (_commands == null || _descriptor == null || string.IsNullOrEmpty(FieldId))
+            if (_commands == null || _descriptor == null || string.IsNullOrEmpty(FieldId) ||
+                (inputField != null && !inputField.interactable))
                 return;
             string text = raw != null ? raw.Trim() : string.Empty;
             if (string.Equals(_pendingSubmitFieldId, FieldId, StringComparison.Ordinal) &&
@@ -110,7 +118,23 @@ namespace Glx.GraphicsDebug.UI
 
             bool integer = _descriptor.Kind == RpValueKind.Int || _descriptor.Kind == RpValueKind.Enum || _descriptor.Kind == RpValueKind.IntScalable;
             object next;
-            if (integer)
+            if (RpVectorValue.ComponentCount(_descriptor.Kind) > 0)
+            {
+                RpVectorValue parsed;
+                if (!RpValueFormatter.TryParseVector(_descriptor.Kind, text, out parsed))
+                {
+                    string components = ComponentLabels(_descriptor.Kind);
+                    RejectInput(DebugLocalization.T("请输入逗号分隔的 " + components, "Enter comma-separated " + components));
+                    return;
+                }
+                if (parsed.Equals(_displayedValue))
+                {
+                    AcceptInput(RpValueFormatter.Format(_descriptor, parsed));
+                    return;
+                }
+                next = parsed;
+            }
+            else if (integer)
             {
                 int parsed;
                 if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed))
@@ -152,10 +176,31 @@ namespace Glx.GraphicsDebug.UI
                 next = parsed;
             }
 
-            AcceptInput(RpValueFormatter.Format(_descriptor, next));
+            string formatted = RpValueFormatter.Format(_descriptor, next);
+            if (string.Equals(_pendingSubmitFieldId, FieldId, StringComparison.Ordinal) &&
+                object.Equals(_pendingSubmitValue, next))
+            {
+                AcceptInput(formatted);
+                _pendingSubmitText = text;
+                return;
+            }
+            AcceptInput(formatted);
             _pendingSubmitFieldId = FieldId;
             _pendingSubmitText = text;
+            _pendingSubmitValue = next;
             _commands.Send(new DebugCommand(_descriptor.EditCommand, _descriptor.EditPhase, _commandKey, next));
+        }
+
+        private static string ComponentLabels(RpValueKind kind)
+        {
+            switch (kind)
+            {
+                case RpValueKind.Vector2: return "X, Y";
+                case RpValueKind.Vector3: return "X, Y, Z";
+                case RpValueKind.Vector4: return "X, Y, Z, W";
+                case RpValueKind.Color: return "R, G, B, A";
+                default: return null;
+            }
         }
 
         private bool InRange(double value)

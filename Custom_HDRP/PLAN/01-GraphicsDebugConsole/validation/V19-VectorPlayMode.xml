@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Passed" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:13Z" duration="1.9359022">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="46" result="Passed" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:13Z" duration="1.935902" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1053" name="Glx.GraphicsDebug.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.GraphicsDebug.PlayModeTests.dll" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:13Z" duration="1.929265" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="52152" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1054" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:13Z" duration="1.928184" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1055" name="GraphicsDebug" fullname="Glx.GraphicsDebug" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:13Z" duration="1.926970" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1056" name="Tests" fullname="Glx.GraphicsDebug.Tests" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:13Z" duration="1.925941" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1057" name="PlayMode" fullname="Glx.GraphicsDebug.Tests.PlayMode" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:13Z" duration="1.924999" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1058" name="WP_C" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:13Z" duration="1.924050" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="VolumePageTests" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:13Z" duration="1.921926" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1034" name="HeaderCountsAlignInOneColumnAndLongTitlesDoNotOverlap" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests.HeaderCountsAlignInOneColumnAndLongTitlesDoNotOverlap" methodname="HeaderCountsAlignInOneColumnAndLongTitlesDoNotOverlap" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests" runstate="Runnable" seed="437469602" result="Passed" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:11Z" duration="0.611084" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1030" name="PrefabExposesVolumeTabBetweenPipelineAndTools" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests.PrefabExposesVolumeTabBetweenPipelineAndTools" methodname="PrefabExposesVolumeTabBetweenPipelineAndTools" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests" runstate="Runnable" seed="1829087719" result="Passed" start-time="2026-12-19 20:29:11Z" end-time="2026-12-19 20:29:12Z" duration="0.391725" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1035" name="VolumeTabScansSceneAndAppliesEditsThroughScheduler" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests.VolumeTabScansSceneAndAppliesEditsThroughScheduler" methodname="VolumeTabScansSceneAndAppliesEditsThroughScheduler" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests" runstate="Runnable" seed="511209315" result="Passed" start-time="2026-12-19 20:29:12Z" end-time="2026-12-19 20:29:12Z" duration="0.738103" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                    <output><![CDATA[No script asset for PlayVolumeComponent. Check that the definition is in a file of the same name.
+No script asset for PlayVolumeComponent. Check that the definition is in a file of the same name.
+]]></output>
+                  </test-case>
+                  <test-case id="1031" name="VolumeTreeRendersAndSendsImmediateEditAndRestoreCommands" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests.VolumeTreeRendersAndSendsImmediateEditAndRestoreCommands" methodname="VolumeTreeRendersAndSendsImmediateEditAndRestoreCommands" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests" runstate="Runnable" seed="547701131" result="Passed" start-time="2026-12-19 20:29:12Z" end-time="2026-12-19 20:29:13Z" duration="0.055738" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1032" name="VolumeVectorAndColorRowsUseStandardInputAndDeduplicateSubmits" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests.VolumeVectorAndColorRowsUseStandardInputAndDeduplicateSubmits" methodname="VolumeVectorAndColorRowsUseStandardInputAndDeduplicateSubmits" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests" runstate="Runnable" seed="1671203499" result="Passed" start-time="2026-12-19 20:29:13Z" end-time="2026-12-19 20:29:13Z" duration="0.056499" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1033" name="VolumeVectorRefreshPreservesFocusedText" fullname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests.VolumeVectorRefreshPreservesFocusedText" methodname="VolumeVectorRefreshPreservesFocusedText" classname="Glx.GraphicsDebug.Tests.PlayMode.WP_C.VolumePageTests" runstate="Runnable" seed="1452174619" result="Passed" start-time="2026-12-19 20:29:13Z" end-time="2026-12-19 20:29:13Z" duration="0.056906" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

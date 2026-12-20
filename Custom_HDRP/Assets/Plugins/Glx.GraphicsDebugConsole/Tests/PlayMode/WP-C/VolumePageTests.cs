@@ -28,12 +28,40 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
         }
     }
 
+    public sealed class PlayVector2Parameter : VolumeParameter<Vector2>
+    {
+        public PlayVector2Parameter(Vector2 value, bool overrideState = false)
+            : base(value, overrideState)
+        {
+        }
+    }
+
+    public sealed class PlayVector3Parameter : VolumeParameter<Vector3>
+    {
+        public PlayVector3Parameter(Vector3 value, bool overrideState = false)
+            : base(value, overrideState)
+        {
+        }
+    }
+
+    public sealed class PlayVector4Parameter : VolumeParameter<Vector4>
+    {
+        public PlayVector4Parameter(Vector4 value, bool overrideState = false)
+            : base(value, overrideState)
+        {
+        }
+    }
+
     [Serializable]
     public sealed class PlayVolumeComponent : VolumeComponent
     {
         public FloatParameter exposure = new FloatParameter(1f);
         public PlayVolumeModeParameter mode = new PlayVolumeModeParameter(PlayVolumeMode.Low);
         public BoolParameter enabled = new BoolParameter(false);
+        public PlayVector2Parameter vector2 = new PlayVector2Parameter(new Vector2(0.1f, 0.2f));
+        public PlayVector3Parameter vector3 = new PlayVector3Parameter(new Vector3(0.3f, 0.4f, 0.5f));
+        public PlayVector4Parameter vector4 = new PlayVector4Parameter(new Vector4(0.6f, 0.7f, 0.8f, 0.9f));
+        public ColorParameter color = new ColorParameter(new Color(0.2f, 0.4f, 0.6f, 0.8f));
     }
 
     public sealed class VolumePageTests
@@ -205,6 +233,91 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
             DebugCommand restoreCommand = commands.Sent[commands.Sent.Count - 1];
             Assert.AreEqual(CommandKind.RestoreVolumeEdits, restoreCommand.Kind);
             Assert.AreEqual(CommandPhase.Immediate, restoreCommand.Phase);
+        }
+
+        [UnityTest]
+        public IEnumerator VolumeVectorAndColorRowsUseStandardInputAndDeduplicateSubmits()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            DebugPanelView panel = instance.GetComponentInChildren<DebugPanelView>(true);
+            panel.SetTab(3);
+            yield return null;
+
+            VolumePageView view = instance.GetComponentInChildren<VolumePageView>(true);
+            VolumeTreeView tree = view.Tree;
+            FakeStateSource states = new FakeStateSource();
+            RecordingCommandBus commands = new RecordingCommandBus();
+            view.Bind(states, commands);
+            states.Raise(BuildFakeVolumeState());
+            yield return null;
+
+            Transform featureHeader = FindByName<Transform>(view.transform, "Header_f:12345:PlayVolumeComponent");
+            Assert.IsNotNull(featureHeader, "Feature header must be rendered");
+            featureHeader.GetComponent<Button>().onClick.Invoke();
+            yield return null;
+
+            Assert.GreaterOrEqual(tree.FieldViewCount, 8);
+            AssertVectorRow(view.transform, commands, "vector2", RpValueKind.Vector2, "X, Y", "0, 0", "(1e-1, 2.25)", "0.1, 2.25", new RpVectorValue(0.1f, 2.25f));
+            AssertVectorRow(view.transform, commands, "vector3", RpValueKind.Vector3, "X, Y, Z", "0, 0, 0", "1e-1, 2.25, -3", "0.1, 2.25, -3", new RpVectorValue(0.1f, 2.25f, -3f));
+            AssertVectorRow(view.transform, commands, "vector4", RpValueKind.Vector4, "X, Y, Z, W", "0, 0, 0, 0", "(1e-1, 2.25, -3, 4e-1)", "0.1, 2.25, -3, 0.4", new RpVectorValue(0.1f, 2.25f, -3f, 0.4f));
+            AssertVectorRow(view.transform, commands, "color", RpValueKind.Color, "R, G, B, A", "0, 0, 0, 0", "(1e-1, 2.25, -3, 4e-1)", "0.1, 2.25, -3, 0.4", new RpVectorValue(0.1f, 2.25f, -3f, 0.4f));
+
+            int commandCount = commands.Sent.Count;
+            Transform invalidRow = FindByName<Transform>(view.transform, "VField_vol:12345:comp:PlayVolumeComponent:param:vector3");
+            TMP_InputField invalidInput = invalidRow.GetComponentInChildren<TMP_InputField>(true);
+            invalidInput.onEndEdit.Invoke("1, 2");
+            Assert.AreEqual(commandCount, commands.Sent.Count, "Invalid vector dimensions must not send a command");
+            Assert.AreEqual("0, 0, 0", invalidInput.text);
+            TMP_Text invalidValidation = FindByName<TMP_Text>(invalidRow, "ValidationText");
+            Assert.IsNotNull(invalidValidation);
+            Assert.IsTrue(invalidValidation.gameObject.activeSelf);
+
+            Transform invalidColorRow = FindByName<Transform>(view.transform, "VField_vol:12345:comp:PlayVolumeComponent:param:color");
+            TMP_InputField invalidColorInput = invalidColorRow.GetComponentInChildren<TMP_InputField>(true);
+            invalidColorInput.onEndEdit.Invoke("1, 2, NaN, 4");
+            Assert.AreEqual(commandCount, commands.Sent.Count, "NaN color input must not send a command");
+            Assert.AreEqual("0, 0, 0, 0", invalidColorInput.text);
+
+            states.Raise(BuildFakeVolumeState(true));
+            yield return null;
+            Assert.IsFalse(invalidInput.interactable);
+            Assert.IsFalse(invalidColorInput.interactable);
+        }
+
+        [UnityTest]
+        public IEnumerator VolumeVectorRefreshPreservesFocusedText()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            DebugPanelView panel = instance.GetComponentInChildren<DebugPanelView>(true);
+            panel.SetTab(3);
+            yield return null;
+
+            VolumePageView view = instance.GetComponentInChildren<VolumePageView>(true);
+            FakeStateSource states = new FakeStateSource();
+            RecordingCommandBus commands = new RecordingCommandBus();
+            view.Bind(states, commands);
+            states.Raise(BuildFakeVolumeState());
+            yield return null;
+            FindByName<Transform>(view.transform, "Header_f:12345:PlayVolumeComponent").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+
+            Transform vector2Row = FindByName<Transform>(view.transform, "VField_vol:12345:comp:PlayVolumeComponent:param:vector2");
+            TMP_InputField input = vector2Row.GetComponentInChildren<TMP_InputField>(true);
+            Assert.IsNotNull(input);
+            input.Select();
+            input.ActivateInputField();
+            yield return null;
+            if (input.isFocused)
+            {
+                input.text = "9, 8";
+                states.Raise(BuildFakeVolumeState());
+                yield return null;
+                Assert.AreEqual("9, 8", input.text);
+            }
         }
 
         [UnityTest]
@@ -439,12 +552,63 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
 
             IDebugConsole console = DebugConsoleBootstrap.Instance.Console;
             int volumeId = volume.GetInstanceID();
+            string componentType = typeof(PlayVolumeComponent).FullName;
+            string componentPrefix = "vol:" + volumeId + ":comp:" + componentType + ":param:";
+            Transform featureHeader = FindByName<Transform>(tree.transform, "Header_f:" + volumeId + ":" + componentType);
+            Assert.IsNotNull(featureHeader, "Scanned component header must be rendered");
+            featureHeader.GetComponent<Button>().onClick.Invoke();
+            yield return null;
+
+            TMP_InputField vector2Input = FindVolumeInput(tree.transform, componentPrefix + "vector2");
+            Assert.IsNotNull(vector2Input, "Scanned Vector2 row must be interactive");
+            vector2Input.onEndEdit.Invoke("(1e-1, 2.5)");
+            yield return null;
+            yield return null;
+            Assert.IsTrue(volume.HasInstantiatedProfile());
+            PlayVolumeComponent runtime = (PlayVolumeComponent)volume.profile.components[0];
+            Assert.AreEqual(0.1f, runtime.vector2.value.x, 0.0001f);
+            Assert.AreEqual(2.5f, runtime.vector2.value.y, 0.0001f);
+            Assert.IsTrue(runtime.vector2.overrideState);
+            Assert.AreEqual(0.1f, component.vector2.value.x, 0.0001f);
+            Assert.AreEqual(0.2f, component.vector2.value.y, 0.0001f);
+
+            TMP_InputField vector3Input = FindVolumeInput(tree.transform, componentPrefix + "vector3");
+            Assert.IsNotNull(vector3Input, "Scanned Vector3 row must be interactive");
+            vector3Input.onEndEdit.Invoke("0.3, -4e-1, 0.5");
+            yield return null;
+            yield return null;
+            runtime = (PlayVolumeComponent)volume.profile.components[0];
+            Assert.AreEqual(new Vector3(0.3f, -0.4f, 0.5f), runtime.vector3.value);
+            Assert.IsTrue(runtime.vector3.overrideState);
+            Assert.AreEqual(new Vector3(0.3f, 0.4f, 0.5f), component.vector3.value);
+
+            TMP_InputField vector4Input = FindVolumeInput(tree.transform, componentPrefix + "vector4");
+            Assert.IsNotNull(vector4Input, "Scanned Vector4 row must be interactive");
+            vector4Input.onEndEdit.Invoke("(0.6, 0.7, 0.8, 1.1)");
+            yield return null;
+            yield return null;
+            runtime = (PlayVolumeComponent)volume.profile.components[0];
+            Assert.AreEqual(new Vector4(0.6f, 0.7f, 0.8f, 1.1f), runtime.vector4.value);
+            Assert.IsTrue(runtime.vector4.overrideState);
+            Assert.AreEqual(new Vector4(0.6f, 0.7f, 0.8f, 0.9f), component.vector4.value);
+
+            TMP_InputField colorInput = FindVolumeInput(tree.transform, componentPrefix + "color");
+            Assert.IsNotNull(colorInput, "Scanned Color row must be interactive");
+            colorInput.onEndEdit.Invoke("0.2, 0.4, 0.6, 1e-1");
+            yield return null;
+            yield return null;
+            runtime = (PlayVolumeComponent)volume.profile.components[0];
+            Assert.AreEqual(new Color(0.2f, 0.4f, 0.6f, 0.1f), runtime.color.value);
+            Assert.IsTrue(runtime.color.overrideState);
+            Assert.AreEqual(new Color(0.2f, 0.4f, 0.6f, 0.8f), component.color.value);
+            Assert.AreSame(profile, volume.sharedProfile);
+
             console.Commands.Send(new DebugCommand(CommandKind.EditVolumeField, CommandPhase.Immediate, "vol:" + volumeId + ":prop:weight", 0.4f));
             yield return null;
             yield return null;
             Assert.AreEqual(0.4f, volume.weight, 0.0001f);
 
-            string exposureKey = "vol:" + volumeId + ":comp:" + typeof(PlayVolumeComponent).FullName + ":param:exposure";
+            string exposureKey = "vol:" + volumeId + ":comp:" + componentType + ":param:exposure";
             console.Commands.Send(new DebugCommand(CommandKind.EditVolumeField, CommandPhase.Immediate, exposureKey, 3f));
             yield return null;
             yield return null;
@@ -457,9 +621,14 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
             yield return null;
             Assert.AreEqual(1f, volume.weight, 0.0001f);
             Assert.IsFalse(volume.HasInstantiatedProfile());
+            Assert.AreSame(profile, volume.sharedProfile);
+            Assert.AreEqual(new Vector2(0.1f, 0.2f), component.vector2.value);
+            Assert.AreEqual(new Vector3(0.3f, 0.4f, 0.5f), component.vector3.value);
+            Assert.AreEqual(new Vector4(0.6f, 0.7f, 0.8f, 0.9f), component.vector4.value);
+            Assert.AreEqual(new Color(0.2f, 0.4f, 0.6f, 0.8f), component.color.value);
         }
 
-        private static DebugStateSnapshot BuildFakeVolumeState()
+        private static DebugStateSnapshot BuildFakeVolumeState(bool busy = false)
         {
             int id = 12345;
             var properties = new List<RpFieldViewState>
@@ -471,6 +640,10 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
             {
                 MakeBool("vol:" + id + ":comp:PlayVolumeComponent:active", "Active", true, false),
                 MakeNumber("vol:" + id + ":comp:PlayVolumeComponent:param:exposure", "Exposure", 1f, 0, 10, true, true),
+                MakeVector("vol:" + id + ":comp:PlayVolumeComponent:param:vector2", "Vector2", RpValueKind.Vector2, new RpVectorValue(0f, 0f), true),
+                MakeVector("vol:" + id + ":comp:PlayVolumeComponent:param:vector3", "Vector3", RpValueKind.Vector3, new RpVectorValue(0f, 0f, 0f), true),
+                MakeVector("vol:" + id + ":comp:PlayVolumeComponent:param:vector4", "Vector4", RpValueKind.Vector4, new RpVectorValue(0f, 0f, 0f, 0f), true),
+                MakeVector("vol:" + id + ":comp:PlayVolumeComponent:param:color", "Color", RpValueKind.Color, new RpVectorValue(0f, 0f, 0f, 0f), true),
                 MakeEnum("vol:" + id + ":comp:PlayVolumeComponent:param:mode", "Mode", 0, new[] { "Low", "High" }, true),
                 MakeBool("vol:" + id + ":comp:PlayVolumeComponent:param:enabled", "Enabled", false, true, true)
             };
@@ -501,8 +674,8 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
             };
             return new DebugStateSnapshot
             {
-                Busy = false,
-                State = SchedulerState.Idle,
+                Busy = busy,
+                State = busy ? SchedulerState.Rebuilding : SchedulerState.Idle,
                 Presets = Array.Empty<QualityPresetInfo>(),
                 ActiveQualityIndex = -1,
                 Pipeline = new PipelineSnapshot { AssetName = "None", IsHdrp = false, Groups = Array.Empty<RpFieldViewState>() },
@@ -566,6 +739,60 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
                 OverrideState = true,
                 ShowOverrideState = true
             };
+        }
+
+        private static RpFieldViewState MakeVector(string id, string label, RpValueKind kind, RpVectorValue value, bool dirty)
+        {
+            return new RpFieldViewState
+            {
+                Descriptor = VolumeDescriptor(id, label, kind, 0, 0),
+                Value = value,
+                IsDirty = dirty,
+                Availability = RpFieldAvailability.Available,
+                OverrideState = true,
+                ShowOverrideState = true
+            };
+        }
+
+        private static void AssertVectorRow(Transform root, RecordingCommandBus commands, string fieldName,
+            RpValueKind kind, string componentLabels, string initial, string raw, string formatted, RpVectorValue expected)
+        {
+            string key = "vol:12345:comp:PlayVolumeComponent:param:" + fieldName;
+            Transform row = FindByName<Transform>(root, "VField_" + key);
+            Assert.IsNotNull(row, "Vector row must be rendered: " + fieldName);
+            Assert.AreEqual(RpVectorValue.ComponentCount(kind), expected.Dimensions, fieldName + " dimensions");
+            TMP_InputField input = row.GetComponentInChildren<TMP_InputField>(true);
+            Assert.IsNotNull(input, "Vector row must expose an input: " + fieldName);
+            Assert.AreEqual(TMP_InputField.ContentType.Standard, input.contentType, fieldName + " content type");
+            Assert.AreEqual(128, input.characterLimit, fieldName + " character limit");
+            TMP_Text label = FindByName<TMP_Text>(row, "LabelText");
+            Assert.IsNotNull(label);
+            StringAssert.Contains("(" + componentLabels + ")", label.text, fieldName + " component label");
+            Assert.AreEqual(initial, input.text, fieldName + " initial format");
+
+            int before = commands.Sent.Count;
+            input.onEndEdit.Invoke(raw);
+            Assert.AreEqual(before + 1, commands.Sent.Count, fieldName + " must submit once");
+            DebugCommand command = commands.Sent[commands.Sent.Count - 1];
+            Assert.AreEqual(CommandKind.EditVolumeField, command.Kind);
+            Assert.AreEqual(CommandPhase.Immediate, command.Phase);
+            Assert.AreEqual(key, command.Key);
+            Assert.IsInstanceOf<RpVectorValue>(command.Payload);
+            Assert.AreEqual(expected, (RpVectorValue)command.Payload);
+            Assert.AreEqual(formatted, input.text, fieldName + " normalized format");
+
+            int afterFirstSubmit = commands.Sent.Count;
+            input.onSubmit.Invoke(raw);
+            input.onEndEdit.Invoke(formatted);
+            input.onSubmit.Invoke(formatted);
+            Assert.AreEqual(afterFirstSubmit, commands.Sent.Count,
+                fieldName + " repeated raw and normalized submit events must be deduplicated");
+        }
+
+        private static TMP_InputField FindVolumeInput(Transform root, string key)
+        {
+            Transform row = FindByName<Transform>(root, "VField_" + key);
+            return row == null ? null : row.GetComponentInChildren<TMP_InputField>(true);
         }
 
         private GameObject InstantiatePrefab()
