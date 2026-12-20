@@ -19,6 +19,10 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private TMP_Text exportStatusText;
         [SerializeField] private Button exitButton;
         [SerializeField] private Button resetPanelSizeButton;
+        [SerializeField] private TMP_Dropdown cameraDropdown;
+        [SerializeField] private Button holdCameraButton;
+        [SerializeField] private TMP_Text holdCameraLabel;
+        [SerializeField] private Button screenshotButton;
         [SerializeField] private ResponsiveLayoutController layoutController;
         [SerializeField] private ConfirmDialogView confirmDialog;
         [SerializeField] private PerfHudView perfHud;
@@ -28,6 +32,10 @@ namespace Glx.GraphicsDebug.UI
         private DebugStateSnapshot _lastState;
         private string _sysInfoCopy = string.Empty;
         private bool _hudVisible;
+        private bool _holdCamera;
+        private float _cameraRefreshAt;
+        private Camera[] _cameras = Array.Empty<Camera>();
+        private CameraToolsService _cameraTools;
         private bool _wired;
 
         public bool IsHudVisible
@@ -62,6 +70,16 @@ namespace Glx.GraphicsDebug.UI
             layoutController = controller;
         }
 
+        public void ConfigureCameraTools(CameraToolsService service)
+        {
+            if (_cameraTools != null)
+                _cameraTools.CaptureCompleted -= HandleCaptureCompleted;
+            _cameraTools = service;
+            if (_cameraTools != null)
+                _cameraTools.CaptureCompleted += HandleCaptureCompleted;
+            RefreshCameras();
+        }
+
         private void Awake()
         {
             Wire();
@@ -72,6 +90,8 @@ namespace Glx.GraphicsDebug.UI
             DebugLocalization.LanguageChanged -= HandleLanguageChanged;
             DebugLocalization.LanguageChanged += HandleLanguageChanged;
             UpdateHudButtonLabel();
+            UpdateHoldCameraLabel();
+            RefreshCameras();
             if (_states != null && _states.Current != null)
                 HandleStateChanged(_states.Current);
         }
@@ -86,6 +106,14 @@ namespace Glx.GraphicsDebug.UI
             DebugLocalization.LanguageChanged -= HandleLanguageChanged;
             if (_states != null)
                 _states.Changed -= HandleStateChanged;
+            if (_cameraTools != null)
+                _cameraTools.CaptureCompleted -= HandleCaptureCompleted;
+        }
+
+        private void Update()
+        {
+            if (Time.unscaledTime >= _cameraRefreshAt)
+                RefreshCameras();
         }
 
         private void HandleLanguageChanged()
@@ -109,6 +137,12 @@ namespace Glx.GraphicsDebug.UI
                 exitButton.onClick.AddListener(RequestExit);
             if (resetPanelSizeButton != null)
                 resetPanelSizeButton.onClick.AddListener(ResetPanelSize);
+            if (cameraDropdown != null)
+                cameraDropdown.onValueChanged.AddListener(HandleCameraSelectionChanged);
+            if (holdCameraButton != null)
+                holdCameraButton.onClick.AddListener(ToggleHoldCamera);
+            if (screenshotButton != null)
+                screenshotButton.onClick.AddListener(CaptureScreenshot);
             _wired = true;
         }
 
@@ -146,6 +180,97 @@ namespace Glx.GraphicsDebug.UI
                 perfHudToggleLabel.text = _hudVisible
                     ? DebugLocalization.T("性能 HUD: 开", "Perf HUD: On")
                     : DebugLocalization.T("性能 HUD: 关", "Perf HUD: Off");
+        }
+
+        private void RefreshCameras()
+        {
+            _cameraRefreshAt = Time.unscaledTime + 1f;
+            Camera selected = GetSelectedCamera();
+            _cameras = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            if (cameraDropdown == null)
+                return;
+
+            cameraDropdown.ClearOptions();
+            var options = new System.Collections.Generic.List<TMP_Dropdown.OptionData>(_cameras.Length);
+            int selectedIndex = -1;
+            for (int i = 0; i < _cameras.Length; i++)
+            {
+                Camera camera = _cameras[i];
+                options.Add(new TMP_Dropdown.OptionData(camera.name + " [" + camera.GetInstanceID() + "]"));
+                if (camera == selected)
+                    selectedIndex = i;
+            }
+
+            cameraDropdown.AddOptions(options);
+            if (selectedIndex < 0 && _cameras.Length > 0)
+                selectedIndex = 0;
+            cameraDropdown.SetValueWithoutNotify(selectedIndex < 0 ? 0 : selectedIndex);
+            cameraDropdown.interactable = _cameras.Length > 0;
+            cameraDropdown.RefreshShownValue();
+
+            if (_holdCamera && selectedIndex < 0)
+            {
+                _holdCamera = false;
+                if (_cameraTools != null)
+                    _cameraTools.SetHold(null, false);
+                UpdateHoldCameraLabel();
+            }
+        }
+
+        private Camera GetSelectedCamera()
+        {
+            if (cameraDropdown == null || _cameras == null || _cameras.Length == 0)
+                return null;
+            int index = cameraDropdown.value;
+            return index >= 0 && index < _cameras.Length ? _cameras[index] : null;
+        }
+
+        private void HandleCameraSelectionChanged(int index)
+        {
+            if (_holdCamera && _cameraTools != null)
+                _cameraTools.SetHold(GetSelectedCamera(), true);
+        }
+
+        private void ToggleHoldCamera()
+        {
+            Camera camera = GetSelectedCamera();
+            if (camera == null || _cameraTools == null)
+            {
+                if (toast != null)
+                    toast.Show(DebugLocalization.T("没有可用相机", "No camera available"));
+                return;
+            }
+
+            _holdCamera = !_holdCamera;
+            _cameraTools.SetHold(camera, _holdCamera);
+            UpdateHoldCameraLabel();
+        }
+
+        private void UpdateHoldCameraLabel()
+        {
+            if (holdCameraLabel != null)
+                holdCameraLabel.text = _holdCamera
+                    ? DebugLocalization.T("Hold Camera: 开", "Hold Camera: On")
+                    : DebugLocalization.T("Hold Camera: 关", "Hold Camera: Off");
+        }
+
+        private void CaptureScreenshot()
+        {
+            Camera camera = GetSelectedCamera();
+            if (camera == null || _cameraTools == null || !_cameraTools.Capture(camera))
+            {
+                if (toast != null)
+                    toast.Show(DebugLocalization.T("截图失败：相机不可用或正在截图", "Screenshot failed: camera unavailable or capture in progress"));
+            }
+        }
+
+        private void HandleCaptureCompleted(bool success, string message)
+        {
+            if (toast == null)
+                return;
+            toast.Show(success
+                ? DebugLocalization.T("截图已保存：", "Screenshot saved: ") + message
+                : DebugLocalization.T("截图失败：", "Screenshot failed: ") + message);
         }
 
         private void CopySystemInfo()

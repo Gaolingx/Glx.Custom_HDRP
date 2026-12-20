@@ -77,6 +77,9 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
             PipelinePageView pipelinePage = bootstrap.GetComponentInChildren<PipelinePageView>(true);
             VolumePageView volumePage = bootstrap.GetComponentInChildren<VolumePageView>(true);
             ToolsPageView toolsPage = bootstrap.GetComponentInChildren<ToolsPageView>(true);
+            CameraToolsService cameraTools = bootstrap.GetComponent<CameraToolsService>();
+            if (cameraTools == null)
+                cameraTools = bootstrap.gameObject.AddComponent<CameraToolsService>();
             if (facade == null)
                 return;
 
@@ -92,6 +95,7 @@ namespace Glx.GraphicsDebug.Runtime.Bootstrap
             {
                 toolsPage.ConfigureOverlays(confirmDialog, perfHud, toast);
                 toolsPage.ConfigureLayoutController(controller);
+                toolsPage.ConfigureCameraTools(cameraTools);
                 toolsPage.Bind(facade.States, facade.Commands);
             }
 

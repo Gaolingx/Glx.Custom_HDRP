@@ -911,6 +911,20 @@ namespace Glx.GraphicsDebug.Editor
             RectTransform content = scroll.content;
             ToolsPageView view = page.AddComponent<ToolsPageView>();
 
+            GameObject cameraSection = CreateCard("CameraToolsSection", content, FieldHeight * 2.6f);
+            VerticalLayoutGroup cameraLayout = cameraSection.AddComponent<VerticalLayoutGroup>();
+            ConfigureVerticalLayout(cameraLayout, HalfSpacing, Padded(Spacing * 1.5f, Spacing));
+            TMP_Dropdown cameraDropdown = CreateDropdownRow(cameraSection.transform, "CameraRow", "相机", "Camera");
+            GameObject cameraActions = CreateObject("CameraActions", cameraSection.transform);
+            HorizontalLayoutGroup cameraActionsLayout = cameraActions.AddComponent<HorizontalLayoutGroup>();
+            ConfigureHorizontalLayout(cameraActionsLayout, Spacing, new RectOffset(0, 0, 0, 0), true, true);
+            SetPreferredHeight(cameraActions, FieldHeight);
+            Button holdCameraButton = CreateButtonLocalized("HoldCameraButton", cameraActions.transform, "Hold Camera: 关", "Hold Camera: Off", TextStyle.Button);
+            SetFlexibleWidth(holdCameraButton.gameObject, 1f);
+            TMP_Text holdCameraLabel = holdCameraButton.GetComponentInChildren<TMP_Text>(true);
+            Button screenshotButton = CreateButtonLocalized("ScreenshotButton", cameraActions.transform, "截图", "Screenshot", TextStyle.Button);
+            SetFlexibleWidth(screenshotButton.gameObject, 1f);
+
             GameObject perfSection = CreateCard("PerfSection", content, 0f);
             VerticalLayoutGroup perfLayout = perfSection.AddComponent<VerticalLayoutGroup>();
             ConfigureVerticalLayout(perfLayout, HalfSpacing, Padded(Spacing * 1.5f, Spacing));
@@ -989,6 +1003,10 @@ namespace Glx.GraphicsDebug.Editor
             SetObjectReference(view, "exportStatusText", exportStatus);
             SetObjectReference(view, "exitButton", exitButton);
             SetObjectReference(view, "resetPanelSizeButton", resetPanelSizeButton);
+            SetObjectReference(view, "cameraDropdown", cameraDropdown);
+            SetObjectReference(view, "holdCameraButton", holdCameraButton);
+            SetObjectReference(view, "holdCameraLabel", holdCameraLabel);
+            SetObjectReference(view, "screenshotButton", screenshotButton);
             return page;
         }
 
