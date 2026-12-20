@@ -101,8 +101,7 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
 
             TMP_Text perfText = FindByName<TMP_Text>(page.transform, "PerfText");
             Assert.IsNotNull(perfText);
-            StringAssert.Contains("Main Thread: 8.2 ms", perfText.text);
-            StringAssert.Contains("Render Thread: 3.4 ms", perfText.text);
+            StringAssert.Contains("Main Thread: 8.2 ms · Render Thread: 3.4 ms", perfText.text);
             StringAssert.Contains("Saved by Batching: 7", perfText.text);
             StringAssert.Contains("Shadow Casters: 42", perfText.text);
             StringAssert.Contains("Skinned Meshes: 4", perfText.text);

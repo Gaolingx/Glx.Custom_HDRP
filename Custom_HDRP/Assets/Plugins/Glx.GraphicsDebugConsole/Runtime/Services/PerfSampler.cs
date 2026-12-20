@@ -157,7 +157,7 @@ namespace Glx.GraphicsDebug.Runtime
             new RecorderSlot(ProfilerCategory.Render, "Static Batched Draw Calls Count"),
             new RecorderSlot(ProfilerCategory.Render, "Dynamic Batched Draw Calls Count"),
             new RecorderSlot(ProfilerCategory.Render, "Instanced Batched Draw Calls Count"),
-            new RecorderSlot(ProfilerCategory.Render, "Render Thread")
+            new RecorderSlot(ProfilerCategory.Render, "CPU Render Thread Frame Time")
         };
 
         private readonly SystemLoadSampler loadSampler = new SystemLoadSampler();

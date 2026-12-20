@@ -217,8 +217,7 @@ namespace Glx.GraphicsDebug.UI
             string main = FormatFloat(perf.MainThreadMs);
             string renderThread = FormatFloat(perf.RenderThreadMs);
             return "FPS: " + FormatFloat(perf.Fps) + " (" + FormatFloat(perf.FrameMs) + " ms)\n" +
-                   "Main Thread: " + main + " ms\n" +
-                   "Render Thread: " + renderThread + " ms\n" +
+                   "Main Thread: " + main + " ms · Render Thread: " + renderThread + " ms\n" +
                    "DC: " + FormatInt(perf.DrawCalls) + " · Batches: " + FormatInt(perf.Batches) +
                    " · Saved by Batching: " + FormatInt(perf.SavedByBatching) + " · SetPass: " + FormatInt(perf.SetPassCalls) + "\n" +
                    "Tris: " + FormatInt(perf.Triangles) + " · Verts: " + FormatInt(perf.Vertices) + " · Shadow Casters: " + FormatInt(perf.ShadowCasters) + "\n" +
