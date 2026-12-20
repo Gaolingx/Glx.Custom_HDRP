@@ -4,9 +4,12 @@ using NUnit.Framework;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Glx.GraphicsDebug.Core;
+using Glx.GraphicsDebug.Runtime.Backends;
+using Glx.GraphicsDebug.Runtime.Bootstrap;
 using Glx.GraphicsDebug.UI;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -18,6 +21,9 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
     {
         private const string PrefabPath = "Assets/Plugins/Glx.GraphicsDebugConsole/Prefabs/GraphicsDebugConsole.prefab";
         private readonly List<GameObject> _instances = new List<GameObject>();
+        private bool _originalLodCrossFade;
+        private int _originalMipmapLimit;
+        private DebugUI.Panel _tempMaterialPanel;
 
         private sealed class FakeStateSource : IStateSource
         {
@@ -41,6 +47,14 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
             }
         }
 
+        [UnitySetUp]
+        public System.Collections.IEnumerator SetUp()
+        {
+            _originalLodCrossFade = QualitySettings.enableLODCrossFade;
+            _originalMipmapLimit = QualitySettings.globalTextureMipmapLimit;
+            yield return null;
+        }
+
         [UnityTearDown]
         public System.Collections.IEnumerator TearDown()
         {
@@ -51,6 +65,14 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
             }
             _instances.Clear();
             yield return null;
+            yield return null;
+            if (_tempMaterialPanel != null)
+            {
+                DebugManager.instance.RemovePanel(_tempMaterialPanel);
+                _tempMaterialPanel = null;
+            }
+            QualitySettings.enableLODCrossFade = _originalLodCrossFade;
+            QualitySettings.globalTextureMipmapLimit = _originalMipmapLimit;
         }
 
         [UnityTest]
@@ -182,6 +204,229 @@ namespace Glx.GraphicsDebug.Tests.PlayMode.WP_C
             yield return null;
             Debug.Log("[SysInfoScrollProbe] drag before=" + beforeDrag + " after=" + content.anchoredPosition);
             Assert.AreNotEqual(beforeDrag.y, content.anchoredPosition.y, "Dragging system info must scroll SysInfoScroll");
+        }
+
+        [UnityTest]
+        public System.Collections.IEnumerator ToolsPageLodTogglesSendCommandsAndReflectState()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            DebugPanelView panel = instance.GetComponentInChildren<DebugPanelView>(true);
+            panel.Open();
+            panel.SetTab(4);
+            yield return new WaitForSecondsRealtime(0.25f);
+
+            ToolsPageView page = instance.GetComponentInChildren<ToolsPageView>(true);
+            Assert.IsNotNull(page);
+            FakeStateSource states = new FakeStateSource();
+            RecordingCommandBus commands = new RecordingCommandBus();
+            page.Bind(states, commands);
+            DebugStateSnapshot state = BuildState(UnavailablePerf());
+            state.RenderOptions = new RenderOptionsSnapshot
+            {
+                GlobalMaterialMipBiasOverride = false,
+                LodCrossFade = false,
+                TextureMipmapLimit = 1
+            };
+            states.Raise(state);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            Button lodBiasButton = FindByName<Button>(page.transform, "LodBiasToggleButton");
+            Button lodCrossFadeButton = FindByName<Button>(page.transform, "LodCrossFadeToggleButton");
+            TMP_Dropdown mipLevelLimitDropdown = FindByName<TMP_Dropdown>(page.transform, "MipLevelLimitRowDropdown");
+            Assert.IsNotNull(lodBiasButton, "LodBiasToggleButton missing");
+            Assert.IsNotNull(lodCrossFadeButton, "LodCrossFadeToggleButton missing");
+            Assert.IsNotNull(mipLevelLimitDropdown, "MipLevelLimitRowDropdown missing");
+            TMP_Text lodBiasLabel = lodBiasButton.GetComponentInChildren<TMP_Text>(true);
+            TMP_Text lodCrossFadeLabel = lodCrossFadeButton.GetComponentInChildren<TMP_Text>(true);
+            Assert.AreEqual("LOD Bias: 关", lodBiasLabel.text);
+            Assert.AreEqual("LOD Crossfade: 关", lodCrossFadeLabel.text);
+            Assert.AreEqual(RenderOptionsSnapshot.MaxTextureMipmapLimit + 1, mipLevelLimitDropdown.options.Count);
+            Assert.AreEqual(1, mipLevelLimitDropdown.value);
+            Assert.AreEqual("1 (1/2)", mipLevelLimitDropdown.options[1].text);
+
+            lodBiasButton.onClick.Invoke();
+            lodCrossFadeButton.onClick.Invoke();
+            mipLevelLimitDropdown.value = 3;
+            Assert.AreEqual(3, commands.Sent.Count);
+            Assert.AreEqual(CommandKind.SetGlobalMaterialMipBiasOverride, commands.Sent[0].Kind);
+            Assert.AreEqual(CommandPhase.Immediate, commands.Sent[0].Phase);
+            Assert.AreEqual("mipbias", commands.Sent[0].Key);
+            Assert.AreEqual(true, commands.Sent[0].Payload);
+            Assert.AreEqual(CommandKind.SetLodCrossFade, commands.Sent[1].Kind);
+            Assert.AreEqual(CommandPhase.Immediate, commands.Sent[1].Phase);
+            Assert.AreEqual("crossfade", commands.Sent[1].Key);
+            Assert.AreEqual(true, commands.Sent[1].Payload);
+            Assert.AreEqual(CommandKind.SetTextureMipmapLimit, commands.Sent[2].Kind);
+            Assert.AreEqual(CommandPhase.Immediate, commands.Sent[2].Phase);
+            Assert.AreEqual("miplimit", commands.Sent[2].Key);
+            Assert.AreEqual(3, commands.Sent[2].Payload);
+            Assert.AreEqual("LOD Bias: 开", lodBiasLabel.text);
+            Assert.AreEqual("LOD Crossfade: 开", lodCrossFadeLabel.text);
+
+            DebugStateSnapshot refreshed = BuildState(UnavailablePerf());
+            refreshed.RenderOptions = new RenderOptionsSnapshot
+            {
+                GlobalMaterialMipBiasOverride = false,
+                LodCrossFade = true,
+                TextureMipmapLimit = 2
+            };
+            states.Raise(refreshed);
+            yield return null;
+            Assert.AreEqual("LOD Bias: 关", lodBiasLabel.text);
+            Assert.AreEqual("LOD Crossfade: 开", lodCrossFadeLabel.text);
+            Assert.AreEqual(2, mipLevelLimitDropdown.value);
+        }
+
+        [UnityTest]
+        public System.Collections.IEnumerator LodCrossFadeToggleAppliesQualitySettingAndPublishesState()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            DebugConsoleBootstrap bootstrap = DebugConsoleBootstrap.Instance;
+            Assert.IsNotNull(bootstrap);
+            IDebugConsole console = bootstrap.Console;
+            Assert.IsNotNull(console);
+
+            bool target = !_originalLodCrossFade;
+            console.Commands.Send(new DebugCommand(CommandKind.SetLodCrossFade, CommandPhase.Immediate, "crossfade", target));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(target, QualitySettings.enableLODCrossFade);
+            DebugStateSnapshot state = console.States.Current;
+            Assert.IsNotNull(state);
+            Assert.IsNotNull(state.RenderOptions);
+            Assert.AreEqual(target, state.RenderOptions.LodCrossFade);
+
+            console.Commands.Send(new DebugCommand(CommandKind.SetLodCrossFade, CommandPhase.Immediate, "crossfade", _originalLodCrossFade));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(_originalLodCrossFade, QualitySettings.enableLODCrossFade);
+            state = console.States.Current;
+            Assert.AreEqual(_originalLodCrossFade, state.RenderOptions.LodCrossFade);
+        }
+
+        [UnityTest]
+        public System.Collections.IEnumerator TextureMipmapLimitAppliesQualitySettingAndPublishesState()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            DebugConsoleBootstrap bootstrap = DebugConsoleBootstrap.Instance;
+            Assert.IsNotNull(bootstrap);
+            IDebugConsole console = bootstrap.Console;
+            Assert.IsNotNull(console);
+
+            int target = _originalMipmapLimit == 2 ? 3 : 2;
+            console.Commands.Send(new DebugCommand(CommandKind.SetTextureMipmapLimit, CommandPhase.Immediate, "miplimit", target));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(target, QualitySettings.globalTextureMipmapLimit);
+            DebugStateSnapshot state = console.States.Current;
+            Assert.IsNotNull(state);
+            Assert.IsNotNull(state.RenderOptions);
+            Assert.AreEqual(target, state.RenderOptions.TextureMipmapLimit);
+
+            console.Commands.Send(new DebugCommand(CommandKind.SetTextureMipmapLimit, CommandPhase.Immediate, "miplimit", _originalMipmapLimit));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(_originalMipmapLimit, QualitySettings.globalTextureMipmapLimit);
+            state = console.States.Current;
+            Assert.AreEqual(_originalMipmapLimit, state.RenderOptions.TextureMipmapLimit);
+        }
+
+        [UnityTest]
+        public System.Collections.IEnumerator GlobalMipBiasToggleUpdatesMaterialPanelWidgetAndPublishesState()
+        {
+            GameObject instance = InstantiatePrefab();
+            yield return null;
+            yield return null;
+            DebugConsoleBootstrap bootstrap = DebugConsoleBootstrap.Instance;
+            Assert.IsNotNull(bootstrap);
+            IDebugConsole console = bootstrap.Console;
+            Assert.IsNotNull(console);
+
+            DebugUI.BoolField toggle = FindMaterialWidget<DebugUI.BoolField>(RenderDebugBackend.MipBiasOverrideDisplayName);
+            if (toggle == null)
+            {
+                DebugUI.Panel panel = DebugManager.instance.GetPanel(RenderDebugBackend.MaterialPanelName, true);
+                bool overrideValue = false;
+                float biasValue = 0f;
+                DebugUI.BoolField boolField = new DebugUI.BoolField
+                {
+                    displayName = RenderDebugBackend.MipBiasOverrideDisplayName,
+                    getter = () => overrideValue,
+                    setter = value => overrideValue = value
+                };
+                DebugUI.FloatField floatField = new DebugUI.FloatField
+                {
+                    displayName = RenderDebugBackend.MipBiasValueDisplayName,
+                    getter = () => biasValue,
+                    setter = value => biasValue = value
+                };
+                panel.children.Add(new DebugUI.Container { children = { boolField, floatField } });
+                _tempMaterialPanel = panel;
+                toggle = boolField;
+            }
+            DebugUI.FloatField valueField = FindMaterialWidget<DebugUI.FloatField>(RenderDebugBackend.MipBiasValueDisplayName);
+            bool originalToggle = toggle.GetValue();
+            float originalValue = valueField != null ? valueField.GetValue() : 0f;
+
+            console.Commands.Send(new DebugCommand(CommandKind.SetGlobalMaterialMipBiasOverride, CommandPhase.Immediate, "mipbias", true));
+            yield return null;
+            yield return null;
+            Assert.IsTrue(toggle.GetValue());
+            if (valueField != null)
+            {
+                float expectedBias = Mathf.Approximately(originalValue, 0f) ? RenderDebugBackend.DefaultMipBias : originalValue;
+                Assert.AreEqual(expectedBias, valueField.GetValue(), 0.0001f);
+            }
+            DebugStateSnapshot state = console.States.Current;
+            Assert.IsNotNull(state);
+            Assert.IsNotNull(state.RenderOptions);
+            Assert.IsTrue(state.RenderOptions.GlobalMaterialMipBiasOverride);
+
+            toggle.SetValue(originalToggle);
+            if (valueField != null)
+                valueField.SetValue(originalValue);
+        }
+
+        private static T FindMaterialWidget<T>(string displayName) where T : DebugUI.Widget
+        {
+            var panels = DebugManager.instance.panels;
+            for (int i = 0; i < panels.Count; i++)
+            {
+                DebugUI.Panel panel = panels[i];
+                if (panel == null || panel.displayName != RenderDebugBackend.MaterialPanelName)
+                    continue;
+                return FindWidget<T>(panel, displayName);
+            }
+            return null;
+        }
+
+        private static T FindWidget<T>(DebugUI.IContainer container, string displayName) where T : DebugUI.Widget
+        {
+            if (container == null || container.children == null)
+                return null;
+            for (int i = 0; i < container.children.Count; i++)
+            {
+                DebugUI.Widget child = container.children[i];
+                if (child == null)
+                    continue;
+                if (child is T match && child.displayName == displayName)
+                    return match;
+                if (child is DebugUI.IContainer nested)
+                {
+                    T found = FindWidget<T>(nested, displayName);
+                    if (found != null)
+                        return found;
+                }
+            }
+            return null;
         }
 
         private static PerfSnapshot UnavailablePerf()

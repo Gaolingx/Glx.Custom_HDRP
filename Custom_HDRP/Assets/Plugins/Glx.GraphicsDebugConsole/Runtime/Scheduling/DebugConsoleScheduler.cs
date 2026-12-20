@@ -13,6 +13,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
         private DisplayBackend _display;
         private HdrpPipelineBackend _pipeline;
         private VolumeBackend _volumes;
+        private RenderDebugBackend _renderDebug;
         private DebugStateBuilder _stateBuilder;
         private PerfSampler _perfSampler;
         private SystemInfoProvider _systemInfoProvider;
@@ -46,6 +47,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             _pipeline = new HdrpPipelineBackend(coverage, message => Warn(message), _quality);
             _volumes = new VolumeBackend(message => Warn(message));
             _volumes.ScanningEnabled = false;
+            _renderDebug = new RenderDebugBackend(message => Warn(message));
             _systemInfoProvider = new SystemInfoProvider();
             _perfSampler = new PerfSampler();
             _logExportService = new LogExportService(_systemInfoProvider);
@@ -62,7 +64,8 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                 _perfSampler,
                 _systemInfoProvider,
                 () => _exportStatus,
-                _volumes);
+                _volumes,
+                _renderDebug);
             _core = new DebugSchedulerCore(
                 this,
                 _display,
@@ -76,6 +79,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                 null,
                 this);
             _pipeline.CaptureSessionBaseline();
+            _renderDebug.CaptureBaseline();
             _installed = true;
             _stateDirty = true;
             UpdatePeriodicRefresh();
@@ -134,6 +138,8 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                     value => { Application.targetFrameRate = value; },
                     value => { QualitySettings.vSyncCount = value; });
             }
+            if (_renderDebug != null)
+                _renderDebug.RestoreBaseline();
             if (_perfSampler != null)
                 _perfSampler.Dispose();
             if (_logExportService != null)
@@ -144,6 +150,7 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
             _display = null;
             _pipeline = null;
             _volumes = null;
+            _renderDebug = null;
             _stateBuilder = null;
             _perfSampler = null;
             _systemInfoProvider = null;
@@ -210,6 +217,18 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                 case CommandKind.SetVolumeScanning:
                     if (_volumes != null)
                         _volumes.ScanningEnabled = command.Payload is bool && (bool)command.Payload;
+                    break;
+                case CommandKind.SetGlobalMaterialMipBiasOverride:
+                    if (_renderDebug != null && command.Payload is bool)
+                        _renderDebug.SetGlobalMaterialMipBiasOverride((bool)command.Payload);
+                    break;
+                case CommandKind.SetLodCrossFade:
+                    if (_renderDebug != null && command.Payload is bool)
+                        _renderDebug.SetLodCrossFade((bool)command.Payload);
+                    break;
+                case CommandKind.SetTextureMipmapLimit:
+                    if (_renderDebug != null && command.Payload != null)
+                        _renderDebug.SetTextureMipmapLimit(Convert.ToInt32(command.Payload));
                     break;
             }
             _stateDirty = true;

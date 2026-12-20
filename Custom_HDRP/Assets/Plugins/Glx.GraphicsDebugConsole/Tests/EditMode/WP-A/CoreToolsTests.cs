@@ -109,6 +109,9 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_A
             AssertSnapshotsDiffer(snapshot => snapshot.Perf.GpuLoadPercent = 48f);
             AssertSnapshotsDiffer(snapshot => snapshot.SysInfo.DeviceName = "Different Device");
             AssertSnapshotsDiffer(snapshot => snapshot.SysInfo.GraphicsMemoryMb = 4096);
+            AssertSnapshotsDiffer(snapshot => snapshot.RenderOptions.LodCrossFade = !snapshot.RenderOptions.LodCrossFade);
+            AssertSnapshotsDiffer(snapshot => snapshot.RenderOptions.GlobalMaterialMipBiasOverride = !snapshot.RenderOptions.GlobalMaterialMipBiasOverride);
+            AssertSnapshotsDiffer(snapshot => snapshot.RenderOptions.TextureMipmapLimit = 3);
         }
 
         [Test]
@@ -151,6 +154,15 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_A
             Assert.IsFalse(left.ValueEquals(right));
             Assert.IsFalse(DebugStateSnapshot.AreEqual(left, null));
             Assert.IsTrue(DebugStateSnapshot.AreEqual(null, null));
+            RenderOptionsSnapshot renderLeft = new RenderOptionsSnapshot { LodCrossFade = true, GlobalMaterialMipBiasOverride = false, TextureMipmapLimit = 1 };
+            RenderOptionsSnapshot renderRight = new RenderOptionsSnapshot { LodCrossFade = true, GlobalMaterialMipBiasOverride = false, TextureMipmapLimit = 1 };
+            Assert.IsTrue(RenderOptionsSnapshot.AreEqual(renderLeft, renderRight));
+            renderRight.GlobalMaterialMipBiasOverride = true;
+            Assert.IsFalse(RenderOptionsSnapshot.AreEqual(renderLeft, renderRight));
+            renderRight.GlobalMaterialMipBiasOverride = false;
+            renderRight.TextureMipmapLimit = 2;
+            Assert.IsFalse(RenderOptionsSnapshot.AreEqual(renderLeft, renderRight));
+            Assert.IsFalse(RenderOptionsSnapshot.AreEqual(renderLeft, null));
         }
 
         [Test]
@@ -247,6 +259,12 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_A
                     SetPassCalls = 12,
                     Triangles = 1000,
                     Vertices = 2000
+                },
+                RenderOptions = new RenderOptionsSnapshot
+                {
+                    LodCrossFade = false,
+                    GlobalMaterialMipBiasOverride = true,
+                    TextureMipmapLimit = 1
                 },
                 SysInfo = new SystemInfoSnapshot
                 {

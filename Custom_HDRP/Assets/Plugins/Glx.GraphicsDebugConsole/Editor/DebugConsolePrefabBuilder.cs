@@ -925,6 +925,27 @@ namespace Glx.GraphicsDebug.Editor
             Button screenshotButton = CreateButtonLocalized("ScreenshotButton", cameraActions.transform, "截图", "Screenshot", TextStyle.Button);
             SetFlexibleWidth(screenshotButton.gameObject, 1f);
 
+            GameObject renderSection = CreateCard("RenderTogglesSection", content, FieldHeight * 3.6f);
+            VerticalLayoutGroup renderLayout = renderSection.AddComponent<VerticalLayoutGroup>();
+            ConfigureVerticalLayout(renderLayout, HalfSpacing, Padded(Spacing * 1.5f, Spacing));
+            GameObject renderHeader = CreateObject("RenderTogglesHeader", renderSection.transform);
+            HorizontalLayoutGroup renderHeaderLayout = renderHeader.AddComponent<HorizontalLayoutGroup>();
+            ConfigureHorizontalLayout(renderHeaderLayout, Spacing, new RectOffset(0, 0, 0, 0), true, true);
+            SetPreferredHeight(renderHeader, FieldHeight);
+            TMP_Text renderTitle = CreateLocalizedText("RenderTogglesTitle", renderHeader.transform, "渲染开关", "Render Toggles", TextStyle.Body);
+            SetFlexibleWidth(renderTitle.gameObject, 1f);
+            GameObject renderActions = CreateObject("RenderTogglesActions", renderSection.transform);
+            HorizontalLayoutGroup renderActionsLayout = renderActions.AddComponent<HorizontalLayoutGroup>();
+            ConfigureHorizontalLayout(renderActionsLayout, Spacing, new RectOffset(0, 0, 0, 0), true, true);
+            SetPreferredHeight(renderActions, FieldHeight);
+            Button lodBiasToggle = CreateButton("LodBiasToggleButton", renderActions.transform, "LOD Bias: 关", TextStyle.Button);
+            SetFlexibleWidth(lodBiasToggle.gameObject, 1f);
+            TMP_Text lodBiasLabel = lodBiasToggle.GetComponentInChildren<TMP_Text>(true);
+            Button lodCrossFadeToggle = CreateButton("LodCrossFadeToggleButton", renderActions.transform, "LOD Crossfade: 关", TextStyle.Button);
+            SetFlexibleWidth(lodCrossFadeToggle.gameObject, 1f);
+            TMP_Text lodCrossFadeLabel = lodCrossFadeToggle.GetComponentInChildren<TMP_Text>(true);
+            TMP_Dropdown mipLevelLimitDropdown = CreateDropdownRow(renderSection.transform, "MipLevelLimitRow", "Mip 层级限制", "Mip Level Limit");
+
             GameObject perfSection = CreateCard("PerfSection", content, 0f);
             VerticalLayoutGroup perfLayout = perfSection.AddComponent<VerticalLayoutGroup>();
             ConfigureVerticalLayout(perfLayout, HalfSpacing, Padded(Spacing * 1.5f, Spacing));
@@ -1007,6 +1028,11 @@ namespace Glx.GraphicsDebug.Editor
             SetObjectReference(view, "holdCameraButton", holdCameraButton);
             SetObjectReference(view, "holdCameraLabel", holdCameraLabel);
             SetObjectReference(view, "screenshotButton", screenshotButton);
+            SetObjectReference(view, "lodBiasToggleButton", lodBiasToggle);
+            SetObjectReference(view, "lodBiasToggleLabel", lodBiasLabel);
+            SetObjectReference(view, "lodCrossFadeToggleButton", lodCrossFadeToggle);
+            SetObjectReference(view, "lodCrossFadeToggleLabel", lodCrossFadeLabel);
+            SetObjectReference(view, "mipLevelLimitDropdown", mipLevelLimitDropdown);
             return page;
         }
 

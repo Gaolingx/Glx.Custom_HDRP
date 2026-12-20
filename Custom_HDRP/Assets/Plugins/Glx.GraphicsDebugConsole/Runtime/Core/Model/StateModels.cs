@@ -282,6 +282,24 @@ namespace Glx.GraphicsDebug.Core
         public long GraphicsMemoryMb;
     }
 
+    public sealed class RenderOptionsSnapshot
+    {
+        public const int MaxTextureMipmapLimit = 8;
+
+        public bool LodCrossFade;
+        public bool GlobalMaterialMipBiasOverride;
+        public int TextureMipmapLimit;
+
+        public static bool AreEqual(RenderOptionsSnapshot left, RenderOptionsSnapshot right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null) return false;
+            return left.LodCrossFade == right.LodCrossFade &&
+                   left.GlobalMaterialMipBiasOverride == right.GlobalMaterialMipBiasOverride &&
+                   left.TextureMipmapLimit == right.TextureMipmapLimit;
+        }
+    }
+
     public sealed class DebugStateSnapshot
     {
         public bool Busy;
@@ -292,6 +310,7 @@ namespace Glx.GraphicsDebug.Core
         public DisplaySnapshot Display;
         public PipelineSnapshot Pipeline;
         public VolumeSnapshot Volumes;
+        public RenderOptionsSnapshot RenderOptions;
         public PerfSnapshot Perf;
         public SystemInfoSnapshot SysInfo;
         public string ExportStatus;
@@ -309,6 +328,7 @@ namespace Glx.GraphicsDebug.Core
                    DisplaySnapshot.AreEqual(left.Display, right.Display) &&
                    PipelineSnapshotsEqual(left.Pipeline, right.Pipeline) &&
                    VolumeSnapshotsEqual(left.Volumes, right.Volumes) &&
+                   RenderOptionsSnapshot.AreEqual(left.RenderOptions, right.RenderOptions) &&
                    PerfSnapshotsEqual(left.Perf, right.Perf) &&
                    SystemInfoSnapshotsEqual(left.SysInfo, right.SysInfo);
         }

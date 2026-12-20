@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using TMPro;
@@ -23,6 +24,11 @@ namespace Glx.GraphicsDebug.UI
         [SerializeField] private Button holdCameraButton;
         [SerializeField] private TMP_Text holdCameraLabel;
         [SerializeField] private Button screenshotButton;
+        [SerializeField] private Button lodBiasToggleButton;
+        [SerializeField] private TMP_Text lodBiasToggleLabel;
+        [SerializeField] private Button lodCrossFadeToggleButton;
+        [SerializeField] private TMP_Text lodCrossFadeToggleLabel;
+        [SerializeField] private TMP_Dropdown mipLevelLimitDropdown;
         [SerializeField] private ResponsiveLayoutController layoutController;
         [SerializeField] private ConfirmDialogView confirmDialog;
         [SerializeField] private PerfHudView perfHud;
@@ -33,6 +39,9 @@ namespace Glx.GraphicsDebug.UI
         private string _sysInfoCopy = string.Empty;
         private bool _hudVisible;
         private bool _holdCamera;
+        private bool _lodBiasOverride;
+        private bool _lodCrossFade;
+        private bool _updatingMipLevelLimit;
         private float _cameraRefreshAt;
         private Camera[] _cameras = Array.Empty<Camera>();
         private CameraToolsService _cameraTools;
@@ -83,6 +92,7 @@ namespace Glx.GraphicsDebug.UI
         private void Awake()
         {
             Wire();
+            EnsureMipLevelLimitOptions();
         }
 
         private void OnEnable()
@@ -91,6 +101,9 @@ namespace Glx.GraphicsDebug.UI
             DebugLocalization.LanguageChanged += HandleLanguageChanged;
             UpdateHudButtonLabel();
             UpdateHoldCameraLabel();
+            UpdateLodBiasButtonLabel();
+            UpdateLodCrossFadeButtonLabel();
+            EnsureMipLevelLimitOptions();
             RefreshCameras();
             if (_states != null && _states.Current != null)
                 HandleStateChanged(_states.Current);
@@ -119,6 +132,8 @@ namespace Glx.GraphicsDebug.UI
         private void HandleLanguageChanged()
         {
             UpdateHudButtonLabel();
+            UpdateLodBiasButtonLabel();
+            UpdateLodCrossFadeButtonLabel();
             if (_lastState != null)
                 HandleStateChanged(_lastState);
         }
@@ -143,6 +158,12 @@ namespace Glx.GraphicsDebug.UI
                 holdCameraButton.onClick.AddListener(ToggleHoldCamera);
             if (screenshotButton != null)
                 screenshotButton.onClick.AddListener(CaptureScreenshot);
+            if (lodBiasToggleButton != null)
+                lodBiasToggleButton.onClick.AddListener(ToggleLodBias);
+            if (lodCrossFadeToggleButton != null)
+                lodCrossFadeToggleButton.onClick.AddListener(ToggleLodCrossFade);
+            if (mipLevelLimitDropdown != null)
+                mipLevelLimitDropdown.onValueChanged.AddListener(HandleMipLevelLimitChanged);
             _wired = true;
         }
 
@@ -159,6 +180,14 @@ namespace Glx.GraphicsDebug.UI
                 sysInfoText.text = sysInfo;
             if (exportStatusText != null)
                 exportStatusText.text = FormatExportStatus(state.ExportStatus);
+            if (state.RenderOptions != null)
+            {
+                _lodBiasOverride = state.RenderOptions.GlobalMaterialMipBiasOverride;
+                _lodCrossFade = state.RenderOptions.LodCrossFade;
+                UpdateLodBiasButtonLabel();
+                UpdateLodCrossFadeButtonLabel();
+                UpdateMipLevelLimitDropdown(state.RenderOptions.TextureMipmapLimit);
+            }
         }
 
         private void ToggleHud()
@@ -252,6 +281,78 @@ namespace Glx.GraphicsDebug.UI
                 holdCameraLabel.text = _holdCamera
                     ? DebugLocalization.T("Hold Camera: 开", "Hold Camera: On")
                     : DebugLocalization.T("Hold Camera: 关", "Hold Camera: Off");
+        }
+
+        private void ToggleLodBias()
+        {
+            _lodBiasOverride = !_lodBiasOverride;
+            UpdateLodBiasButtonLabel();
+            Send(CommandKind.SetGlobalMaterialMipBiasOverride, CommandPhase.Immediate, "mipbias", _lodBiasOverride);
+        }
+
+        private void UpdateLodBiasButtonLabel()
+        {
+            if (lodBiasToggleLabel != null)
+                lodBiasToggleLabel.text = _lodBiasOverride
+                    ? DebugLocalization.T("LOD Bias: 开", "LOD Bias: On")
+                    : DebugLocalization.T("LOD Bias: 关", "LOD Bias: Off");
+        }
+
+        private void ToggleLodCrossFade()
+        {
+            _lodCrossFade = !_lodCrossFade;
+            UpdateLodCrossFadeButtonLabel();
+            Send(CommandKind.SetLodCrossFade, CommandPhase.Immediate, "crossfade", _lodCrossFade);
+        }
+
+        private void UpdateLodCrossFadeButtonLabel()
+        {
+            if (lodCrossFadeToggleLabel != null)
+                lodCrossFadeToggleLabel.text = _lodCrossFade
+                    ? DebugLocalization.T("LOD Crossfade: 开", "LOD Crossfade: On")
+                    : DebugLocalization.T("LOD Crossfade: 关", "LOD Crossfade: Off");
+        }
+
+        private void EnsureMipLevelLimitOptions()
+        {
+            if (mipLevelLimitDropdown == null)
+                return;
+            int expectedCount = RenderOptionsSnapshot.MaxTextureMipmapLimit + 1;
+            if (mipLevelLimitDropdown.options.Count == expectedCount)
+                return;
+            mipLevelLimitDropdown.ClearOptions();
+            var options = new List<TMP_Dropdown.OptionData>(expectedCount);
+            for (int i = 0; i < expectedCount; i++)
+                options.Add(new TMP_Dropdown.OptionData(FormatMipLevelLimit(i)));
+            mipLevelLimitDropdown.AddOptions(options);
+            mipLevelLimitDropdown.RefreshShownValue();
+        }
+
+        private static string FormatMipLevelLimit(int limit)
+        {
+            if (limit <= 0)
+                return "0 (1x)";
+            return limit.ToString(CultureInfo.InvariantCulture) + " (1/" + (1 << limit).ToString(CultureInfo.InvariantCulture) + ")";
+        }
+
+        private void UpdateMipLevelLimitDropdown(int limit)
+        {
+            if (mipLevelLimitDropdown == null)
+                return;
+            EnsureMipLevelLimitOptions();
+            int clamped = Mathf.Clamp(limit, 0, RenderOptionsSnapshot.MaxTextureMipmapLimit);
+            _updatingMipLevelLimit = true;
+            mipLevelLimitDropdown.SetValueWithoutNotify(clamped);
+            mipLevelLimitDropdown.RefreshShownValue();
+            _updatingMipLevelLimit = false;
+        }
+
+        private void HandleMipLevelLimitChanged(int index)
+        {
+            if (_updatingMipLevelLimit || mipLevelLimitDropdown == null)
+                return;
+            int clamped = Mathf.Clamp(index, 0, RenderOptionsSnapshot.MaxTextureMipmapLimit);
+            Send(CommandKind.SetTextureMipmapLimit, CommandPhase.Immediate, "miplimit", clamped);
         }
 
         private void CaptureScreenshot()

@@ -27,7 +27,10 @@ namespace Glx.GraphicsDebug.Core
         QuitGame,
         EditVolumeField,
         RestoreVolumeEdits,
-        SetVolumeScanning
+        SetVolumeScanning,
+        SetGlobalMaterialMipBiasOverride,
+        SetLodCrossFade,
+        SetTextureMipmapLimit
     }
 
     public readonly struct DebugCommand
