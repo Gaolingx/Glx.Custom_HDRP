@@ -1126,7 +1126,7 @@ B4 前由集成者执行 `git status --short` 与文件清单检查；只保留�
 
 ### 10.7 验证版本包 V1–V9
 
-Barrier 摘要用 `validation/B0`–`validation/B4`；以下 `validation/evidence/V1`–`V9` 是用户可追溯的验证版本包，不是 todolist 的 V1–V10 工作项。每个版本包保留 `Summary.md`、问题分析/`Issues.md`、测试结果 XML（有自动化测试时必须有）和至少一张可判读的 overlay/status screenshot；无 RR overlay 的早期版本使用 native status/debug view 截图。只追加 `Run-01`、`Run-02` 等迭代，不覆盖已签收证据。
+Barrier 摘要用 `validation/B0`–`validation/B4`；以下 `validation/evidence/V1`–`V9` 是用户可追溯的验证版本包，不是 todolist 的 V1–V10 工作项。每个版本包保留 `Summary.md`、问题分析/`Issues.md`、至少一张可判读的 overlay/status screenshot（无 RR overlay 的早期版本使用 native status/debug view 截图）；该 Run 执行了自动化测试时必须保留对应 XML，确实没有自动化测试时在 Summary 明确写 `XML: N/A` 与原因。只追加 `Run-01`、`Run-02` 等迭代，不覆盖已签收证据。
 
 | 证据版本 | 固定主题 | 关联任务/Barrier |
 |---|---|---|
@@ -1145,6 +1145,8 @@ B0–B4 Summary 只引用对应 V 包路径/Run id；不要把任务编号 V1（
 ---
 
 ## 11. 已冻结/待确认决策
+
+本表“冻结（rev4）”表示技术决策已冻结为设计基线；不代表 rev5 B0 已由 owner 签收。B0 仍须按本设计 C-* 契约索引及 todolist §3.0 出口条件统一签收后，才允许进入 W0.5。
 
 | 编号 | 决策 | 状态 |
 |---|---|---|
@@ -1168,7 +1170,7 @@ B0–B4 Summary 只引用对应 V 包路径/Run id；不要把任务编号 V1（
 | 风险 | 影响 | 缓解/验证 |
 |---|---|---|
 | `slInit` 必须早于 DXGI/D3D12，而 Unity 先建 device | 可能阻塞整个接入 | N0 首先 spike 三种初始化路径；失败则停止并重评，不假跑 |
-| NGX App ID / 审批状态未确认 | 直接阻塞 `slInit`/NGX 初始化与 RR 可用性 | W0.5（N0 前）由 owner 提供有效 App ID/审批状态并记入 `validation/B0/Environment.md`；缺失/未获批时 N0 停止、RR 按 `Unsupported` 回退经典路径 |
+| NGX App ID / 审批状态未确认 | 直接阻塞 `slInit`/NGX 初始化与 RR 可用性 | W0.5（N0 runtime 前）由 owner 提供有效 App ID/审批状态并记入 `validation/B0/Environment.md`；缺失/未获批时允许 SDK-independent N0 preparation，但停止 N0 runtime（不得执行 `slInit`/support query/Streamline API），RR 按 `Unsupported` 回退经典路径 |
 | Unity 不暴露托管 `ID3D12GraphicsCommandList` | Native evaluate 无法插入正确命令流 | N0 验证原生事件/Unity D3D12 接口；不通过不改主链 |
 | Native 资源指针/生命周期与 RenderGraph 瞬时缓冲冲突 | 崩溃/黑帧/花屏 | 持久 `RTHandle` + Import/copy；标签生命周期严格校验；flush 后再释放 |
 | HDRP guide 覆盖不全（Forward/特殊材质/透明/SSS） | RR 糊/鬼影/错误去噪 | Guide debug views + renderable inventory + 分阶段覆盖；未覆盖时回退/日志，不静默 |

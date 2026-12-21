@@ -361,7 +361,7 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 | 待复核项 | 当前证据/假设 | 复核方式 | 所属 Barrier |
 |---|---|---|---|
 | Streamline 实际版本与 API | 研究快照 2.14.16；不同版本 header/guide 可能变化 | **W0.5（N0 runtime 前）前置阻塞**：owner 提供实际 SDK 版本/路径/许可，集成者写入 `validation/B0/Environment.md`；锁定后核对 `sl_dlss_d.h`/`sl_core_types.h`/`sl_consts.h` 与文档版本，并记录 release/tag/commit、关键头文件 SHA-256、Native/Streamline/NGX runtime DLL 清单及再分发条件；未关闭不得执行 Streamline 相关 N0/N1 | owner 提供 / 集成者记录 / W0.5（N0 runtime 前） |
-| NGX App ID / 审批状态 | `GlxRRInitDesc.appId` 需要外部 App ID；当前未确认是否获批、审批状态、有效期及 Editor/Player 可用性 | **W0.5（N0 前）前置阻塞**：owner 提供 App ID 与审批记录（`STATE/DATE/OWNER`），集成者写入 `validation/B0/Environment.md`；缺失/未获批不得进入 N0，RR 按 unavailable 回退经典 | owner 提供 / 集成者记录 / W0.5（N0 前） |
+| NGX App ID / 审批状态 | `GlxRRInitDesc.appId` 需要外部 App ID；当前未确认是否获批、审批状态、有效期及 Editor/Player 可用性 | **W0.5（N0 runtime 前）前置阻塞**：owner 提供 App ID 与审批记录（`STATE/DATE/OWNER`），集成者写入 `validation/B0/Environment.md`；缺失/未获批时允许 SDK-independent N0 preparation，但不得执行 N0 runtime 中的 `slInit`/support query 或任何 Streamline API，RR 按 unavailable 回退经典 | owner 提供 / 集成者记录 / W0.5（N0 runtime 前） |
 | `slInit` 早于 Unity D3D12 device 的可行性 | 文档明确要求；Unity 时序未验证 | N0 spike：NVIDIA 插件加载/手动 hook/延迟兜底；记录日志/返回码 | N0 |
 | Unity 原生 D3D12 device/queue/command list 获取方式 | 需从本机 Unity 头文件确认接口版本 | N0 preparation 可先准备 SDK-independent 的 native event/no-op/copy harness；只有 SDK/App ID 环境门关闭后才执行 N0 runtime（含 `slInit`/support query），在 `IssuePluginEventAndData` 中取 command list 并记录/执行 no-op/copy + restore；不做 RR feature evaluate | N0 preparation / N0 runtime 分阶段 |
 | `ID3D12Resource*` 从 RTHandle/Texture 获取与格式/resource state 对齐 | 需验证 Unity 2022.3 D3D12 上 `GetNativeTexturePtr` 返回类型与 RenderGraph/import 关系 | S1/N2：读回/日志验证；必要时使用持久 RTHandle 和显式状态记录 | N2/G0 |

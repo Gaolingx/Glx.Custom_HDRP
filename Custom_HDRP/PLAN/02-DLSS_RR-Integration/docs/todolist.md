@@ -13,7 +13,7 @@ W0.5 集成者建骨架并冻结 C0 Contracts；关闭 SDK/许可/NGX App ID 环
   ▼
 W1a Native N0 preparation（WP-N，不含 Streamline header/link/API） || 其他 WP 并行准备 mock/不依赖 Native 的任务
   ▼ C-ENV-01 全部关闭后，集成者在 Unity 2022.3.62f1 + D3D12 环境执行 N0 runtime；通过才启动 N1
-W1b 有依赖的并行准备：N0 runtime pass 后 Native N1 | facade+SR（C1/C2） | Bypass+门控（B1-B5/B8） | Guide（G0/G1；G3a contract/mock） | Runtime（R0/R2a/R1a/R5a）
+W1b 并行准备：Native N1（仅 N0 runtime pass 后启动） || facade+SR（C1/C2） | Bypass+门控（B1-B5/B8） | Guide（G0/G1；G3a contract/mock） | Runtime（R0/R2a/R1a/R5a）
   ▼ Barrier B1：编译 + EditMode + SR/Classic 回归 + mock RR + N0/N1 结论审查
 W2a 合约/mock 并行：Native N2/N3 ABI | RR facade fake adapter（C3） | Guide G2/G4-G8 + G3b | B6 + B7a sampling audit | Runtime R2b/R3/R4a/R6a/V1-V4a；N2 ABI 就绪后 R1b
   ▼ W2b 受依赖接入：N4 完成 → C3 real/C4、R4b/R6b；随后接 B7b reset/history integration（C4→R4b/B7b，C3 real→R6b）
@@ -52,7 +52,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 | 任务 | 交付物（落点） | 依赖 | 验收要点 |
 |---|---|---|---|
 | **C0 Contracts 冻结（owner：集成者）** | `Assets/Plugins/Glx.DLSSRR/Runtime/Contracts/Glx.DLSSRR.Contracts.asmdef` 及 DTO/接口/状态注册表：`RequestedMode`/`ActiveMode`/`Availability`、`ExecutionOutcome`、`Revision`、failure code/reason、frame/submission id、Native render-event ticket（callback/eventId/submissionId/frameIndex）、viewport command、`IDlssRRRuntimeService`、`IDlssRRBackend`、`DlssRRViewportDesc`/`DlssRRFrameSubmission`、resource semantic/format/state/lifecycle、content profile snapshot + current-frame guide coverage report | B0 | 无 HDRP/Unity 渲染内部类型依赖；纯逻辑可 EditMode 测试；HDRP 仅引用 RuntimeService，不直接调用 Backend；backend enqueue 与 GPU completion 状态分离；接口变更需集成者签收；命名全仓一致 |
-| **C1 DLSSPass facade 拆分** | `DLSSPass.cs`（facade + 公共资源 helper）拆出 `DLSSPass.SR.cs`（原 `NVIDIA.DLSSContext` 逻辑等价迁移）、`DLSSPass.RR.cs`（stub/接口对接）、共用 `CameraState`/`ViewStateBase`；`DLSSPass.SetupFeatures/Create` 分能力 | C0 | C2 baseline + V2 回归全绿（SR/Classic 无行为差异）；无 RR 能力时门面仍可建；`ENABLE_NVIDIA_MODULE` 开/关编译零错误 |
+| **C1 DLSSPass facade 拆分** | `DLSSPass.cs`（facade + 公共资源 helper）拆出 `DLSSPass.SR.cs`（原 `NVIDIA.DLSSContext` 逻辑等价迁移）、`DLSSPass.RR.cs`（stub/接口对接）、共用 `CameraState`/`ViewStateBase`；`DLSSPass.SetupFeatures/Create` 分能力 | C0 | facade 与 SR 迁移可编译；无 RR 能力时门面仍可建；`ENABLE_NVIDIA_MODULE` 开/关编译零错误；SR/Classic 回归签收由依赖 C1 的 C2/V2 完成，不作为 C1 前置或验收依赖 |
 | **C2 SR 回归锁** | 现有 SR 相关 EditMode/PlayMode 测试基线；模式切换不破坏 SR context；SR 注入点/DRS/sharpness/bias mask 行为 | C1 | 基线设备/资产下 SR 路径测试通过；RR 关闭时日志/行为不变；后续所有波次跑回归 |
 | **C3 RR 后端接入 + final preflight** | `DLSSPass.RR.cs` 只调用 Contracts 的 `IDlssRRRuntimeService`；W2a 在集成者 W0.5 提供的 `HDRenderPipeline.RRDispatch.cs` 签名 stub 上实现 fake/profile final preflight，W2b 在 N4/G3b 后接真实 backend；提交 frame constants/options/resources descriptor、viewport event ticket、frame result polling；view 生命周期与 reset | C1、B1 hook、N4（真实 backend）、G0、G3a/G3b、G2 coverage contract、R0 | final preflight 顺序/状态/失败语义按 C-STATE-01、C-ORD-01、C-COV-01、C-FAIL-01；仅 preflight 通过才选 ActiveMode=RR；D3D12 state/order validation error=0；失败不执行 SR |
 | **C4 模式切换/固定分辨率/回退** | `DLSSPass` + HDRP 协作：SR↔RR↔Off 重建释放顺序；RR 固定输入尺寸、无动态 DRS；`mode=eOff` vs release；相机销毁/管线重建清理；AA/TAA 关闭联动；rebuild 按 C-LIFE-01 flush → RELEASE → CREATE → ALLOCATE → EVALUATE（不用 Update） | C3、B1、R1b | 切换不混用 history/feature；关闭后经典/SR 恢复；resize/分辨率变化触发 flush + rebuild + reset，旧资源在新 EVALUATE 前不被复用；不出现 SR+RR 双跑 |
@@ -135,7 +135,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 1. C-STATE-01/C-MODE-01/C-ABI-01/C-COV-01/C-JIT-01 定义唯一且自洽：状态语义、三模式矩阵、ABI/ticket、C0 业务 DTO（`DlssRRResourceDesc/DlssRRConstants/DlssRRViewportDesc/DlssRRFrameSubmission`）字段与 `NativeRR*` 映射、coverage fail-closed、jitter/MV 值均有唯一 ID/定义处；HDRP-only RuntimeService facade/Runtime-owned Backend 与资源/RenderGraph owners 一致。
 2. early eligibility 与 Resize 后 final preflight 分开；依赖图无环（含 G3b/C5 边界）、W1/W2 fake contract work 不等待真实 Native；每个共享 HDRP 文件单一阶段 owner。
 3. PostProcess RR-only/asset injection/SR mask/AfterPost/FinalPass 门控与 PostProcess disabled 策略按 C-MODE-01；测试落点/命令模板、失败处理、evidence 与临时产物清理规则明确。
-4. D9/D10 保持显式开放验证项（owner/验收写清）；SDK/NGX App ID 作为 W0.5 内关闭的阻塞项，不混入 B0 签收，**未关闭不得进入 N0（W1a）**。
+4. D9/D10 保持显式开放验证项（owner/验收写清）；SDK/NGX App ID 作为 W0.5 内关闭的阻塞项，不混入 B0 签收。门关闭前可准备 SDK-independent 的 N0 harness；**未关闭不得执行 N0 runtime（`slInit`/support query/Streamline API）**。
 5. 更新 HANDOFF 与 B0 签收记录；rev5 修订以状态头所列当前基线为准；B0 owner 签收通过后才进入 W0.5。
 
 ### 3.1 W0.5：骨架准备（集成者，单线程）
@@ -145,7 +145,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 1. 创建 `Assets/Plugins/Glx.DLSSRR/Runtime/Contracts/` 及 `Glx.DLSSRR.Contracts.asmdef` 与最小 C0 契约（仅 DTO/接口/注册表）；明确 HDRP 只解析 `IDlssRRRuntimeService`，service 内部持有 backend，HDRP 自己计算 per-camera ActiveMode。
 2. 创建 `Runtime/Glx.DLSSRR.Runtime.asmdef`、`Native/`、项目侧 `Tests/EditMode`/`Tests/PlayMode` asmdef 与共享 `Tests/Shared/Fakes`；HDRP Runtime.Tests asmdef 已存在，仅创建 `Packages/.../Tests/Runtime/RayTracingRR/` 文件夹，不重复造 test asmdef。
 3. 创建 HDRP 新 partial/guide 文件占位；集成者在 `HDRenderPipeline.RRDispatch.cs` 建立已冻结签名的 `FinalizeRRPreflight(HDCamera, CullingResults)` compile stub，W1 恒返回 Off、不允许 RR bypass，W2a 由 WP-C 在 C3 fake 阶段替换为可测实现；在 HDRP runtime asmdef **及现有 `Unity.RenderPipelines.HighDefinition.Runtime.Tests.asmdef`** 增加必要 Contracts reference（仅集成者改 asmdef）；确保测试仍使用现有 TestAssemblies/`UNITY_INCLUDE_TESTS` 配置。
-4. 记录本机 Unity 2022.3.62f1 executable/project path、OS build、MSVC/Windows SDK 版本、batch commands/filter/XML/log output、D3D12 RTX GPU/driver、Streamline SDK version/path/license、**NGX App ID 与审批状态**（`STATE/DATE/OWNER`：owner 提供，缺失/未获批必须明确标为阻塞并回退策略）、运行期 `GetColorBufferFormat` 实际值、uGUI/TMP/Test Framework 版本，以及 git worktree 外 `validation-local` 的绝对根路径到 `validation/B0/Environment.md` 和 HANDOFF（C-ENV-01）；若不能放 worktree 外，先设置精确本地 ignore 并记录 `git check-ignore -v` 结果。**SDK/NGX 未关闭前不得进入 N0（W1a）。**
+4. 记录本机 Unity 2022.3.62f1 executable/project path、OS build、MSVC/Windows SDK 版本、batch commands/filter/XML/log output、D3D12 RTX GPU/driver、Streamline SDK version/path/license、**NGX App ID 与审批状态**（`STATE/DATE/OWNER`：owner 提供，缺失/未获批必须明确标为阻塞并回退策略）、运行期 `GetColorBufferFormat` 实际值、uGUI/TMP/Test Framework 版本，以及 git worktree 外 `validation-local` 的绝对根路径到 `validation/B0/Environment.md` 和 HANDOFF（C-ENV-01）；若不能放 worktree 外，先设置精确本地 ignore 并记录 `git check-ignore -v` 结果。SDK/NGX 门未关闭前允许 N0 preparation，但**不得执行 N0 runtime（`slInit`/support query/Streamline API）**。
 5. 为 W1 各 WP 指定单文件 owner/禁止路径；创建 Editor Windows Player build entrypoint 或明确复用路径。
 
 **进入 W1 的条件**：Contracts 空壳可编译、目录/asmdef 无同名冲突、Environment/test command 可复跑、各 WP brief 已按本计划签发。

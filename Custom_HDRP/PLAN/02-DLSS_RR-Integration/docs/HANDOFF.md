@@ -22,7 +22,7 @@
 
 ## 2. 决策状态（单一来源：DESIGN §11）
 
-所有 D1–D12 的定义与冻结状态以 [DESIGN.md](DESIGN.md) §11 为唯一来源：D1–D8/D11/D12 已在 rev4 冻结，D9（preset）与 D10（曝光域）为开放验证项（D9: B2；D10: R5a→C5→V4b/G8→R5b 最小真实 evaluate，B2 完整首验）。阻塞项见 §7，不在此重复。
+所有 D1–D12 的定义与冻结状态以 [DESIGN.md](DESIGN.md) §11 为唯一来源：D1–D8/D11/D12 的技术决策在 rev4 冻结，**这不代表 rev5 的 B0 owner 已签收**；D9（preset）与 D10（曝光域）为开放验证项（D9: B2；D10: R5a→C5→V4b/G8→R5b 最小真实 evaluate，B2 完整首验）。阻塞项见 §7，不在此重复。
 
 ---
 
@@ -121,7 +121,7 @@
 - **B3**：任务 V5–V9 通过；Player 冒烟/coverage preflight/fallback/perf 证据齐全；确认 SR/Classic 回归；只做提交卫生预检查，不删除后续仍需的 raw evidence。
 - **B4**：最终代码审查、许可/发布清单、canonical notices、DLL 版本/hash 清单、文档回填与最终清理/留存、owner handoff；Phase2 另批。
 - WPs 不直接写 `PLAN/**`；向集成者返回报告内容/测试 XML/log/capture metadata。Barrier 结论归档到 `validation/B0`–`B4/`；追溯证据另按 `validation/evidence/V1`–`V9/Run-nn/` 归档，Barrier Summary 必须引用对应 evidence path/Run，二者编号不可混用。
-- 每个 evidence Run 保留 Summary、Issues（无问题也写明观察范围）、有自动化测试时的 XML、可判读 overlay/status screenshot；任务 V5/任务 V6 另存 guide 值/coverage，任务 V7–任务 V9 保存按模式命名的代表捕获。完整 raw logs/videos/RenderDoc dumps/dev overlay 连拍留在项目外或 gitignore staging，并记录文件名、大小、SHA-256；B4 后不自动删除外部文件。只清理本任务创建的临时 build/spike output/重复日志，不删除用户已有数据。
+- 每个 evidence Run 保留 Summary、Issues（无问题也写明观察范围）、可判读 overlay/status screenshot；该 Run 执行了自动化测试时必须附 XML，确实没有自动化测试时在 Summary 写明 `XML: N/A` 及原因。任务 V5/任务 V6 另存 guide 值/coverage，任务 V7–任务 V9 保存按模式命名的代表捕获。完整 raw logs/videos/RenderDoc dumps/dev overlay 连拍留在项目外或 gitignore staging，并记录文件名、大小、SHA-256；B4 后不自动删除外部文件。只清理本任务创建的临时 build/spike output/重复日志，不删除用户已有数据。
 
 ---
 
@@ -146,8 +146,8 @@
 | 项 | 状态/影响 | 负责/解决 Barrier |
 |---|---|---|
 | N0：`slInit` 与 Unity DXGI/D3D12 时序 + 原生 command list 获取 | **最高阻塞风险**，未验证 | WP-N / B1（N0） |
-| NGX App ID 与审批状态 | **W0.5（N0 前）前置阻塞**：`STATE/DATE/OWNER` 记录于 `validation/B0/Environment.md`；缺失/未获批不得进入 N0，RR 回退经典（C-ENV-01） | owner 提供 / 集成者记录 / W0.5 |
-| Streamline SDK 版本/许可/放置路径与 Dev DLL 策略 | **W0.5（N0 前）前置阻塞**：实际版本/路径/许可由 owner 确认并记录（C-ENV-01）；未关闭不得开始 N0；不提交全量/Dev DLL | owner 提供 / 集成者记录 / W0.5 |
+| NGX App ID 与审批状态 | **W0.5（N0 runtime 前）前置阻塞**：`STATE/DATE/OWNER` 记录于 `validation/B0/Environment.md`；未关闭时只允许 SDK-independent N0 preparation，不得执行 N0 runtime 的 `slInit`/support query/Streamline API；RR 回退经典（C-ENV-01） | owner 提供 / 集成者记录 / W0.5 |
+| Streamline SDK 版本/许可/放置路径与 Dev DLL 策略 | **W0.5（N0 runtime 前）前置阻塞**：实际版本/路径/许可由 owner 确认并记录（C-ENV-01）；未关闭不得执行 N0 runtime/N1，但允许 SDK-independent N0 preparation；不提交全量/Dev DLL | owner 提供 / 集成者记录 / W0.5 |
 | `eDefault` vs `Preset F` 与 ColorBeforeTransparency 兼容 | 决定 D9 未冻结 | B2 实测（C/G/R） |
 | `preExposure` clamp / ApplyExposure / 自动曝光历史域 | D10；先 R5a 契约，后 R5b 验证 | R5a/C5/V4b/G8/R5b / B2-B3 |
 | RTSSS temporal denoiser + SSS guide 公式/顺序 | 公式与顺序已在 C-RT-10/C-ORD-01 冻结；B8/G6 验证 | B8/G6 / B2-B3 |
