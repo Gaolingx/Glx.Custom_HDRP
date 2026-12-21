@@ -1,6 +1,6 @@
 # 02-DLSS_RR-Integration 任务实施计划
 
-**状态：rev5 B0 前修订稿（2026-12-22）；当前基线 `9d081bd9d458444f8b0a6ba081a97732ca9f0972`；B0 owner 签收待完成，所有产品代码任务尚未开始。** 本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
+**状态：rev5 B0 前修订稿（2026-12-22）；当前基线 `7bb209c`；B0 owner 签收待完成，所有产品代码任务尚未开始。** 本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
 
 ---
 
