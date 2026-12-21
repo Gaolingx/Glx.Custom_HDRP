@@ -151,7 +151,7 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
   - `mode=eOff` 不释放资源；释放用 `slFreeResources`。
   - **RR 不支持 DRS，运行中改输入分辨率会触发 denoiser re-init。**
 - §6.0：所有 SL 矩阵 row-major、不含 jitter；`mvecScale` 按 MV 范围设置；`slSetConstants` 尽量早。
-- §7.0：`slSetConstants/slSetTag/slDLSSSetOptions` 与 `slEvaluateFeature` 的 `frameToken`/`viewport` 必须一致；evaluate 后 host 恢复 command list state。
+- §7.0：`slSetConstants/slSetTag/slDLSSDSetOptions` 与 `slEvaluateFeature` 的 `frameToken`/`viewport` 必须一致；evaluate 后 host 恢复 command list state。
 - §8.0：多 viewport 显式 `slAllocateResources`/`slFreeResources` 示例。
 - §10：故障排查——MV 像素/归一化 scale、jitter 像素空间、`slFreeResources` 替代旧 NGX 参数、MVLowRes 由 tag buffer size/extent 自动处理；debug overlay 参考集成指南 8.1。
 
@@ -236,17 +236,20 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 - `:479` `RenderPostProcess` 入口；`:499` postprocess history sizes；`:515` 断言语义：进入时 resolution group 必须为 `BeforeDynamicResUpscale`。
 - `:522` `StopNaNsPass`；`:524` `DynamicExposurePass`；`:526` `DoDLSSPasses(..., BeforePost, source, depthBuffer, motionVectors)`。
 - `:531-545` TAA/SMAA 在 `BeforePost` DLSS 之后；`:550` `DepthOfFieldPass`；`:552` `DoDLSSPasses(..., AfterDepthOfField, ...)`；`:561` MotionBlur；Bloom/Uber/FXAA 后续；`:600-605` `AfterPost` DLSS 分支。
-- `:708-718` `DoDLSSPasses`：只在 `m_DLSSPassEnabled` 且 `upsamplerSchedule == DLSSInjectionPoint` 时执行；调用 `DoDLSSColorMaskPass`（SR bias mask）→ `DoDLSSPass` → `SetCurrentResolutionGroup(AfterDynamicResUpscale)`。
+- `:708-718` `DoDLSSPasses`：只在 `m_DLSSPassEnabled` 且 schedule 等于 asset `DLSSInjectionPoint` 时执行；调用 `DoDLSSColorMaskPass`（SR bias mask）→ `DoDLSSPass` → `SetCurrentResolutionGroup(AfterDynamicResUpscale)`。RR 必须覆盖 asset injection gate 并跳过 SR color-mask pass。
 - `:720-758` `DoDLSSPass`：`RequestGpuExposureValue`；`Parameters.preExposure = Mathf.Clamp(GpuExposureValue(), 0.35f, 2.0f)`；builder 读/写 source/output/depth/motionVectors/biasMask；`CreateCameraResources`；RenderFunc 调 `pass.Render(...)`。
-- `:2999` `DepthOfFieldPass` 在 SR `BeforePost` 时需要 `stabilizeCoC=true`（当前逻辑）；RR 后置 DOF 时应不再依赖该 SR 假设，需在修改后验证。
-- `:369` `BeginPostProcessFrame`：`m_DLSSPassEnabled = m_DLSSPass != null && camera.IsDLSSEnabled()`；`:394-395` `m_DLSSPass.BeginFrame(camera)`。
+- `:2991-3015` `DepthOfFieldPass` 将 `stabilizeCoC` 设为 true 的一条条件是 `m_DLSSPassEnabled && DLSSInjectionPoint == BeforePost`；这是 SR upsampled-depth 假设，RR 后置 DOF 不能无条件沿用，需明确 gate 并验证。
+- `:369` `BeginPostProcessFrame`：`m_DLSSPassEnabled = m_DLSSPass != null && camera.IsDLSSEnabled()`；`:394-395` `m_DLSSPass.BeginFrame(camera)`。RR active 必须纳入 pass enabled 语义。
+- `:596-612` 还在 BeforePost/AfterDepthOfField/AfterPost 调度 `DoDLSSPasses`；`:602-605` 以 `IsDLSSEnabled()` 决定 AfterPost SR upsample。`:4787`、`:5132` 的 FinalPass/after-post 分支也有 SR 判断，C5 需确保 RR active 不进入 SR 路径。
+- `:520-524` PostProcess disabled 分支不运行 StopNaNs/DynamicExposure，但仍可能进入 `BeforePost` DLSS 调度（`:596`）；RR preflight 因 input contract 依赖这两步，必须在 PostProcess disabled 时 fail closed，除非实现另有已验证的输入清理/曝光契约。
 - `:1308-1400` `DynamicExposurePass`：计算 exposure texture；当 `resetPostProcessingHistory` 时走 `ApplyExposure` 对源颜色应用曝光。**这是 RR 曝光域/重置验证的重点。**
 
 ### 3.3 相机、AA、DRS、Jitter
 
-- `RenderPipeline/HDRenderPipeline.cs:792`：启动时 `DLSSPass.SetupFeature` 成功才 `HDDynamicResolutionPlatformCapabilities.ActivateDLSS()`。
-- `:1215-1237` `SetupDLSSForCameraDataAndDynamicResHandler`：`cameraCanRenderDLSS = cameraRequestedDynamicRes && DLSSDetected && hdCam.allowDeepLearningSuperSampling && asset.dynamicResolutionSettings.enableDLSS && ...enabled`；若 `m_DLSSPass != null && cameraCanRenderDLSS` 调用 `SetupDRSScaling`。**RR 独立门控/固定分辨率 setup 必须在此邻接但分开实现。**
-- `:2050-2093` 每相机渲染前：取 `drsSettings = asset.dynamicResolutionSettings`（值副本）；`DynamicResolutionHandler.UpdateAndUseCamera(camera)`；`SetCurrentCameraRequest(cameraRequestedDynamicRes)`；`runUpscalerFilterOnFullResolution = cameraCanRenderDLSS || ...TAAU`；`dynResHandler.Update(drsSettings)`。
+- `RenderPipeline/HDRenderPipeline.cs:792`：启动时 `DLSSPass.SetupFeature` 成功才 `HDDynamicResolutionPlatformCapabilities.ActivateDLSS()`；RR 不能依赖这项 NVIDIA SR capability 才创建/启用 facade。`HDRenderPipeline.PostProcess.cs:253` 创建 `m_DLSSPass`；RR-only 环境必须允许创建 RR facade，即使 SR SetupFeature 失败。
+- `:1215-1237` `SetupDLSSForCameraDataAndDynamicResHandler`：`cameraCanRenderDLSS = cameraRequestedDynamicRes && DLSSDetected && hdCam.allowDeepLearningSuperSampling && asset.dynamicResolutionSettings.enableDLSS && ...enabled`；若 `m_DLSSPass != null && cameraCanRenderDLSS` 调用 `SetupDRSScaling`。**RR early eligibility/fixed-resolution setup 必须在此邻接独立执行，不依赖 `cameraCanRenderDLSS`。**
+- `:2050-2093` 每相机渲染前：取 `drsSettings = asset.dynamicResolutionSettings`（值副本）；`DynamicResolutionHandler.UpdateAndUseCamera(camera)`；`SetCurrentCameraRequest(cameraRequestedDynamicRes)`；`runUpscalerFilterOnFullResolution = cameraCanRenderDLSS || ...TAAU`；`dynResHandler.Update(drsSettings)`。RR 要在该次 update 前覆盖 per-camera request/settings；`HDCamera.Update` 中 `UpsampleSyncPoint()`（`HDCamera.cs:782-795`）决定 schedule，且在 history allocation 前写入（`:899-900`），所以必须让其为 RR 返回 `BeforePost`。
+- `HDRenderPipeline.cs:2339-2340` 先执行 `Resize(hdCamera)`，再 `BeginPostProcessFrame`/`m_DLSSPass.BeginFrame`；最终 RR preflight 应在 Resize 后、RenderGraph bypass producer 之前做尺寸/coverage/resources/exposure 检查。`HDRaytracingManager.RayTracingHalfResAllowed()` 无相机参数（`:787-790`），RR 全分辨率必须由具体 ray tracing 调用点传递/检查当前 `rrActive`，不能仅在该 helper 内读隐式 camera 状态。
 - Core `DynamicResolutionHandler.cs:259-288,295-310,390-393`：有效缩放还要求 `settings.enabled` 与 `m_CurrentCameraRequest`；`forceResolution` 将 `forcedPercentage` 写入 `m_CurrentFraction`，软件模式用该 fraction；硬件模式则读 `ScalableBufferManager`。RR 若复用该 plumbing，应在每 camera 的 local settings 中 pinned（如强制软件固定 scale），并使 camera request 为 true；不要要求用户/asset 预先启用 DRS，也不要改 asset 全局配置。须用 HDRP 实际 `actualWidth/Height` 验证，若 local override 不可靠则本帧 RR unavailable。
 - `:2517`：`FrameSettingsField.Antialiasing` 被 `!additionalCameraData.cameraCanRenderDLSS` 强制关闭；RR 需要类似强制关闭（或统一 `IsAnyDLSS`）。
 - `RenderPipeline/Camera/HDCamera.cs:766-786`：`IsDLSSEnabled()` 只是 `m_AdditionalCameraData.cameraCanRenderDLSS`；`IsTAAUEnabled()` 已排除 DLSS；`IsDLSSEnabled` 决定 `GetDLSSInjectionPoint`。
@@ -274,11 +277,11 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
   - `:408-445` Performance：`fullResolution = settings.fullResolution || !RayTracingHalfResAllowed()`；`DirGenRTR` → `DeferredLightingRT` → `AdjustWeightRTR`；`if (settings.denoise && !transparent)` 才 `DenoiseReflection`；`if (!fullResolution)` 才 `UpscaleRTR`。
   - `:593-611` Quality：`QualityRTR`；`if (settings.denoise && !transparent)` 才 `DenoiseReflection(fullResolution:true)`。
   - `:614-625` `DenoiseReflection`：`HDReflectionDenoiser.DenoiseRTR`（temporal accumulation + roughness/N·V LUT 的 H/V bilateral）；用 primary `motionVectors`，没有 specular hit distance/MV 输出。
-- `RenderPipeline/Raytracing/HDRenderPipeline.RaytracingSubsurfaceScattering.cs:203-219,301-315`：`RenderSubsurfaceScatteringRT` 执行 `TraceRTSSS -> DenoiseRTSSS -> CombineRTSSS`；`DenoiseRTSSS` 用 `HDTemporalFilter.Denoise` 写 SSS history。RR active 时需跳 temporal denoise，但保留 trace/combine，并为最终 SSS 贡献生成 guide。
+- `RenderPipeline/Raytracing/HDRenderPipeline.RaytracingSubsurfaceScattering.cs:203-219,301-316`：`RenderSubsurfaceScatteringRT` 执行 `TraceRTSSS -> DenoiseRTSSS -> CombineRTSSS`；`DenoiseRTSSS` 用 `HDTemporalFilter.Denoise` 写 SSS history。RR active 时需跳 temporal denoise，但保留 trace/combine，并为最终 SSS 贡献生成 guide。
 - `Screen-space shadows`：
   - `Lighting/Shadow/HDRenderPipeline.ScreenSpaceShadowsDirectional.cs:33-...` 与 `:246-253`：`if (m_CurrentSunLightAdditionalLightData.filterTracedShadow && softShadows) DenoiseDirectionalScreenSpaceShadow`，之后 `WriteScreenSpaceShadow`。
   - `Lighting/Shadow/HDRenderPipeline.ScreenSpaceShadowsPunctual.cs:41-...` 与 `:283-291`：`if (additionalLightData.filterTracedShadow && props.softShadow) DenoisePunctualScreenSpaceShadow`，之后写入 screen-space shadow array。
-- `HDRaytracingManager.cs:787`：`RayTracingHalfResAllowed()` 看 `DynamicResolutionHandler.instance.GetCurrentScale() >= threshold/100`；可用于集中让 RR active 返回 false，但调用处仍需防御。
+- `HDRaytracingManager.cs:787`：`RayTracingHalfResAllowed()` 看 `DynamicResolutionHandler.instance.GetCurrentScale() >= threshold/100`；该方法无相机参数，不在其中暗含 RR gate，B3/B4 须在每个调用点显式以当前相机 `rrActive` 强制全分辨率。
 - `RenderPipeline/Raytracing/HDRenderPipeline.RaytracingDeferredLightLoop.cs:228-410`：`DeferredLightingRT` 创建瞬时 `distanceBuffer`（`R32_SFloat`，`:271`）；`:342` raytracing shader / `:390` deferred compute 绑定 `_RaytracingDistanceBuffer`；`RaytracingDeferred.compute:53,82` 读取它做 hit lighting；`RayMarching.compute:58,77,133` 初始写 0、命中写 `length(resultPosInput.positionWS - positionWS)`。**这是 MVP specular hit distance guide 的直接可复用数据源，但需持久化 + miss→MAX 转换 + 覆盖验证（尤其 RTR 路径是否实际写入有效值）。**
 - `RenderPipeline/Raytracing/HDRenderPipeline.RaytracingReflection.cs:219-275` `AdjustWeightRTR`：权重/有效性的处理，非降噪，应保留；`:298-...` `UpscaleRTR` 是半分辨率上采样，RR full-res 时跳过。
 - `Lighting/ScreenSpaceLighting/HDRenderPipeline.ScreenSpaceGlobalIllumination.cs:392-465`：`DenoiseSSGI` 在 `giSettings.denoiseSS` 时做 temporal+diffuse（可选两轮），`RenderSSGI` 在 `!fullResolutionSS` 时 `UpscaleSSGI`；如果 RR active 且走 SSGI，必须同样旁路/全分辨率或明确禁用。
