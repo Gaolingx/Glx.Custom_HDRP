@@ -1,6 +1,6 @@
 # 02 · 研究：第三方资源、Streamline 文档与 HDRP 源码证据
 
-**状态：W0 完成（2026-12-21 rev4 终稿）。** 本文只记录“采用/参考/不引入”的依据、可复查的源码行号/上游文档位置、以及仍需 spike 验证的未知项。**本文不定义项目契约**：所有契约（状态、顺序、引导 buffer、jitter/MV、ABI、失败回退、验证判定）以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文引用相关证据，不复述/重定义契约。与 DESIGN 配合阅读。引用抓取/核对日期为 **2026-12-21**；Streamline 文档快照标识版本 **2.14.16**（以快照文件头为准，实施前需按实际 SDK 版本复核）。
+**状态：rev5 B0 前修订稿（2026-12-22；当前基线 `9d081bd9d458444f8b0a6ba081a97732ca9f0972`；B0 owner 签收待完成）。** 本文只记录“采用/参考/不引入”的依据、可复查的源码行号/上游文档位置、以及仍需 spike 验证的未知项。**本文不定义项目契约**：所有契约（状态、顺序、引导 buffer、jitter/MV、ABI、失败回退、验证判定）以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文引用相关证据，不复述/重定义契约。与 DESIGN 配合阅读。引用抓取/核对日期为 **2026-12-21**；Streamline 文档快照标识版本 **2.14.16**（以快照文件头为准，实施前需按实际 SDK 版本复核）。
 
 ---
 
@@ -291,7 +291,7 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 - `RenderPipeline/Raytracing/HDRenderPipeline.RaytracingDeferredLightLoop.cs:228-410`：`DeferredLightingRT` 创建瞬时 `distanceBuffer`（`R32_SFloat`，`:271`）；`:342` raytracing shader / `:390` deferred compute 绑定 `_RaytracingDistanceBuffer`；`RaytracingDeferred.compute:53,82` 读取它做 hit lighting；`RayMarching.compute:58,77,133` 初始写 0、命中写 `length(resultPosInput.positionWS - positionWS)`。**这是 MVP specular hit distance guide 的直接可复用数据源，但需持久化 + miss→MAX 转换 + 覆盖验证（尤其 RTR 路径是否实际写入有效值）。**
 - `RenderPipeline/Raytracing/HDRenderPipeline.RaytracingReflection.cs:219-275` `AdjustWeightRTR`：权重/有效性的处理，非降噪，应保留；`:298-...` `UpscaleRTR` 是半分辨率上采样，RR full-res 时跳过。
 - `Lighting/ScreenSpaceLighting/HDRenderPipeline.ScreenSpaceGlobalIllumination.cs:392-465`：`DenoiseSSGI` 在 `giSettings.denoiseSS` 时做 temporal+diffuse（可选两轮），`RenderSSGI` 在 `!fullResolutionSS` 时 `UpscaleSSGI`；如果 RR active 且走 SSGI，必须同样旁路/全分辨率或明确禁用。
-- `RenderPipeline/HDRenderPipeline.LightLoop.cs:1181-1385` `RenderSSR`：非 RT 路径存在 PBR accumulation/重投影（使用上一帧 color pyramid，`previousAccumNeedClear` 等），并非纯当前帧 raw Monte-Carlo；RR active 对 SSR 的处理需单独审计（保留/禁用/验证拖影），不能误以为是普通 raster。
+- `RenderPipeline/HDRenderPipeline.LightLoop.cs:1181-1385` `RenderSSR`：非 RT 路径存在 PBR accumulation/重投影（使用上一帧 color pyramid，`previousAccumNeedClear` 等），并非纯当前帧 raw Monte-Carlo。该源码事实与 RR fresh-noisy input 硬约束冲突；项目契约 C-MODE-01 因此默认禁用非 RT SSR contribution，不把“视觉拖影阈值”作为保留历史累积的理由。若未来要重启该路径，必须先证明 fresh-noisy 语义并按 C-MODE-01 变更流程签收；此处不定义 pass 行为。
 
 ### 3.5 GBuffer/材质/法线编码证据
 
@@ -350,12 +350,20 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 
 ## 7. 证据缺口 / 实施前必须复核
 
+本研究中的结论必须按证据类型区分，不能把推导或实测假设写成源码事实：
+
+1. **HDRP 源码事实**：由当前嵌入的 14.0.12 源码/行号证明。
+2. **Streamline 官方文档事实**：由锁定版本的 Programming Guide/header/API 定义证明。
+3. **项目契约推导**：例如 SSR accumulation 与 fresh-noisy 硬约束冲突后，DESIGN 选择默认禁用；必须引用对应 `C-*` 决策，不伪装成上游要求。
+4. **GPU 实测**：jitter/MV、resource state、实际 guide coverage、exposure/preExposure、hit distance 有效性等必须由 overlay/捕获/验证层日志证明；代码公式本身不能作为通过证据。
+
+
 | 待复核项 | 当前证据/假设 | 复核方式 | 所属 Barrier |
 |---|---|---|---|
-| Streamline 实际版本与 API | 研究快照 2.14.16；不同版本 header/guide 可能变化 | **W0.5（N0 前）前置阻塞**：owner 提供实际 SDK 版本/路径/许可，集成者写入 `validation/B0/Environment.md`；锁定后核对 `sl_dlss_d.h`/`sl_core_types.h`/`slConsts` 与文档版本；未关闭不得开始 N0 | owner 提供 / 集成者记录 / W0.5（N0 前） |
+| Streamline 实际版本与 API | 研究快照 2.14.16；不同版本 header/guide 可能变化 | **W0.5（N0 runtime 前）前置阻塞**：owner 提供实际 SDK 版本/路径/许可，集成者写入 `validation/B0/Environment.md`；锁定后核对 `sl_dlss_d.h`/`sl_core_types.h`/`sl_consts.h` 与文档版本，并记录 release/tag/commit、关键头文件 SHA-256、Native/Streamline/NGX runtime DLL 清单及再分发条件；未关闭不得执行 Streamline 相关 N0/N1 | owner 提供 / 集成者记录 / W0.5（N0 runtime 前） |
 | NGX App ID / 审批状态 | `GlxRRInitDesc.appId` 需要外部 App ID；当前未确认是否获批、审批状态、有效期及 Editor/Player 可用性 | **W0.5（N0 前）前置阻塞**：owner 提供 App ID 与审批记录（`STATE/DATE/OWNER`），集成者写入 `validation/B0/Environment.md`；缺失/未获批不得进入 N0，RR 按 unavailable 回退经典 | owner 提供 / 集成者记录 / W0.5（N0 前） |
 | `slInit` 早于 Unity D3D12 device 的可行性 | 文档明确要求；Unity 时序未验证 | N0 spike：NVIDIA 插件加载/手动 hook/延迟兜底；记录日志/返回码 | N0 |
-| Unity 原生 D3D12 device/queue/command list 获取方式 | 需从本机 Unity 头文件确认接口版本 | N0：编译最小 native plugin，在 `IssuePluginEventAndData` 中取 command list 并记录/执行 no-op/copy + restore；不做 RR feature evaluate（需等完整 guides） | N0 |
+| Unity 原生 D3D12 device/queue/command list 获取方式 | 需从本机 Unity 头文件确认接口版本 | N0 preparation 可先准备 SDK-independent 的 native event/no-op/copy harness；只有 SDK/App ID 环境门关闭后才执行 N0 runtime（含 `slInit`/support query），在 `IssuePluginEventAndData` 中取 command list 并记录/执行 no-op/copy + restore；不做 RR feature evaluate | N0 preparation / N0 runtime 分阶段 |
 | `ID3D12Resource*` 从 RTHandle/Texture 获取与格式/resource state 对齐 | 需验证 Unity 2022.3 D3D12 上 `GetNativeTexturePtr` 返回类型与 RenderGraph/import 关系 | S1/N2：读回/日志验证；必要时使用持久 RTHandle 和显式状态记录 | N2/G0 |
 | `eDefault` 与 Preset F、ColorBeforeTransparency/guide 兼容性 | 文档/头文件显示 E/F 支持部分可选 guide，头注释 F 为 latest/default | B2 dev overlay/文档核对，冻结 preset 决策 D9 | B2 |
 | HDRP jitter 符号/单位、MV 单位/是否含 jitter | `mvecScale=1.0`/`motionVectorsJittered=eFalse` 已由 HDRP `0.5*clip delta` NDC 存储与 unjittered 矩阵推导冻结于 C-JIT-01/C-RT-04；`jitterOffset` 符号/轴为待 B2 首帧 overlay 验证的冻结假设；现有 SR 的 `jitterX=-taaJitter.x`、`mvScale=-width`、`invertYAxis=1` 仅属 SR，不能直接照抄 | B2 首帧/多帧用 Jitter/MV 日志 + dev overlay + pan 验证；不匹配必须先改 C-JIT-01/C-RT-04 再改实现 | B2/B3 |
@@ -365,6 +373,6 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 | Quality RTR 的 hit distance 输出 | 当前 `QualityRTR` 没有暴露 distanceBuffer | **已冻结**：MVP Quality RTR 永不进入 RR active（preflight 先判 `ActiveMode=Off`，Classic Quality RTR 原样执行 `DenoiseReflection`，不进入 RR bypass、不伪造 guide）；Phase 2 另行评估 hit-distance producer（C-MODE-01/D6） | 已冻结（C-MODE-01） |
 | Forward/特殊材质 guide 覆盖 | Deferred GBuffer 可解；Forward/特殊材质不写 GBuffer | G2 逐步实现 guide MRT/guide pass + renderable inventory；未覆盖材质显式记录/回退 | G2/B3 |
 | 普通 SSS/RTSSS 计算是 final color 还是分离 diffuse；`DenoiseRTSSS` 独立 temporal history | 项目公式已在 C-RT-10 冻结为 `luminance(colorAfterSSS - colorBeforeSSS)`；HDRP RTSSS 有独立 `HDTemporalFilter`，RR active 跳 temporal denoise 见 C-MODE-01 | G6/B8 按 C-RT-10/C-ORD-01 验证 `HDRenderPipeline.SubsurfaceScattering.cs`、`HDRenderPipeline.RaytracingSubsurfaceScattering.cs` + shader 与肤色测试；若需 diffuse 版先改 C-RT-10 | B8/G6/B3 |
-| 透明/折射/SSR 的 guide/深度/MV 一致性 | HDRP 透明可能写 MV/深度；SSR 自带 accumulation | 透明/粒子/折射/SSR 场景测试；必要时禁用透明写 MV/深度或调整 SSR 策略；后续再考虑 TransparencyLayer | B3/B4 |
+| 透明/折射/SSR 的 guide/深度/MV 一致性 | HDRP 透明可能写 MV/深度；非 RT SSR 使用历史 color-pyramid accumulation，DESIGN C-MODE-01 默认禁用该 contribution | 透明/粒子/折射场景测试；必要时禁用透明写 MV/深度或另立 TransparencyLayer 策略；若要恢复 SSR accumulation，必须先证明 fresh-noisy 语义并走 C-MODE-01 变更 | B3/B4 |
 | UI 集成方式 | 现有 GraphicsDebugConsole 可承载；是否新增页签/独立面板未定 | 评审决定 R3 落点；核心/验证不依赖 UI | W1/W3 |
-| 许可与发布打包 | Streamline 插件/dev DLL/RTX UI 文档的再分发条件 | 法务/许可核对；SDK/源码不直接提交，发布用 rel DLL；记录第三方声明 | 发布前/B4 |
+| 许可与发布打包 | Streamline 插件/dev DLL/RTX UI 文档的再分发条件 | owner/许可负责人确认许可；SDK 源码/dev DLL 不直接提交；发布只用批准的 rel DLL；B4 归档 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt`（或项目既有 canonical notices 文件，W0.5 确认实际位置）、DLL 清单/版本/哈希与发布检查结果 | 发布前/B4 |

@@ -1,6 +1,6 @@
 # 02-DLSS_RR-Integration 任务实施计划
 
-**状态：W0 文档完成（2026-12-21 rev4 终稿；rev4 基线 `8f80e49f10fc1a03dfdc0836c4362effa47a2b54`；B0 冻结前修订在工作区（待提交）；待 Barrier B0 签收），所有产品代码任务尚未开始。** 本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
+**状态：rev5 B0 前修订稿（2026-12-22）；当前基线 `9d081bd9d458444f8b0a6ba081a97732ca9f0972`；B0 owner 签收待完成，所有产品代码任务尚未开始。** 本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
 
 ---
 
@@ -9,11 +9,11 @@
 ```text
 W0 文档/事实/契约草案完成
   ▼ Barrier B0（集成者审查；owner 指令授权本次文档复核/提交）
-W0.5 集成者建骨架并冻结 C0 Contracts；记录 Unity/RTX/SDK/test 环境
+W0.5 集成者建骨架并冻结 C0 Contracts；关闭 SDK/许可/NGX App ID 环境门，记录 Unity/RTX/test 环境
   ▼
-W1a Native N0 spike 准备（WP-N） || 其他 WP 并行准备 mock/不依赖 Native 的任务
-  ▼ 集成者在 Unity 2022.3.62f1 + D3D12 环境执行 N0；通过才启动 N1
-W1b 有依赖的并行准备：N0 pass 后 Native N1 | facade+SR（C1/C2） | Bypass+门控（B1-B5/B8） | Guide（G0/G1；G3a contract/mock） | Runtime（R0/R2a/R1a/R5a）
+W1a Native N0 preparation（WP-N，不含 Streamline header/link/API） || 其他 WP 并行准备 mock/不依赖 Native 的任务
+  ▼ C-ENV-01 全部关闭后，集成者在 Unity 2022.3.62f1 + D3D12 环境执行 N0 runtime；通过才启动 N1
+W1b 有依赖的并行准备：N0 runtime pass 后 Native N1 | facade+SR（C1/C2） | Bypass+门控（B1-B5/B8） | Guide（G0/G1；G3a contract/mock） | Runtime（R0/R2a/R1a/R5a）
   ▼ Barrier B1：编译 + EditMode + SR/Classic 回归 + mock RR + N0/N1 结论审查
 W2a 合约/mock 并行：Native N2/N3 ABI | RR facade fake adapter（C3） | Guide G2/G4-G8 + G3b | B6 + B7a sampling audit | Runtime R2b/R3/R4a/R6a/V1-V4a；N2 ABI 就绪后 R1b
   ▼ W2b 受依赖接入：N4 完成 → C3 real/C4、R4b/R6b；随后接 B7b reset/history integration（C4→R4b/B7b，C3 real→R6b）
@@ -40,12 +40,12 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 
 | 任务 | 交付物（落点） | 依赖 | 验收要点 |
 |---|---|---|---|
-| **N0 Native 启动/命令流 spike** | WP-N 提交最小 `Native/spike/**` 工程/执行步骤/结果摘要；集成者负责 Unity Editor/Player 实测并把审核后的结果归档到 Barrier 附属文件 `validation/B1/N0/Report.md` | W0.5 | WP-N 不启动 Unity；集成者记录 `slInit` 早期加载候选、`slSetD3DDevice`/support query、`ID3D12Device/Queue/CommandList` 获取、`IssuePluginEventAndData` 中 no-op/copy+restore、Editor/Player 差异、返回码/验证层结果，并将报告存入 `validation/B1/N0/Report.md`。N0 不执行 `slEvaluateFeature(kFeatureDLSS_RR)`，首次最小真实 RR evaluate 在 W2.5 R5b（V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整最小 RR 首验与 Hard Gates。通过/失败由集成者签字；**通过前不启动 N1/N2** |
+| **N0 Native 启动/命令流 spike** | WP-N 提交 SDK-independent 的 `Native/spike/**` harness/执行步骤/报告模板；C-ENV-01 关闭后，集成者负责 Unity Editor/Player runtime 实测并把审核结果归档到 `validation/B1/N0/Report.md` | W0.5 环境门关闭后执行 runtime spike | WP-N 可在 SDK/App ID 门关闭前准备 no-op/copy harness，但不得 include/link Streamline 或调用任何 Streamline API；runtime N0 由集成者检查 `slInit` 早期加载候选、`slSetD3DDevice`/support query、device/queue/command list 获取、`IssuePluginEventAndData` 中 no-op/copy+restore、Editor/Player 差异、返回码/验证层结果。N0 不执行 `slEvaluateFeature(kFeatureDLSS_RR)`。通过/失败由集成者签字；**runtime N0 通过前不启动 N1/N2** |
 | **N1 SDK 接入与能力查询** | `Glx.DLSSRR.Native` 工程（CMake/MSBuild）、`glx_rr_init/shutdown/set_d3d12_device/query_support`；C ABI 头文件；版本/构建脚本 | N0、W0.5 | 锁定的 Streamline SDK 路径/版本/许可记录；支持查询区分 OS/驱动/GPU/插件缺失；`DllNotFound`/失败可回退；不在仓库提交 NDA/dev DLL 或 SDK 全量源码 |
 | **N2 Viewport/Options/OptimalSettings** | Native `create/update/destroy_viewport`、`get_optimal_settings`、`get_state`；`DLSSDOptions` 映射（HDR/mode/preset/preExposure/exposureScale/normalRoughnessMode/worldToCameraView/cameraViewToWorld）；矩阵 row-major 校正 | N1 | 与 `sl_dlss_d.h` 字段一致；`colorBuffersHDR=true` 硬校验；`get_optimal_settings` 返回值与 `slDLSSDGetOptimalSettings` 结果逐字段一致（误差 0），无效 output/mode 返回非 OK 且不产生 0 尺寸；state VRAM 可读；模式/预设/resolution 变更重建次数=1 |
-| **N3 资源 Tag / Constants / Evaluate / Restore** | Native frame 队列 + `IssuePluginEvent` 渲染回调；`slGetNewFrameToken`/`slSetConstants`/`slDLSSDSetOptions`（ALLOCATE 初始与 Evaluate 逐帧）/`slSetTagForFrame`/`slEvaluateFeature(kFeatureDLSS_RR)`；资源状态/lifecycle 校验；evaluate 后 command list 状态恢复 + 全局重绑 | N2 | **开工内先完成准入 DoD：同一 command list 上 `slDLSSDSetOptions`（初始静态 options）→ `slAllocateResources` → `slEvaluateFeature` → restore 的最小合法性 + state restore 验证**（未通过不得完成 N3，也不得进入 C3 真实 backend）；同一 frame token/viewport；资源缺失/格式不支持返回 C-FAIL-01 错误码；viewport release/create/allocate 失败时 Evaluate event 最开头检查 allocate 状态并跳过全部 Streamline API（含 token/constants/options/tags/evaluate）后走 fallback（C-LIFE-01/C-FAIL-01）；初始 `slDLSSDSetOptions` 非 OK 按 viewport release/create/allocate failure 处理，Evaluate 逐帧 `slDLSSDSetOptions` 非 OK 按 evaluate failure 处理；连续 300 帧 evaluate + restore 无常驻异常/崩溃、D3D12 validation error=0、后续 post 输出非黑/无 NaN；释放前 flush（C-LIFE-01）；不得裸传托管指针 |
-| **N4 Native 队列与生命周期** | Native submission id/ring、render event 消费、frame token 生命周期、viewport release/create/allocate/free 的 render-thread 排队与 drain/flush；native 日志回调/错误码 | N3 | 无跨线程悬空数据；多帧 in flight 与相机销毁/管线重建安全；rebuild 按 C-LIFE-01 执行 flush → `GLX_RR_EVENT_VIEWPORT_RELEASE` → CREATE → ALLOCATE → EVALUATE（MVP 不使用 Update），旧资源在新 EVALUATE 前不得复用；`slFreeResources`/`slShutdown` 顺序正确；不支持环境无异常。托管 P/Invoke wrapper 由 WP-R 的 R0/R2b 负责，WP-N 不改 Runtime C# |
-| **N5 诊断/VRAM/打包** | `GetLastError`/日志、VRAM 读取、dev/release DLL 区分、插件目录/署名校验与构建说明；`README`/打包清单 | N4、R2b | 发布路径不包含 dev DLL；插件缺失/签名不合法明确日志；构建可复现；日志可定位 sl::Result |
+| **N3 Native synthetic-resource smoke evaluate / Tag / Constants / Restore** | Native frame 队列 + `IssuePluginEvent` 渲染回调；以合成但格式/尺寸/内容均有效的测试资源调用 `slGetNewFrameToken`/`slSetConstants`/`slDLSSDSetOptions`/`slSetTagForFrame`/`slEvaluateFeature(kFeatureDLSS_RR)`；验证 evaluate 后 command list 状态恢复 + Unity 全局重绑 | N2 | **N3 是 Native API/command-stream smoke，不是 HDRP 生产链路验收**；同一 frame token/viewport，资源生命周期/格式合法，evaluate 和后续 Unity pass 无崩溃/花屏/NaN，状态恢复与 fallback 可观测。首次 production/HDRP RR evaluate 另由 W2.5 R5b 在 V4a/V4b 与 G8 guide gate 通过后执行曝光验证；B2 再做完整 MVP 首验与 Hard Gates。 |
+| **N4 Native 队列与生命周期** | Native submission id/ring、render event 消费、frame token 生命周期、viewport release/create/allocate/free 的 render-thread 排队与 drain/flush；native 日志回调/错误码 | N3 | 无跨线程悬空数据；多帧 in flight 与相机销毁/管线重建安全；重建按 C-LIFE-01 执行 stop submissions → drain → GPU fence flush → RELEASE event/slFreeResources → 确认 Native release 完成 → 允许托管层 dispose 旧 RTHandle generation → CREATE → ALLOCATE → EVALUATE（MVP 不使用 Update）；**Native release 完成前不得释放/复用 Unity RTHandle 或 native pointer**；`slFreeResources`/`slShutdown` 顺序正确；不支持环境无异常。托管 P/Invoke wrapper 由 WP-R 的 R0/R2b 负责，WP-N 不改 Runtime C# |
+| **N5 诊断/VRAM/打包** | `GetLastError`/日志、VRAM 读取、dev/release DLL 区分、插件目录/署名校验与构建说明；WP-N 提供 DLL/SDK 组件名称、版本、hash 与许可来源清单；集成者/许可 owner 在 W0.5 确认 canonical notices 文件路径，默认 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt` | N4、R2b | 发布路径不包含 dev DLL；插件缺失/签名不合法明确日志；构建可复现；日志可定位 sl::Result；B4 前 notices/版本/hash/release DLL 清单与发布检查结果经 owner 确认 |
 
 ### 2.2 WS-C：双模式 DLSSPass（所有者：WP-C；C0 Contracts 行由集成者执行，见文件所有权矩阵）
 
@@ -67,7 +67,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 | **B3 RTGI 旁路** | `HDRenderPipeline.RaytracingIndirectDiffuse.cs`：Performance 强制 fullres、跳过 `UpscaleRTGI` 与 `DenoiseRTGI`，返回 `DeferredLightingRT` 的 `lightingBuffer`；Quality 跳过 `DenoiseRTGI`（走 raw） | B1 | 不能只跳 `DenoiseRTGI` 保留 `UpscaleRTGI`；RR active 时无 HDTemporalFilter/HDDiffuseDenoiser；raw HDR 结果进入 DeferredLighting；RR off 回归 |
 | **B4 RTR 旁路 + fullres** | `HDRenderPipeline.RaytracingReflection.cs`：Performance RR active 时跳过 `DenoiseReflection`、跳过 `UpscaleRTR`、强制 fullres；保留 `AdjustWeightRTR`；transparent 路径策略记录。Quality RTR 在 MVP 无 hit-distance producer，永不进入 RR active：preflight 先判 `ActiveMode=Off`，Classic Quality RTR 原样执行 `DenoiseReflection`（不进入 RR bypass） | B1 | `AdjustWeightRTR` 不被误删；RR active 不产生半分辨率上采样；兼容 G4 后续 hit-distance 输出；Quality 无法出 hit distance 时 `ActiveMode=Off`、不跳过 `DenoiseReflection`、不伪造 guide |
 | **B5 屏幕空间阴影旁路** | `HDRenderPipeline.ScreenSpaceShadowsDirectional.cs` / `HDRenderPipeline.ScreenSpaceShadowsPunctual.cs`：denoise 条件增加 `&& !rrActive`；保留 raw shadow + velocity/distance；仍执行 `WriteScreenSpaceShadow` | B1 | 方向光/点光/聚光软阴影 raw 进入 light loop；不调用 `Denoise*ScreenSpaceShadow`/history；RR off 保持原逻辑 |
-| **B6 SSGI/SSR/其他效果审计** | 审计 `HDRenderPipeline.ScreenSpaceGlobalIllumination.cs`、`HDRenderPipeline.LightLoop.cs`（SSR）、GTAO/contact shadows；RR active 下 SSGI 全res + 跳 `DenoiseSSGI/UpscaleSSGI`；WP-B 返回 audit 内容/证据，集成者归档 Barrier 附属文件 `validation/B2/WP-B/B6-Audit.md` | B1、G0 | 明确每个屏幕空间效果是否属于 raw noisy 链；不得无意把 temporal denoise 结果喂 RR；SSGI 若开启遵守旁路规则；SSR 默认保留；仅当按 C-MODE-01/C-VAL-01 判定拖影超阈且归因时提交 C-MODE-01 变更并归档测试/记录 |
+| **B6 SSGI/SSR/其他效果审计** | 审计 `HDRenderPipeline.ScreenSpaceGlobalIllumination.cs`、`HDRenderPipeline.LightLoop.cs`（SSR）、GTAO/contact shadows；RR active 下 SSGI 全res + 跳 `DenoiseSSGI/UpscaleSSGI`；WP-B 返回 audit 内容/证据，集成者归档 Barrier 附属文件 `validation/B2/WP-B/B6-Audit.md` | B1、G0 | 明确每个屏幕空间效果是否属于 raw noisy 链；不得无意把 temporal denoise 结果喂 RR；SSGI 若开启遵守旁路规则；按 C-MODE-01 默认禁用非 RT SSR accumulation。B6 验证 SSR 禁用造成的反射/透明/coverage/fallback 影响；只有以可复现证据证明 fresh-noisy 语义且按 C-MODE-01 变更流程签收后才可重新启用 |
 | **B7a 采样/噪声审计** | W2a 审查 RT 采样（blue noise/DitheredTextureSet/半分辨率/jitter）并返回 audit；WP-B 返回 audit evidence，由集成者归档 Barrier 附属文件 `validation/B2/WP-B/B7-Sampling.md` | B2-B6、B8（W2a 前置中的 B1-B5/B8） | 按 DESIGN §5.4 采样约束；无 checkerboard/共享模板/半res 上采样污染；无自身/循环依赖 |
 | **B7b 历史切换/重置集成** | W2b 在 C4/R4b 后接入 reset 触发（mode/camera/resolution/preset/guide）与经典/RR history 协调；WP-B 不改 C/G-owned 文件 | B7a、C4、R4b | reset 触发正确（C-STATE-01/§5.5）；切换后 HDRP 经典/RR history 不拖影；与 R4b/C4 单一触发源 |
 | **B8 RTSSS temporal denoiser bypass** | `HDRenderPipeline.RaytracingSubsurfaceScattering.cs`：RR active 时 `TraceRTSSS -> CombineRTSSS` 保持，跳过 `DenoiseRTSSS`；WP-G G6 另负责普通/RT SSS 合成前后 guide capture 的调用点 | B1 | RTSSS raw 结果不经过 `HDTemporalFilter.Denoise`；RR off 恢复原路径；与 G6 SSS guide 的 producer/consumer 顺序一致 |
@@ -136,7 +136,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 2. early eligibility 与 Resize 后 final preflight 分开；依赖图无环（含 G3b/C5 边界）、W1/W2 fake contract work 不等待真实 Native；每个共享 HDRP 文件单一阶段 owner。
 3. PostProcess RR-only/asset injection/SR mask/AfterPost/FinalPass 门控与 PostProcess disabled 策略按 C-MODE-01；测试落点/命令模板、失败处理、evidence 与临时产物清理规则明确。
 4. D9/D10 保持显式开放验证项（owner/验收写清）；SDK/NGX App ID 作为 W0.5 内关闭的阻塞项，不混入 B0 签收，**未关闭不得进入 N0（W1a）**。
-5. 更新 HANDOFF 与 B0 签收记录；rev4 终稿基线：`8f80e49f10fc1a03dfdc0836c4362effa47a2b54`；B0 冻结前修订在工作区（待提交）；B0 签收通过后才进入 W0.5。
+5. 更新 HANDOFF 与 B0 签收记录；rev5 修订以状态头所列当前基线为准；B0 owner 签收通过后才进入 W0.5。
 
 ### 3.1 W0.5：骨架准备（集成者，单线程）
 
@@ -154,7 +154,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 
 | WP | 任务 | 交付/范围 | 运行约束 |
 |---|---|---|---|
-| WP-N | N0 preparation; N1 only after integrator marks N0 pass | Native spike source/steps + SDK/ABI support query; no HDRP edits | Never starts Unity; integrator executes N0 Unity Editor/Player evidence. N1 cannot start before the recorded N0 pass |
+| WP-N | N0 preparation only before environment gate; N1 starts only after integrator records N0 runtime pass | SDK-independent Native event/no-op/copy harness and steps first; after gate/N0 pass, Streamline SDK/ABI/support-query work; no HDRP edits | Never starts Unity. Before C-ENV-01 closes, no Streamline headers/link/API in N0 prep. Integrator executes N0 runtime Editor/Player evidence. N1 cannot start before recorded N0 runtime pass |
 | WP-C | C1, C2 | Dual-mode facade/SR regression baseline; RR backend mock only | No Unity launch; no B1-owned files |
 | WP-B | B1-B5, B8 | Camera gates/AA/fixed scale/jitter + RTAO/RTGI/RTR/RT Shadow/RTSSS bypass | No Unity launch; no PostProcess/guide/Contracts |
 | WP-G | G0/G1 contracts + G3a in W1; G3b after B1/R5a in W2 | Persistent RR resources/deferred guide decode/depth-MV/input producer contracts, then real input producers | No Unity launch; no C/B-owned files; use mock resource descriptors until W2b |
@@ -232,7 +232,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 - 核心 supported profile 的静态/移动相机/移动 opaque object/Deferred Lit/RTR Performance/sky/SSS（若启用）场景必须 RR active 且通过 guide/temporal 检查；
 - 代表性透明/粒子与 Forward 材质要么在 `RRGuideCoverageReport=Supported` 时通过 ColorBeforeTransparency/guide 验证，要么被 coverage preflight 归类 unsupported 并验证该相机 `ActiveMode=Off`/经典路径。不能把带错误 guide 的 RR-active capture 计为“已支持”；未知内容默认 unsupported。
 - 验证自动曝光、reset、resize、unsupported GPU/plugin fallback；SR/Classic 回归通过；Windows Player 通过。
-- 清理检查通过：无 Dev DLL/SDK/Player build/大体积 raw logs/dumps 入库；canonical Summary/test XML/选定截图/CSV 仍保留。
+- **B3 提交卫生预检查通过**：无 Dev DLL/未批准 SDK/Player build/大体积 raw logs/dumps 入库；canonical Summary/test XML/选定截图/CSV 仍保留，B2/B3 后续仍需的 raw evidence 不在此阶段删除。B4 再执行最终清理：只删本任务新建且不复用的临时产物，复核 canonical evidence 与第三方声明/发布清单，并再次检查 `git status`。
 - 文档与实现状态一致（没有“计划当已支持”表述）。
 
 ### 3.7 W4 与 Barrier B4（收尾/可选增强）
@@ -264,7 +264,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 | HDRP `Runtime/RenderPipeline/Raytracing/HDRaytracingManager.cs` | WP-B（B1） | 不给无参 `RayTracingHalfResAllowed()` 添加隐式相机 gate；B3/B4 调用点显式检查当前相机 `rrActive` |
 | HDRP `Runtime/RenderPipeline/Raytracing/HDRenderPipeline.RaytracingAmbientOcclusion.cs` | WP-B（B2） | 仅旁路 |
 | HDRP `Runtime/RenderPipeline/Raytracing/HDRenderPipeline.RaytracingIndirectDiffuse.cs` | WP-B（B3） | 仅旁路/全res |
-| HDRP `Runtime/RenderPipeline/Raytracing/HDRenderPipeline.RaytracingReflection.cs` | W1：WP-B（B4）；B4 合并经集成者签收后 W2 交给 WP-G（G4） | 单阶段唯一 owner；交接后 G4 保留 B4 改动并追加 hit distance；集成者 review |
+| HDRP `Runtime/RenderPipeline/Raytracing/HDRenderPipeline.RaytracingReflection.cs` | W1：WP-B（任务 B4：RTR bypass）；任务 B4 合并并经集成者签收后，W2 交给 WP-G（任务 G4） | 单阶段唯一 owner；交接后 G4 保留 B4 改动并追加 hit distance；集成者 review |
 | HDRP `Runtime/RenderPipeline/Raytracing/HDRenderPipeline.RaytracingDeferredLightLoop.cs`、`Shaders/RayMarching.compute`、`RaytracingDeferred.compute`（仅 hit distance 相关） | WP-G（G4） | WP-B 不修改；改动最小化并测试 |
 | HDRP `Runtime/Lighting/Shadow/HDRenderPipeline.ScreenSpaceShadowsDirectional.cs` / `HDRenderPipeline.ScreenSpaceShadowsPunctual.cs` | WP-B（B5） | 仅 denoise 条件旁路 |
 | HDRP `Runtime/Lighting/ScreenSpaceLighting/HDRenderPipeline.ScreenSpaceGlobalIllumination.cs`、`HDRenderPipeline.LightLoop.cs`（SSR 审计） | WP-B（B6） | 若需改 SSR 行为先报集成者；默认只审计/记录 |
@@ -336,7 +336,7 @@ Barrier 文件夹 `validation/B0`–`B4` 记录门禁结果及附属报告（例
 
 | 任务 | 状态 | 证据/备注 |
 |---|---|---|
-| W0 设计文档（DESIGN/research/todolist/HANDOFF） | rev4 终稿基线 `8f80e49`；B0 冻结前修订在工作区（待提交）；待 B0 签收 | 无产品代码修改 |
+| W0 设计文档（DESIGN/research/todolist/HANDOFF） | rev5 B0 前修订；待 B0 owner 签收 | 无产品代码修改 |
 | W0.5 骨架准备 | 未开始 | 等 B0 后由集成者执行 |
 | N0-N5 | 未开始 | N0 为最高优先 spike |
 | C0-C5 | 未开始 | C0 Contracts 先冻结 |
