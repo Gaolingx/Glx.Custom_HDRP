@@ -1,6 +1,6 @@
 # 02-DLSS_RR-Integration 任务实施计划
 
-**状态：W0 文档完成（2026-12-21 rev4 终稿；rev4 终稿自查修订已提交于 `7a7c2d2`，完整 `7a7c2d23ffb80f9912865ed7f44c2fca6f7bab1f`，基线 `8f80e49`；B0 前 refine/review-fix 为父 `7a7c2d2` 之上的单个未推送修订提交（见 `git log -1`）；待 Barrier B0 签收），所有产品代码任务尚未开始。** 本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
+**状态：W0 文档完成（2026-12-21 rev4 终稿；rev4 基线 `8f80e49f10fc1a03dfdc0836c4362effa47a2b54`；B0 冻结前修订在工作区（待提交）；待 Barrier B0 签收），所有产品代码任务尚未开始。** 本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
 
 ---
 
@@ -43,7 +43,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 | **N0 Native 启动/命令流 spike** | WP-N 提交最小 `Native/spike/**` 工程/执行步骤/结果摘要；集成者负责 Unity Editor/Player 实测并把审核后的结果归档到 Barrier 附属文件 `validation/B1/N0/Report.md` | W0.5 | WP-N 不启动 Unity；集成者记录 `slInit` 早期加载候选、`slSetD3DDevice`/support query、`ID3D12Device/Queue/CommandList` 获取、`IssuePluginEventAndData` 中 no-op/copy+restore、Editor/Player 差异、返回码/验证层结果，并将报告存入 `validation/B1/N0/Report.md`。N0 不执行 `slEvaluateFeature(kFeatureDLSS_RR)`，首次最小真实 RR evaluate 在 W2.5 R5b（V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整最小 RR 首验与 Hard Gates。通过/失败由集成者签字；**通过前不启动 N1/N2** |
 | **N1 SDK 接入与能力查询** | `Glx.DLSSRR.Native` 工程（CMake/MSBuild）、`glx_rr_init/shutdown/set_d3d12_device/query_support`；C ABI 头文件；版本/构建脚本 | N0、W0.5 | 锁定的 Streamline SDK 路径/版本/许可记录；支持查询区分 OS/驱动/GPU/插件缺失；`DllNotFound`/失败可回退；不在仓库提交 NDA/dev DLL 或 SDK 全量源码 |
 | **N2 Viewport/Options/OptimalSettings** | Native `create/update/destroy_viewport`、`get_optimal_settings`、`get_state`；`DLSSDOptions` 映射（HDR/mode/preset/preExposure/exposureScale/normalRoughnessMode/worldToCameraView/cameraViewToWorld）；矩阵 row-major 校正 | N1 | 与 `sl_dlss_d.h` 字段一致；`colorBuffersHDR=true` 硬校验；`get_optimal_settings` 返回值与 `slDLSSDGetOptimalSettings` 结果逐字段一致（误差 0），无效 output/mode 返回非 OK 且不产生 0 尺寸；state VRAM 可读；模式/预设/resolution 变更重建次数=1 |
-| **N3 资源 Tag / Constants / Evaluate / Restore** | Native frame 队列 + `IssuePluginEvent` 渲染回调；`slGetNewFrameToken`/`slSetConstants`/`slSetTagForFrame`/`slEvaluateFeature(kFeatureDLSS_RR)`；资源状态/lifecycle 校验；evaluate 后 command list 状态恢复 + 全局重绑 | N2 | **开工内先完成准入 DoD：同一 command list 上 `slAllocateResources` 后紧接 `slEvaluateFeature` 的最小合法性 + state restore 验证**（未通过不得完成 N3，也不得进入 C3 真实 backend）；同一 frame token/viewport；资源缺失/格式不支持返回 C-FAIL-01 错误码；viewport release/create/allocate 失败时 Evaluate event 最开头检查 allocate 状态并跳过全部 Streamline API（含 token/constants/options/tags/evaluate）后走 fallback（C-LIFE-01/C-FAIL-01）；连续 300 帧 evaluate + restore 无常驻异常/崩溃、D3D12 validation error=0、后续 post 输出非黑/无 NaN；释放前 flush（C-LIFE-01）；不得裸传托管指针 |
+| **N3 资源 Tag / Constants / Evaluate / Restore** | Native frame 队列 + `IssuePluginEvent` 渲染回调；`slGetNewFrameToken`/`slSetConstants`/`slDLSSDSetOptions`（ALLOCATE 初始与 Evaluate 逐帧）/`slSetTagForFrame`/`slEvaluateFeature(kFeatureDLSS_RR)`；资源状态/lifecycle 校验；evaluate 后 command list 状态恢复 + 全局重绑 | N2 | **开工内先完成准入 DoD：同一 command list 上 `slDLSSDSetOptions`（初始静态 options）→ `slAllocateResources` → `slEvaluateFeature` → restore 的最小合法性 + state restore 验证**（未通过不得完成 N3，也不得进入 C3 真实 backend）；同一 frame token/viewport；资源缺失/格式不支持返回 C-FAIL-01 错误码；viewport release/create/allocate 失败时 Evaluate event 最开头检查 allocate 状态并跳过全部 Streamline API（含 token/constants/options/tags/evaluate）后走 fallback（C-LIFE-01/C-FAIL-01）；初始 `slDLSSDSetOptions` 非 OK 按 viewport release/create/allocate failure 处理，Evaluate 逐帧 `slDLSSDSetOptions` 非 OK 按 evaluate failure 处理；连续 300 帧 evaluate + restore 无常驻异常/崩溃、D3D12 validation error=0、后续 post 输出非黑/无 NaN；释放前 flush（C-LIFE-01）；不得裸传托管指针 |
 | **N4 Native 队列与生命周期** | Native submission id/ring、render event 消费、frame token 生命周期、viewport release/create/allocate/free 的 render-thread 排队与 drain/flush；native 日志回调/错误码 | N3 | 无跨线程悬空数据；多帧 in flight 与相机销毁/管线重建安全；rebuild 按 C-LIFE-01 执行 flush → `GLX_RR_EVENT_VIEWPORT_RELEASE` → CREATE → ALLOCATE → EVALUATE（MVP 不使用 Update），旧资源在新 EVALUATE 前不得复用；`slFreeResources`/`slShutdown` 顺序正确；不支持环境无异常。托管 P/Invoke wrapper 由 WP-R 的 R0/R2b 负责，WP-N 不改 Runtime C# |
 | **N5 诊断/VRAM/打包** | `GetLastError`/日志、VRAM 读取、dev/release DLL 区分、插件目录/署名校验与构建说明；`README`/打包清单 | N4、R2b | 发布路径不包含 dev DLL；插件缺失/签名不合法明确日志；构建可复现；日志可定位 sl::Result |
 
@@ -136,7 +136,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 2. early eligibility 与 Resize 后 final preflight 分开；依赖图无环（含 G3b/C5 边界）、W1/W2 fake contract work 不等待真实 Native；每个共享 HDRP 文件单一阶段 owner。
 3. PostProcess RR-only/asset injection/SR mask/AfterPost/FinalPass 门控与 PostProcess disabled 策略按 C-MODE-01；测试落点/命令模板、失败处理、evidence 与临时产物清理规则明确。
 4. D9/D10 保持显式开放验证项（owner/验收写清）；SDK/NGX App ID 作为 W0.5 内关闭的阻塞项，不混入 B0 签收，**未关闭不得进入 N0（W1a）**。
-5. 更新 HANDOFF 与 B0 签收记录；rev4 终稿基线：`8f80e49f10fc1a03dfdc0836c4362effa47a2b54`；rev4 终稿自查修订已提交于 `7a7c2d23ffb80f9912865ed7f44c2fca6f7bab1f`（`7a7c2d2`）；B0 前 refine/review-fix 为父 `7a7c2d2` 之上的单个未推送修订提交（见 `git log -1`）；B0 签收通过后才进入 W0.5。
+5. 更新 HANDOFF 与 B0 签收记录；rev4 终稿基线：`8f80e49f10fc1a03dfdc0836c4362effa47a2b54`；B0 冻结前修订在工作区（待提交）；B0 签收通过后才进入 W0.5。
 
 ### 3.1 W0.5：骨架准备（集成者，单线程）
 
@@ -336,7 +336,7 @@ Barrier 文件夹 `validation/B0`–`B4` 记录门禁结果及附属报告（例
 
 | 任务 | 状态 | 证据/备注 |
 |---|---|---|
-| W0 设计文档（DESIGN/research/todolist/HANDOFF） | rev4 终稿自查修订已提交于 `7a7c2d2`（基线 `8f80e49`）；B0 前 refine/review-fix 为父 `7a7c2d2` 之上的单个未推送修订提交（见 `git log -1`）；待 B0 签收 | 无产品代码修改 |
+| W0 设计文档（DESIGN/research/todolist/HANDOFF） | rev4 终稿基线 `8f80e49`；B0 冻结前修订在工作区（待提交）；待 B0 签收 | 无产品代码修改 |
 | W0.5 骨架准备 | 未开始 | 等 B0 后由集成者执行 |
 | N0-N5 | 未开始 | N0 为最高优先 spike |
 | C0-C5 | 未开始 | C0 Contracts 先冻结 |
