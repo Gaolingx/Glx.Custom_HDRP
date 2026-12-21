@@ -24,6 +24,8 @@
 
 ## 1. Streamline / DLSS-RR 官方文档与头文件
 
+> 本节 §1.2–§1.6 是上游文档/头文件事实摘录与出处，**不是本项目契约**。涉及本项目的格式、默认值、坐标/符号、jitter/MV 映射、guide 公式与捕获点，一律以 DESIGN 的 C-RT-01..10、C-JIT-01、C-MODE-01、C-ORD-01 为准；此处不复述或重定义。
+
 ### 1.1 来源与快照
 
 - 上游仓库：`https://github.com/NVIDIA-RTX/Streamline`（main 分支；研究时抓取的文档/头文件快照位于临时目录 `/tmp/streamline_docs/`，不随仓库提交）。
@@ -58,10 +60,10 @@
 | 初始化 | `slInit` 尽可能早，`before any dxgi/d3d11/d3d12 APIs are invoked`；`slShutdown` 在销毁 DXGI/D3D 实例/设备前调用 | Unity 先建 D3D12 device，这是最大阻塞风险；必须做 S0/N0 spike（见 DESIGN §4.2） |
 | 设备 | 设备创建后 `slSetD3DDevice(void* d3d12Device)` | Native 需从 Unity 原生接口取得 `ID3D12Device*` |
 | 支持查询 | `slIsFeatureSupported(kFeatureDLSS_RR, AdapterInfo)`；`slGetFeatureRequirements(kFeatureDLSS_RR, req)` 可查 flags/最大 viewport/OS/驱动/API 要求 | Support 查询失败必须回退，区分 OS/驱动/无适配器 |
-| 资源分配/释放 | `slAllocateResources(cmdBuffer, feature, viewport)` 需要有效 command buffer/list，且相关 API 非线程安全；`slFreeResources(feature, viewport)`；**若 command list 上有 pending `slEvaluateFeature`，必须先 flush 该 command list 再 `slFreeResources`** | Native `create_viewport` 只能创建逻辑 handle/排队；allocate/free 必须在经 Unity spike 验证的渲染事件/命令列表内执行；相机/管线销毁与模式切换顺序是硬约束 |
+| 资源分配/释放 | `slAllocateResources(cmdBuffer, feature, viewport)` 需要有效 command buffer/list，且相关 API 非线程安全；`slFreeResources(feature, viewport)`；**若 command list 上有 pending `slEvaluateFeature`，必须先 flush 该 command list 再 `slFreeResources`** | Native `create_viewport` 只能创建逻辑 handle/排队；allocate/free 必须在经 Unity spike 验证的渲染事件/命令列表内执行；具体排队/生命周期/flush 契约见 C-ABI-01/C-LIFE-01 |
 | Frame token | `slGetNewFrameToken(&token, optional frameIndex)`；constants/tags/evaluate 必须用同一 token 与同一 viewport | Native 提交队列需按 `frameIndex` 管理 token；多帧 in flight 不能错配 |
 | 资源 tag/state/lifecycle | 推荐 `slSetTagForFrame(frameToken, viewport, tags, count, cmdList)`；local tags 可随 `slEvaluateFeature` 传入；`slSetTag` 已废弃。RR Guide §4 注明 Streamline 管理已 tag 资源在 feature 内的 state transition。`ResourceLifecycle` 有 `eOnlyValidNow/eValidUntilPresent/eValidUntilEvaluate`；头文件提示短生命周期可能导致不必要 copy，并建议先从 `eValidUntilPresent` 开始 | Host 必须保证 producer 写入先于 tag/evaluate，并给出 tag 时真实有效的 resource state；不要重复手动 transition tagged resource。按资源实际复用窗口选 lifecycle；未 tag 资源/host copy pass 仍由 host 正确管理；evaluate 后恢复引擎 state |
-| Constants | `slSetConstants(constants, frameToken, viewport)` 尽量早；矩阵 row-major 且**不含 jitter**；MV 不在 `[-1,1]` 时用 `mvecScale` 归一化（像素空间 `{1/renderW,1/renderH}`） | HDRP jitter/MV 约定需实测确认；现有 SR 的 `-taaJitter` 不能直接假设适用于 RR |
+| Constants | `slSetConstants(constants, frameToken, viewport)` 尽量早；矩阵 row-major 且**不含 jitter**；MV 不在 `[-1,1]` 时用 `mvecScale` 归一化（像素空间 `{1/renderW,1/renderH}`） | HDRP jitter/MV 契约映射已在 C-JIT-01/C-RT-04 冻结（含 `jitterOffset`、`mvecScale=1.0f`、`motionVectorsJittered=eTrue`）；现有 SR 的 `-taaJitter`/`-width` 仅属 SR；B2 只做 overlay/pan 验证，不匹配先改契约表 |
 | Evaluate | `slEvaluateFeature(kFeatureDLSS_RR, frameToken, inputs, count, cmdList)`；evaluate 后 **host 负责恢复 command list state**，manual hook 需按 `restorePipeline` 恢复 PSO/root signature/descriptor heap/viewport/scissor 等 | Native 渲染事件必须包含 restore 逻辑并回绑 Unity 全局状态 |
 | 多 viewport | 每个 viewport 独立 options/state/resources；`slAllocateResources/slFreeResources` 可按 viewport | MVP 只支持主游戏相机；次级视角回退 |
 | 状态/VRAM | `slDLSSDGetState(viewport, state).estimatedVRAMUsageInBytes` | 可作运行时诊断/性能记录；不作为唯一显存估算（guide 本身另计） |
@@ -130,6 +132,8 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 
 ### 1.5 RR 资源/流程文档要点（`rr.md` 快照）
 
+> 以下条目为上游文档摘录；项目的必需/可选 buffer、格式、默认值、公式与捕获点以 C-RT-01..10 与 C-MODE-01 为唯一契约，本节仅提供出处与背景。
+
 - §2.0：支持性检查需在适配器枚举/初始化后检查；区分 `eErrorOSOutOfDate` / `eErrorDriverOutOfDate` / `eErrorNoSupportedAdapterFound` 等错误并回退。
 - §3.0：RR 是 DLSS 的扩展；先配置 DLSS mode/output，再打开 RR；**RR 开启后完全覆盖 SR**；用 `slDLSSDGetOptimalSettings` 得到 `optimalRenderWidth/Height` 作为输入分辨率。
 - §4.1.1–§4.1.14（必需/可选输入）：
@@ -141,10 +145,10 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
   - depth：view-space depth 或 HW depth（`kBufferTypeLinearDepth`/`Depth`），与 MV 生成深度一致；input resolution。
   - spec MV 或 spec hit distance：hit distance 为 world-space，从 primary surface 的 ray origin 到 hit 的距离，FP16/FP32；需同时提供 `worldToCameraView`/`cameraViewToWorld`（并配合 clip 矩阵）。
   - transparency overlay：可选，premultiplied RGB/Alpha 或两路；color before transparency：与 noisy color **同格式**，用于防粒子鬼影。
-  - SSS guide：`luminance(colorAfterSSS - colorBeforeSSS)`；若 SSS 基于 diffuse，则 `luminance((diffuseAfterSSS - diffuseBeforeSSS) * diffuseAlbedo)`；无 SSS 像素为 0；1ch FP16。
+  - SSS guide：上游提供 final color 与 diffuse 两种写法；无 SSS 像素为 0；1ch FP16。**项目已按 C-RT-10 冻结 final color 差值公式 `luminance(colorAfterSSS - colorBeforeSSS)`；diffuse 变体仅作为上游背景，改为其他公式必须先改 C-RT-10。**
   - DOF guide：`luminance(colorAfterDOF - colorBeforeDOF)`；无 DOF 像素 0；**DOF 也可以放到 RR 之后而省略该 guide**。
   - output：全分辨率标准 3/4 通道。
-- §4.2.1：specular albedo 生成函数 `EnvBRDFApprox2(SpecularColor, alpha, NoV)`；文档示例调用为 `EnvBRDFApprox2(GBuffer.SpecularAlbedo, GBuffer.fRoughness * GBuffer.fRoughness, NdotV)`，并注明 `fRoughness` 为 linear roughness、`alpha` 参数含义按示例；**HDRP 的 perceptualRoughness 不能直接代入，必须用经过验证的 linear 转换；参数是 linear rough 还是 alpha 的命名歧义在实现前用测试向量/参考实现确认。**
+- §4.2.1：specular albedo 生成函数 `EnvBRDFApprox2(SpecularColor, alpha, NoV)`；文档示例调用为 `EnvBRDFApprox2(GBuffer.SpecularAlbedo, GBuffer.fRoughness * GBuffer.fRoughness, NdotV)`，并注明 `fRoughness` 为 linear roughness、`alpha` 参数含义按示例；**HDRP 的 perceptualRoughness 不能直接代入；项目已按 C-RT-06 冻结 `linearRoughness=PerceptualRoughnessToRoughness(perceptual)=perceptual²`、`alpha=linearRoughness²` 与固定测试向量，上游命名歧义仅作背景保留。**
 - §5.0：
   - `colorBuffersHDR=eTrue` 必填；RR 只支持 HDR + low-resolution 输入。
   - `dlssdOptions.alphaUpscalingEnabled=false` 只上采样 RGB；需要 alpha 才开。
@@ -159,7 +163,7 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 ### 1.6 采样、噪声、几何/透明/SSS/DOF 约束（`rr.md` / 指南 PDF / 清单）
 
 - RR 假设空间/时间独立样本：不要 checkerboard、screen-space dither、全屏共享采样模板（像素 jitter 单独传入除外）；蓝噪声周期需足够大；ReSTIR 需随机化 reuse；采样噪声越少越好。
-- Streamline RR 集成指南确认 `jitterOffset` 以 pixel space 传入、矩阵不含 jitter，并建议至少 32 个 jitter positions；在当前抓取的 RR guide/Programming Guide 文本中没有核到 `[-0.5,+0.5]` 数值范围。因此具体范围、中心偏移、符号必须以锁定版本 DLSS Programming Guide/API 与 dev overlay 为准。附件 `docs/chat/HDRP各信号降噪器为何独立运行.md` 中的 `[-0.5,+0.5]` 是此前研究假设，不作为冻结依据。
+- Streamline RR 集成指南确认 `jitterOffset` 以 pixel space 传入、矩阵不含 jitter，并建议至少 32 个 jitter positions；在当前抓取的 RR guide/Programming Guide 文本中没有核到 `[-0.5,+0.5]` 数值范围。**项目映射与相位要求以 C-JIT-01 为唯一契约（`jitterOffsetX/Y=taaJitter.x/y` render-res 像素、中心 0、不额外 scale/flip；相位覆盖 ≥32 Halton 相位并重新计数）；本文不冻结该值。** 附件 `docs/chat/HDRP各信号降噪器为何独立运行.md` 中的 `[-0.5,+0.5]` 是此前研究假设，不作为冻结依据。
 - 指南缓冲必须干净（noisy guide 会导致 grain/ghosting）；guide 的生成链必须与 noisy color 一致（同帧、同 camera/jitter、同分辨率）。
 - 透明/粒子：可渲染到 `TransparencyLayer`（只 upscale 不 denoise）或保留在 noisy color + `ColorBeforeTransparency` 快照；强反射透明可向透明表面值 blend guide；hit-distance 路径 normals 必须 world-space 且不能 blend。
 - SSS：SSS 在 RR 之前时必须给 `ScreenSpaceSubsurfaceScatteringGuide`（否则 SSS 后被当噪声洗掉/错误处理）；无 SSS 像素 0。
@@ -256,7 +260,7 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 - `RenderPipeline/Camera/HDCamera.cs:766-786`：`IsDLSSEnabled()` 只是 `m_AdditionalCameraData.cameraCanRenderDLSS`；`IsTAAUEnabled()` 已排除 DLSS；`IsDLSSEnabled` 决定 `GetDLSSInjectionPoint`。
 - `:807-809` `RequiresCameraJitter()`：TAA / DLSS / TAAU 且非 PathTracing → true。
 - `:1533-1620` 记录上一帧上采样 state；`UpdateAntialiasing` 在 `RequiresCameraJitter` 假时清零 `taaFrameIndex/taaJitter`，并在 AA 切换时 `resetPostProcessingHistory=true`。
-- `:1872-1915` `GetJitteredProjectionMatrix`：Halton `(taaFrameIndex & 1023)+1` 的序列 2/3；`jitterX/Y = Halton - 0.5`；`taaJitter = (jitterX, jitterY, jitterX/actualWidth, jitterY/actualHeight)`（x/y 为 render-res 像素偏移，z/w 为 UV 偏移）；`:1893` 的 `taaJitterScale` 条件当前只排除 `IsDLSSEnabled()/IsTAAUEnabled()/SceneView`，RR candidate/active 需按 C-JIT-01 纳入。投影矩阵加入 jitter。**RR 需要 unjittered 矩阵 + render-res pixel jitter，符号/缩放需用 dev overlay 确定。**
+- `:1872-1915` `GetJitteredProjectionMatrix`：Halton `(taaFrameIndex & 1023)+1` 的序列 2/3；`jitterX/Y = Halton - 0.5`；`taaJitter = (jitterX, jitterY, jitterX/actualWidth, jitterY/actualHeight)`（x/y 为 render-res 像素偏移，z/w 为 UV 偏移）；`:1893` 的 `taaJitterScale` 条件当前只排除 `IsDLSSEnabled()/IsTAAUEnabled()/SceneView`，RR candidate/active 需按 C-JIT-01 纳入。投影矩阵加入 jitter。**RR 需要 unjittered 矩阵 + render-res pixel jitter；具体映射/符号/缩放与 `taaJitterScale` 门控已在 C-JIT-01/C-RT-04 冻结，B2 仅验证。**
 - `RenderPipeline/Camera/HDAdditionalCameraData.cs:376-403`：`allowDeepLearningSuperSampling`、custom quality/attributes、optimal settings、sharpness；`cameraCanRenderDLSS` 为 internal 运行时状态。
 - `Packages/com.unity.render-pipelines.core@14.0.12/Runtime/Common/GlobalDynamicResolutionSettings.cs:55-135`：`GlobalDynamicResolutionSettings` 含 `enabled/enableDLSS/DLSSPerfQualitySetting/DLSSInjectionPoint/DLSSUseOptimalSettings/DLSSSharpness`、`max/minPercentage`、`forceResolution/forcedPercentage` 等。RR 的固定缩放需评估 `forceResolution/forcedPercentage` 或独立 pinned scaler，不修改资产磁盘值。
 
@@ -290,12 +294,12 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 
 ### 3.5 GBuffer/材质/法线编码证据
 
-- `Material/NormalBuffer.hlsl:20-44`：`EncodeIntoNormalBuffer(NormalData, out float4)`：`packNormalWS` 为 octahedral 888 编码 + alpha=`normalData.perceptualRoughness`；`DecodeFromNormalBuffer` 反向还原。shader 语义证据是“oct normal + perceptual roughness”，实际 RenderTexture 格式由 HDRP GBuffer/平台配置决定；RR 需要 world normal 归一化 + linear roughness，不能直接把该 packed 编码当 RGB16F guide。
+- `Material/NormalBuffer.hlsl:20-44`：`EncodeIntoNormalBuffer(NormalData, out float4)`：`packNormalWS` 为 octahedral 888 编码 + alpha=`normalData.perceptualRoughness`；`DecodeFromNormalBuffer` 反向还原。shader 语义证据是“oct normal + perceptual roughness”，实际 RenderTexture 格式由 HDRP GBuffer/平台配置决定；RR guide 的格式/默认值/解码规则以 C-RT-05/C-RT-07 为唯一契约，不能直接把该 packed 编码当 RGB16F guide。
 - `Material/Lit/Lit.hlsl:488-555`：GBuffer 注释列出 Standard/SSS/Anisotropic/Iridescence 等不同布局；`EncodeIntoGBuffer` 先写通用数据，但后续按 material feature 覆盖 GBuffer0/2。不能把 `:488` 注释中的通用初始值当所有像素的最终语义。
 - `:640-690` Standard 分支最终把 `outGBuffer0.rgb = diffuseColor`，`outGBuffer2.rgb = FastLinearToSRGB(fresnel0)`；SSS/Transmission 分支在 `:555-640` 及 decode `:780-905` 有不同 packing/reconstruction。`DecodeFromGBuffer` 还原 `diffuseColor`、`fresnel0`、`normalWS`、`perceptualRoughness`、specularOcclusion/SSS/transmission 等。**Guide pack 必须按 material feature 解码，不可对所有 GBuffer0 直接套 Standard 语义。**
-- `Packages/com.unity.render-pipelines.core@14.0.12/ShaderLibrary/CommonMaterial.hlsl:29-36`：`PerceptualRoughnessToRoughness(p)=p*p`，`RoughnessToPerceptualRoughness(r)=sqrt(r)`；HDRP 法线/GBuffer 存的是 `perceptualRoughness`。RR 文档要求 linear roughness，并 `EnvBRDFApprox2(SpecularColor, linearRoughness², NdotV)`（见 §1.5），实现前需用数值样例确认 HDRP `roughness` 与 RR 期望的 alpha/linear 定义一致。
+- `Packages/com.unity.render-pipelines.core@14.0.12/ShaderLibrary/CommonMaterial.hlsl:29-36`：`PerceptualRoughnessToRoughness(p)=p*p`，`RoughnessToPerceptualRoughness(r)=sqrt(r)`；HDRP 法线/GBuffer 存的是 `perceptualRoughness`。RR 文档要求 linear roughness，并 `EnvBRDFApprox2(SpecularColor, linearRoughness², NdotV)`（见 §1.5）；**项目换算与公式已在 C-RT-06/C-RT-07 冻结**，G1 以固定测试向量验证。
 - `Material/Lit/Lit.hlsl` 中 `FillMaterialClearCoatData`（251-266 附近）会修改 `perceptualRoughness/fresnel0`；`PostEvaluateBSDF`（1130-1165 附近）对 clearcoat/iridescence 再修改 `fresnel0`。Guide pack 需要明确采用哪个阶段的 `bsdfData`（建议采用最终着色/与 GBuffer 解码一致的结果，特殊材质作为独立覆盖验证项）。
-- 现有 HDRP 的 `NormalBuffer` 与 RR `NormalRoughness` 格式不同，需要 guide pack decode/re-pack；天空/背景按 RR 默认清值。
+- 现有 HDRP 的 `NormalBuffer` 与 RR `NormalRoughness` 格式不同，需要 guide pack decode/re-pack；天空/背景默认值见 C-RT-05/C-RT-07。
 
 ### 3.6 SSS 与透明/顺序证据
 
@@ -347,19 +351,19 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 
 | 待复核项 | 当前证据/假设 | 复核方式 | 所属 Barrier |
 |---|---|---|---|
-| Streamline 实际版本与 API | 研究快照 2.14.16；不同版本 header/guide 可能变化 | 锁定项目引入的 SDK 版本，核对 `sl_dlss_d.h`/`sl_core_types.h`/`slConsts` 与文档版本 | W0/B0 或 N1 |
-| NGX App ID / 审批状态 | `GlxRRInitDesc.appId` 需要外部 App ID；当前未确认是否获批、审批状态、有效期及 Editor/Player 可用性 | owner 提供 App ID 与审批记录；写入 `validation/B0/Environment.md`；未获批前按 unavailable 回退 | W0.5/B0（N0/N1 前） |
+| Streamline 实际版本与 API | 研究快照 2.14.16；不同版本 header/guide 可能变化 | **W0.5（N0 前）前置阻塞**：owner 提供实际 SDK 版本/路径/许可，集成者写入 `validation/B0/Environment.md`；锁定后核对 `sl_dlss_d.h`/`sl_core_types.h`/`slConsts` 与文档版本；未关闭不得开始 N0 | owner 提供 / 集成者记录 / W0.5（N0 前） |
+| NGX App ID / 审批状态 | `GlxRRInitDesc.appId` 需要外部 App ID；当前未确认是否获批、审批状态、有效期及 Editor/Player 可用性 | **W0.5（N0 前）前置阻塞**：owner 提供 App ID 与审批记录（`STATE/DATE/OWNER`），集成者写入 `validation/B0/Environment.md`；缺失/未获批不得进入 N0，RR 按 unavailable 回退经典 | owner 提供 / 集成者记录 / W0.5（N0 前） |
 | `slInit` 早于 Unity D3D12 device 的可行性 | 文档明确要求；Unity 时序未验证 | N0 spike：NVIDIA 插件加载/手动 hook/延迟兜底；记录日志/返回码 | N0 |
 | Unity 原生 D3D12 device/queue/command list 获取方式 | 需从本机 Unity 头文件确认接口版本 | N0：编译最小 native plugin，在 `IssuePluginEventAndData` 中取 command list 并记录/执行 no-op/copy + restore；不做 RR feature evaluate（需等完整 guides） | N0 |
 | `ID3D12Resource*` 从 RTHandle/Texture 获取与格式/resource state 对齐 | 需验证 Unity 2022.3 D3D12 上 `GetNativeTexturePtr` 返回类型与 RenderGraph/import 关系 | S1/N2：读回/日志验证；必要时使用持久 RTHandle 和显式状态记录 | N2/G0 |
 | `eDefault` 与 Preset F、ColorBeforeTransparency/guide 兼容性 | 文档/头文件显示 E/F 支持部分可选 guide，头注释 F 为 latest/default | B2 dev overlay/文档核对，冻结 preset 决策 D9 | B2 |
-| HDRP jitter 符号/单位、MV 单位/是否含 jitter | 现有 SR 用 `jitterX=-taaJitter.x`、`mvScale=-width`、`invertYAxis=1`；RR 不能照抄 | Jitter/MV 日志 + dev overlay + pan 测试；必要时调整 `mvecScale`/`motionVectorsJittered` | B2/B3 |
-| `PerceptualRoughnessToRoughness` 与 RR `EnvBRDFApprox2` alpha 参数 | HDRP p→r=p²；RR 文档示例 `EnvBRDFApprox2(F0, fRoughness², NdotV)`，命名有歧义 | 用已知材质/参考实现/overlay 数值验证 spec albedo/roughness guide | G1/B2 |
+| HDRP jitter 符号/单位、MV 单位/是否含 jitter | 项目映射已在 C-JIT-01/C-RT-04 冻结；现有 SR 的 `jitterX=-taaJitter.x`、`mvScale=-width`、`invertYAxis=1` 仅属 SR，不能照抄 | B2 只做 Jitter/MV 日志 + dev overlay + pan 验证；不匹配必须先改 C-JIT-01/C-RT-04 再改实现 | B2/B3 |
+| `PerceptualRoughnessToRoughness` 与 RR `EnvBRDFApprox2` alpha 参数 | 项目公式已在 C-RT-06 冻结（`linearRoughness=p²`、`alpha=linearRoughness²`）并带固定测试向量 | G1 按 C-RT-06 测试向量 dump 验证 spec albedo/roughness guide；B2 overlay 复核；不匹配先改契约表 | G1/B2 |
 | `preExposure`/`exposureScale` 与 HDRP `ApplyExposure` reset 路径 | 现有 SR 有 [0.35,2] clamp；`DynamicExposurePass` 在 reset 时可能对源应用曝光 | R5a 先冻结注入边界颜色域映射；C5 消费；R5b 在固定/自动/首帧/reset/cut/mode 场景验证；不确定帧走经典 fallback | R5a/C5/R5b/B3 |
 | RTR 的 `_RaytracingDistanceBuffer` 在 RTR 路径的语义/有效覆盖 | 复用 `DeferredLightingRT` distanceBuffer，但需确认 RTR raygen 确实写入 world hit distance、miss 值为 0/其他 | G4/B3：导出 guide 调试视图，检查反射命中/天空/非反射像素；必要时改 shader/加 copy pass | G4/B3 |
 | Quality RTR 的 hit distance 输出 | 当前 `QualityRTR` 没有暴露 distanceBuffer | 若不改 shader，MVP 限制 Performance RTR 或 RR unavailable；不要伪造 guide | B2 决策 |
 | Forward/特殊材质 guide 覆盖 | Deferred GBuffer 可解；Forward/特殊材质不写 GBuffer | G2 逐步实现 guide MRT/guide pass + renderable inventory；未覆盖材质显式记录/回退 | G2/B3 |
-| 普通 SSS/RTSSS 计算是 final color 还是分离 diffuse；`DenoiseRTSSS` 独立 temporal history | 文档允许两种 SSS guide 公式；HDRP RTSSS 有独立 `HDTemporalFilter` | 阅读/验证 `HDRenderPipeline.SubsurfaceScattering.cs`、`HDRenderPipeline.RaytracingSubsurfaceScattering.cs` + shader；RR active 跳 RTSSS denoise，确认 guide 公式并做肤色测试 | B8/G6/B3 |
+| 普通 SSS/RTSSS 计算是 final color 还是分离 diffuse；`DenoiseRTSSS` 独立 temporal history | 项目公式已在 C-RT-10 冻结为 `luminance(colorAfterSSS - colorBeforeSSS)`；HDRP RTSSS 有独立 `HDTemporalFilter`，RR active 跳 temporal denoise 见 C-MODE-01 | G6/B8 按 C-RT-10/C-ORD-01 验证 `HDRenderPipeline.SubsurfaceScattering.cs`、`HDRenderPipeline.RaytracingSubsurfaceScattering.cs` + shader 与肤色测试；若需 diffuse 版先改 C-RT-10 | B8/G6/B3 |
 | 透明/折射/SSR 的 guide/深度/MV 一致性 | HDRP 透明可能写 MV/深度；SSR 自带 accumulation | 透明/粒子/折射/SSR 场景测试；必要时禁用透明写 MV/深度或调整 SSR 策略；后续再考虑 TransparencyLayer | B3/B4 |
 | UI 集成方式 | 现有 GraphicsDebugConsole 可承载；是否新增页签/独立面板未定 | 评审决定 R3 落点；核心/验证不依赖 UI | W1/W3 |
 | 许可与发布打包 | Streamline 插件/dev DLL/RTX UI 文档的再分发条件 | 法务/许可核对；SDK/源码不直接提交，发布用 rel DLL；记录第三方声明 | 发布前/B4 |

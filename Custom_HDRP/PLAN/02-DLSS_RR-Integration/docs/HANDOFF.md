@@ -1,6 +1,6 @@
 # 02 · DLSS-RR Integration：交接与状态入口
 
-**状态（2026-12-21 rev4 终稿）：rev4 基线提交（前序 rev3 `63d77ab6641ce3003cb0c990ecd9e30473facb0e`、rev3 复核修正 `41f8d48e8afc4130b11f428c36709bb9338800c8`）；rev4 已整合 C-* 契约索引/单一定义规则、环境冻结、引导逐字段契约、jitter/MV 归属、禁用清单、改造符号、失败表、判定清单与 B7 拆分；B0 owner 签收仍待完成。** 未修改 HDRP、Native、Runtime 或 UI 产品代码。契约定义以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文只报状态/风险/下一步，冲突以 DESIGN 为准。N0 只验证初始化、support/device、Unity render event command-list 与 D3D12 no-op/copy+restore，不执行 RR feature evaluate；真实 RR evaluate 属于 B2。D9 preset 与 D10 exposure map 仍是有 owner/验收标准的开放验证项；NGX App ID/审批状态与 Streamline SDK 实际版本/许可是 W0.5/B0 前置阻塞项。B0 签收后执行 W0.5 Contracts/测试骨架与 N0 spike 准备；集成者在 Unity 环境执行 N0，通过后才允许 N1/RR Native 实现。
+**状态（2026-12-21 rev4 终稿，工作区终稿修订待提交）：rev4 基线为 `8f80e49f10fc1a03dfdc0836c4362effa47a2b54`，引用同步提交为 `064db2b`；本轮 rev4 自查修订已写入当前工作区（基于 `064db2b`），尚未提交；B0 owner 签收仍待完成。** 未修改 HDRP、Native、Runtime 或 UI 产品代码。契约定义/状态/顺序/三模式矩阵/ABI/失败与验证判据以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文只报状态/阻塞/下一步，不复述设计。B0 签收后执行 W0.5 Contracts/测试骨架与 N0 spike 准备；**Streamline SDK 实际版本/许可与 NGX App ID/审批状态是 W0.5（N0 前）前置阻塞项**（owner 提供，集成者写入 `validation/B0/Environment.md`）；D9/D10 保持开放验证项（B2/R5a-R5b）。集成者在 Unity 环境执行 N0，通过后才允许 N1/RR Native 实现；真实 RR feature evaluate 属于 B2。
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -11,33 +11,18 @@
 
 ---
 
-## 1. 当前结论（TL;DR）
+## 1. 当前结论（状态摘要，设计细节以 DESIGN 为准）
 
-- **可行，但必须走最小侵入的混合管线改造**：不把 HDRP 改成 Path Tracer，不重写整条 HDRP；实现“旁路经典光追降噪 + 合成当前帧 noisy HDR color + 补齐 guides/常量/历史契约 + 在 `BeforePost` 执行 Streamline `kFeatureDLSS_RR`”。
-- **现有 `DLSSPass` 不能直接跑 RR**：它绑定 NVIDIA Unity 插件（`NVIDIA.GraphicsDevice` / `NVIDIA.DLSSContext` / `NVIDIA.DLSSTextureTable` / `GraphicsDevice.ExecuteDLSS`），只支持 SR；RR 需要 Streamline native D3D12 桥和一整套新 guides。允许改 `DLSSPass` 做 SR/RR 双模式时，共用 HDRP 侧的门面/生命周期/RenderGraph/注入/清理框架，**不共用 SR 的 feature/context/options/tag/evaluate 路径**。
-- **最大前置风险**：Streamline 文档要求 `slInit` 尽可能早于 DXGI/D3D12 API，且需要原生 `ID3D12GraphicsCommandList`；Unity 在脚本前已创建设备并隐藏原生 command list。必须先用 **N0 spike** 验证可行的初始化时机/命令列表入口；如果验证不通过，RR 集成阻塞，不能靠猜测硬写。
-- **第二风险是 Guide 契约**：HDRP 的 GBuffer/NormalBuffer/Forward/透明/SSS/RTSSS/RTR hit distance 与 RR 要求并非一一对应；必须补齐 `albedo/specular albedo/normal+linear roughness/depth/MV/colorBeforeTransparency/SSS guide/spec hit distance`，天空清默认值，guide 干净且当前帧一致。当前可见材质/内容必须先通过 `RRGuideCoverageReport` preflight；未知/未覆盖类别 fail closed，不能假装 Active。
-- **失败时序已冻结**：early gate 只确定 eligibility/target，并供 jitter/AA/BeforePost schedule 使用；Resize 后、任何 RenderGraph pass 构建/执行前 final preflight 通过才选择本帧 RR route。preflight 失败时本帧 `ActiveMode=Off`、不 bypass，走经典 denoiser + C5 `BeforePostSpatialFallbackPass`（显式实现的固定输入尺寸非时域 spatial upscale），下一帧恢复原分辨率/AA。preflight 通过后若 enqueue/evaluate 失败，本帧 `ActiveMode=RayReconstruction` 仍只表示 route 已选；需分别记录 `QueueFailed`/`SpatialFallback` 与 `Availability=Faulted`，由独立 `fallbackColor` 覆盖 `rrOutput`，本帧输出完整但带噪，下一帧 `ActiveMode=Off` 并恢复经典/reset。不得把 route-selected 显示成 RR 输出成功；两条 copy 路径的 state/order 必须经 D3D12 validation。PostProcess disabled 时 preflight 拒绝 RR。
-- **MVP 范围边界明确**：Windows D3D12 + NVIDIA RTX、Editor PlayMode + Windows Player、主游戏相机、Deferred Lit/基础 Forward、RTR Performance hit-distance 路径、透明走 `ColorBeforeTransparency`、DOF 后置；XR/Android/Vulkan/Path Tracing/次级视角/TransparencyLayer/DOF guide/Spec MV/Quality RTR hit distance 后置或回退。SR 保留现有路径，不迁移 Streamline。
+- **结论**：可行，走最小侵入混合管线；范围/非目标/硬约束见 DESIGN §0–§1，硬门禁见 DESIGN §10.2，决策见 DESIGN §11。
+- **设计定义**：状态机=C-STATE-01；三模式逐 pass 矩阵=C-MODE-01；顺序=C-ORD-01；Guide=C-RT-01..10；jitter/MV=C-JIT-01；ABI/ticket=C-ABI-01；生命周期=C-LIFE-01；改造符号=C-MOD-01；coverage=C-COV-01；失败=C-FAIL-01；验证=C-VAL-01；环境冻结=C-ENV-01。
+- **当前阻塞**：N0 初始化/命令列表风险与 NGX App ID/SDK 许可见 §7；N0 通过前不启动 N1/N2，真实 RR evaluate 只在 B2 与任务 V4/G8 gate 之后进行。
+- **MVP 边界**：见 DESIGN §1.1–§1.2 与 §11（D1–D12）；本文件不再列一份。
 
 ---
 
-## 2. 已冻结/待确认决策（详见 DESIGN §11）
+## 2. 决策状态（单一来源：DESIGN §11）
 
-| 编号 | 决策 | 状态 |
-|---|---|---|
-| D1 | 混合管线旁路 + 统一 noisy HDR + guide 契约；不改纯 Path Tracer、不重写 HDRP | rev4 待 B0 签收 |
-| D2 | RR 仅走 Streamline `kFeatureDLSS_RR`；第一阶段 SR 保持现有 NVIDIA 插件，不迁移 | rev4 待 B0 签收 |
-| D3 | 依赖反转：HDRP 只依赖 `Glx.DLSSRR.Contracts`；Native 封装在 `Glx.DLSSRR.Native` + `Glx.DLSSRR.Runtime` | rev4 待 B0 签收 |
-| D4 | RequestedMode / ActiveMode / Availability 与 LastExecutionOutcome 分离；early gate 不设 ActiveMode；Resize 后 final preflight 决定本帧 ActiveMode；失败 reason/code、frame/submission id 保留；enqueue/evaluate failure 用 fallbackColor 覆盖 rrOutput，copy state/order 经 D3D12 validation | rev4 待 B0 签收 |
-| D5 | RR 只允许 `BeforePost`；DOF 后置；UI 后置；关闭 TAA/其他 AA/TAAU；使用固定 per-camera 输入尺寸，不允许动态变化、不改 global DRS asset | rev4 待 B0 签收 |
-| D6 | MVP 反射走 `SpecularHitDistance` + 矩阵；Spec MV 后置；RTR 先支持 Performance 路径；Quality RTR 无 hit-distance 时该 camera RR unavailable，不自动降低 RTR quality | rev4 待 B0 签收 |
-| D7 | 透明保留在 noisy color + `ColorBeforeTransparency`；MVP 不拆 TransparencyLayer | W0 建议冻结 |
-| D8 | Guide 覆盖：Deferred 解包优先，Forward MRT/guide pass；特殊材质按覆盖清单，未覆盖诚实记录/回退 | W0 建议冻结 |
-| D9 | RR preset：定义/状态见 DESIGN §11 D9 与 §8.1（B2 按锁定 SDK/dev overlay 冻结）；此处只引用 | **B2 实测/版本确认** |
-| D10 | 曝光域映射：定义/状态见 DESIGN §11 D10 与 §8.1/§5.5（R5a 冻结，C5 消费，R5b 验证）；此处只引用 | **R5a/R5b** |
-| D11 | XR/Android/Vulkan/Path Tracing/次级相机不支持 RR，回退经典 | W0 建议冻结 |
-| D12 | 子代理不启动 Unity；集成者独占 Unity/Barrier/证据；Dev DLL 不发布 | W0 建议冻结 |
+所有 D1–D12 的定义与冻结状态以 [DESIGN.md](DESIGN.md) §11 为唯一来源：D1–D8/D11/D12 已在 rev4 冻结，D9（preset）与 D10（曝光域）为开放验证项（B2；R5a→C5→R5b）。阻塞项见 §7，不在此重复。
 
 ---
 
@@ -54,7 +39,7 @@
 - **环境**：Unity `2022.3.62f1`（`ProjectSettings/ProjectVersion.txt` 提交 `4af31df58517`）；HDRP/Core `14.0.12` 内嵌包；Linear；uGUI 1.0.0 + TMP 3.0.7；Test Framework 通过开发包可用。
 - **现有 DLSS**：HDRP `DLSSPass.cs` 是 SR-only，依赖 `ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE`、`NVIDIA.NVUnityPlugin`、`NVIDIA.GraphicsDevice`、`NVIDIA.DLSSContext`；项目当前**没有** Streamline SDK/插件源码或 DLL（仅 `Library/ShaderCache` 有 DLSS 缓存文件），需要后续引入/锁定版本并在 Runtime/Player 配置插件目录。
 - **现有参考实现（不要破坏）**：`PLAN/01-GraphicsDebugConsole/docs/*` 与 `Assets/Plugins/Glx.GraphicsDebugConsole/**`（UGUI/TMP 调试台，仅作为可选 RR 调试 UI 参考/宿主）；`Assets/ThirdParty/UnityIngameDebugConsole/**` 与本任务无关，不修改。
-- **Git**：当前分支 `main`；rev4 终稿提交为最新基线（前序 rev3 `63d77ab6641ce3003cb0c990ecd9e30473facb0e`、rev3 复核修正 `41f8d48e8afc4130b11f428c36709bb9338800c8`）；rev4 基线已包含四份计划文档，工作区无未提交文档改动，B0 签收仍待完成。
+- **Git**：当前分支 `main`；rev4 终稿基线 `8f80e49f10fc1a03dfdc0836c4362effa47a2b54`（引用同步 `064db2b`；前序 rev3 `63d77ab`、rev3 复核修正 `41f8d48`）；本轮终稿自查修订写入工作区尚未提交；B0 签收仍待完成。
 
 ---
 
@@ -90,10 +75,10 @@
 
 ### 5.1 B0 文档基线（rev4 终稿自查已完成）
 
-1. rev4 已复核并固化 N0 范围、preflight/fallback 时序、coverage DTO、测试落点、证据目录规则与 C-* 契约索引；仍待 B0 owner 签收。
-2. D9 preset 与 D10 exposure mapping 仍为明确开放验证项，有 owner/task/acceptance；实现不能自行猜。
-3. Streamline SDK 路径/实际版本/许可仍需在 W0.5 确认；NGX App ID 与审批状态必须在 W0.5/B0 前由 owner 确认并写入 `validation/B0/Environment.md`（未获批前 RR unavailable/经典回退）；不要把 SDK 全量/Dev DLL 直接提交。
-4. Unity executable/project path、batch test commands/filters、D3D12 RTX GPU/driver 尚待 W0.5 写入 `validation/B0/Environment.md`。
+1. rev4 已复核并固化 C-* 契约索引（含 C-ABI-01/C-COV-01/C-MODE-01）、N0 范围、preflight/fallback 时序、测试落点与证据目录规则；本轮终稿修订在工作区，仍待 B0 owner 签收。
+2. D9 preset 与 D10 exposure 仍为明确开放验证项（owner/task/acceptance 见 DESIGN §11 与 todolist R5a/R5b）；实现不能自行猜。
+3. **W0.5（N0 前）前置阻塞**：Streamline SDK 路径/实际版本/许可、NGX App ID 与审批状态（`STATE/DATE/OWNER`）由 owner 提供并写入 `validation/B0/Environment.md`；缺失/未获批时不得启动 N0，RR 回退经典路径；不要把 SDK 全量/Dev DLL 直接提交。
+4. Unity executable/project path、OS build、MSVC/Windows SDK 版本、batch test commands/filters、D3D12 RTX GPU/driver 与 uGUI/TMP/Test Framework 版本尚待 W0.5 写入 `validation/B0/Environment.md`。
 
 ### 5.2 第二步：W0.5 骨架（集成者，不能交给并行子代理抢）
 
@@ -102,12 +87,12 @@
 - C0 Contracts：`RequestedMode / ActiveMode / Availability` 三字段、failure code/reason、`IDlssRRRuntimeService`/`IDlssRRBackend`、viewport/frame/resource DTO；HDRP 只引用 Contracts。
 - `Runtime/Glx.DLSSRR.Runtime.asmdef`（WP-R owns managed P/Invoke/service）、Native 目录（WP-N owns C++ ABI/queue）、项目侧 EditMode/PlayMode test asmdef、Shared Fakes；HDRP Runtime.Tests asmdef 已存在，在其 `Tests/Runtime/RayTracingRR/<WP>/` 增测试，不建重复 asmdef。
 - HDRP new partial/guide 文件骨架；集成者建立 W1 恒返回 Off 的 `FinalizeRRPreflight(HDCamera, CullingResults)` 签名 stub，供 WP-B 接线并保证 B1 可编译；C3 fake 功能实现放 W2a；HDRP Runtime asmdef 的 Contracts reference 由集成者独占；创建/复用 Windows Player build entrypoint。
-- 记录 exact Unity executable/project path、EditMode/PlayMode filter/XML/log commands、Windows build target、RTX GPU/driver、Streamline SDK version/path 到 B0 Environment。
+- 记录 C-ENV-01 全部字段（Unity executable/project path、OS build、MSVC/SDK 版本、EditMode/PlayMode filter/XML/log commands、Windows build target、RTX GPU/driver、Streamline SDK version/path/license、NGX App ID 审批状态）到 B0 Environment。
 - 下发 W1 brief：WP-N 只准备 N0，集成者跑 Unity N0；N0 pass 后 WP-N 才做 N1；WP-C（C1/C2）、WP-B（B1-B5/B8）、WP-G（G0/G1/G3a）、WP-R（R0/R1a/R2a/R5a）、WP-V（V0）。G3b、R1b/R2b 与 Native 实接放 W2；所有子代理不启动 Unity，不直接写 `PLAN/**`；Unity/Barrier/证据归档由集成者执行。
 
 ### 5.3 第一轮需要做的事情（按顺序）
 
-1. **B0 收口**：owner 签收 v4 的 C0 DTO/接口/状态、service/backend 边界、owner/文件矩阵、early candidate/final preflight、两类 fallback、coverage fail-closed、测试与清理规则；D9/D10 保持带 owner 的开放验证项。rev4 终稿基线已提交（前序 rev3 `63d77ab6641ce3003cb0c990ecd9e30473facb0e`、rev3 复核修正 `41f8d48e8afc4130b11f428c36709bb9338800c8`）；不把提交本身当成 B0 签收。
+1. **B0 收口**：owner 签收 v4 的 C0 DTO/接口/状态、service/backend 边界、owner/文件矩阵、early candidate/final preflight、两类 fallback、coverage fail-closed、测试与清理规则；D9/D10 保持带 owner 的开放验证项。rev4 终稿基线 `8f80e49f10fc1a03dfdc0836c4362effa47a2b54`（引用同步 `064db2b`），本轮终稿自查修订在当前工作区尚未提交；不把提交本身当成 B0 签收。
 2. **W0.5 骨架**：建立 Contracts/Runtime/Native/测试目录与 asmdef；给 HDRP Runtime 与现有 Runtime.Tests asmdef 增加 Contracts reference；固定 `validation/B0/Environment.md` 的 Unity batch commands、Contracts/Runtime EditMode、项目 PlayMode、HDRP Runtime.Tests 三类 filters、XML/log 统计规则、Player build entrypoint；不改渲染行为。
 3. **N0 spike preparation + integrator run**：WP-N 准备最小 C++/步骤；集成者在 Unity 2022.3.62f1 D3D12 Editor/Player 验证 `slInit` 候选时机、`slSetD3DDevice`/support query、device/queue/command list、render event 与无 Streamline feature 的 no-op/copy+restore；记录 Editor/Player 差异并输出 pass/fail Report。N0 不执行 `slEvaluateFeature(kFeatureDLSS_RR)`；N0 fail 时停止 N1/N2/RR Native 主线。
 4. **W1 受门控准备**：WP-C（C1/C2）、WP-B（B1-B5/B8）、WP-G（G0/G1/G3a）、WP-R（R0/R1a/R2a/R5a）、WP-V（V0）；N0 pass 后 WP-N 才做 N1。G3a/R1a/R2a 只做 contract/mock，不等待真实 Native。
@@ -116,18 +101,17 @@
 7. **W2.5 顺序**：R5a 已冻结后由 C 接 C5（BeforePost capture/fallback prefill/evaluate callsite），C5 完成后再跑 R5b 曝光验证；不能让 R5/C5 互相等待。B7b reset/history integration 依赖 C4+R4b，在 W2b 接线，不阻塞 W2a 的 B7a sampling audit。
 8. **B2/B3**：在 RTX 真机执行真实 RR/guide/motion/coverage/fallback/Player/perf 证据；B3 对 unsupported content 使用 coverage preflight + classic fallback 证据，不把错误 guide capture 算作支持。
 
-### 5.3.1 B0/C0 必须冻结的契约
+### 5.3.1 B0 签收检查项（引用，不复述契约）
 
-> 以下条目是 B0 签收摘要，唯一契约定义见 DESIGN §0.1：状态=C-STATE-01、ABI/托管 DTO=C-ABI-01、生命周期=C-LIFE-01、引导逐字段=C-RT-01..10、顺序=C-ORD-01、jitter/MV=C-JIT-01、失败回退=C-FAIL-01、验证判定=C-VAL-01；如摘要与 DESIGN 不一致以 DESIGN 为准。
+唯一契约定义见 DESIGN §0.1，签收只核对以下 ID 是否闭合；如本文件与 DESIGN 不一致，以 DESIGN 为准：
 
-- **状态模型**：`RequestedMode/Quality/Preset` 是请求；`ActiveMode` 是 HDRP 在 Resize 后 final preflight 对每相机、本帧作出的路由决定；`Availability` 表能力/资格/故障；`LastExecutionOutcome` 单独表 `NotSubmitted/Queued/Success/SpatialFallback/QueueFailed`。记录 `Revision`、frame/submission id、failure code/reason；Runtime 不重复计算 ActiveMode。
-- **唯一依赖方向**：HDRP → `Glx.DLSSRR.Contracts` → `IDlssRRRuntimeService`；Runtime 内部持有 `IDlssRRBackend`，HDRP 不引用 Runtime/Native，也不直接调用 backend。
-- **数据形状**：冻结 `DlssRRContentProfileSnapshot`、`DlssRRGuideCoverageReport`、viewport/frame/resource DTO 的名称、字段、单位、格式、尺寸、D3D12 state、lifecycle 和 optional/required 规则；guide coverage report 由 WP-G 生成，WP-C 消费并作 final preflight。
-- **事件/失败语义**：viewport command 与 frame queue 返回 render-event ticket；异步结果用 submission id 查询。preflight failure 本帧 `ActiveMode=Off`、经典 denoise + C5 BeforePost spatial fallback；preflight 通过后若 queue/evaluate 失败，本帧 `ActiveMode=RayReconstruction` 仍只表示 route 已选，queue failure=`QueueFailed`、evaluate failure=`SpatialFallback`，两者分别由预排 RR pass/Native copy 独立 `fallbackColor` 覆盖 `rrOutput` 并设 `Availability=Faulted`，且都通过 D3D12 state/order 验证；下一帧 ActiveMode=Off，直到 retry/revision 变化后重新验证。
-- **状态单写者**：Runtime service 是 snapshot 单一写者；HDRP 只报告 route/preflight/outcome，Runtime 轮询结果并维护 backend fault latch。`ReportCameraState` 不得清除未 retry 的 latch；queue/evaluate fault 均导致下一帧 ActiveMode=Off，显式 retry 或相关 revision 变化并重新验证后才恢复。
-- **所有权与测试可见性**：冻结每相机状态报告 API、reset/retry/fault latch 触发条件、Contracts/Runtime/HDRP 内部测试可访问方式；不为测试增加 public-only API。
+- 依赖方向/不变量 → C-DEP-01；环境冻结与阻塞回填 → C-ENV-01。
+- 状态机、preflight、fault latch → C-STATE-01；三模式逐 pass 矩阵 → C-MODE-01；改造符号 → C-MOD-01。
+- ABI/C# interop、事件 ID、submissionId、资源语义 → C-ABI-01；生命周期/同步点 → C-LIFE-01。
+- 引导逐字段 → C-RT-01..10；顺序/捕获点 → C-ORD-01；content profile/coverage → C-COV-01。
+- jitter/MV 归属与冻结值 → C-JIT-01；失败分类/日志 → C-FAIL-01；验证输入/dump/阈值/gate → C-VAL-01。
 
-任何跨文件改动走文件所有权矩阵；`RaytracingReflection.cs` 由 B4 完成旁路后交接给 G4，`PostProcess.cs` 的 RR callsite 归 C，`RenderGraph.cs`/`SubsurfaceScattering.cs` guide producers 归 G。
+跨文件改动走 todolist 文件所有权矩阵（单阶段唯一 owner，见矩阵注释）。
 
 ### 5.4 Barrier 操作与产物规则（摘要）
 
@@ -141,23 +125,19 @@
 
 ---
 
-## 6. 实现时必须牢记的坑（交接提示）
+## 6. 高风险主题索引（实现前只读 DESIGN 对应契约）
 
-1. **`DLSSPass` 里不要用 `if (isRR)` 把 guide 全塞进 `SubmitDlssCommands`**：`NVIDIA.DLSSContext`/`DLSSTextureTable`/`DlssViewData` 是 SR 专用；RR 应走独立 backend/state，公共部分仅保留 facade/生命周期/RenderGraph/注入/清理。
-2. **不要让 RR 与 SR 同时执行**：C5 必须把 `m_DLSSPassEnabled` 扩展到 RR active，绕过 asset `DLSSInjectionPoint` gate 强制 `BeforePost`，跳过 SR bias color mask，并阻止 AfterPost/FinalPass SR upsample；RR-only 环境即使 NVIDIA SR plugin 不可用也须创建 facade。DOF stabilizeCoC 是否适用须按 RR 后 depth 分辨率/对齐验证，不能沿用 SR before-post upsampled-depth 假设。
-3. **`UpscaleRTGI` 即使 fullResolution 也在滤波**：RTGI 旁路必须返回 `DeferredLightingRT` 的 `lightingBuffer`，不能只跳过 `DenoiseRTGI`；RTR 旁路跳过 `UpscaleRTR` 和 `DenoiseReflection`，但保留 `AdjustWeightRTR`。
-4. **RTAO 旁路只跳 `DenoiseAO`，保留 `ComposeAO`**；Shadow 旁路只在 denoise 条件前加 `!rrActive`，仍写 raw shadow 到 screen-space shadow array；SSGI 如果启用需同样处理。
-5. **不要用半分辨率/经典降噪后的结果作为 RR noisy color**：必须 raw trace 信号在 light loop 合成；全res 相对 RR 输入；采样要满足独立样本约束（blue noise/共享模板需 audit）。
-6. **Jitter/MV 的符号/单位不要照抄 SR**：现有 SR `jitterX=-taaJitter.x`、`mvScale=-width`、`invertYAxis=1` 是 SR 约定；RR 需传递 unjittered 矩阵 + render-res pixel jitter + 正确 `mvecScale`/`motionVectorsJittered`，用 dev overlay/pan 测试验证。
-7. **Guide 默认值与格式**：天空 albedo `(0.5,0.5,0.5)`、spec albedo `(0,0,0)`、normal `(0,0,0)`、roughness `0`、hit distance `FP16_MAX/FP32_MAX`；albedo 必须 linear；NormalRoughness world-space normal + linear roughness（不要传 HDRP perceptualRoughness）；没有 SSS 像素 guide=0。
-8. **HDRP normal/GBuffer 不是 RR guide**：`NormalBuffer.hlsl` 是 octahedral+perceptualRoughness；`Lit.hlsl` 的 GBuffer 变体（SSS/anisotropy/iridescence/specular workflow）有不同布局；guide pack 要复用 HDRP 解码语义，Forward/特殊材质需补写。
-9. **Spec hit distance 不能永远是 0/MAX/半覆盖**：Performance RTR 的 `_RaytracingDistanceBuffer` 初始 0、命中写长度；需要持久化 + miss/无效→MAX + 覆盖验证；Quality RTR/transparent RTR 没有现成路径，MVP 不能伪造。
-10. **透明/SSS/DOF 顺序**：透明留在 color + 同格式 `ColorBeforeTransparency`（顺序在 `RenderTransparency` 前）；SSS 在 RR 前时必须有 SSS guide；DOF 放 RR 之后；TransparentUI 通过 `uiBuffer` 在 FinalPass 后合成，不进 noisy color。
-11. **DRS 不是“完全不用”，而是“复用固定缩放但不允许动态变化”**：HDRP 需要以 optimal 输入分辨率渲染后再 RR 放大；确保 `actualWidth/Height` 精确等于 optimal，输出/窗口/模式变化重建+reset；不要把 DRS 变成每帧变化。
-12. **曝光域**：`preExposure` 现有 SR clamp [0.35,2] 和 `DynamicExposurePass` 的 ApplyExposure/reset 路径可能影响 history；R5a 先定颜色域映射，R5b 在 C5 后验证；不确定帧走经典 fallback。
-13. **RTSSS 不能遗漏**：`RaytracingSubsurfaceScattering.cs` 有独立 temporal `DenoiseRTSSS`；RR active 跳它但保留 Trace/Combine，并纳入 SSS guide coverage。
-14. **原生资源/命令列表安全**：RenderGraph transient 不能长期 native tag；MVP 用 persistent `RTHandle` + Import/copy；`slAllocateResources/slFreeResources` 只能在有效 render event/command list 排队执行；evaluate 后恢复 Unity state；`slInit` 时机/命令列表入口先 N0 spike 验证。
-15. **回退与状态**：preflight 失败时本帧不 bypass，走经典 denoiser + C5 `BeforePostSpatialFallbackPass`（固定输入尺寸非时域空间放大）；preflight 通过后的 queue/evaluate 失败用独立 fallbackColor 覆盖 rrOutput，本帧完整但带噪，下一帧恢复经典并 reset；按 camera/viewport fault latch，显式 retry 或 backend/config revision 变化后才重新验证；copy state/order 经 D3D12 validation；不支持 GPU/旧驱动/缺插件/初始化失败/缺 guide 一律 `ActiveMode=Off` + Availability/reason，不能显示 Active。
+| 主题 | 唯一来源 |
+|---|---|
+| `DLSSPass` 双后端拆分、不要混用 SR context/table | C-MOD-01、C-MODE-01 |
+| RR/SR/TAA/DRS/DOF/Post 的互斥与门控 | C-MODE-01 |
+| RTAO/RTGI/RTR/Shadow/SSGI/RTSSS 的保留/跳过与 raw 数据源 | C-MODE-01 |
+| Guide 字段/格式/默认值/线性/world normal/roughness/hit distance/SSS | C-RT-01..10 |
+| Jitter/MV 归属、单位、符号、缩放与相位 | C-JIT-01 |
+| 曝光域与 `ApplyExposure`/reset | DESIGN §8.1、§5.5、D10 |
+| 原生资源生命周期、submission ring、命令列表恢复、flush/shutdown | C-LIFE-01、C-ABI-01 |
+| 失败、fallback copy、fault latch、状态字段 | C-STATE-01、C-FAIL-01 |
+| 验证输入/dump/阈值/gate | C-VAL-01 |
 
 ---
 
@@ -166,16 +146,16 @@
 | 项 | 状态/影响 | 负责/解决 Barrier |
 |---|---|---|
 | N0：`slInit` 与 Unity DXGI/D3D12 时序 + 原生 command list 获取 | **最高阻塞风险**，未验证 | WP-N / B1（N0） |
-| NGX App ID 与审批状态 | **阻塞项**：`GlxRRInitDesc.appId` 依赖外部配置；未确认/未获批会阻断 `slInit`/NGX 初始化，该状态须记入 `validation/B0/Environment.md`；未获批前 RR 按 unavailable 回退经典 | owner/集成者 / B0-W0.5-N0 |
-| Streamline SDK 版本/许可/放置路径与 Dev DLL 策略 | 未获取进仓库；需 owner 确认 | 集成者 / B0 |
+| NGX App ID 与审批状态 | **W0.5（N0 前）前置阻塞**：`STATE/DATE/OWNER` 记录于 `validation/B0/Environment.md`；缺失/未获批不得进入 N0，RR 回退经典（C-ENV-01） | owner 提供 / 集成者记录 / W0.5 |
+| Streamline SDK 版本/许可/放置路径与 Dev DLL 策略 | **W0.5（N0 前）前置阻塞**：实际版本/路径/许可由 owner 确认并记录（C-ENV-01）；未关闭不得开始 N0；不提交全量/Dev DLL | owner 提供 / 集成者记录 / W0.5 |
 | `eDefault` vs `Preset F` 与 ColorBeforeTransparency 兼容 | 决定 D9 未冻结 | B2 实测（C/G/R） |
 | `preExposure` clamp / ApplyExposure / 自动曝光历史域 | D10；先 R5a 契约，后 R5b 验证 | R5a/C5/R5b / B2-B3 |
-| RTSSS temporal denoiser + SSS guide 公式/顺序 | 新增 bypass/guide coverage gate | B8/G6 / B2-B3 |
-| HDRP jitter 符号/轴映射、mvecScale 最终映射（C-JIT-01/C-RT-04） | 契约已冻结归属与格式；最终符号/缩放映射仍需 dev overlay/pan 在 B2 验证 | B1/G3b / B2 |
-| `EnvBRDFApprox2` roughness 参数与 HDRP `PerceptualRoughnessToRoughness` 对齐 | 影响 specular albedo/roughness | G1 / B2 |
-| RTR Performance `_RaytracingDistanceBuffer` 语义与 miss 值；Quality RTR 无输出 | 影响 G4/MVP 范围 | G4 / B2 |
-| Forward/特殊材质 guide 覆盖（Hair/Fabric/Eye/AxF/Decal） | 影响画面保真/覆盖范围 | G2 / B3 |
-| SSS 公式（final color vs diffuse）与 HDRP SSS 顺序 | 影响皮肤效果 | G6 / B2-B3 |
+| RTSSS temporal denoiser + SSS guide 公式/顺序 | 公式与顺序已在 C-RT-10/C-ORD-01 冻结；B8/G6 验证 | B8/G6 / B2-B3 |
+| HDRP jitter 符号/轴映射、mvecScale（C-JIT-01/C-RT-04） | 归属/单位/符号/缩放已冻结；B2 只验证 overlay/pan，不匹配先改契约表 | B1/G3b / B2 |
+| `EnvBRDFApprox2` 与 `PerceptualRoughnessToRoughness` 对齐 | 已在 C-RT-06 冻结公式与测试向量；G1 验证 | G1 / B2 |
+| RTR Performance `_RaytracingDistanceBuffer` 语义与 miss 值；Quality RTR 无输出 | 影响 G4/MVP 范围；契约见 C-RT-09/§7 | G4 / B2 |
+| Forward/特殊材质 guide 覆盖（Hair/Fabric/Eye/AxF/Decal） | 完整性认证规则见 C-COV-01 | G2 / B3 |
+| SSS 公式（final color vs diffuse）与 HDRP SSS 顺序 | 已在 C-RT-10/C-ORD-01 冻结；影响皮肤效果 | G6 / B2-B3 |
 | 透明/折射/SSR accumulation 与 depth/MV 覆盖策略 | 影响粒子/反射鬼影 | G5/B6 / B3-B4 |
 | 本机 Unity 2022.3 批处理路径 / RTX 测试机 / Editor+Player | 未记录；影响 Barrier 执行 | 集成者 / W0.5 |
 | Native 资源生命周期/D3D12 state/命令列表恢复 | 高风险，需反复测试 | N0/N3/C4 / B2 |
@@ -201,4 +181,6 @@
 - **2026-12-21 rev2**：按复核附件拆分 R1/R2/R4/R6、G3 的 mock 与 Native/管线接入阶段；补齐 PostProcess RR-only/asset injection/SR mask/AfterPost/FinalPass/disabled 门控、`HDCamera.UpsampleSyncPoint()` 和无参 half-res helper 边界；明确 early eligibility 与 Resize 后 final preflight、HDRP-only RuntimeService facade、coverage report owner、fallback/output descriptors、Runtime.Tests asmdef reference 和 Git 状态；仍无产品代码改动，待 B0 签收。
 - **2026-12-21 rev3**：复核 N0 不做 RR evaluate、统一 content profile snapshot 类型、补齐 HDRP Runtime.Tests 单独 filter、明确 preflight failure 与 enqueue/evaluate failure 的不同帧内行为，并统一 Barrier 与 V1–V9 evidence Run 目录及留存规则；补齐 `BeforePostSpatialFallbackPass`、`CullingResults`/CPU coverage 边界、W0.5 preflight stub、`QueueFailed`/`SpatialFallback` 与 Runtime 单写者语义、Barrier 附属记录规则；已提交于 `63d77ab6641ce3003cb0c990ecd9e30473facb0e`，无产品代码改动。
 - **2026-12-21 rev3 review corrections**：统一 `ActiveMode` route 与 `LastExecutionOutcome` 成功语义；修正当前 Git/commit 状态；把 B7 sampling audit 与依赖 R4b 的 history reset 分到 W2a/W2b；明确 content profile 是内容完整性认证、`CullingResults` 仅可作经验证的额外审计；将 raw evidence 默认移出 git worktree 并补 `git check-ignore` fallback 规则；已提交于 `41f8d48e8afc4130b11f428c36709bb9338800c8`，无产品代码改动。
-- **2026-12-21 rev4（终稿）**：新增 DESIGN §0.1 `C-*` 契约索引与单一定义规则；补齐 C-ENV-01 环境/版本冻结（含 Streamline 实际版本与 NGX App ID 阻塞）、C-RT-01..10 引导逐字段契约、C-JIT-01 jitter/MV 归属与 `taaJitterScale` 门控、C-DISABLE-01 禁用清单、C-MOD-01 改造符号（明确 HDRP 14.0.12 无 `IUpscaler`）、C-ABI-01/C-LIFE-01 生命周期、C-FAIL-01 失败分类表、C-VAL-01 固定输入/guide dump/artifact 判定清单；拆分 B7a/B7b 消除自依赖；对齐 D9/D10 单一描述；无产品代码改动，rev4 终稿提交见本轮基线。
+- **2026-12-21 rev4（终稿）**：新增 DESIGN §0.1 `C-*` 契约索引与单一定义规则；补齐 C-ENV-01 环境/版本冻结（含 Streamline 实际版本与 NGX App ID 阻塞）、C-RT-01..10 引导逐字段契约、C-JIT-01 jitter/MV 归属与 `taaJitterScale` 门控、三模式门控初稿（后合并/拆分为最终 C-MODE-01 与 C-COV-01）、C-MOD-01 改造符号（明确 HDRP 14.0.12 无 `IUpscaler`）、C-ABI-01/C-LIFE-01 生命周期、C-FAIL-01 失败分类表、C-VAL-01 固定输入/guide dump/artifact 判定清单；拆分 B7a/B7b 消除自依赖；对齐 D9/D10 单一描述；已提交于 `8f80e49f10fc1a03dfdc0836c4362effa47a2b54`，无产品代码改动。
+- **2026-12-21 rev4 引用同步**：`064db2b` 同步跨文档契约引用、清理 id 引用与文档一致性，无产品代码改动。
+- **2026-12-21 rev4 终稿自查修正（工作区待提交）**：解决契约多处定义/冲突并收敛单一定义：C-ABI-01（§4.3 全顶层 structSize、枚举值域、所有排队 API 输出 submissionId、C# interop structs）、C-LIFE-01（§4.6 early/final gate、flush/shutdown、submission ring）、合并三模式矩阵为 C-MODE-01（§5.3，移除旧独立禁用清单 ID）、新增 C-COV-01（§6.5 content profile/coverage fail-closed）、C-ORD-01 按实测 HDRP RenderGraph 顺序重写、C-JIT-01 冻结 jitterOffset/mvecScale/motionVectorsJittered、C-RT-03/04/06/10 冻结捕获点与公式、C-VAL-01 明确阈值/gate；HANDOFF/todolist/research 去除重复定义并改为 ID 引用；SDK/NGX 统一为 W0.5（N0 前）阻塞；无产品代码改动。
