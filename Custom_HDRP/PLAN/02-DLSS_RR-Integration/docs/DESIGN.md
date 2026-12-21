@@ -1,6 +1,6 @@
 # 02 · DLSS-RR Integration 最终设计文档
 
-**状态：rev5（2026-12-22；B0 owner 已签收；W0.5 骨架准备中；起始 HEAD `add95c8`）。** 本轮 Contracts/asmdef/preflight stub 已开始落地，未启用任何 RR 渲染行为；改动尚未提交。本文是后续实现与验收的唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。不要为了“让 RR 跑起来”而绕过本文的硬门禁。
+**状态：rev5（2026-12-22；B0 owner 已签收；W0.5/N0 event-only preparation 已提交于 `b87578a`）。** Contracts/asmdef/preflight stub 已落地，未启用任何 RR 渲染行为；Unity/N0 runtime 验证仍待环境门关闭。本文是后续实现与验收的唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。不要为了“让 RR 跑起来”而绕过本文的硬门禁。
 
 | 阅读顺序 | 内容归属 |
 |---|---|
