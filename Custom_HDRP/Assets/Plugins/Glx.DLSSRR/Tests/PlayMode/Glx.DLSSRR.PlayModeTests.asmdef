@@ -1,0 +1,23 @@
+{
+  "name": "Glx.DLSSRR.PlayModeTests",
+  "rootNamespace": "Glx.DLSSRR.Tests.PlayMode",
+  "references": [
+    "Glx.DLSSRR.Contracts",
+    "Glx.DLSSRR.Runtime",
+    "Glx.DLSSRR.TestFakes"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

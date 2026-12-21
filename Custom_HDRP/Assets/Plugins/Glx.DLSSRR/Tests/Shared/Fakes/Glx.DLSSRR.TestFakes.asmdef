@@ -1,0 +1,21 @@
+{
+  "name": "Glx.DLSSRR.TestFakes",
+  "rootNamespace": "Glx.DLSSRR.Tests.Fakes",
+  "references": [
+    "Glx.DLSSRR.Contracts"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": true,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

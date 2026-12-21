@@ -2,7 +2,8 @@
     "name": "Unity.RenderPipelines.HighDefinition.Runtime.Tests",
     "references": [
         "Unity.RenderPipelines.Core.Runtime",
-        "Unity.RenderPipelines.HighDefinition.Runtime"
+        "Unity.RenderPipelines.HighDefinition.Runtime",
+        "Glx.DLSSRR.Contracts"
     ],
     "optionalUnityReferences": [
         "TestAssemblies"

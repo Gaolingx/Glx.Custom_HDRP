@@ -1,0 +1,14 @@
+{
+  "name": "Glx.DLSSRR.Contracts",
+  "rootNamespace": "Glx.DLSSRR.Contracts",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

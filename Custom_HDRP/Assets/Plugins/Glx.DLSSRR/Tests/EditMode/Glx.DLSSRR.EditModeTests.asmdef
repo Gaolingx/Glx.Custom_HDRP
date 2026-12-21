@@ -1,0 +1,25 @@
+{
+  "name": "Glx.DLSSRR.EditModeTests",
+  "rootNamespace": "Glx.DLSSRR.Tests.EditMode",
+  "references": [
+    "Glx.DLSSRR.Contracts",
+    "Glx.DLSSRR.Runtime",
+    "Glx.DLSSRR.TestFakes"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

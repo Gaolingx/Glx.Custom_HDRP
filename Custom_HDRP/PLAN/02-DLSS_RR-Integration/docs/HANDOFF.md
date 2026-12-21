@@ -1,6 +1,6 @@
 # 02 · DLSS-RR Integration：交接与状态入口
 
-**状态：rev5 B0 前修订稿（2026-12-22）；当前基线 `8db2c1c`；B0 owner 签收仍待完成。** 未修改 HDRP、Native、Runtime 或 UI 产品代码。契约定义/状态/顺序/三模式矩阵/ABI/失败与验证判据以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文只报状态/阻塞/下一步，不复述设计。B0 签收后执行 W0.5 Contracts/测试骨架及 N0 preparation；**SDK/许可与 NGX App ID/审批状态是 N0 runtime execution 前置门槛，关闭前只可准备不含 Streamline header/link/API 的 harness，不得执行 `slInit`/support query**（owner 提供，集成者写入 `validation/B0/Environment.md`）；D9/D10 保持开放验证项（B2/R5a-R5b）。N0 runtime 由集成者执行并通过后才允许 N1；N3 Native synthetic-resource smoke evaluate 只验证 Native API/command stream，首次 production/HDRP RR evaluate 在 W2.5 R5b（任务 V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整 MVP RR 首验与 Hard Gates。
+**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5 骨架准备中；起始 HEAD `add95c8`；本轮改动尚未提交。** 已创建 Contracts/Runtime/Native/测试骨架与环境记录，添加恒 Off preflight stub；尚未改变渲染行为。契约定义/状态/顺序/三模式矩阵/ABI/失败与验证判据以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文只报状态/阻塞/下一步，不复述设计。N0 preparation 仅允许 SDK-independent harness；**SDK/许可与 NGX App ID/审批状态是 N0 runtime execution 前置门槛，关闭前只可准备不含 Streamline header/link/API 的 harness，不得执行 `slInit`/support query**（owner 提供，集成者写入 `validation/B0/Environment.md`）；D9/D10 保持开放验证项（B2/R5a-R5b）。N0 runtime 由集成者执行并通过后才允许 N1；N3 Native synthetic-resource smoke evaluate 只验证 Native API/command stream，首次 production/HDRP RR evaluate 在 W2.5 R5b（任务 V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整 MVP RR 首验与 Hard Gates。
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -22,24 +22,23 @@
 
 ## 2. 决策状态（单一来源：DESIGN §11）
 
-所有 D1–D12 的定义与冻结状态以 [DESIGN.md](DESIGN.md) §11 为唯一来源：D1–D8/D11/D12 的技术决策在 rev4 冻结，**这不代表 rev5 的 B0 owner 已签收**；D9（preset）与 D10（曝光域）为开放验证项（D9: B2；D10: R5a→C5→V4b/G8→R5b 最小真实 evaluate，B2 完整首验）。阻塞项见 §7，不在此重复。
+所有 D1–D12 的定义与冻结状态以 [DESIGN.md](DESIGN.md) §11 为唯一来源：D1–D8/D11/D12 的技术决策在 rev4 冻结，rev5 已由 B0 owner 于 2026-12-22 签收；D9（preset）与 D10（曝光域）仍为开放验证项（D9: B2；D10: R5a→C5→V4b/G8→R5b 最小真实 evaluate，B2 完整首验）。阻塞项见 §7，不在此重复。
 
 ---
 
 ## 3. 仓库当前状态（交接必须知道的锚点）
 
-- **本次已修改/创建**：
-  - `Custom_HDRP/PLAN/02-DLSS_RR-Integration/docs/DESIGN.md`
-  - `Custom_HDRP/PLAN/02-DLSS_RR-Integration/docs/research.md`
-  - `Custom_HDRP/PLAN/02-DLSS_RR-Integration/docs/todolist.md`
-  - `Custom_HDRP/PLAN/02-DLSS_RR-Integration/docs/HANDOFF.md`
-  - 附件已有：`docs/chat/HDRP各信号降噪器为何独立运行.md`
-  - 目录中未创建 `validation/`（按 B0/W0.5 后创建）；当前没有产品实现或验证证据文件。
-- **未修改**：HDRP 包源码、`Assets/Plugins`、`Packages/manifest.json`、`ProjectSettings`、场景/资产/第三方插件均未动。
+- **本轮已修改/创建**：
+  - 四份计划文档：`DESIGN.md`、`research.md`、`todolist.md`、`HANDOFF.md`（状态同步到 B0 签收与 W0.5）。
+  - `validation/B0/Environment.md`：记录已测环境与阻塞项；Unity executable、MSVC/Windows SDK、Streamline SDK/许可、NGX App ID 与外部 raw evidence 路径仍未冻结。
+  - `Assets/Plugins/Glx.DLSSRR/`：Contracts DTO/接口/registry、Runtime/Contracts asmdef、Runtime asmdef、Native CMake skeleton、EditMode/PlayMode/TestFakes asmdef 与 fake backend/runtime service、Windows Development Player 菜单入口。
+  - HDRP Runtime asmdef 与现有 Runtime.Tests asmdef 增加 Contracts reference；新增 `HDRenderPipeline.RRDispatch.cs` 恒 Off preflight stub，未接入调用点、不改变渲染行为。
+  - `docs/chat/HDRP各信号降噪器为何独立运行.md` 为既有附件，本轮未修改。
+- **未修改**：`Packages/manifest.json`、`ProjectSettings`、场景/资产及现有第三方插件；未加入 Streamline SDK/DLL。
 - **环境**：Unity `2022.3.62f1`（`ProjectSettings/ProjectVersion.txt` 提交 `4af31df58517`）；HDRP/Core `14.0.12` 内嵌包；Linear；uGUI 1.0.0 + TMP 3.0.7；Test Framework 通过开发包可用。
 - **现有 DLSS**：HDRP `DLSSPass.cs` 是 SR-only，依赖 `ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE`、`NVIDIA.NVUnityPlugin`、`NVIDIA.GraphicsDevice`、`NVIDIA.DLSSContext`；项目当前**没有** Streamline SDK/插件源码或 DLL（仅 `Library/ShaderCache` 有 DLSS 缓存文件），需要后续引入/锁定版本并在 Runtime/Player 配置插件目录。
 - **现有参考实现（不要破坏）**：`PLAN/01-GraphicsDebugConsole/docs/*` 与 `Assets/Plugins/Glx.GraphicsDebugConsole/**`（UGUI/TMP 调试台，仅作为可选 RR 调试 UI 参考/宿主）；`Assets/ThirdParty/UnityIngameDebugConsole/**` 与本任务无关，不修改。
-- **Git**：当前分支 `main`；开始本轮修订前的基线为 `8db2c1c`；本轮四份文档修改尚未提交；B0 owner 签收仍待完成。
+- **Git**：当前分支 `main`；本轮开始时 HEAD 为 `add95c8`；B0 owner 于 2026-12-22 在本会话签收 rev5；W0.5 与文档状态改动尚未提交。
 
 ---
 
@@ -73,12 +72,12 @@
 
 ## 5. 如何继续（下一次会话直接执行）
 
-### 5.1 B0 文档基线（rev5，待 owner 签收）
+### 5.1 B0 文档基线（rev5，已签收）
 
-1. 已固化 C-* 契约索引（含 C-ABI-01/C-COV-01/C-MODE-01）、preflight/fallback 时序、测试落点与证据目录规则；本轮 rev5 修订针对 B0 前复核问题，仍待 B0 owner 签收。
+1. C-* 契约索引、preflight/fallback 时序、测试落点与证据目录规则已由 B0 owner 于 2026-12-22 签收；D9/D10 仍按原计划作为开放验证项。
 2. D9 preset 与 D10 exposure 仍为明确开放验证项（owner/task/acceptance 见 DESIGN §11 与 todolist R5a/R5b）；实现不能自行猜。
 3. **W0.5 / N0 前置门**：Streamline SDK 路径/实际版本/许可、NGX App ID 与审批状态（`STATE/DATE/OWNER`）由 owner 提供并写入 `validation/B0/Environment.md`。门未关闭时只允许 WP-N 准备 SDK-independent 的 no-op/copy harness，不得执行 `slInit`、support query、Streamline link/API；门关闭且 B0 通过后集成者执行 N0 runtime。不要把 SDK 全量/Dev DLL 直接提交；B4 notices/DLL 清单落点由 W0.5 在 `validation/B0/Environment.md` 冻结，默认使用 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt`。
-4. Unity executable/project path、OS build、MSVC/Windows SDK 版本、batch test commands/filters、D3D12 RTX GPU/driver 与 uGUI/TMP/Test Framework 版本尚待 W0.5 写入 `validation/B0/Environment.md`。
+4. `validation/B0/Environment.md` 已记录项目/Unity 版本、OS build、GPU/driver、uGUI/TMP 与 batch command templates；Unity executable、MSVC/Windows SDK、CMake、Test Framework resolved version、Streamline SDK/license、NGX App ID approval 与外置 raw evidence root 仍待提供/验证。
 
 ### 5.2 第二步：W0.5 骨架（集成者，不能交给并行子代理抢）
 
@@ -185,4 +184,5 @@
 - **2026-12-21 rev4 基线同步** — `7a7c2d23ffb80f9912865ed7f44c2fca6f7bab1f`（`docs(dlss-rr): sync rev4 baseline decisions`）：解决契约多处定义/冲突并收敛单一定义：C-ABI-01（§4.3 全顶层 structSize、枚举值域、所有排队 API 输出 submissionId、C# interop structs）、C-LIFE-01（§4.6 early/final gate、flush/shutdown、submission ring）、合并三模式矩阵为 C-MODE-01（§5.3，移除旧独立禁用清单 ID）、新增 C-COV-01（§6.5 content profile/coverage fail-closed）、C-ORD-01 按实测 HDRP RenderGraph 顺序重写、C-JIT-01 冻结 jitterOffset/mvecScale/motionVectorsJittered、C-RT-03/04/06/10 冻结捕获点与公式、C-VAL-01 明确阈值/gate；HANDOFF/todolist/research 去除重复定义并改为 ID 引用；SDK/NGX 统一为 W0.5（N0 前）阻塞；无产品代码改动。
 - **2026-12-21 rev4 B0 复核修订** — `c822c234652adea0800949dd3be80729b8e454e9`（`docs(dlss-rr): close B0 freeze review findings`）：修正 C-RT-04/C-JIT-01 MV 存储公式与 `forceNoMotion` 哨兵归零、MotionVectors 关闭 fail-closed；C-LIFE-01 冻结主线程预备 ticket + `RRBeforePostPass` 同一 CommandBuffer 的 CREATE→ALLOCATE→capture/fallback→EVALUATE 顺序、Evaluate event 入口先查 allocate 状态且未成功跳过全部 Streamline API、rebuild flush→RELEASE→CREATE→ALLOCATE→EVALUATE 协议（MVP 不用 Update，旧资源在新 EVALUATE 前不复用）；C-ORD-01 step 11/12 精确锚定 G3b capture 到 `RenderCustomPass(BeforePostProcess,310)` 后、`RenderAfterPostProcessObjects(318)` 前，并区分既有 StopNaNs/DynamicExposure 独立 pass 与 C5 单一 `RRBeforePostPass`；C-FAIL-01 补齐 viewport release/create/allocate/evaluate 失败分类与 fallback；C-VAL-01 统一 V4a/V4b+G8 gate → W2.5 R5b 最小曝光验证 → B2 完整最小 RR 首验；补充 VRAM 接口、N0/N3/N4 准入门槛与 C-MODE-01 Quality RTR 永不进入 RR active；`DlssRRRenderEventTicket` 归位 §4.3、导出函数统一 `GLX_RR_CALL`/FunctionPtr；无产品代码改动。
 - **2026-12-21 rev4 B0 冻结前置修订** — `e10e2001f1bc75bf5cb72af4d78fbbb710ed23c8`（`docs(dlss-rr): finalize B0 contract preconditions`）：冻结 ALLOCATE event 中初始 `slDLSSDSetOptions` 必须先于 `slAllocateResources`，Evaluate event 继续逐帧更新 exposure 等 options；C-FAIL-01 将初始 options 非 OK 归入 viewport release/create/allocate failure、逐帧 options 非 OK 保留在 evaluate failure；N3 准入 DoD 更新为 `slDLSSDSetOptions`（初始静态 options）→ `slAllocateResources` → `slEvaluateFeature` → restore；C-VAL-01 baseline 校准明确在 V4b/G8 gate 与 R5b 最小真实 evaluate 之后、B2 gate 前完成；research 补充 options-before-allocate 证据；精简状态与变更记录；无产品代码改动。
-- **2026-12-22 rev5 B0 前审查修订**：基于基线 `8db2c1c` 更新四份文档状态；明确 C-MODE-01 默认禁用非 RT SSR accumulation 以满足 fresh-noisy 语义；统一 C-LIFE-01 资源销毁顺序为停止提交→drain→GPU fence flush→Native RELEASE/slFreeResources→确认完成→释放 RTHandle；区分 N0 preparation/runtime、N3 Native synthetic-resource smoke 与 W2.5 R5b 首次 production/HDRP evaluate；补充 SDK/App ID 前置门和 raw evidence/许可/清理要求；本轮文档修改尚未提交，B0 owner 签收仍未完成，无产品代码改动。
+- **2026-12-22 rev5 B0 前审查修订**：基于当时基线 `8db2c1c` 更新四份文档状态；明确 C-MODE-01 默认禁用非 RT SSR accumulation 以满足 fresh-noisy 语义；统一 C-LIFE-01 资源销毁顺序为停止提交→drain→GPU fence flush→Native RELEASE/slFreeResources→确认完成→释放 RTHandle；区分 N0 preparation/runtime、N3 Native synthetic-resource smoke 与 W2.5 R5b 首次 production/HDRP evaluate；补充 SDK/App ID 前置门和 raw evidence/许可/清理要求；本次审查后 B0 owner 已于 2026-12-22 签收。
+- **2026-12-22 W0.5/N0 preparation**：本轮起始 HEAD `add95c8`；新增 Contracts/Runtime/Native/测试骨架、C0 DTO/接口、fake backend/runtime service、Windows Development Player 菜单入口与 `validation/B0/Environment.md`；HDRP Runtime 与 Runtime.Tests 增加 Contracts reference，并新增恒 Off preflight stub，未改变渲染行为。N0 仅加入 SDK-independent event-only probe 与显式 PlayMode 测试；它不访问 D3D12、不做 copy/state restore，也不调用 Streamline。仓库无 Unity native plugin headers，Unity Editor executable、CMake 和 MSVC 均未找到；Windows SDK/Streamline license/NGX App ID/raw evidence path 等门项仍阻塞。probe 尚未编译或运行；未运行 Unity 或 Streamline API；所有改动尚未提交。
