@@ -240,7 +240,7 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 - `:720-758` `DoDLSSPass`：`RequestGpuExposureValue`；`Parameters.preExposure = Mathf.Clamp(GpuExposureValue(), 0.35f, 2.0f)`；builder 读/写 source/output/depth/motionVectors/biasMask；`CreateCameraResources`；RenderFunc 调 `pass.Render(...)`。
 - `:2991-3015` `DepthOfFieldPass` 将 `stabilizeCoC` 设为 true 的一条条件是 `m_DLSSPassEnabled && DLSSInjectionPoint == BeforePost`；这是 SR upsampled-depth 假设，RR 后置 DOF 不能无条件沿用，需明确 gate 并验证。
 - `:369` `BeginPostProcessFrame`：`m_DLSSPassEnabled = m_DLSSPass != null && camera.IsDLSSEnabled()`；`:394-395` `m_DLSSPass.BeginFrame(camera)`。RR active 必须纳入 pass enabled 语义。
-- `:596-612` 还在 BeforePost/AfterDepthOfField/AfterPost 调度 `DoDLSSPasses`；`:602-605` 以 `IsDLSSEnabled()` 决定 AfterPost SR upsample。`:4787`、`:5132` 的 FinalPass/after-post 分支也有 SR 判断，C5 需确保 RR active 不进入 SR 路径。
+- `:596-612` 还在 BeforePost/AfterDepthOfField/AfterPost 调度 `DoDLSSPasses`；`:602-605` 以 `IsDLSSEnabled()` 决定 AfterPost SR upsample。`:600-611` 的 HDRP 空间 upsampling（CAS + EASU）仅在 `upsamplerSchedule == AfterPost` 分支运行，`:5132` `FinalPass.performUpsampling` 同样要求 `AfterPost`；RR candidate 使用 `BeforePost` 时 preflight 失败不会自动得到空间放大，必须由 C5 显式实现 `BeforePostSpatialFallbackPass`。`:4787`、`:5132` 的 FinalPass/after-post 分支也有 SR 判断，C5 需确保 RR active 不进入 SR 路径。
 - `:520-524` PostProcess disabled 分支不运行 StopNaNs/DynamicExposure，但仍可能进入 `BeforePost` DLSS 调度（`:596`）；RR preflight 因 input contract 依赖这两步，必须在 PostProcess disabled 时 fail closed，除非实现另有已验证的输入清理/曝光契约。
 - `:1308-1400` `DynamicExposurePass`：计算 exposure texture；当 `resetPostProcessingHistory` 时走 `ApplyExposure` 对源颜色应用曝光。**这是 RR 曝光域/重置验证的重点。**
 
@@ -348,7 +348,7 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 |---|---|---|---|
 | Streamline 实际版本与 API | 研究快照 2.14.16；不同版本 header/guide 可能变化 | 锁定项目引入的 SDK 版本，核对 `sl_dlss_d.h`/`sl_core_types.h`/`slConsts` 与文档版本 | W0/B0 或 N1 |
 | `slInit` 早于 Unity D3D12 device 的可行性 | 文档明确要求；Unity 时序未验证 | N0 spike：NVIDIA 插件加载/手动 hook/延迟兜底；记录日志/返回码 | N0 |
-| Unity 原生 D3D12 device/queue/command list 获取方式 | 需从本机 Unity 头文件确认接口版本 | N0：编译最小 native plugin，`IssuePluginEventAndData` 中拿到 command list 并 evaluate 最小 pass | N0 |
+| Unity 原生 D3D12 device/queue/command list 获取方式 | 需从本机 Unity 头文件确认接口版本 | N0：编译最小 native plugin，在 `IssuePluginEventAndData` 中取 command list 并记录/执行 no-op/copy + restore；不做 RR feature evaluate（需等完整 guides） | N0 |
 | `ID3D12Resource*` 从 RTHandle/Texture 获取与格式/resource state 对齐 | 需验证 Unity 2022.3 D3D12 上 `GetNativeTexturePtr` 返回类型与 RenderGraph/import 关系 | S1/N2：读回/日志验证；必要时使用持久 RTHandle 和显式状态记录 | N2/G0 |
 | `eDefault` 与 Preset F、ColorBeforeTransparency/guide 兼容性 | 文档/头文件显示 E/F 支持部分可选 guide，头注释 F 为 latest/default | B2 dev overlay/文档核对，冻结 preset 决策 D9 | B2 |
 | HDRP jitter 符号/单位、MV 单位/是否含 jitter | 现有 SR 用 `jitterX=-taaJitter.x`、`mvScale=-width`、`invertYAxis=1`；RR 不能照抄 | Jitter/MV 日志 + dev overlay + pan 测试；必要时调整 `mvecScale`/`motionVectorsJittered` | B2/B3 |

@@ -44,7 +44,7 @@
 - 不做 DOF Guide（MVP 把 DOF 放到 RR 之后）；不支持 DOF 在 RR 之前裸跑。
 - 不做 XR/VR、Android、Vulkan、非 Windows 平台；不把 RR 用于反射探针/Planar Reflection 等次级视角（回退经典路径）。
 - 不修改 HDRP 资产、Volume 或 Quality 的磁盘数据来切换 RR；运行时状态由独立 Runtime 服务管理。
-- 不做全量特殊材质全覆盖：MVP 覆盖 Deferred Lit/StackLit 及 Forward Opaque 的 Lit/基础材质；Hair/Fabric/Eye/AxF/Decal/自定义 Shader 作为明确的后续覆盖项并记录缺口。
+- 不做全量特殊材质全覆盖：MVP 覆盖 Deferred Lit/StackLit 及 Forward Opaque 的 Lit/基础材质；Hair/Fabric/Eye/AxF/Decal/自定义 Shader 作为明确的后续覆盖项并记录缺口。MVP 不宣称能对任意场景自动推断材质 coverage；RR-enabled camera 必须绑定经验证的 `DlssRRContentProfile`，缺 profile 或动态 renderer 未注册时走经典路径。
 - 不把 Streamline dev DLL（带调试 overlay 的版本）放入发布路径。
 
 ### 1.3 Streamline / RR 硬约束（详见 research.md）
@@ -139,7 +139,8 @@
 Assets/Plugins/Glx.DLSSRR/
   Native/                           # C++ 源码与构建脚本（不提交 SDK 源码/NDA DLL）
   Runtime/Contracts/                # Glx.DLSSRR.Contracts.asmdef
-  Runtime/                          # Glx.DLSSRR.Runtime.asmdef（含 P/Invoke、服务、可选 UI）
+  Runtime/                          # Glx.DLSSRR.Runtime.asmdef（含 P/Invoke、服务、CoverageProfile/Registry、可选 UI）
+    Content/DlssRRContentProfile.cs  # profile data + camera binding/renderer registration
   Editor/                           # Windows Player build entrypoint（V0，优先复用现有入口）
   Tests/EditMode/                   # Contracts/状态机/分辨率/MV/Jitter 纯逻辑测试
   Tests/PlayMode/                   # 真实相机/模式切换/回退/捕获测试
@@ -155,8 +156,8 @@ Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeli
   DLSSPass.RR.cs                    # RRViewState + Contracts 调用 + RR 资源绑定
   DLSSPass.Resources.cs             # shared camera/view lifecycle、XR copy helper（可选拆分）
 Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/
-  HDRenderPipeline.RRDispatch.cs    # 相机级 RR 激活/分辨率/模式判定（新 partial）
-  HDRenderPipeline.RRGates.cs       # 需要的轻量 gate helper（可并入 RRDispatch）
+  HDRenderPipeline.RRDispatch.cs    # W0.5 integrator signature stub; C3 final preflight (WP-C)
+  HDRenderPipeline.RRGates.cs       # guide/resource preflight helper（WP-C，可并入 RRDispatch）
   HDRenderPipeline.RRGuides.cs      # RenderGraph 中的 guide 生成/捕获入口（新 partial）
   HDRenderPipeline.SubsurfaceScattering.cs # SSS before/after guide capture（WP-G）
   HDRenderPipeline.PostProcess.cs   # 注入点/DOF/分辨率组（仅 C 工作流修改）
@@ -216,7 +217,7 @@ Streamline 文档要求 `slInit` 尽可能早，最好在任何 DXGI/D3D12 API �
 - 或在同一 queue 上提交明确同步的独立 command list（高复杂度、必须证明与 Unity command list 顺序一致）；
 - 以上都不可行 → **阻塞 RR 接入**，回到方案评审，不能假装在 Unity 主 command buffer 内执行。
 
-N0 证据必须写到 `validation/N0/Report.md`：Unity 版本、D3D12、GPU/驱动、`slInit` 时机、返回码、日志、是否可 evaluate 一个最小空/拷贝 pass、Editor/Player 差异、崩溃/验证层结果。
+N0 报告作为 B1 的附属证据写到 `validation/B1/N0/Report.md`：Unity 版本、D3D12、GPU/驱动、`slInit` 时机、`slSetD3DDevice`/support-query 返回码、日志、Unity render event 中是否能取得当前 command list 并记录/执行 D3D12 no-op/copy + restore、Editor/Player 差异、崩溃/验证层结果。N0 **不执行** `slEvaluateFeature(kFeatureDLSS_RR)`：真实 RR evaluate 必须等必需 guides 与 viewport resources 完整后在 B2 验证。
 
 ### 4.3 C ABI 草案（以最终实现为准，先冻结语义）
 
@@ -332,7 +333,7 @@ void*        glx_rr_get_render_event_func(void);              // 传给 IssuePlu
 4. `slSetTagForFrame(token, viewport, tags, count, cmdList)`（或 local tags）。
 5. `slEvaluateFeature(kFeatureDLSS_RR, token, inputs={&viewport}, 1, cmdList)`。
 6. 恢复 command list 状态；重新绑定 Unity 需要的 PSO/root signature/descriptor heap/viewport/scissor；清理临时状态。
-7. 失败时：记录 `sl::Result` + 上下文（viewport/分辨率/资源缺失/资源格式不支持）；恢复 Streamline/Unity 状态后，用同一 render event 把未 tag 的 `fallbackColor` 完整复制到 tagged `rrOutput`，并确保后续 RenderGraph consumer 仍读取 `rrOutput`。此 copy 的 state/order 需在 N0/N3 通过 D3D12 validation；若不能证明，本帧不得宣称有效 fallback，必须在实现前重评 event/output 设计。HDRP 下一帧关闭 RR active 并走经典路径，不重复提交坏帧。
+7. 失败时：记录 `sl::Result` + 上下文（viewport/分辨率/资源缺失/资源格式不支持）；恢复 Streamline/Unity 状态后，用同一 render event 把未 tag 的 `fallbackColor` 完整复制到 tagged `rrOutput`，并确保后续 RenderGraph consumer 仍读取 `rrOutput`。若 `TryQueueFrame` 在 render event 尚未入队时就失败，HDRP 的 RR render pass 直接把 fallbackColor copy 到 rrOutput（不能切回已在本帧 graph 中跳过的经典降噪结果）。两条 copy 路径的 state/order 都需在 N0/N3 通过 D3D12 validation；任一路径未验证前不允许 final preflight 通过。下一帧关闭 RR active、走经典路径并 reset，不重复提交坏帧。
 
 ### 4.5 托管侧与 Native 的关联
 
@@ -363,29 +364,29 @@ Availability:    Ready | Initializing | WaitingForResources | Unsupported | Faul
 FailureReason:   optional diagnostic string/code; RequestedMode 不因失败而被改写
 ```
 
-`ActiveMode` 只表示本帧实际会执行的模式；任何 unavailable/faulted 条件下 `ActiveMode=Off`。按相机保存 snapshot；RequestedMode 由服务全局请求，ActiveMode/Availability 可以按相机不同。
+`ActiveMode` 表示 Resize 后 final preflight 为本帧选定的渲染路线；`ActiveMode=RayReconstruction` 不表示 frame event 已排队，也不表示 GPU evaluate 成功。`LastExecutionOutcome` 单独记录 `NotSubmitted/Queued/Success/SpatialFallback/QueueFailed` 与 frame/submission id。preflight 失败时本帧 `ActiveMode=Off`；`TryQueueFrame` 未入队时 outcome=`QueueFailed`，RenderGraph RR pass 执行已预排的 fallback copy；event 已入队但 evaluate 失败时 outcome=`SpatialFallback`，Native 恢复状态后 copy fallback。两种提交失败均锁存 camera/viewport fault，设 `Availability=Faulted`，下一帧 ActiveMode=Off 并恢复经典路径；只有显式 retry 或 backend/device/profile/requested mode-quality-preset-resolution revision 变化并重新验证后才解除锁存。`Availability` 描述能力/资格/错误，不代表用户是否请求；用户请求 Off 时可为 Ready 且 `ActiveMode=Off`。Runtime service 是 snapshot 的单一写者：HDRP 通过 `ReportCameraState` 报告 route/preflight outcome，Runtime 通过结果轮询更新 backend fault 与 latch；HDRP 报告不得清除未 retry 的 fault latch。
 
 RR eligibility 分两阶段计算，避免在实际输入尺寸和 guide coverage 尚未确定时提前旁路：
 
-1. **Early gate / 尺寸 pin**：在 `SetupDLSSForCameraDataAndDynamicResHandler` 前后，由 WP-B 按 RequestedMode、相机类型/Path Tracing/XR、Runtime support 与 `slDLSSDGetOptimalSettings` 决定是否可尝试 RR，并设置 per-camera 固定尺寸。该阶段只写 RR eligibility/target，不把 `ActiveMode` 设为 RR。
-2. **Resize 后 final preflight**：`Resize(hdCamera)` 之后、RenderGraph 首个 bypass producer 之前，由 WP-C 汇总 WP-G 的 `RRGuideCoverageReport` 并检查 `actualWidth/Height == optimalRenderWidth/Height`、Native/device/viewport、资源和本帧 exposure contract。未知/未登记材质按 unsupported；若无法可靠列举可见类别，必须指定经验证的 content profile，否则 fail closed。仅 final preflight 通过后写入本帧 `ActiveMode=RayReconstruction`，供后续 bypass/pass 读取；失败则本帧 `ActiveMode=Off` 并走经典路径。
-3. `IDlssRRRuntimeService` 是 HDRP 唯一服务入口；它内部持有 `IDlssRRBackend` 并封装 support/optimal-settings/submit 操作。HDRP 负责相机级 eligibility/final preflight 与 ActiveMode 决策，Runtime 保存 requested/capability/backend 状态并接收 HDRP 的相机状态报告，不维护第二套 ActiveMode 决策。
-4. 若 PostProcess 未启用，RR preflight 失败并走经典路径；当前 RR input capture 契约依赖 PostProcess 边界的 StopNaNs/DynamicExposure 顺序，未定义独立 NaN/exposure 处理前不得绕过该门禁。
-5. HDRP 内显示/日志始终区分 requested/active/availability/reason；RequestedMode 不因回退而清掉。
-6. 若 evaluate 在 render event 中失败（此时本帧上游已经按 RR bypass），RenderGraph 先写独立的 `fallbackColor`（raw-color spatial upscale），evaluate 写入另一张 `rrOutput`。Native 在失败后恢复 Unity command-list state，再把 fallback 完整复制到 `rrOutput`，覆盖任何部分 evaluate 写入；Copy 的状态转换与排序必须在 N0/N3 以 D3D12 validation 证实。失败更新为 `Availability=Faulted, ActiveMode=Off`，下一帧恢复经典降噪并 reset 经典/RR history。不得把未初始化 output 或被 bypass 的经典 denoise output 当作 fallback。
+1. **Early gate / 尺寸 pin**：在 `SetupDLSSForCameraDataAndDynamicResHandler` 前后，由 WP-B 按 RequestedMode、相机类型/Path Tracing/XR、Runtime support 与 `slDLSSDGetOptimalSettings` 决定是否可尝试 RR，并设置 per-camera 固定尺寸。该阶段只写 `RRRequestedCandidate/eligibility/target`，不把 `ActiveMode` 设为 RR；candidate 供相机 jitter、AA 与 `UpsampleSyncPoint=BeforePost` 的早期配置使用。
+2. **Resize 后 final preflight**：在 `HDRenderPipeline.cs` 的 `Resize(hdCamera)` 紧接点、`BeginPostProcessFrame` 和任何 RenderGraph pass 构建/执行之前，由 WP-B 提供 callsite，并从当前 `ExecuteRenderRequest` 调用链显式传入已有的 `CullingResults`；WP-C 实现 final-preflight 方法。WP-G 的 coverage builder 仅使用绑定的 `DlssRRContentProfile`、本帧 CPU-side culling/material classification、静态 producer capability/readiness 与资源分配状态，生成 `RRGuideCoverageReport`；本阶段不得读取 producer-written GPU masks。需先在 G2 验证 HDRP 14.0.12 是否能可靠枚举当前 camera 的可见 renderer/material；若不能证明 profile 登记完整，则该相机 fail closed。报告中的 producer masks 表示所需/可用 producer 能力，不表示本帧像素已写入；实际 coverage mask/debug 验证留给 G8/B3。Preflight 同时检查 `actualWidth/Height == optimalRenderWidth/Height`、Native/device/viewport、资源与本帧 exposure contract。仅通过后写本帧 `ActiveMode=RayReconstruction`，表示选定 RR route，不代表 event 已入队或 GPU evaluate 成功；失败则本帧 `ActiveMode=Off` 且不 bypass，经典 denoiser 后由 C5 的 `BeforePostSpatialFallbackPass` 把当前颜色从固定输入尺寸空间放大到输出尺寸，再切换 resolution group。该 pass 是本项目显式实现，不依赖 HDRP 只在 `AfterPost` 调用的现有 spatial upsampler。final-preflight 失败必须通过 `ReportCameraState` 记录本帧 `ActiveMode=Off` 与 `Availability`/reason；下一帧 early gate 在显式 retry 或 device/profile/requested mode-quality-preset-resolution/资源就绪状态变化并重新验证前不得再次 pin RR candidate，避免逐帧在 candidate pin 与回退间振荡。MVP 不承诺对任意未登记场景自动推断完整材质 coverage。
+3. `IDlssRRRuntimeService` 是 HDRP 唯一服务入口；它内部持有 `IDlssRRBackend` 并封装 support/optimal-settings/coverage-profile/viewport command/frame queue/result polling 操作。HDRP 负责相机级 eligibility/final preflight 与 ActiveMode 决策，Runtime 保存 requested/capability/backend 状态并接收 HDRP 的相机状态报告，不维护第二套 ActiveMode 决策。
+4. 若 PostProcess 未启用，RR preflight 失败并走经典路径；当前 RR input capture 契约依赖 PostProcess 边界的 StopNaNs/DynamicExposure 顺序，未定义独立 NaN/exposure 处理前不得 bypass。C5 的 `BeforePostSpatialFallbackPass` 必须同时接入 `RenderPostProcess` 的正常分支与 PostProcess/AA 均关闭的分支，后者只做 spatial upscale，不依赖 StopNaNs/DynamicExposure；否则 candidate pin 的低分辨率画面会漏掉输出分辨率恢复。
+5. HDRP 内显示/日志始终区分 requested/active/availability/last execution outcome/reason；RequestedMode 不因回退而清掉。
+6. 若 render-event enqueue 在 final preflight 后失败（此时本帧上游已经按 RR bypass），`RREvaluatePass` 在 render func 中把独立 `fallbackColor`（raw-color spatial upscale）copy 到 `rrOutput`，后续 RenderGraph consumer 仍读 `rrOutput`。若 event 已执行但 evaluate 失败，Native 恢复 Unity command-list state 后把 fallback 完整复制到 `rrOutput`，覆盖任何部分 evaluate 写入。两条 copy 的 state/order 必须在 N0/N3 以 D3D12 validation 证实；任一路径未验证，final preflight 不得通过。本帧 queue 未入队时 outcome 记为 `QueueFailed`，event 已入队但 evaluate 失败时记为 `SpatialFallback`；两者都输出完整、带噪且已空间放大的颜色，下一帧 `ActiveMode=Off`、恢复经典降噪并 reset 经典/RR history，同时锁存 fault，直到显式 retry 或相关 revision 变化后重新验证。不得把未初始化 output 或被 bypass 的经典 denoise output 当作 fallback。
 
 `HDCamera` 需要提供清晰查询（实现可合并为一个枚举 + helper）：
 
 - `IsDLSSEnabled()`：保持现有 SR 语义，仅 SR active 时 true（不应在 RR active 时误触发 SR 路径）。
 - `IsDLSSRREnabled()`：仅 RR active 时 true。
 - `IsAnyDLSSEnabled()`：SR/RR 任一 active。
-- `RequiresCameraJitter()`：TAA/DLSS(SR)/DLSS-RR/TAAU 为 true；RR active 时必须有 jitter。
-- `IsTAAUEnabled()`：RR/SR active 时不允许 TAAU 抢上采样。
+- `RequiresCameraJitter()`：TAA/DLSS(SR)/DLSS-RR/TAAU 为 true；在 final preflight 前由 RR candidate 保证 jitter，候选失败帧也保留投影 jitter 但不用 TAA history。
+- `IsTAAUEnabled()`：RR candidate pin 期间与 SR/RR active 时不允许 TAAU 抢上采样；candidate final-preflight 失败帧由 C5 的 `BeforePostSpatialFallbackPass` 执行非时域 spatial upscale；该 pass 在固定输入尺寸的经典 denoise 之后、输出分辨率 post 之前运行，并切换到 `AfterDynamicResUpscale` resolution group。
 - `m_DLSSPassEnabled` / PostProcess 判断：按 active mode 分支；RR active 即使 NVIDIA SR 插件不可用也必须创建并进入 DLSSPass RR facade。C5 覆盖 asset `DLSSInjectionPoint` 检查强制 RR 只走 `BeforePost`；跳过 SR 专用 `DoDLSSColorMaskPass`，并阻止 `AfterPost`/`FinalPass` 的 SR 上采样判断抢路径。DOF 的 `stabilizeCoC` 不得因 RR 位于 BeforePost 就沿用 SR 的 upsampled-depth 假设；WP-C 必须验证 RR 后 DOF 使用的 depth 分辨率/对齐，再决定该分支是否适用。
 
 ### 5.2 渲染分辨率、固定缩放与 AA
 
-- **AA/TAA**：RR active 时强制关闭 HDRP TAA/SMAA/FXAA 等抗锯齿与 TAAU（`FrameSettingsField.Antialiasing` 关闭，`m_AntialiasingFS=false` 对应路径）；不要运行 TAA history。
+- **AA/TAA**：RR early candidate pin 后，直到 final preflight 结论前强制关闭 HDRP TAA/SMAA/FXAA 等抗锯齿与 TAAU（`FrameSettingsField.Antialiasing` 关闭，`m_AntialiasingFS=false` 对应路径）；RR final preflight 失败时由 C5 的 `BeforePostSpatialFallbackPass` 在经典 denoise 后把固定输入尺寸颜色非时域放大到输出尺寸，下一帧恢复原 AA 设置；不要在候选帧运行 TAA history。
 - **固定输入分辨率**：Streamline 禁止 RR active 期间改变输入尺寸，但 HDRP 仍需按 `slDLSSDGetOptimalSettings` 的尺寸渲染。可以复用 `DynamicResolutionHandler` 作为**固定比例渲染尺寸 plumbing**，不允许启用随帧变化的 scaler：
   - RR active 相机使用 per-camera `drsSettings` 副本，设定 `enabled=true`、`forceResolution=true`、固定 `forcedPercentage`，并用软件固定 scale（或经 N0/B1 验证的等价机制）；强制 `cameraRequestedDynamicRes=true` 仅为让 HDRP 使用该固定输入尺寸，不读取/调用 SR 的 `InternalNVIDIASetupDRSScaling` / `ScaleFn`。
   - 不要求用户预先开启 Quality/Camera DRS；不得修改 asset 上的全局设置。`allowDynamicResolution`/资产 `dynamicResolutionSettings.enabled` 不是预设前置条件；RR 自己在相机级覆盖为固定比例。若 HDRP 14.0.12 的 per-camera handler 无法在不改 asset 的情况下可靠 pin 到目标尺寸，则该相机 RR unavailable，保留经典路径。
@@ -393,7 +394,7 @@ RR eligibility 分两阶段计算，避免在实际输入尺寸和 guide coverag
   - 输出尺寸/模式/预设/相机变化时重建 Native viewport + `reset=true` + HDRP 历史复位；输入尺寸 active 期间不变。
 - **Jitter**：沿用 HDRP Halton 序列；RR guide/Streamline 文档明确要求 jitter 以 render-resolution pixel space 提供，并建议至少 32 个 jitter positions。**具体数值范围、中心偏移和符号须按锁定版本的 DLSS Programming Guide/API 与 dev overlay 复核**；当前文档不把 `[-0.5,+0.5]` 作为已证实硬约束。`HDCamera` 使用 `(taaFrameIndex & 1023)+1` 的 Halton 2/3；现有 SR `-taaJitter.x/y` 与 `invertYAxis=1` 不可直接照抄为 RR 结论。
 - **矩阵**：传入 RR 的 constants/options 矩阵为 row-major，**不含投影 jitter**；MV 的 shader 若已经包含 jitter，则设置 `motionVectorsJittered=eTrue`；若未包含则 `eFalse`，两者必须与 HDRP 实际 MV 生成一致（S1 验证项）。
-- **后处理分辨率/调度**：WP-B 在 `HDCamera.UpsampleSyncPoint()` 为 RR 返回 `BeforePost`，并确保 `DynamicResolutionHandler.upsamplerSchedule` 在 history allocation 前已设好；WP-C RR pass 执行后调用 `SetCurrentResolutionGroup(..., ResolutionGroup.AfterDynamicResUpscale)`。所有后续 post 使用输出分辨率视图/xy mapping；`FinalPass` 的 UI/HUD 在 RR 之后合成。`RayTracingHalfResAllowed()` 无相机参数，不在该方法内暗含 RR gate；B3/B4 每个相关调用点显式以当前相机 `|| rrActive` 强制全分辨率。
+- **后处理分辨率/调度**：WP-B 在 `HDCamera.UpsampleSyncPoint()` 按 RR early candidate 返回 `BeforePost`（不能等 final ActiveMode，因为该函数在 Resize 前参与相机/history setup），并确保 `DynamicResolutionHandler.upsamplerSchedule` 在 history allocation 前已设好；WP-C RR pass 执行后调用 `SetCurrentResolutionGroup(..., ResolutionGroup.AfterDynamicResUpscale)`。所有后续 post 使用输出分辨率视图/xy mapping；`FinalPass` 的 UI/HUD 在 RR 之后合成。`RayTracingHalfResAllowed()` 无相机参数，不在该方法内暗含 RR gate；B3/B4 每个相关调用点显式以当前相机 `|| rrActive` 强制全分辨率。
 
 ### 5.3 Bypass 清单（保留 trace，跳过经典降噪/半分辨率上采样）
 
@@ -483,7 +484,7 @@ RR reset 触发条件（写入 `RRResetCoordinator`，合并为下一帧 `Consta
 | 执行 | `m_Device.ExecuteDLSS(cmdBuffer, context, textureTable)` | `slSetConstants/slSetTagForFrame/slEvaluateFeature(kFeatureDLSS_RR)` via Native event |
 | 历史/生命周期 | SR context destroy/recreate；DRS `ScaleFn` | RR viewport/feature release/recreate；固定输入分辨率；`slFreeResources` 前 flush |
 | 注入点 | 仍允许 HDRP 配置的 BeforePost/AfterDOF/AfterPost | **只允许 BeforePost**；DOF/其他 post 必须在之后 |
-| 失败语义 | 现有 SR 回退/禁用 | preflight 失败时本帧走经典；evaluate 失败时 Native 在同一 event 中以独立 fallbackColor 覆盖 rrOutput，记录 Availability=Faulted，下一帧恢复经典/重置 history；copy state/order 需经 D3D12 validation |
+| 失败语义 | 现有 SR 回退/禁用 | preflight 失败时本帧走经典 denoiser + 固定输入尺寸下的 spatial upsampler；preflight 通过后的 enqueue/evaluate 失败使用独立 fallbackColor 覆盖 rrOutput，记录 SpatialFallback/QueueFailed 与 Availability=Faulted，下一帧恢复经典/重置 history；fault latch 阻止逐帧重复提交，显式 retry 或 backend/config revision 变化后重新验证；copy state/order 需经 D3D12 validation |
 
 ### 6.4 模式切换与资源所有权
 
@@ -501,11 +502,63 @@ public enum DlssRRAvailability { Ready, Initializing, WaitingForResources, Unsup
 public enum DlssRRQualityMode { UltraPerformance, Performance, Balanced, Quality, DLAA }
 public enum DlssRRPreset { Default, D, E, F }
 
+public enum DlssRRExecutionOutcome
+{
+    NotSubmitted, Queued, Success, SpatialFallback, QueueFailed
+}
+public enum DlssRRViewportCommand { Create, Allocate, Update, Release }
+[Flags] public enum DlssRRRenderableClass : ulong
+{
+    DeferredLit = 1UL << 0, StackLit = 1UL << 1, ForwardLit = 1UL << 2,
+    Unlit = 1UL << 3, AlphaTest = 1UL << 4, Transparent = 1UL << 5,
+    Particle = 1UL << 6, Sss = 1UL << 7, RtSss = 1UL << 8,
+    Decal = 1UL << 9, Custom = 1UL << 10
+}
+
+public enum DlssRRTransparencyPolicy { Unsupported, ColorBeforeTransparency }
+
+public readonly struct DlssRRContentProfileSnapshot
+{
+    public readonly ulong profileId;
+    public readonly uint version;
+    public readonly uint producerVersion;
+    public readonly DlssRRRenderableClass supportedClasses;
+    public readonly DlssRRTransparencyPolicy transparencyPolicy;
+    public readonly bool sssGuideExpected;
+    public readonly bool rtSssGuideExpected;
+    public readonly bool specularHitDistanceExpected;
+}
+
+public readonly struct DlssRRGuideCoverageReport
+{
+    public readonly ulong profileId;
+    public readonly uint profileVersion;
+    public readonly uint frameIndex;
+    public readonly ulong visibleClasses;
+    public readonly ulong unsupportedClasses;
+    public readonly uint unknownRendererCount;
+    public readonly uint unsupportedMaterialCount;
+    public readonly uint requiredProducerMask;
+    public readonly uint readyProducerMask; // static CPU-side capability/readiness; not a current-frame GPU write mask
+    public readonly int failureCode;
+    public readonly string failureReason;
+}
+
+public readonly struct DlssRRRenderEventTicket
+{
+    public readonly IntPtr callback; // Native rendering event function
+    public readonly int eventId;
+    public readonly int submissionId;
+    public readonly uint frameIndex;
+}
+
 public readonly struct DlssRRServiceSnapshot
 {
     public readonly DlssRRRequestedMode requestedMode;
-    public readonly DlssRRActiveMode activeMode; // Off unless this camera will actually execute a backend
+    public readonly DlssRRActiveMode activeMode; // route selected by this frame's final preflight
     public readonly DlssRRAvailability availability;
+    public readonly DlssRRExecutionOutcome lastExecutionOutcome;
+    public readonly uint lastCompletedFrame;
     public readonly int failureCode;
     public readonly string failureReason;
     public readonly uint revision;
@@ -519,13 +572,21 @@ public interface IDlssRRRuntimeService
     bool QuerySupport(out int failureCode, out string reason);
     bool TryGetOptimalSettings(uint outputW, uint outputH, DlssRRQualityMode mode,
         out uint renderW, out uint renderH, out int failureCode, out string reason);
-    bool SubmitFrame(in DlssRRFrameSubmission submission, out int failureCode, out string reason);
-    void RequestViewportCreate(uint cameraInstanceId, in DlssRRViewportDesc desc);
-    void RequestViewportRelease(uint cameraInstanceId);
+    bool TryGetCoverageProfile(int cameraInstanceId, out DlssRRContentProfileSnapshot profile,
+        out int failureCode, out string reason);
+    bool TryQueueViewportCommand(DlssRRViewportCommand command, uint cameraInstanceId,
+        in DlssRRViewportDesc desc, out DlssRRRenderEventTicket ticket,
+        out int failureCode, out string reason);
+    bool TryQueueFrame(in DlssRRFrameSubmission submission,
+        out DlssRRRenderEventTicket ticket, out int failureCode, out string reason);
+    bool TryGetSubmissionResult(int submissionId, out DlssRRExecutionOutcome outcome,
+        out int failureCode, out string reason);
     DlssRRServiceSnapshot GetCameraSnapshot(int cameraInstanceId);
     void RequestResetHistory(int cameraInstanceId);
+    void RequestRetry(int cameraInstanceId); // clears latched fault only after backend/config revision is revalidated
     void ReportCameraState(int cameraInstanceId, DlssRRActiveMode activeMode,
-        DlssRRAvailability availability, int failureCode, string reason);
+        DlssRRAvailability availability, DlssRRExecutionOutcome outcome,
+        int failureCode, string reason);
 }
 
 public interface IDlssRRBackend
@@ -534,13 +595,17 @@ public interface IDlssRRBackend
     bool QuerySupport(out int failureCode, out string reason);
     bool TryGetOptimalSettings(uint outputW, uint outputH, DlssRRQualityMode mode,
         out uint renderW, out uint renderH, out int failureCode, out string reason);
-    bool SubmitFrame(in DlssRRFrameSubmission submission, out int failureCode, out string reason);
-    void RequestViewportCreate(uint cameraInstanceId, in DlssRRViewportDesc desc);
-    void RequestViewportRelease(uint cameraInstanceId);
+    bool TryQueueViewportCommand(DlssRRViewportCommand command, uint cameraInstanceId,
+        in DlssRRViewportDesc desc, out DlssRRRenderEventTicket ticket,
+        out int failureCode, out string reason);
+    bool TryQueueFrame(in DlssRRFrameSubmission submission,
+        out DlssRRRenderEventTicket ticket, out int failureCode, out string reason);
+    bool TryGetSubmissionResult(int submissionId, out DlssRRExecutionOutcome outcome,
+        out int failureCode, out string reason);
 }
 ```
 
-契约冻结：`RequestedMode` 与 `ActiveMode` 是不同字段；`Availability` 描述失败/等待状态，失败时 `ActiveMode=Off`；错误不会清掉 `RequestedMode`。HDRP 通过 `DLSSRRServiceRegistry` 只解析/调用 `IDlssRRRuntimeService`；该服务内部持有 `IDlssRRBackend` 并把 support/optimal-settings/submit 操作转给它。Backend 接口仍定义在 Contracts，供 Runtime 实现与测试注入，但 HDRP 不直接解析/调用它。HDRP 计算 per-camera eligibility/final preflight/ActiveMode 并通过 `ReportCameraState` 回报；Runtime 维护 RequestedMode、Backend capability/fault 与报告快照，不另行决定相机 ActiveMode。`DlssRRFrameSubmission`/`DlssRRViewportDesc` 的资源描述符使用 `ulong nativeHandle` + 尺寸/格式/semantic/state/lifecycle，不在 Contracts 层出现 `NVIDIA.*` 或 Streamline 头文件类型。若需要 HDRP 侧资源句柄转换，在 `DLSSPass.RR.cs` 内完成 `RTHandle -> Texture.GetNativeTexturePtr()`。
+契约冻结：`RequestedMode` 与 `ActiveMode` 是不同字段；`ActiveMode=RayReconstruction` 表示本帧 final preflight 选择 RR route，不表示 event 已排队或 GPU evaluate 已成功；`DlssRRExecutionOutcome`/submission id/frame index 单独记录队列/执行结果。`Availability` 描述能力/资格/错误，不描述 requested Off；preflight 失败时 ActiveMode=Off，route 不因提交结果倒改；错误不会清掉 RequestedMode。HDRP 通过 `DLSSRRServiceRegistry` 只解析/调用 `IDlssRRRuntimeService`；Runtime service 内部持有 `IDlssRRBackend` 并转发 support/optimal-settings/viewport command/frame queue/result polling；HDRP 不直接调用 backend。Native viewport create/allocate/update/release 都作为有 ticket 的 render-event command 排队，不能在无 command list 的任意线程调用 Streamline。`TryQueueFrame` 返回仅表示 Native ring 接受了提交；HDRP 随后使用 `ticket.callback/eventId/submissionId` 记录 `CommandBuffer.IssuePluginEventAndData`。立即 enqueue failure 映射为 `QueueFailed`，RR pass 仍执行预排的 fallback copy；已入队 submission 的 evaluate 结果由下一帧主线程 `TryGetSubmissionResult` 消费，失败映射为 `SpatialFallback`。两类失败都 latch fault；Runtime 是 service snapshot 单一写者，`ReportCameraState` 不能清除 fault latch，只有显式 retry 或相关 revision 变化并重新验证才解除。`DlssRRFrameSubmission`/`DlssRRViewportDesc` 的资源描述符使用 `ulong nativeHandle` + 尺寸/格式/semantic/state/lifecycle，不在 Contracts 层出现 `NVIDIA.*` 或 Streamline 类型。Native texture pointer 仅在 Unity 主线程确认 persistent RTHandle 已分配/重建后获取，并按 resource generation 缓存；resize/device reset 后失效重取，不在 Native callback 中调用 `GetNativeTexturePtr()`。
 
 ---
 
@@ -658,15 +723,18 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 
 ### 9.1 Runtime 服务状态
 
+- Content profile 约定：WP-R 在 `Glx.DLSSRR.Runtime` 提供 `DlssRRContentProfile`（ScriptableObject/显式内容声明）、camera binding component 与 registry；场景/动态内容注册 renderer/material class 与 guide capability。WP-G 的 HDRP `RRGuideCoverageBuilder` 在 Resize 后接收 profile snapshot、`CullingResults` 和静态 producer capability/readiness，生成 `DlssRRGuideCoverageReport`；不读尚未写入的本帧 GPU mask。`CullingResults` 由 `HDRenderPipeline.ExecuteRenderRequest` 现有调用链传入 final-preflight helper，具体可见 renderer/material 枚举 API 需在 G2 验证；若不能可靠枚举或证明登记完整，则该相机 fail closed。报告 producer masks 表示所需/可用 producer 能力；本帧像素写入覆盖由 G8/B3 guide mask/debug 验证。WP-C 消费 report 作 final preflight，不拥有 profile asset/registry。
 - `DLSSRRRuntimeService`（`Glx.DLSSRR.Runtime`）维护：
   - `RequestedMode/Quality/Preset`（默认 Off；可经配置/CLI/UI 修改）；
   - 能力缓存（Native `query_support` 结果，附 reason）；插件/版本/驱动/OS 检查；
-  - per-camera HDRP-reported `ActiveMode`/`Availability` snapshot 与 failure code/reason；Runtime 不决定相机 ActiveMode；
-  - `Revision` 计数器、`ResetHistory` 命令；
+  - `DlssRRContentProfile` asset + camera binding/registry（profile id/version/允许材质类/透明/SSS/producer 预期）；
+  - per-camera HDRP-reported `ActiveMode`/`Availability` 与 execution outcome（NotSubmitted/Queued/Success/SpatialFallback/QueueFailed）、frame/submission id、failure code/reason；Runtime 不决定相机 ActiveMode；
+  - Viewport command 与 frame submission 的 native ring ticket；主线程只 enqueue/poll，Unity render event 内 Native 执行 Streamline；
+  - `Revision` 计数器、`ResetHistory`/`Retry` 命令；queue/evaluate fault 均按 camera/viewport latch，直到显式 retry 或 device/profile/requested mode-quality-preset-resolution revision 改变并重新验证，避免每帧重复失败；Runtime 持有 fault latch，HDRP 的状态报告不能清除它；
   - `EstimatedVramBytes`（`slDLSSDGetState`）与最近帧 stats（可选）；
   - 初始化失败/切换/回退日志前缀 `[Glx.DLSSRR]`。
 - **降级/回退**：
-  - 插件缺失/初始化失败/不支持/optimal settings 失败/guide preflight 失败 → `ActiveMode=Off` + `Availability=Unsupported/Faulted`，本帧不 bypass，走经典 HDRP 路径；render-event evaluate failure 则 Native 用 spatial-upscale fallbackColor 覆盖 rrOutput（copy state/order 须经 D3D12 validation），本帧有效但带噪，下一帧恢复经典路径；
+  - 插件缺失/初始化失败/不支持/optimal settings 失败/guide preflight 失败 → `ActiveMode=Off` + `Availability=Unsupported/Faulted`，本帧不 bypass，走经典 HDRP 路径；queue failure 记 `QueueFailed` 并由预排的 RR pass copy fallbackColor，evaluate failure 记 `SpatialFallback` 并由 Native copy fallbackColor 覆盖 rrOutput（两条 copy 的 state/order 均须经 D3D12 validation）；两种提交失败本帧输出完整但带噪，下一帧恢复经典并 latch fault；
   - `mode=eOff` 只是关闭 evaluate，不等同于释放资源；模式关闭/相机销毁/管线重建时按生命周期释放，`slFreeResources` 前 flush；
   - 不因回退修改用户 Volume/质量资产；所有 bypass 是运行时条件。
 - 外部状态源：优先级 CLI/测试 override > 运行时 UI > 默认配置；配置资产仅保存请求模式/质量/preset/调试开关，不保存 native handle。MVP 可先实现配置 + 服务 API，UI 由可选调试面板提供。
@@ -707,7 +775,7 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 7. DRS 不被动态改变；输入分辨率 active 期间固定；resize/切换会重建并 reset。
 8. evaluate 后命令列表/全局状态恢复，后续 post/UI 正常；`slFreeResources`/清理顺序安全。
 9. 至少有一次 RR 与经典路径/noisy 输入的可比较捕获（确定性场景/相机/曝光），而非只靠主观截图。
-10. `RRGuideCoverageReport` 在本帧 bypass 前通过；unsupported/unknown visible material class、SSS/透明 producer 缺失时，RR 不 active、经典路径不 bypass。Render-event evaluate failure 时 Native 以独立 fallbackColor 覆盖 rrOutput；copy state/order 经 D3D12 validation，不能让后续 consumer 读未初始化或部分写入的 RT。
+10. `RRGuideCoverageReport` 在本帧 bypass 前通过；报告只基于 profile、CPU culling/material classification 与静态 producer capability/readiness，不依赖之后才执行的 GPU producer mask；unsupported/unknown visible material class、SSS/透明 producer 缺失时，RR 不 active、经典路径不 bypass。preflight failure 由 `BeforePostSpatialFallbackPass` 完成经典 denoise 后的空间放大；RR route 选中后的 queue failure 与 evaluate failure 分别记 `QueueFailed`/`SpatialFallback`，各自以 fallback copy 完整覆盖 rrOutput。两条 copy 的 D3D12 state/order 都经验证，下一帧 ActiveMode=Off 并 latch fault；后续 consumer 不得读未初始化或部分写入的 RT。
 
 ### 10.3 捕获/对照矩阵
 
@@ -732,7 +800,7 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 | Contracts/Native-wrapper 纯逻辑 | `Assets/Plugins/Glx.DLSSRR/Tests/EditMode/`（独立 asmdef） | Requested/Active/Availability 状态转换；固定分辨率计算；jitter/MV scale 转换；guide 默认值/格式/尺寸描述；Fake backend 初始化/evaluate 失败与 reset 行为 |
 | HDRP 内部 RenderGraph/bypass | 扩展现有 `Packages/com.unity.render-pipelines.high-definition@14.0.12/Tests/Runtime/Unity.RenderPipelines.HighDefinition.Runtime.Tests.asmdef` 下新增 `Tests/Runtime/RayTracingRR/`；W0.5 由集成者给该 asmdef 增加 Contracts reference；已有 `Runtime/AssemblyInfo.cs` 允许测试程序集访问 internal API | RR-only（NVIDIA SR unavailable）仍创建 facade；early gate 与 Resize 后 final preflight 顺序；PostProcess disabled fail closed；asset injection point 不拦 RR；skip bias mask/AfterPost SR upsample；`UpsampleSyncPoint=BeforePost`；bypass 分支/fixed DRS；failure fallback output 已完整覆盖 |
 | 项目 PlayMode/mock | `Assets/Plugins/Glx.DLSSRR/Tests/PlayMode/`（独立 asmdef，引用 Runtime + HDRP） | camera mode toggle/resize/cut；fake Native 支持/失败；guide 资源创建/释放；透明/SSS frame settings readiness；UI 结果；SR/Classic 恢复 |
-| 真实 GPU/Streamline | `Assets/Plugins/Glx.DLSSRR/Tests/PlayMode/` 的确定性场景/runner + `validation/<Barrier>/captures/` | RTX D3D12 Editor/Player 真实 evaluate；noisy/classic/RR 对照；移动相机/对象；overlay guides/jitter/MV；窗口/输入尺寸变化 |
+| 真实 GPU/Streamline | `Assets/Plugins/Glx.DLSSRR/Tests/PlayMode/` 的确定性场景/runner + `validation/evidence/Vn/Run-nn/`（Barrier Summary 引用） | RTX D3D12 Editor/Player 真实 evaluate；noisy/classic/RR 对照；移动相机/对象；overlay guides/jitter/MV；窗口/输入尺寸变化 |
 | Windows Player | `Assets/Plugins/Glx.DLSSRR/Editor/` 的可复跑 build entrypoint（若项目已有 entrypoint 则复用） | StandaloneWindows64 Development/Release 构建；plugin inclusion/排除 dev DLL；启动/退出/状态日志 |
 
 W0.5/V0 冻结 batch command 模板（执行机具体路径与 build method 在 `validation/B0/Environment.md` 记录；不能省略 XML 与 log）：
@@ -745,6 +813,10 @@ W0.5/V0 冻结 batch command 模板（执行机具体路径与 build method 在 
 "$UNITY_EXE" -batchmode -projectPath "$PROJECT_PATH" -force-d3d12 \
   -runTests -testPlatform PlayMode -testFilter "Glx.DLSSRR.Tests.PlayMode" \
   -testResults "$RESULT_DIR/PlayMode.xml" -logFile "$RESULT_DIR/PlayMode.log" -quit
+
+"$UNITY_EXE" -batchmode -projectPath "$PROJECT_PATH" -force-d3d12 \
+  -runTests -testPlatform EditMode -testFilter "Unity.RenderPipelines.HighDefinition.Runtime.Tests" \
+  -testResults "$RESULT_DIR/HDRPRuntimeTests.xml" -logFile "$RESULT_DIR/HDRPRuntimeTests.log" -quit
 
 "$UNITY_EXE" -batchmode -projectPath "$PROJECT_PATH" -buildTarget StandaloneWindows64 \
   -executeMethod "<project-owned deterministic Windows build entrypoint>" \
@@ -759,13 +831,32 @@ W0.5/V0 冻结 batch command 模板（执行机具体路径与 build method 在 
 
 | 类别 | 留存位置/时机 | 处理规则 |
 |---|---|---|
-| Canonical evidence | `PLAN/02-DLSS_RR-Integration/validation/<Barrier>/` | 保留 `Summary.md`、确切命令/环境/SDK/driver/Unity 版本、EditMode/PlayMode test XML、选取后的错误/警告 log excerpt、fallback reason、选取的压缩 PNG、guide/性能 CSV/JSON、相关 issue/修复链接；作为最终审查记录，不因清理 Unity 工程而删除 |
-| Full raw logs/captures | 项目外或 `.gitignore` 下的 `validation-local/<Barrier>/` | B4 期间保留原始 Editor/Player logs、dev overlay 连续截图、大视频/RenderDoc capture、全量 dump；在 Summary 记录绝对路径/文件名/大小/SHA-256。B4 后由 owner 决定是否继续归档；不自动删除外部文件 |
+| Barrier Summary/附属记录 | `PLAN/02-DLSS_RR-Integration/validation/<Barrier>/` | 保留 `Summary.md`、确切命令/环境/SDK/driver/Unity 版本、Barrier 专属报告与索引；它们是门禁记录和附件，不另建第二套 canonical evidence bundle。Summary 必须引用下列 Vn/Run 包 |
+| Canonical evidence bundle | `PLAN/02-DLSS_RR-Integration/validation/evidence/Vn/Run-nn/` | 保留 Summary、Issues、自动化测试 XML、可判读 overlay/status screenshot、必要的代表 capture/metrics；Barrier Summary 引用该包。 |
+| Full raw logs/captures | 项目外或 `.gitignore` 下的 `validation-local/Vn/Run-nn/` | 与 `validation/evidence/Vn/Run-nn/` 对应；B4 期间保留原始 Editor/Player logs、dev overlay 连续截图、大视频/RenderDoc capture、全量 dump；在 Summary 记录文件名/大小/SHA-256。B4 后由 owner 决定是否继续归档；不自动删除外部文件 |
 | Native spike source | `Assets/Plugins/Glx.DLSSRR/Native/spike/` 或外部 spike workspace | 若复用则迁入正式 Native 并保留；未复用则只保留可复现步骤/头文件版本/日志摘要到 N0 report，删除本任务创建的临时 source/build output；不删任何原有用户文件 |
 | Unity/Native 构建临时产物 | `Library`/`Temp`/`obj`/`bin`/临时 Player build/拷贝出来的 DLL | 只清理本任务新生成且已确认属于本任务的临时目录；Player build 和未跟踪大文件不进提交。不要自动清理整个 Unity `Library` 或用户已有构建 |
 | Streamline SDK/Dev DLL | 外部 SDK 路径或受控插件 staging | 不进入公开提交/Release；依许可处理；发布包只放批准的 rel DLL；临时 dev DLL/overlay 证据不能留在 Player 输出 |
 
 B4 前由集成者执行 `git status --short` 与文件清单检查；只保留预期源/asmdef/必要 shader/小型验证记录，移除本任务新生成的临时文件。完整原始日志/大体积 capture 留在外部；Summary/测试 XML/代表性压缩证据留在仓库。清理不包含任何非本任务创建的用户数据。
+
+### 10.7 验证版本包 V1–V9
+
+Barrier 摘要用 `validation/B0`–`validation/B4`；以下 `validation/evidence/V1`–`V9` 是用户可追溯的验证版本包，不是 todolist 的 V1–V10 工作项。每个版本包保留 `Summary.md`、问题分析/`Issues.md`、测试结果 XML（有自动化测试时必须有）和至少一张可判读的 overlay/status screenshot；无 RR overlay 的早期版本使用 native status/debug view 截图。只追加 `Run-01`、`Run-02` 等迭代，不覆盖已签收证据。
+
+| 证据版本 | 固定主题 | 关联任务/Barrier |
+|---|---|---|
+| `V1` | N0–N1 初始化、支持查询、SDK/驱动/错误回退 | N0/N1、B1 |
+| `V2` | Native device/viewport/render-event、frame token、资源状态/restore、enqueue/evaluate failure fallback | N2–N4、B2 |
+| `V3` | RR-only facade、SR/Classic 回归、模式切换、PostProcess/DRS schedule | C1–C5、B1/B2 |
+| `V4` | HDRP bypass/fullres/reset/固定尺寸/unsupported fallback | B1–B8、C4、B2 |
+| `V5` | Guide 静态数值/格式/默认值/producer coverage（deferred/forward/depth/albedo/normal/roughness/hit distance） | G0–G4/G8、B2 |
+| `V6` | Guide 当前帧一致性、jitter/MV/depth/曝光、SSS/RTSSS producer | G3/G6/B7/R5、B2/B3 |
+| `V7` | 静态场景与相机平移/旋转时序 | V5/V6、B3 |
+| `V8` | 移动物体/反射移动/反射 hit-distance | G4/V6、B3 |
+| `V9` | 透明/粒子/SSS/Forward 与特殊材质覆盖或明确 fallback | G2/G5/G6/B6、B3 |
+
+B0–B4 Summary 只引用对应 V 包路径/Run id；不要把任务编号 V1（静态/依赖测试工作项）和 `validation/evidence/V1`（Native 初始化证据版）当成同一概念。
 
 ---
 
