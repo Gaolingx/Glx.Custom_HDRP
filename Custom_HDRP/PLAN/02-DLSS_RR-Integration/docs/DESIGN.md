@@ -118,7 +118,7 @@
 | HDRP / Core | `14.0.12` 内嵌包 | 冻结 |
 | 渲染后端 / 平台 / OS | Windows x64 + Direct3D 12；Editor PlayMode + StandaloneWindows64 Player；不启用 XR/Vulkan/Android；具体 Windows OS build 在 W0.5 记录 | 平台冻结；OS build W0.5 记录 |
 | 色彩 | Linear + HDR；noisy color 格式按运行期 `HDRenderPipeline.GetColorBufferFormat()`，具体格式契约见 C-RT-01 | 冻结 |
-| Streamline SDK | 文档/头文件研究快照为 `2.14.16`（仅证据）；实际引入的 SDK 版本、头文件、许可、`nvn`/`sl.common`/`sl.dlss_d` 文件路径必须在 W0.5（N0 前）锁定并写入 `validation/B0/Environment.md` | **W0.5 前置阻塞（N0/N1 依赖）；owner 提供 SDK/许可，集成者记录** |
+| Streamline SDK | 文档/头文件研究快照为 `2.14.16`（仅证据）；实际引入的 SDK 版本、头文件、许可、运行时文件 `GlxDLSSRR`/`sl.common`/`sl.dlss_d`/`nvngx_dlssd`（及条件手动 hook 的 `sl.interposer`）的文件路径必须在 W0.5（N0 前）锁定并写入 `validation/B0/Environment.md` | **W0.5 内关闭的阻塞项（N0/N1 依赖）；未关闭不得进入 N0（W1a）；owner 提供 SDK/许可，集成者记录** |
 | NGX App ID / 审批状态 | `GlxRRInitDesc.appId` 必须来自外部配置；需记录 App ID 值/审批状态/有效期/可用环境（Editor/Player）；状态字段：`STATE`（approved/pending/rejected/missing）、`DATE`、`OWNER` | **W0.5 前置阻塞（N0 前）；owner 提供 App ID/审批，集成者写入 Environment.md；缺失/未获批时 N0 停止且 RR 按 unavailable 回退经典路径** |
 | GPU / 驱动 | RTX GPU 型号、驱动版本、OS build、支持查询结果；硬件/驱动不满足直接走 C-FAIL-01 | W0.5 写入 `validation/B0/Environment.md` |
 | 插件目录 | `Assets/Plugins/Glx.DLSSRR/x86_64/` 放运行时 `GlxDLSSRR`/`sl.common`/`sl.dlss_d`/`nvngx_dlssd`（条件手动 hook 路径再放 `sl.interposer`）；dev DLL 仅外部调试 staging | 布局冻结；实际 staging 按许可 |
@@ -169,7 +169,7 @@
 - `Glx.DLSSRR.Runtime` 不引用 HDRP；通过 P/Invoke 调用 Native；通过 `DLSSRRServiceRegistry` 提供实现；可被 UI 层引用。
 - Native ACL 不暴露 STL/Unity/Streamline 类型；错误返回码 + 固定大小 POD；托管层负责生命周期与日志。
 - 所有改动有模式开关：RR 关闭时走原 HDRP/原 SR 路径；任何 layer 不可用都向上返回“不可用/回退原因”，不抛出未捕获异常到渲染线程。
-- 线程模型：HDRP/RenderGraph/托管状态只在主线程（游戏线程）读写；Native 渲染事件只在 Unity 渲染线程执行；Native 资源/feature 只由 Native 在渲染线程/受控初始化路径创建释放；不在工作线程直接调用 Streamline。
+- 线程模型：HDRP/Contracts/Runtime 托管状态只在主线程（游戏线程）读写；final preflight 后的 `TryQueueViewportCommand`/`TryQueueFrame` 等入队准备在主线程完成并冻结不可变 ticket；RenderGraph render func / Unity 渲染线程只读取已冻结的 ticket 并调用 `IssuePluginEventAndData`，不得读写托管服务状态或直接调用 Streamline；Native 渲染事件只在 Unity 渲染线程执行；Native 资源/feature 只由 Native 在渲染线程/受控初始化路径创建释放；不在工作线程直接调用 Streamline。
 
 ### 3.3 程序集布局（实现目标）
 
@@ -255,13 +255,15 @@ Streamline 文档要求 `slInit` 尽可能早，最好在任何 DXGI/D3D12 API �
 - 或在同一 queue 上提交明确同步的独立 command list（高复杂度、必须证明与 Unity command list 顺序一致）；
 - 以上都不可行 → **阻塞 RR 接入**，回到方案评审，不能假装在 Unity 主 command buffer 内执行。
 
-N0 报告作为 B1 的附属证据写到 `validation/B1/N0/Report.md`：Unity 版本、D3D12、GPU/驱动、`slInit` 时机、`slSetD3DDevice`/support-query 返回码、日志、Unity render event 中是否能取得当前 command list 并记录/执行 D3D12 no-op/copy + restore、Editor/Player 差异、崩溃/验证层结果。N0 **不执行** `slEvaluateFeature(kFeatureDLSS_RR)`：真实 RR evaluate 必须等必需 guides 与 viewport resources 完整后在 B2 验证。
+N0 报告作为 B1 的附属证据写到 `validation/B1/N0/Report.md`：Unity 版本、D3D12、GPU/驱动、`slInit` 时机、`slSetD3DDevice`/support-query 返回码、日志、Unity render event 中是否能取得当前 command list 并记录/执行 D3D12 no-op/copy + restore、Editor/Player 差异、崩溃/验证层结果。N0 **不执行** `slEvaluateFeature(kFeatureDLSS_RR)`：首次最小真实 RR evaluate 在 W2.5 R5b（任务 V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整最小 RR 首验与 Hard Gates。
 
 ### 4.3 C ABI 契约（C-ABI-01）
 
 ```c
 // 所有顶层结构（InitDesc/AdapterInfo/Support/ViewportDesc/FrameDesc）以 structSize 开头，调用前由调用方填入 sizeof；嵌套结构随外层 structSize 版本化；不使用 STL/虚函数/平台异常。
 // 所有排队 API（create/update/allocate/destroy/submit_frame）都返回 outSubmissionId，须与 IssuePluginEventAndData 的 eventId/data 配对；eventId 只使用 GlxRRRenderEventId。
+// GLX_RR_CALL 固定为 __stdcall（Windows x64 与 Cdecl 等价，但声明与 C# [UnmanagedFunctionPointer(CallingConvention.StdCall)] 保持一致）。
+#define GLX_RR_CALL __stdcall
 typedef void (GLX_RR_CALL *GlxRRRenderEventFunc)(int eventId, void* data); // 与 Unity IssuePluginEventAndData 回调签名一致
 typedef enum GlxRRResult {
   GLX_RR_OK = 0,
@@ -271,7 +273,8 @@ typedef enum GlxRRResult {
   GLX_RR_E_INVALID_ARG = 4,
   GLX_RR_E_DEVICE = 5,
   GLX_RR_E_STREAMLINE = 6,
-  GLX_RR_E_INTERNAL = 7
+  GLX_RR_E_INTERNAL = 7,
+  GLX_RR_E_PENDING = 8             // 查询尚未完成；非故障错误码，不写 failureCode、不触发 fault latch
 } GlxRRResult;
 
 typedef struct GlxRRInitDesc {
@@ -347,7 +350,7 @@ typedef struct GlxRRConstants {
   float clipToCameraView[16];
   float prevClipToClip[16];
   float clipToPrevClip[16];
-  float cameraViewToClipPrev[16]; // 如 Streamline 版本需要，按头文件核对
+  float cameraViewToClipPrev[16]; // ABI reserved：当前 Streamline sl::Constants 快照无此字段，Native 填 0；W0.5 锁定 SDK 后若头文件出现该字段再按头文件语义映射并更新本契约，不得自行推导
   float jitterOffsetX, jitterOffsetY;
   float mvecScaleX, mvecScaleY;
   float cameraPos[3], cameraUp[3], cameraRight[3], cameraForward[3];
@@ -361,7 +364,7 @@ typedef struct GlxRRResourceDesc {
   uint64_t nativeResource;     // ID3D12Resource*
   uint64_t resourceGeneration; // pointer lifetime generation; increment on recreation
   uint32_t width, height;
-  uint32_t dxgiFormat;         // numeric DXGI_FORMAT value
+  uint32_t dxgiFormat;         // numeric DXGI_FORMAT value；映射表见 §7.2
   uint32_t semantic;           // GlxRRBufferSemantic fixed values; Native maps to sl::BufferType
   int32_t  resourceState;      // D3D12_RESOURCE_STATES
   int32_t  lifecycle;          // GlxRRResourceLifetime fixed values
@@ -381,23 +384,23 @@ typedef struct GlxRRFrameDesc {
   GlxRRResourceDesc rrOutput;      // tagged SL output; event overwrites with fallback if evaluate fails
 } GlxRRFrameDesc;
 
-GlxRRResult glx_rr_init(const GlxRRInitDesc* desc);
-GlxRRResult glx_rr_shutdown(void);
-GlxRRResult glx_rr_set_d3d12_device(void* d3d12Device);
-GlxRRResult glx_rr_query_support(const GlxRRAdapterInfo* adapter, GlxRRSupport* out);
-GlxRRResult glx_rr_create_viewport(const GlxRRViewportDesc* desc, uint32_t* outHandle, int32_t* outSubmissionId);
-GlxRRResult glx_rr_allocate_viewport(uint32_t handle, int32_t* outSubmissionId);
-GlxRRResult glx_rr_update_viewport(uint32_t handle, const GlxRRViewportDesc* desc, int32_t* outSubmissionId);
-GlxRRResult glx_rr_destroy_viewport(uint32_t handle, int32_t* outSubmissionId);
-GlxRRResult glx_rr_get_optimal_settings(const GlxRRViewportDesc* desc, uint32_t* outW, uint32_t* outH);
-GlxRRResult glx_rr_get_state(uint32_t handle, uint64_t* outEstimatedVramBytes);
-GlxRRResult glx_rr_submit_frame(const GlxRRFrameDesc* frame, int32_t* outSubmissionId);
-GlxRRResult glx_rr_get_submission_result(int32_t submissionId, GlxRRExecutionOutcome* outOutcome, int32_t* outFailureCode);
-GlxRRResult glx_rr_get_last_error(char* buffer, uint32_t bufferSize);
-GlxRRRenderEventFunc glx_rr_get_render_event_func(void);
+GLX_RR_CALL GlxRRResult glx_rr_init(const GlxRRInitDesc* desc);
+GLX_RR_CALL GlxRRResult glx_rr_shutdown(void);
+GLX_RR_CALL GlxRRResult glx_rr_set_d3d12_device(void* d3d12Device);
+GLX_RR_CALL GlxRRResult glx_rr_query_support(const GlxRRAdapterInfo* adapter, GlxRRSupport* out);
+GLX_RR_CALL GlxRRResult glx_rr_create_viewport(const GlxRRViewportDesc* desc, uint32_t* outHandle, int32_t* outSubmissionId);
+GLX_RR_CALL GlxRRResult glx_rr_allocate_viewport(uint32_t handle, int32_t* outSubmissionId);
+GLX_RR_CALL GlxRRResult glx_rr_update_viewport(uint32_t handle, const GlxRRViewportDesc* desc, int32_t* outSubmissionId);
+GLX_RR_CALL GlxRRResult glx_rr_destroy_viewport(uint32_t handle, int32_t* outSubmissionId);
+GLX_RR_CALL GlxRRResult glx_rr_get_optimal_settings(const GlxRRViewportDesc* desc, uint32_t* outW, uint32_t* outH);
+GLX_RR_CALL GlxRRResult glx_rr_get_state(uint32_t handle, uint64_t* outEstimatedVramBytes);
+GLX_RR_CALL GlxRRResult glx_rr_submit_frame(const GlxRRFrameDesc* frame, int32_t* outSubmissionId);
+GLX_RR_CALL GlxRRResult glx_rr_get_submission_result(int32_t submissionId, GlxRRExecutionOutcome* outOutcome, int32_t* outFailureCode);
+GLX_RR_CALL GlxRRResult glx_rr_get_last_error(char* buffer, uint32_t bufferSize);
+GLX_RR_CALL GlxRRRenderEventFunc glx_rr_get_render_event_func(void);
 ```
 
-**托管 interop 布局（C-ABI-01）**：Runtime 只 P/Invoke `NativeRRInitDesc`、`NativeRRAdapterInfo`、`NativeRRSupport`、`NativeRRViewportDesc`、`NativeRRConstants`、`NativeRRResourceDesc`、`NativeRRFrameDesc`；均使用 `StructLayout.Sequential`，字段顺序/宽度与本节同名 C 结构逐字段一致。`uint32_t/int32_t/uint64_t/float` 对应 `uint/ int/ ulong/ float`；UTF-8 字符串只在 `glx_rr_init` 调用期间固定，Native 不保存托管地址。`NativeRRRenderEventFunc` 为 `delegate void NativeRRRenderEventFunc(int eventId, IntPtr data)`，调用约定固定为 `GLX_RR_CALL`；`data` 由 Native 解释为正值 `int32_t submissionId`，ID 在 Native ring 中全局唯一、不得复用到旧 ticket 完成之前。`GlxRRRenderEventId` 是唯一 eventId 值域；每个排队 API 都返回 `outSubmissionId`，托管 `DlssRRRenderEventTicket.submissionId` 同为 `int`，`IssuePluginEventAndData` 的 data 与 ticket 使用同一 ID。`GlxRRFrameDesc.frameIndex` 是唯一 frame index；资源 generation 由 `GlxRRResourceDesc.resourceGeneration` 携带。实际运行时 DTO 可有业务字段，但必须显式转换到上述 interop structs，不依赖自动布局猜测。
+**托管 interop 布局（C-ABI-01）**：Runtime 只 P/Invoke `NativeRRInitDesc`、`NativeRRAdapterInfo`、`NativeRRSupport`、`NativeRRViewportDesc`、`NativeRRConstants`、`NativeRRResourceDesc`、`NativeRRFrameDesc`；均使用 `StructLayout.Sequential`，字段顺序/宽度与本节对应 `GlxRR*` C 结构逐字段一致。`uint32_t/int32_t/uint64_t/float` 对应 `uint/ int/ ulong/ float`；UTF-8 字符串只在 `glx_rr_init` 调用期间固定，Native 不保存托管地址。`NativeRRRenderEventFunc` 为 `[UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate void NativeRRRenderEventFunc(int eventId, IntPtr data)`，调用约定固定为 `GLX_RR_CALL`；`data` 由 Native 解释为正值 `int32_t submissionId`，ID 在 Native ring 中全局唯一、不得复用到旧 ticket 完成之前。`GlxRRRenderEventId` 是唯一 eventId 值域；每个排队 API 都返回 `outSubmissionId`，托管 `DlssRRRenderEventTicket.submissionId` 同为 `int`，`IssuePluginEventAndData` 的 data 与 ticket 使用同一 ID。`GlxRRFrameDesc.frameIndex` 是唯一 frame index；资源 generation 由 `GlxRRResourceDesc.resourceGeneration` 携带。实际运行时 DTO 可有业务字段，但必须显式转换到上述 interop structs，不依赖自动布局猜测。所有导出 `glx_rr_*` 函数声明与调用一致使用 `GLX_RR_CALL`（C# P/Invoke `CallingConvention = CallingConvention.StdCall`）；`glx_rr_get_render_event_func` 的 P/Invoke 必须显式 `[return: MarshalAs(UnmanagedType.FunctionPtr)]` 返回 `NativeRRRenderEventFunc`，不得依赖默认委托 marshal 行为或隐式返回类型。
 
 ```csharp
 // C# interop structs (field order must match C exactly; compile-time SizeOf assertions required)
@@ -433,6 +436,62 @@ GlxRRRenderEventFunc glx_rr_get_render_event_func(void);
   public NativeRRResourceDesc fallbackColor, rrOutput; }
 ```
 
+**Contracts 业务 DTO（C-ABI-01 / C0 冻结，定义处唯一为本节）**：Runtime 在 `Glx.DLSSRR.Runtime` 内把这些业务 DTO 显式转换为上方 `NativeRR*` interop structs（补充 `structSize`、`float[]` 拷贝到 fixed buffer、枚举数值校验）；字段已在 B0 冻结，不得新增与 Native 无对应关系的字段；`float[]` 长度/row-major 由 C0 校验。
+
+```csharp
+public readonly struct DlssRRResourceDesc
+{
+    public readonly IntPtr nativeResource;
+    public readonly ulong resourceGeneration;
+    public readonly uint width, height;
+    public readonly uint dxgiFormat;       // numeric DXGI_FORMAT；映射见 §7.2
+    public readonly int semantic;          // GlxRRBufferSemantic 数值，语义见 C-ABI-01
+    public readonly int resourceState;     // D3D12_RESOURCE_STATES 数值
+    public readonly int lifecycle;         // GlxRRResourceLifetime 数值
+    public readonly bool optional;
+}
+
+public readonly struct DlssRRConstants
+{
+    public readonly float[] cameraViewToClip, clipToCameraView, prevClipToClip, clipToPrevClip, cameraViewToClipPrev; // 长度 16，row-major unjittered；cameraViewToClipPrev 为 reserved 填 0（见 §4.3）
+    public readonly float jitterOffsetX, jitterOffsetY, mvecScaleX, mvecScaleY;
+    public readonly float[] cameraPos, cameraUp, cameraRight, cameraForward; // 长度 3
+    public readonly float cameraNear, cameraFar, cameraFOV, aspectRatio;
+    public readonly bool depthInverted, motionVectorsJittered, reset;
+}
+
+public readonly struct DlssRRViewportDesc
+{
+    public readonly uint viewportId;
+    public readonly uint inputWidth, inputHeight;
+    public readonly uint outputWidth, outputHeight;
+    public readonly DlssRRQualityMode qualityMode; // 转换到 GlxRRMode（Quality/Balanced/Performance/UltraPerformance/DLAA）
+    public readonly DlssRRPreset preset;
+    public readonly bool packedNormalRoughness;    // Native normalRoughnessMode 0/1
+    public readonly bool colorBuffersHDR;          // 必须 true
+    public readonly bool alphaUpscaling;           // MVP false
+    public readonly float[] worldToCameraView, cameraViewToWorld; // 长度 16，row-major
+}
+
+public readonly struct DlssRRFrameSubmission
+{
+    public readonly uint viewportId;
+    public readonly uint frameIndex;
+    public readonly float preExposure, exposureScale;
+    public readonly DlssRRConstants constants;
+    public readonly DlssRRResourceDesc[] resources;
+    public readonly DlssRRResourceDesc fallbackColor, rrOutput;
+}
+
+public readonly struct DlssRRRenderEventTicket
+{
+    public readonly IntPtr callback; // Native rendering event function（NativeRRRenderEventFunc）
+    public readonly int eventId;
+    public readonly int submissionId;
+    public readonly uint frameIndex;
+}
+```
+
 资源生命周期实现策略：**MVP 不接受任意 RenderGraph 瞬时纹理直接长期 tag**。HDRP 侧把 RR 需要的输入/guides/output 放入 `RRGuideResources` 管理的 persistent `RTHandle`（或导入同一持久纹理），在 frame 内由 Unity 正常写/拷贝完成后，再以 native pointer + 当前 state tag。`slAllocateResources`/`slFreeResources` 必须在有效 Unity render event/command list 上执行；逻辑 `create_viewport` 只排队，不假设有可用 command list。Native 在 evaluate 完成及资源生命周期结束前不得释放/复用这些资源。Streamline `ResourceLifecycle` 初始按实际复用窗口选择，优先从 `eValidUntilPresent` 试起；只有证明资源在 evaluate 结束后即可复用/销毁且不会触发多余 copy 时，才改为 `eValidUntilEvaluate`/`eOnlyValidNow`。
 
 **ABI/指针生命周期冻结（C-ABI-01）**：`GlxRRResourceDesc.nativeResource` 是 Unity 主线程确认 persistent `RTHandle` 已分配后取得的 `ID3D12Resource*`，按 resource generation 缓存；resize/device reset/重建后旧指针立即失效。提交时 Runtime 把 `GlxRRFrameDesc` 及资源描述复制进 Native 自有 submission ring（连同提交的 generation/state 快照），render event 只读 Native 自有内存；dequeue 后不得再访问托管内存或旧 `RTHandle` 指针。Native 必须校验 `structSize`、必填 viewportId/frameIndex、资源 width/height/format/state 与 C-RT 契约一致；不一致返回 `GLX_RR_E_INVALID_ARG` 并写 last error，不得静默替换格式。
@@ -441,13 +500,14 @@ GlxRRRenderEventFunc glx_rr_get_render_event_func(void);
 
 对每个 active viewport：
 
+0. **入口先检查 viewport 状态**：仅当 viewport 已成功 create/allocate 才继续 steps 1–6；若未成功 allocate（含 CREATE/ALLOCATE 执行失败或未执行），跳过全部 Streamline API（`slGetNewFrameToken`/`slSetConstants`/`slDLSSDSetOptions`/`slSetTagForFrame`/`slEvaluateFeature` 均不调用；不重试 allocate），恢复 command-list state 后直接进入 step 7 fallback。
 1. `slGetNewFrameToken`（同一 `frameIndex` 的 constants/tags/evaluate 复用同一 token；多帧 in flight 用 ring/table 维护）。
 2. `slSetConstants(constants, token, viewport)`：尽量早；矩阵 row-major、无 jitter；`jitterOffset` 为 render-res 像素；`depthInverted = true`（HDRP reversed-Z）；`motionVectorsJittered`/`mvecScale` 按 C-JIT-01（§8.3）；`reset` 来自 HDRP RR reset coordinator。
-3. `slDLSSDSetOptions(viewport, options)`：RR 扩展 DLSS options；`mode`、output 尺寸、`preExposure`/`exposureScale`、`colorBuffersHDR=eTrue`、`normalRoughnessMode=ePacked`；使用 hit-distance 路径时 `worldToCameraView`/`cameraViewToWorld`；preset 配置与文档一致（见 §8）。
+3. `slDLSSDSetOptions(viewport, options)`：RR 扩展 DLSS options；`mode`、output 尺寸、`preExposure`/`exposureScale`、`colorBuffersHDR=eTrue`、`normalRoughnessMode=ePacked`；使用 hit-distance 路径时 `worldToCameraView`/`cameraViewToWorld`；preset 配置与文档一致（见 §8）。该调用只在 Evaluate event 中每帧执行（CREATE/ALLOCATE event 不调用）；返回非 OK 归入 C-FAIL-01 evaluate failure。
 4. `slSetTagForFrame(token, viewport, tags, count, cmdList)`（或 local tags）。
 5. `slEvaluateFeature(kFeatureDLSS_RR, token, inputs={&viewport}, 1, cmdList)`。
 6. 恢复 command list 状态；重新绑定 Unity 需要的 PSO/root signature/descriptor heap/viewport/scissor；清理临时状态。
-7. 失败时：记录 `sl::Result` + 上下文（viewport/分辨率/资源缺失/资源格式不支持）；恢复 Streamline/Unity 状态后，用同一 render event 把未 tag 的 `fallbackColor` 完整复制到 tagged `rrOutput`，并确保后续 RenderGraph consumer 仍读取 `rrOutput`。若 `TryQueueFrame` 在 render event 尚未入队时就失败，HDRP 的 RR render pass 直接把 fallbackColor copy 到 rrOutput（不能切回已在本帧 graph 中跳过的经典降噪结果）。两条 copy 路径的 state/order 都需在 N0/N3 通过 D3D12 validation；任一路径未验证前不允许 final preflight 通过。下一帧关闭 RR active、走经典路径并 reset，不重复提交坏帧。
+7. 失败时（含入口 viewport 未 allocate 导致跳过全部 Streamline API、steps 1–5 任一 Streamline API 返回非 OK 或执行后检测失败）：记录 `sl::Result` + 上下文（viewport/分辨率/资源缺失/资源格式不支持）；恢复 Streamline/Unity command-list 状态后按 C-FAIL-01/C-STATE-01 执行 Native 侧 `fallbackColor`→`rrOutput` copy、outcome/fault 上报与后续帧处理，并确保 RenderGraph consumer 仍读 `rrOutput`；`TryQueueFrame`/viewport 命令未入队时由 HDRP RR pass 执行对应 copy（C-FAIL-01）。Native copy 与 HDRP copy 两条路径的 state/order：D3D12 no-op copy/state restore 在 N0 验证，Streamline allocate/evaluate 后的 state restore 在 N3 验证；未全部通过前 final preflight 不得通过。
 
 ### 4.5 托管侧与 Native 的关联
 
@@ -468,12 +528,12 @@ GlxRRRenderEventFunc glx_rr_get_render_event_func(void);
 | 阶段 | 触发与线程 | Native 动作 | 同步/失败约束 |
 |---|---|---|---|
 | init / device | N0 验证的早期时机；Unity 主线程设置 `IUnityGraphicsD3D12` 提供 device/queue（具体接口版本 N0 记录） | `slInit`（`pluginDir`/`appId`/log）、`slSetD3DDevice`、support/requirements 查询 | 早于任何 RR viewport；失败/缺 NGX App ID → 不进入 RR，`Availability=Unsupported/Faulted` |
-| viewport create/allocate | Early gate 只保留逻辑 handle/候选尺寸（不 allocate）；final preflight 通过后由 C5/服务排队 CREATE/ALLOCATE，Unity render event 执行 | 逻辑 handle → `slDLSSDSetOptions` → `slAllocateResources`（有效 command list） | 不在任意线程直接调用 Streamline；viewportId 用 `camera.GetInstanceID()` 映射；preflight 失败或 unavailable 不 allocate；失败帧不重复 allocate/free |
-| frame submit/evaluate | HDRP `BeforePost` RenderGraph pass 的 render func 内 `IssuePluginEventAndData(callback, eventId, submissionId)`；仅在 command list 执行期消费 | `slGetNewFrameToken` → `slSetConstants` → `slDLSSDSetOptions` → `slSetTagForFrame` → `slEvaluateFeature(kFeatureDLSS_RR)` → restore state | 主线程只 enqueue/poll；submission ring 有界（多帧 in flight 不得错配 token/viewport）；evaluate 失败由 Native copy fallback → C-FAIL-01 |
-| 复用/重建 | 同一 viewport/input/output/mode/preset/guide 规格不变则复用；resolution/mode/preset/guide/device/profile revision 变化触发重建 | 释放旧 feature/资源（先 drain/flush 挂起 evaluate）→ 新建 → `reset=true` | 历史/资源不跨 revision 混用；重建期间该画面按 preflight 失败或 off 处理 |
+| viewport create/allocate/release | Early gate 只保留逻辑 handle/候选尺寸（不 allocate）；final preflight 通过后、RenderGraph command buffer 提交前的主线程准备阶段，由 C5 调用 RuntimeService/Backend 取得本帧所需全部不可变 ticket：首次帧 `TryQueueViewportCommand(Create)` → `TryQueueViewportCommand(Allocate)`；重建帧先执行 rebuild flush（见“复用/重建”行）再 `TryQueueViewportCommand(Release)` → `(Create)` → `(Allocate)`；复用帧不需要 viewport command；所有 active 帧再 `TryQueueFrame` 取得 EVALUATE ticket。这些 ticket 是同一个 BeforePost RenderGraph pass（`RRBeforePostPass`，单一 render func；`RRCaptureInputPass`/`RREvaluatePass` 是该 pass 内的两个阶段，不是两个独立 pass）的输入。`TryQueue*` 只入队并分配 submissionId，不调用 Streamline；render func/render thread 不读写托管服务状态 | 逻辑 handle 创建 → `slAllocateResources`（在 CREATE/ALLOCATE render event 的同一有效 command list 上执行；MVP rebuild 通过 Release 后新建，不使用 Update）；`slDLSSDSetOptions` 不在 create/allocate event 调用，统一在 Evaluate event 中、viewport allocate 确认后每帧调用（§4.4）；RELEASE event 执行旧 viewport `slFreeResources`/销毁逻辑句柄（必须在 rebuild flush 完成之后） | 不在任意线程直接调用 Streamline；viewportId 用 `camera.GetInstanceID()` 映射；同一 command stream 内 Native ring 按 RELEASE→CREATE→ALLOCATE→EVALUATE（首次无 RELEASE；复用帧仅 EVALUATE）顺序消费，不跨帧等待结果。**入队失败**：任一 `TryQueue*` 返回 false 时该帧不 emit 任何 VIEWPORT/EVALUATE events（已入 ring 但未 emit 的 ticket 按 frame 过期回收），C5 用预排 `fallbackColor`→`rrOutput` copy，按 C-FAIL-01 `QueueFailed`/fault。**执行失败**：RELEASE/CREATE/ALLOCATE event 在 render 线程执行失败时 Native 记录 viewport fault；同帧后续 `GLX_RR_EVENT_EVALUATE` 到达时**最开头**检查 viewport allocate 状态，未成功则跳过全部 Streamline API（含 token/constants/options/tags/evaluate；也不重试 allocate），恢复 command-list state 后执行 Native `fallbackColor`→`rrOutput` copy，记录 `SpatialFallback`/fault（C-FAIL-01）。preflight 失败或 unavailable 帧完全不 emit RELEASE/CREATE/ALLOCATE/EVALUATE、不 allocate；同一帧不重复 allocate/free。**验证门槛**：N0 只验证 `slInit`/device/command list/no-op copy/state restore（不执行 viewport allocate/evaluate）；N3 开工内先以最小有效资源验证同一 command list 上 `slAllocateResources` 后紧接 `slEvaluateFeature` 合法且 state restore 正确，作为 N3 准入 DoD；未通过不得完成 N3，也不得进入 C3 真实 backend |
+| frame submit/evaluate | 主线程准备阶段 `TryQueueFrame` 返回 EVALUATE ticket；`RRBeforePostPass` 单一 render func 在同一个 `CommandBuffer` 内按 C-ORD-01 step 12 执行：仅当本帧所需全部 ticket（首次/重建：CREATE/ALLOCATE/EVALUATE；重建另含 RELEASE；复用：EVALUATE）均成功入队才 emit（首次/重建先 emit viewport events，再 record input/fallback commands，最后 emit EVALUATE）；任一 ticket 失败则不 emit 任何 VIEWPORT/EVALUATE events 并直接走预排 fallback copy。render func 只消费不可变 ticket | **EVALUATE event 入口最开头检查 viewport allocate 状态**：未成功 allocate → 跳过全部 Streamline 调用（`slGetNewFrameToken`/`slSetConstants`/`slDLSSDSetOptions`/`slSetTagForFrame`/`slEvaluateFeature` 均不调用），恢复 command-list state 后 Native copy fallback；已 allocate → `slGetNewFrameToken` → `slSetConstants` → `slDLSSDSetOptions` → `slSetTagForFrame` → `slEvaluateFeature(kFeatureDLSS_RR)` → restore state | 主线程只 enqueue/poll；render func 不读写托管状态；submission ring 有界（多帧 in flight 不得错配 token/viewport）；viewport 未成功 allocate 时全部 Streamline API 均不调用（C-FAIL-01 viewport release/create/allocate failure）；已 allocate 后上述任一 Streamline API 返回非 OK 归入 evaluate failure 并 Native copy fallback（`SpatialFallback`/fault） |
+| 复用/重建 | 同一 viewport/input/output/mode/preset/guide 规格不变则复用；resolution/mode/preset/guide/device/profile revision 变化触发重建。**重建协议**：final preflight 判定重建后，主线程先执行 rebuild flush（提交当前 Unity D3D12 command queue 并等待 fence 完成，或 N0 验证等价同步），确认旧 evaluate 已完成且旧资源不再被 Native 引用；随后在主线程准备阶段依次 `TryQueueViewportCommand(Release)`（经 Backend 映射 `glx_rr_destroy_viewport`，eventId=`GLX_RR_EVENT_VIEWPORT_RELEASE`）→ `(Create)` → `(Allocate)` → `TryQueueFrame` 取得 tickets；`RRBeforePostPass` 同一 CommandBuffer 按 RELEASE→CREATE→ALLOCATE→capture/fallback→EVALUATE 顺序 emit。MVP 重建不使用 `Update`/`GLX_RR_EVENT_VIEWPORT_UPDATE`（reserved） | flush → RELEASE event：旧 viewport `slFreeResources`/销毁逻辑句柄 → CREATE event：新逻辑 viewport（新 generation）→ ALLOCATE event：`slAllocateResources` → EVALUATE 使用新 viewport/revision 且 `reset=true` | flush 失败/超时：本帧不 emit RELEASE/CREATE/ALLOCATE/EVALUATE，按 C-FAIL-01 预排 fallback copy + fault，本帧不复用/不释放旧资源；flush 成功且 tickets 均入队后，旧资源在 RELEASE event 之后、新 EVALUATE 之前不得被复用/tag，新帧只引用新 generation；RELEASE/CREATE/ALLOCATE 执行失败按 viewport release/create/allocate failure 走 Evaluate event early-check + fallback；历史/资源不跨 revision 混用；重建失败帧下一帧 Off/latch，不继续使用半重建状态 |
 | destroy / shutdown | 相机销毁、管线重建、进程退出；Unity 主线程发命令，render event 执行；`slShutdown` 挂在 Unity D3D12 device/queue 销毁之前（N0 记录具体钩子，如 `Application.quitting`/Editor domain unload） | flush → `slFreeResources` → 销毁 viewport 逻辑句柄；最后 `slShutdown` | flush 定义为：向 Unity D3D12 command queue 提交当前 command list 并等待该队列 fence 完成（或 N0 验证的等价同步），不得仅记录事件；顺序不可反；释放前不得使 Unity RTHandle/native pointer 悬空；日志记录 flush/free 结果 |
 
-C-LIFE-01 的 submission ring 只接受 `int32_t submissionId`（由 Native 分配、全局单调），event 的 `eventId` 必须落在 `GlxRRRenderEventId`；`glx_rr_get_submission_result` 只能查询已完成 render event 的结果，未完成返回 `GLX_RR_E_DEVICE`/pending 语义并在下一帧重试。
+C-LIFE-01 的 submission ring 只接受 `int32_t submissionId`（由 Native 分配、全局单调），event 的 `eventId` 必须落在 `GlxRRRenderEventId`；`glx_rr_get_submission_result` 只能查询已完成 render event 的结果：未完成时返回 `GLX_RR_E_PENDING`（此时 `outOutcome=Queued`，不写 failureCode、不触发 fault latch），由调用方下一帧重试；只有 `GLX_RR_E_DEVICE`/`GLX_RR_E_STREAMLINE` 等真实失败码才进入 C-FAIL-01 故障分类。
 
 ---
 
@@ -490,16 +550,16 @@ Availability:    Ready | Initializing | WaitingForResources | Unsupported | Faul
 FailureReason:   optional diagnostic string/code; RequestedMode 不因失败而被改写
 ```
 
-`ActiveMode` 表示 Resize 后 final preflight 为本帧选定的渲染路线；`ActiveMode=RayReconstruction` 不表示 frame event 已排队，也不表示 GPU evaluate 成功。`LastExecutionOutcome` 单独记录 `NotSubmitted/Queued/Success/SpatialFallback/QueueFailed` 与 frame/submission id。preflight 失败时本帧 `ActiveMode=Off`；`TryQueueFrame` 未入队时 outcome=`QueueFailed`，RenderGraph RR pass 执行已预排的 fallback copy；event 已入队但 evaluate 失败时 outcome=`SpatialFallback`，Native 恢复状态后 copy fallback。两种提交失败均锁存 camera/viewport fault，设 `Availability=Faulted`，下一帧 ActiveMode=Off 并恢复经典路径；只有显式 retry 或 backend/device/profile/requested mode-quality-preset-resolution revision 变化并重新验证后才解除锁存。`Availability` 描述能力/资格/错误，不代表用户是否请求；用户请求 Off 时可为 Ready 且 `ActiveMode=Off`。Runtime service 是 snapshot 的单一写者：HDRP 通过 `ReportCameraState` 报告 route/preflight outcome，Runtime 通过结果轮询更新 backend fault 与 latch；HDRP 报告不得清除未 retry 的 fault latch。
+`ActiveMode` 表示 Resize 后 final preflight 为本帧选定的渲染路线；`ActiveMode=RayReconstruction` 不表示 frame event 已排队，也不表示 GPU evaluate 成功。`LastExecutionOutcome` 单独记录 `NotSubmitted/Queued/Success/SpatialFallback/QueueFailed` 与 frame/submission id。preflight 失败时本帧 `ActiveMode=Off`；`TryQueueViewportCommand`/`TryQueueFrame` 未入队时 outcome=`QueueFailed`，RenderGraph RR pass 执行已预排的 fallback copy；event 已入队但 viewport release/create/allocate 或 evaluate 失败时 outcome=`SpatialFallback`，Native 恢复状态后 copy fallback。两种提交失败均锁存 camera/viewport fault，设 `Availability=Faulted`，下一帧 ActiveMode=Off 并恢复经典路径；只有显式 retry 或 backend/device/profile/requested mode-quality-preset-resolution revision 变化并重新验证后才解除锁存。`Availability` 描述能力/资格/错误，不代表用户是否请求；用户请求 Off 时可为 Ready 且 `ActiveMode=Off`。Runtime service 是 snapshot 的单一写者：HDRP 通过 `ReportCameraState` 报告 route/preflight outcome，Runtime 通过结果轮询更新 backend fault 与 latch；HDRP 报告不得清除未 retry 的 fault latch。
 
 RR eligibility 分两阶段计算，避免在实际输入尺寸和 guide coverage 尚未确定时提前旁路：
 
 1. **Early gate / 尺寸 pin**：在 `SetupDLSSForCameraDataAndDynamicResHandler` 前后，由 WP-B 按 RequestedMode、相机类型/Path Tracing/XR、Runtime support 与 `slDLSSDGetOptimalSettings` 决定是否可尝试 RR，并设置 per-camera 固定尺寸。该阶段只写 `RRRequestedCandidate/eligibility/target`，不把 `ActiveMode` 设为 RR；candidate 供相机 jitter、AA 与 `UpsampleSyncPoint=BeforePost` 的早期配置使用。
-2. **Resize 后 final preflight**：在 `HDRenderPipeline.cs` 的 `Resize(hdCamera)` 紧接点、`BeginPostProcessFrame` 和任何 RenderGraph pass 构建/执行之前，由 WP-B 提供 callsite，并从当前 `ExecuteRenderRequest` 调用链显式传入已有的 `CullingResults`；WP-C 实现 final-preflight 方法。WP-G 的 coverage builder 按 C-COV-01 生成 `RRGuideCoverageReport`（fail-closed 与 `CullingResults` 边界以 C-COV-01 为准；本阶段不得读取 producer-written GPU masks）。Preflight 同时检查 `actualWidth/Height == optimalRenderWidth/Height`、Native/device/viewport、资源与本帧 exposure contract。仅通过后写本帧 `ActiveMode=RayReconstruction`，表示选定 RR route，不代表 event 已入队或 GPU evaluate 成功；失败则本帧 `ActiveMode=Off` 且不 bypass，经典 denoiser 后由 C5 的 `BeforePostSpatialFallbackPass` 把当前颜色从固定输入尺寸空间放大到输出尺寸，再切换 resolution group。该 pass 是本项目显式实现，不依赖 HDRP 只在 `AfterPost` 调用的现有 spatial upsampler。final-preflight 失败必须通过 `ReportCameraState` 记录本帧 `ActiveMode=Off` 与 `Availability`/reason；下一帧 early gate 在显式 retry 或 device/profile/requested mode-quality-preset-resolution/资源就绪状态变化并重新验证前不得再次 pin RR candidate，避免逐帧在 candidate pin 与回退间振荡。MVP 不承诺对任意未登记场景自动推断完整材质 coverage。
+2. **Resize 后 final preflight**：在 `HDRenderPipeline.cs` 的 `Resize(hdCamera)` 紧接点、`BeginPostProcessFrame` 和任何 RenderGraph pass 构建/执行之前，由 WP-B 提供 callsite，并从当前 `ExecuteRenderRequest` 调用链显式传入已有的 `CullingResults`；WP-C 实现 final-preflight 方法。WP-G 的 coverage builder 按 C-COV-01 生成 `RRGuideCoverageReport`（fail-closed 与 `CullingResults` 边界以 C-COV-01 为准；本阶段不得读取 producer-written GPU masks）。Preflight 同时检查 `actualWidth/Height == optimalRenderWidth/Height`、Native/device 可用、**逻辑 viewport handle/descriptor 配置有效**、候选资源描述符/尺寸/状态有效与本帧 exposure contract；此处的 viewport 检查不包含 `slCreateViewport`/`slAllocateResources` 成功或 GPU 资源已分配（Create/Allocate 在 final preflight 之后的 C-LIFE-01 阶段执行，避免首帧/重建帧循环依赖）。仅通过后写本帧 `ActiveMode=RayReconstruction`，表示选定 RR route，不代表 event 已入队或 GPU evaluate 成功；失败则本帧 `ActiveMode=Off` 且不 bypass，经典 denoiser 后由 C5 的 `BeforePostSpatialFallbackPass` 把当前颜色从固定输入尺寸空间放大到输出尺寸，再切换 resolution group。该 pass 是本项目显式实现，不依赖 HDRP 只在 `AfterPost` 调用的现有 spatial upsampler。final-preflight 失败必须通过 `ReportCameraState` 记录本帧 `ActiveMode=Off` 与 `Availability`/reason；下一帧 early gate 在显式 retry 或 device/profile/requested mode-quality-preset-resolution/资源就绪状态变化并重新验证前不得再次 pin RR candidate，避免逐帧在 candidate pin 与回退间振荡。MVP 不承诺对任意未登记场景自动推断完整材质 coverage。
 3. `IDlssRRRuntimeService` 是 HDRP 唯一服务入口；它内部持有 `IDlssRRBackend` 并封装 support/optimal-settings/coverage-profile/viewport command/frame queue/result polling 操作。HDRP 负责相机级 eligibility/final preflight 与 ActiveMode 决策，Runtime 保存 requested/capability/backend 状态并接收 HDRP 的相机状态报告，不维护第二套 ActiveMode 决策。
 4. 若 PostProcess 未启用，RR preflight 失败并走经典路径；当前 RR input capture 契约依赖 PostProcess 边界的 StopNaNs/DynamicExposure 顺序，未定义独立 NaN/exposure 处理前不得 bypass。C5 的 `BeforePostSpatialFallbackPass` 必须同时接入 `RenderPostProcess` 的正常分支与 PostProcess/AA 均关闭的分支，后者只做 spatial upscale，不依赖 StopNaNs/DynamicExposure；否则 candidate pin 的低分辨率画面会漏掉输出分辨率恢复。
 5. HDRP 内显示/日志始终区分 requested/active/availability/last execution outcome/reason；RequestedMode 不因回退而清掉。
-6. 若 render-event enqueue 在 final preflight 后失败（此时本帧上游已经按 RR bypass），`RREvaluatePass` 在 render func 中把独立 `fallbackColor`（raw-color spatial upscale）copy 到 `rrOutput`，后续 RenderGraph consumer 仍读 `rrOutput`。若 event 已执行但 evaluate 失败，Native 恢复 Unity command-list state 后把 fallback 完整复制到 `rrOutput`，覆盖任何部分 evaluate 写入。两条 copy 的 state/order 必须在 N0/N3 以 D3D12 validation 证实；任一路径未验证，final preflight 不得通过。本帧 queue 未入队时 outcome 记为 `QueueFailed`，event 已入队但 evaluate 失败时记为 `SpatialFallback`；两者都输出完整、带噪且已空间放大的颜色，下一帧 `ActiveMode=Off`、恢复经典降噪并 reset 经典/RR history，同时锁存 fault，直到显式 retry 或相关 revision 变化后重新验证。不得把未初始化 output 或被 bypass 的经典 denoise output 当作 fallback。
+6. 若 render-event enqueue 在 final preflight 后失败（此时本帧上游已经按 RR bypass），`RRBeforePostPass`（单一 render func）的 `RREvaluatePass` 阶段在 render func 中把独立 `fallbackColor`（raw-color spatial upscale）copy 到 `rrOutput`，后续 RenderGraph consumer 仍读 `rrOutput`，且该帧不 emit 任何 VIEWPORT/EVALUATE events（C-LIFE-01）。若 event 已执行但 viewport release/create/allocate 失败或 evaluate 失败，Native 在后续 Evaluate event 最开头检查 viewport allocate 状态，未成功则跳过全部 Streamline API（含 token/constants/options/tags/evaluate），或按 evaluate failure 处理，恢复 Unity command-list state 后把 fallback 完整复制到 `rrOutput`，覆盖任何部分 evaluate 写入。两条 copy 的 state/order：D3D12 no-op copy/state restore 在 N0 验证，Streamline allocate/evaluate 后的 state restore 在 N3 验证；任一路径未验证，final preflight 不得通过。本帧 queue 未入队时 outcome 记为 `QueueFailed`，event 已入队但 release/create/allocate/evaluate 失败时记为 `SpatialFallback`；两者都输出完整、带噪且已空间放大的颜色，下一帧 `ActiveMode=Off`、恢复经典降噪并 reset 经典/RR history，同时锁存 fault，直到显式 retry 或相关 revision 变化后重新验证。不得把未初始化 output 或被 bypass 的经典 denoise output 当作 fallback。
 
 `HDCamera` 需要提供清晰查询（实现可合并为一个枚举 + helper）：
 
@@ -508,7 +568,7 @@ RR eligibility 分两阶段计算，避免在实际输入尺寸和 guide coverag
 - `IsAnyDLSSEnabled()`：SR/RR 任一 active。
 - `RequiresCameraJitter()`：TAA/DLSS(SR)/DLSS-RR/TAAU 为 true；在 final preflight 前由 RR candidate 保证 jitter，候选失败帧也保留投影 jitter 但不用 TAA history。
 - `IsTAAUEnabled()`：RR candidate pin 期间与 SR/RR active 时不允许 TAAU 抢上采样；candidate final-preflight 失败帧由 C5 的 `BeforePostSpatialFallbackPass` 执行非时域 spatial upscale；该 pass 在固定输入尺寸的经典 denoise 之后、输出分辨率 post 之前运行，并切换到 `AfterDynamicResUpscale` resolution group。
-- `m_DLSSPassEnabled` / PostProcess 判断：按 active mode 分支；RR active 即使 NVIDIA SR 插件不可用也必须创建并进入 DLSSPass RR facade。C5 覆盖 asset `DLSSInjectionPoint` 检查强制 RR 只走 `BeforePost`；跳过 SR 专用 `DoDLSSColorMaskPass`，并阻止 `AfterPost`/`FinalPass` 的 SR 上采样判断抢路径。DOF 的 `stabilizeCoC` 不得因 RR 位于 BeforePost 就沿用 SR 的 upsampled-depth 假设；WP-C 必须验证 RR 后 DOF 使用的 depth 分辨率/对齐，再决定该分支是否适用。
+- `m_DLSSPassEnabled` / PostProcess 判断：按 active mode 分支；RR active 即使 NVIDIA SR 插件不可用也必须创建并进入 DLSSPass RR facade。C5 覆盖 asset `DLSSInjectionPoint` 检查强制 RR 只走 `BeforePost`；跳过 SR 专用 `DoDLSSColorMaskPass`，并阻止 `AfterPost`/`FinalPass` 的 SR 上采样判断抢路径。DOF 的 `stabilizeCoC` 不得因 RR 位于 BeforePost 就沿用 SR 的 upsampled-depth 假设；C-MODE-01 已冻结 RR active 默认不进入该 SR 专属分支；WP-C 验证 RR 后 DOF 输出分辨率/depth 对齐，如需启用只能按 C-MODE-01 变更流程。
 
 ### 5.2 渲染分辨率、固定缩放与 AA
 
@@ -518,31 +578,31 @@ RR eligibility 分两阶段计算，避免在实际输入尺寸和 guide coverag
   - 不要求用户预先开启 Quality/Camera DRS；不得修改 asset 上的全局设置。`allowDynamicResolution`/资产 `dynamicResolutionSettings.enabled` 不是预设前置条件；RR 自己在相机级覆盖为固定比例。若 HDRP 14.0.12 的 per-camera handler 无法在不改 asset 的情况下可靠 pin 到目标尺寸，则该相机 RR unavailable，保留经典路径。
   - `upsamplerSchedule = BeforePost`；抑制 HDRP DRS 自身的 upscale（类似 `runUpscalerFilterOnFullResolution`），只由 RR 输出放大；每帧校验 `hdCamera.actualWidth/Height == optimalRenderWidth/Height`，若不一致立即停止 bypass/关闭 RR 并 reset。
   - 输出尺寸/模式/预设/相机变化时重建 Native viewport + `reset=true` + HDRP 历史复位；输入尺寸 active 期间不变。
-- **Jitter**：按 C-JIT-01（§8.3）——唯一生成者为 `HDCamera.GetJitteredProjectionMatrix`（Halton `(taaFrameIndex & 1023)+1` 序列 2/3，`taaJitter.xy` 为 render-res 像素偏移）；RR `jitterOffset`、`mvecScale`、`motionVectorsJittered` 已在该表冻结固定值，B2 只做 overlay/pan 验证，不引入实现内翻转；不得照抄 SR 的 `-taaJitter.x/y` 与 `invertYAxis=1`。
-- **矩阵**：传入 RR 的 constants/options 矩阵为 row-major，**不含投影 jitter**；MV 的来源/单位/是否含 jitter 及 `mvecScale`/`motionVectorsJittered` 按 C-JIT-01 与 C-RT-04 冻结（由 jittered 投影计算）。
+- **Jitter**：按 C-JIT-01（§8.3）——唯一生成者为 `HDCamera.GetJitteredProjectionMatrix`（Halton `(taaFrameIndex & 1023)+1` 序列 2/3，`taaJitter.xy` 为 render-res 像素偏移）；RR `jitterOffset` 符号/轴是**待 B2 首帧 overlay 验证的冻结假设**（见 C-JIT-01），`mvecScale`/`motionVectorsJittered` 按 C-RT-04/C-JIT-01 冻结；B2 不匹配必须先改契约再改实现，不引入实现内翻转；不得直接照抄 SR 的 `-taaJitter.x/y` 与 `invertYAxis=1`。
+- **矩阵**：传入 RR 的 constants/options 矩阵为 row-major，**不含投影 jitter**；MV 由 HDRP unjittered current/prev 矩阵计算（C-RT-04），其单位/是否含 jitter 及 `mvecScale`/`motionVectorsJittered` 按 C-JIT-01 与 C-RT-04 冻结。
 - **后处理分辨率/调度**：WP-B 在 `HDCamera.UpsampleSyncPoint()` 按 RR early candidate 返回 `BeforePost`（不能等 final ActiveMode，因为该函数在 Resize 前参与相机/history setup），并确保 `DynamicResolutionHandler.upsamplerSchedule` 在 history allocation 前已设好；WP-C RR pass 执行后调用 `SetCurrentResolutionGroup(..., ResolutionGroup.AfterDynamicResUpscale)`。所有后续 post 使用输出分辨率视图/xy mapping；`FinalPass` 的 UI/HUD 在 RR 之后合成。`RayTracingHalfResAllowed()` 无相机参数，不在该方法内暗含 RR gate；B3/B4 每个相关调用点显式以当前相机 `|| rrActive` 强制全分辨率。
 
 ### 5.3 三模式逐 pass 矩阵与 RR 禁用清单（C-MODE-01）
 
-本表是 RR / SR / Classic(Off) 三模式逐 pass 开关的唯一权威；“RR active”列中标记“跳过/禁用/不执行”的项即 RR 路径禁用清单。所有 bypass 条件使用统一的 camera/active gate（`IsRRRenderingActive(HDCamera)` 或 `hdCamera.IsDLSSRREnabled()`），不修改用户 Volume 的 `denoise` 字段。`NoisyCaptureOverride` 是验证模式，不属于产品三模式，其行为见 C-VAL-01。
+本表是 RR / SR / Classic(Off) 三模式逐 pass 开关的唯一权威；“RR active”列中标记“跳过/禁用/不执行”的项即 RR 路径禁用清单。所有 bypass 条件使用统一的 camera/active gate（`IsRRRenderingActive(HDCamera)` 或 `hdCamera.IsDLSSRREnabled()`），不修改用户 Volume 的 `denoise` 字段。`NoisyCaptureOverride` 是验证模式，不属于产品三模式，其行为见 C-VAL-01。**源码符号与行号锚点只保留在 C-MOD-01（§6.1.1）；本表只定义行为，不复制行号。**
 
 | 效果 / 切点 | RR active | SR active | Classic / Off | owner / 备注 |
 |---|---|---|---|---|
-| RTGI Performance（`RaytracingIndirectDiffuse.cs:277-301,460,479`） | 强制 `fullResolution=true`；跳过 `UpscaleRTGI`、`DenoiseRTGI`，返回 `DirGenRTGI`/`DeferredLightingRT` 的 raw `lightingBuffer` | 原样（经典 RTGI 降噪/上采样） | 原样 | B3；`UpscaleRTGI` 即使 fullres 也做滤波，不能只跳 `DenoiseRTGI` |
-| RTGI Quality（同文件 `:460`） | 跳过 `DenoiseRTGI`，raw 进入 light loop | 原样 | 原样 | B3 |
-| RTAO（`RaytracingAmbientOcclusion.cs:47,169`） | 保留 `TraceAO`/`ComposeAO`，跳过 `DenoiseAO`；不更新 HDRP AO history | 原样 | 原样 | B2 |
-| RTR Performance（`RaytracingReflection.cs:408-445,614`） | 强制 `fullResolution=true`；跳过 `DenoiseReflection`、`UpscaleRTR`；保留 `AdjustWeightRTR`；`transparent=false` 输出 spec hit distance | 原样 | 原样 | B4/G4；`transparent=true` 按透明策略回退/不提供 guide |
-| RTR Quality（同文件 `:593-611`） | 跳过 `DenoiseReflection`；无 hit-distance producer 时该相机 `ActiveMode=Off`，回退 Classic Quality RTR（不自动降 Performance、不用假 guide） | 原样 | 原样 | B4；Quality hit distance 留 Phase 2 |
-| RT Shadows Directional/Punctual（`ScreenSpaceShadowsDirectional.cs:33,246-253`、`Punctual.cs:41,283-291`） | denoise 条件加 `!rrActive`，跳过 `DenoiseDirectional/PunctualScreenSpaceShadow`；保留 raw shadow+velocity+distance 并执行 `WriteScreenSpaceShadow` | 原样 | 原样 | B5 |
-| RTSSS（`RaytracingSubsurfaceScattering.cs:203-219,301-316`） | 保留 `TraceRTSSS`/`CombineRTSSS`，跳过 `DenoiseRTSSS`；SSS guide 按 C-RT-10 | 原样 | 原样 | B8/G6 |
-| SSGI（`ScreenSpaceGlobalIllumination.cs:392-465`） | 强制 fullres；跳过 `DenoiseSSGI`、`UpscaleSSGI` | 原样 | 原样 | B6 |
-| SSR 非 RT accumulation（`LightLoop.cs:1181-1385`） | 默认保留现有实现；B6 审计拖影/冲突；若验证失败则禁用并记录 | 原样 | 原样 | B6；透明 SSR/折射按 C-RT-09 审计 |
+| RTGI Performance（`HDRenderPipeline.RaytracingIndirectDiffuse.cs`） | 强制 `fullResolution=true`；跳过 `UpscaleRTGI`、`DenoiseRTGI`，返回 `DirGenRTGI`/`DeferredLightingRT` 的 raw `lightingBuffer` | 原样（经典 RTGI 降噪/上采样） | 原样 | B3；`UpscaleRTGI` 即使 fullres 也做滤波，不能只跳 `DenoiseRTGI` |
+| RTGI Quality（同文件） | 跳过 `DenoiseRTGI`，raw 进入 light loop | 原样 | 原样 | B3 |
+| RTAO（`HDRenderPipeline.RaytracingAmbientOcclusion.cs`） | 保留 `TraceAO`/`ComposeAO`，跳过 `DenoiseAO`；不更新 HDRP AO history | 原样 | 原样 | B2 |
+| RTR Performance（`HDRenderPipeline.RaytracingReflection.cs`） | 强制 `fullResolution=true`；跳过 `DenoiseReflection`、`UpscaleRTR`；保留 `AdjustWeightRTR`；`transparent=false` 输出 spec hit distance | 原样 | 原样 | B4/G4；`transparent=true` 按透明策略回退/不提供 guide |
+| RTR Quality（同文件） | **MVP 不进入 RR active（无 hit-distance producer）**：preflight 必须先判本相机 `ActiveMode=Off`，回退 Classic Quality RTR 并原样执行 `DenoiseReflection`，不进入 RR bypass、不自动降 Performance、不用假 guide。Phase 2 若新增 hit-distance producer，只有 `ActiveMode=RayReconstruction` 且 hit-distance guide 通过 preflight 时才可跳过 `DenoiseReflection` | 原样 | 原样 | B4；Quality hit distance 留 Phase 2 |
+| RT Shadows Directional/Punctual（`HDRenderPipeline.ScreenSpaceShadowsDirectional.cs`、`HDRenderPipeline.ScreenSpaceShadowsPunctual.cs`） | denoise 条件加 `!rrActive`，跳过 `DenoiseDirectional/PunctualScreenSpaceShadow`；保留 raw shadow+velocity+distance 并执行 `WriteScreenSpaceShadow` | 原样 | 原样 | B5 |
+| RTSSS（`HDRenderPipeline.RaytracingSubsurfaceScattering.cs`） | 保留 `TraceRTSSS`/`CombineRTSSS`，跳过 `DenoiseRTSSS`；SSS guide 按 C-RT-10 | 原样 | 原样 | B8/G6 |
+| SSGI（`HDRenderPipeline.ScreenSpaceGlobalIllumination.cs`） | 强制 fullres；跳过 `DenoiseSSGI`、`UpscaleSSGI` | 原样 | 原样 | B6 |
+| SSR 非 RT accumulation（`HDRenderPipeline.LightLoop.cs`） | 默认保留现有实现（不自行禁用、不改 HDRP 参数）；仅当 B6 在固定透明/折射/SSR 场景按 C-VAL-01 item2/3 判定拖影/重影超阈并归因到 accumulation 时，由 B6 提交 C-MODE-01 变更将其置为禁用后生效 | 原样 | 原样 | B6；透明 SSR/折射按 C-RT-09 审计 |
 | GTAO / Contact Shadows | 保留现有屏幕空间实现（不属于 RT raw 链） | 原样 | 原样 | B6 |
-| HDRP TAA / SMAA / FXAA / TAAU（`HDRenderPipeline.cs:2517`；`HDCamera.cs:771,807`） | candidate/active 全部关闭 TAA/SMAA/FXAA/TAAU history/resolve；不跑 TAA history | 原样（现有 SR 门控） | 按用户设置原样 | B1/C5 |
-| DLSS-SR backend/mask/upsample（`DLSSPass.cs` SR 路径、`PostProcess.cs:708,720,716`、`DoDLSSColorMaskPass`、AfterPost/FinalPass SR upsample） | 不执行 SR backend、bias mask、AfterPost/FinalPass SR upsample；RR 固定只走 `BeforePost` | 现有 NVIDIA 插件路径、asset `DLSSInjectionPoint` 与行为不变 | 无 DLSS | C5；`m_DLSSPassEnabled` 纳入 RR route |
-| 动态 DRS（`DLSSPass.cs:612` `InternalNVIDIASetupDRSScaling`/`ScaleFn`、每相机 DRS 更新） | 禁用动态变化；只用 per-camera pinned 固定输入尺寸；`UpsampleSyncPoint`/`upsamplerSchedule=BeforePost`；不修改 asset 全局设置 | 原样（现有 DRS/SR scaling） | 原样 | B1/R1 |
-| 注入点 / DOF（`PostProcess.cs:550`、`stabilizeCoC`） | 忽略 asset `DLSSInjectionPoint`；DOF 在 RR 之后，不传 DOF guide；`stabilizeCoC` 仅 C5 验证后适用 | 现有 asset injection（BeforePost/AfterDOF/AfterPost）与 DOF 不变 | 原样 | C5 |
-| 运动模糊 / Bloom / Tonemap / ColorGrading（`PostProcess.cs:561` 及之后） | 保持在 RR 之后、输出分辨率执行；RR 前不得运行或移到前面 | 原样 | 原样 | C5 |
+| HDRP TAA / SMAA / FXAA / TAAU（`HDRenderPipeline.cs`、`HDCamera.cs`） | candidate/active 全部关闭 TAA/SMAA/FXAA/TAAU history/resolve；不跑 TAA history | 原样（现有 SR 门控） | 按用户设置原样 | B1/C5 |
+| DLSS-SR backend/mask/upsample（`DLSSPass.cs` SR 路径、`HDRenderPipeline.PostProcess.cs`、`DoDLSSColorMaskPass`、AfterPost/FinalPass SR upsample） | 不执行 SR backend、bias mask、AfterPost/FinalPass SR upsample；RR 固定只走 `BeforePost` | 现有 NVIDIA 插件路径、asset `DLSSInjectionPoint` 与行为不变 | 无 DLSS | C5；`m_DLSSPassEnabled` 纳入 RR route |
+| 动态 DRS（`DLSSPass.cs` `InternalNVIDIASetupDRSScaling`/`ScaleFn`、每相机 DRS 更新） | 禁用动态变化；只用 per-camera pinned 固定输入尺寸；`UpsampleSyncPoint`/`upsamplerSchedule=BeforePost`；不修改 asset 全局设置 | 原样（现有 DRS/SR scaling） | 原样 | B1/R1 |
+| 注入点 / DOF（`HDRenderPipeline.PostProcess.cs`、`stabilizeCoC`） | 忽略 asset `DLSSInjectionPoint`；DOF 在 RR 之后、输出分辨率执行，不传 DOF guide；**不进入 `stabilizeCoC` 的 SR `BeforePost` 专属分支（默认 false/跳过）**；仅当 C5 在输出分辨率验证证明需要且提交 C-MODE-01 变更后才启用 | 现有 asset injection（BeforePost/AfterDOF/AfterPost）与 DOF 不变 | 原样 | C5 |
+| 运动模糊 / Bloom / Tonemap / ColorGrading（`HDRenderPipeline.PostProcess.cs`） | 保持在 RR 之后、输出分辨率执行；RR 前不得运行或移到前面 | 原样 | 原样 | C5 |
 | Transparent UI / uiBuffer（`RenderTransparentUI`、FinalPass） | 在 RR 之后由 FinalPass 合成，不进入 noisy color | 原样 | 原样 | C5/G5 |
 | Path Tracing / XR / 次级视角 | RR unavailable，回退原路径/经典路径 | 原样 | 原样 | early gate |
 
@@ -602,12 +662,12 @@ HDRP 14.0.12 **没有** URP 式 `IUpscaler` 扩展点；upscale/RR 接入必须�
 
 | 目的 | 符号 / 位置 | 改造方案 | owner |
 |---|---|---|---|
-| DLSS 注入与输出切换 | `HDRenderPipeline.PostProcess.cs: DoDLSSPasses:708`、`DoDLSSPass:720`、`BeginPostProcessFrame:318/369`、`DoDLSSColorMaskPass`；`SetCurrentResolutionGroup:716` | RR 走独立分支：忽略 asset `DLSSInjectionPoint`、只允许 `BeforePost`；跳过 SR color mask/SR backend；输出后切 `AfterDynamicResUpscale`；RR-only 也创建 facade | WP-C（C5） |
+| DLSS 注入与输出切换 | `HDRenderPipeline.PostProcess.cs: DoDLSSPasses:708`、`DoDLSSPass:720`、`BeginPostProcessFrame:318/369`、`DoDLSSColorMaskPass`；`SetCurrentResolutionGroup:716`；`DoF:550`、`stabilizeCoC:2999` | RR 走独立分支：忽略 asset `DLSSInjectionPoint`、只允许 `BeforePost`；跳过 SR color mask/SR backend；输出后切 `AfterDynamicResUpscale`；DOF 在 RR 后输出分辨率执行且默认不进入 SR 的 `stabilizeCoC` 分支；RR-only 也创建 facade | WP-C（C5） |
 | 双模式 facade/backend | `DLSSPass.cs: SetupFeature:136`、`Create:170`、`BeginFrame/InternalNVIDIABeginFrame`、`InternalNVIDIARender`、`InternalNVIDIASetupDRSScaling:612` | 拆 `DLSSPass.SR.cs`/`DLSSPass.RR.cs`/共享生命周期；`SetupFeatures` 分能力；RR 不依赖 `NVIDIA.GraphicsDeviceFeature.DLSS` | WP-C（C1/C3） |
 | 相机 gate / 尺寸 / jitter / AA | `HDRenderPipeline.cs: SetupDLSSForCameraDataAndDynamicResHandler:1215`、per-camera DRS 段 `:2050-2093`、AA 关闭 `:2517`；`HDCamera.cs: IsDLSSEnabled:766`、`IsTAAUEnabled:771`、`UpsampleSyncPoint:782`、`RequiresCameraJitter:807`、`GetJitteredProjectionMatrix:1872`（含 `:1893` 的 `taaJitterScale` 条件）、`Update/upsamplerSchedule:900`；`DynamicResolutionHandler.UpdateAndUseCamera` | early candidate/固定 DRS target；`UpsampleSyncPoint` 对 RR candidate 返回 `BeforePost`；`RequiresCameraJitter`/`IsTAAUEnabled`/`GetJitteredProjectionMatrix:1893` 纳入 RR candidate/active；关闭 AA/TAAU | WP-B（B1） |
 | final preflight callsite | `HDRenderPipeline.cs:2339 Resize(hdCamera)` 与 `:2340 BeginPostProcessFrame` 之间；W0.5 stub `HDRenderPipeline.RRDispatch.cs: FinalizeRRPreflight(HDCamera, CullingResults)` | Resize 后、任何 RenderGraph pass 构建/执行前调用唯一 final preflight；按结果写本帧 ActiveMode | WP-B 接线 / WP-C 实现 |
-| bypass 切点 | `RaytracingAmbientOcclusion.cs:47/169`；`RaytracingIndirectDiffuse.cs:277-301/460/479`；`RaytracingReflection.cs:408-445/593-611/614`；`RaytracingSubsurfaceScattering.cs:203-219`；`ScreenSpaceShadowsDirectional.cs:33/246-253`；`ScreenSpaceShadowsPunctual.cs:41/283-291`；`ScreenSpaceGlobalIllumination.cs:392-465` | 按 §5.3 表在 denoise/upscale 调用前加 `rrActive` 分支；保留 trace/合成 helper | WP-B（B2-B6/B8） |
-| guide 生产/捕获 | `HDRenderPipeline.RenderGraph.cs:150-230,320`；`HDRenderPipeline.SubsurfaceScattering.cs:125,288`；`RaytracingDeferredLightLoop.cs:271,342`；`New RRGuideResources/RRGuide*.compute`（PostProcess 内 capture callsite 归 C5） | 在 RenderGraph 显式插入 guide producer 与 ColorBeforeTransparency；PostProcess input capture 只由 C5 调用 WP-G helper | WP-G（G3b/G4-G6） |
+| bypass 切点 | `RaytracingAmbientOcclusion.cs:47/169`；`RaytracingIndirectDiffuse.cs:277-301/460/479`；`RaytracingReflection.cs:408-445/593-611/614`；`RaytracingSubsurfaceScattering.cs:203-219/301-316`；`ScreenSpaceShadowsDirectional.cs:33/246-253`；`ScreenSpaceShadowsPunctual.cs:41/283-291`；`ScreenSpaceGlobalIllumination.cs:392-465`；`LightLoop.cs:1181-1385`（SSR accumulation 默认保留，仅 B6 按 C-MODE-01 变更流程可禁用） | 按 §5.3 表在 denoise/upscale 调用前加 `rrActive` 分支；保留 trace/合成 helper | WP-B（B2-B6/B8） |
+| guide 生产/捕获 | `HDRenderPipeline.RenderGraph.cs:150-235,273-277,310,318,320`；`HDRenderPipeline.SubsurfaceScattering.cs:125,288`；`RaytracingDeferredLightLoop.cs:271,342`；`New RRGuideResources/RRGuide*.compute`（PostProcess 内 color input capture callsite 归 C5） | 在 RenderGraph 显式插入 deferred/forward guide producer、ColorBeforeTransparency，以及 **G3b 独立 depth/MV capture pass（精确调用点在 `RenderCustomPass(BeforePostProcess,310)` 之后、`RenderAfterPostProcessObjects(318)` 之前；调用链 `ResolveMotionVector(232-235)` → `RenderDistortion(273-277)` → `RenderCustomPass(BeforePostProcess,310)` → capture → `RenderAfterPostProcessObjects(318)` → `RenderPostProcess(320)`）**；PostProcess color input capture 只由 C5 调用 WP-G helper | WP-G（G3b/G4-G6） |
 
 ### 6.2 共享部分（可直接复用）
 
@@ -633,7 +693,7 @@ HDRP 14.0.12 **没有** URP 式 `IUpscaler` 扩展点；upscale/RR 接入必须�
 | 执行 | `m_Device.ExecuteDLSS(cmdBuffer, context, textureTable)` | `slSetConstants/slSetTagForFrame/slEvaluateFeature(kFeatureDLSS_RR)` via Native event |
 | 历史/生命周期 | SR context destroy/recreate；DRS `ScaleFn` | RR viewport/feature release/recreate；固定输入分辨率；`slFreeResources` 前 flush |
 | 注入点 | 仍允许 HDRP 配置的 BeforePost/AfterDOF/AfterPost | **只允许 BeforePost**；DOF/其他 post 必须在之后 |
-| 失败语义 | 现有 SR 回退/禁用 | preflight 失败时本帧走经典 denoiser + 固定输入尺寸下的 spatial upsampler；preflight 通过后的 enqueue/evaluate 失败使用独立 fallbackColor 覆盖 rrOutput，记录 SpatialFallback/QueueFailed 与 Availability=Faulted，下一帧恢复经典/重置 history；fault latch 阻止逐帧重复提交，显式 retry 或 backend/config revision 变化后重新验证；copy state/order 需经 D3D12 validation |
+| 失败语义 | 现有 SR 回退/禁用 | 状态、本帧 fallback copy、下一帧恢复与 fault latch 行为以 C-STATE-01/C-FAIL-01 为准；Native 后端差异仅在 §4.4/C-LIFE-01 定义（evaluate 失败时先恢复 command-list 状态再 copy fallback） |
 
 ### 6.4 模式切换与资源所有权
 
@@ -693,14 +753,6 @@ public readonly struct DlssRRGuideCoverageReport
     public readonly string failureReason;
 }
 
-public readonly struct DlssRRRenderEventTicket
-{
-    public readonly IntPtr callback; // Native rendering event function
-    public readonly int eventId;
-    public readonly int submissionId;
-    public readonly uint frameIndex;
-}
-
 public readonly struct DlssRRServiceSnapshot
 {
     public readonly DlssRRRequestedMode requestedMode;
@@ -711,6 +763,7 @@ public readonly struct DlssRRServiceSnapshot
     public readonly int failureCode;
     public readonly string failureReason;
     public readonly uint revision;
+    public readonly ulong estimatedVramBytes; // 最近一次 glx_rr_get_state；0/unknown 不参与 pass/fail
 }
 
 public interface IDlssRRRuntimeService
@@ -722,6 +775,8 @@ public interface IDlssRRRuntimeService
     bool TryGetOptimalSettings(uint outputW, uint outputH, DlssRRQualityMode mode,
         out uint renderW, out uint renderH, out int failureCode, out string reason);
     bool TryGetCoverageProfile(int cameraInstanceId, out DlssRRContentProfileSnapshot profile,
+        out int failureCode, out string reason);
+    bool TryGetVram(int cameraInstanceId, out ulong estimatedVramBytes,
         out int failureCode, out string reason);
     bool TryQueueViewportCommand(DlssRRViewportCommand command, uint cameraInstanceId,
         in DlssRRViewportDesc desc, out DlssRRRenderEventTicket ticket,
@@ -744,6 +799,8 @@ public interface IDlssRRBackend
     bool QuerySupport(out int failureCode, out string reason);
     bool TryGetOptimalSettings(uint outputW, uint outputH, DlssRRQualityMode mode,
         out uint renderW, out uint renderH, out int failureCode, out string reason);
+    bool TryGetVram(int cameraInstanceId, out ulong estimatedVramBytes,
+        out int failureCode, out string reason);
     bool TryQueueViewportCommand(DlssRRViewportCommand command, uint cameraInstanceId,
         in DlssRRViewportDesc desc, out DlssRRRenderEventTicket ticket,
         out int failureCode, out string reason);
@@ -756,7 +813,7 @@ public interface IDlssRRBackend
 
 **C-COV-01（Content Profile / Coverage）**：以上 `DlssRRContentProfileSnapshot`/`DlssRRGuideCoverageReport` 字段是唯一 schema。`DlssRRContentProfile`（WP-R 提供的 ScriptableObject/显式内容声明）、camera binding component 与 registry 是项目 owner 对该相机完整内容类别的显式认证；动态 renderer/material 必须登记 class 与 guide capability。WP-G 的 `RRGuideCoverageBuilder` 在 Resize 后、任何 RenderGraph pass 构建/执行前消费 profile snapshot 与静态 producer capability/readiness，生成 report，不读取尚未写入的本帧 GPU producer mask。`CullingResults` 仅在 G2 证明 HDRP 14.0.12 能可靠枚举 visible renderer/material 后作为额外审计输入，不能替代完整性认证。Fail-closed 规则：profile 缺失/未认证、未知/未登记 renderer、unsupported class、必需 producer 未 ready 或 `readyProducerMask` 缺少 `requiredProducerMask` 位时，report 必须给出非 0 `failureCode` + `failureReason`，final preflight 拒绝 RR；不得把 unknown 当零。`requiredProducerMask/readyProducerMask` 仅表 CPU 静态能力，不表示本帧像素写入；本帧 mask/coverage 验证归 G8/B3。
 
-**Contracts 到 Native 的映射**：`IDlssRRRuntimeService`/`IDlssRRBackend` 是业务 API；它们使用的 DTO 在 Runtime 内显式转换为 §4.3 的 `NativeRR*` interop structs。布局、事件 ID、submissionId、资源 generation 与 Streamline 枚举映射均以 C-ABI-01 为准；状态单写者、preflight 与 fault latch 以 C-STATE-01 为准。
+**Contracts 到 Native 的映射**：`IDlssRRRuntimeService`/`IDlssRRBackend` 是业务 API；它们使用的 `DlssRRResourceDesc`、`DlssRRConstants`、`DlssRRViewportDesc`、`DlssRRFrameSubmission`、`DlssRRRenderEventTicket` 字段定义及到 §4.3 `NativeRR*` interop structs 的显式转换规则以 C-ABI-01 为准；状态单写者、preflight 与 fault latch 以 C-STATE-01 为准。
 
 ---
 
@@ -776,16 +833,27 @@ public interface IDlssRRBackend
 
 | ID | Streamline BufferType | 来源 / 写入者 | 格式 / 精度 | 坐标系 / 单位 / 符号 / jittered | 分辨率 / 默认值 / 规则 |
 |---|---|---|---|---|---|
-| C-RT-01 | `kBufferTypeScalingInputColor` | `BeforePost` 注入边界最终合成 HDR 颜色（opaque/forward/SSS/sky/transparency，不含 UI/post）；WP-C `RRCaptureInputPass` 写入/导入 persistent input | HDRP `GetColorBufferFormat()`（运行期读取；当前 asset 值 Balanced/Performant=74、High Fidelity=48，实际格式以运行期结果为准），linear HDR，禁止 tonemap/sRGB | 屏幕空间像素网格；已含本帧投影 jitter（与 C-JIT-01 同帧）；HDR 线性值，处于注入边界实际曝光域（D10） | 输入分辨率 `optimalRenderWidth/Height`；当前帧新鲜带噪；StopNaNs 后无 NaN；不得为经典降噪/history 结果 |
+| C-RT-01 | `kBufferTypeScalingInputColor` | `BeforePost` 注入边界最终合成 HDR 颜色（opaque/forward/SSS/sky/transparency，不含 UI/post）；WP-C `RRBeforePostPass` 的 `RRCaptureInputPass` 阶段写入/导入 persistent input | HDRP `GetColorBufferFormat()`（运行期读取；当前 asset 值 Balanced/Performant=74、High Fidelity=48，实际格式以运行期结果为准），linear HDR，禁止 tonemap/sRGB | 屏幕空间像素网格；已含本帧投影 jitter（与 C-JIT-01 同帧）；HDR 线性值，处于注入边界实际曝光域（D10） | 输入分辨率 `optimalRenderWidth/Height`；当前帧新鲜带噪；StopNaNs 后无 NaN；不得为经典降噪/history 结果 |
 | C-RT-02 | `kBufferTypeScalingOutputColor` | Native `slEvaluateFeature` 输出；失败时预排 fallback copy 覆盖；作为 `RenderPostProcess` source 导入 | 同 C-RT-01 的 HDRP color format（linear HDR；alpha upscaling 关闭，MVP 仅 RGB） | 屏幕空间像素；与 C-RT-01 同帧/同曝光域/同相机 | 输出分辨率 `outputWidth/Height`；RR 后立即 `SetCurrentResolutionGroup(AfterDynamicResUpscale)`；UI 不进此 buffer |
-| C-RT-03 | `kBufferTypeDepth` | `prepassOutput.resolvedDepthBuffer`（HDRP `CreateDepthBuffer`，`DepthBits.Depth32`）在 C-ORD-01 step 11（透明与 `ResolveMotionVector` 之后）copy 到 persistent guide；WP-G G3b；若源格式非 `D32_SFLOAT` 由 copy 转换并记录 | persistent guide 固定 `D32_SFLOAT`（若改用 `kBufferTypeLinearDepth` 则为 `R32_SFloat` 线性深度，需先改本表）；`depthInverted=eTrue`（reversed-Z） | 硬件深度；使用当前相机 jittered 投影；与 C-RT-04 同 prepass/相机 | 输入分辨率；捕获点为透明后的 resolved depth（不剔除透明写入；透明深度限制由 G3b 记录并由 B3 验证）；不得用 depth pyramid |
-| C-RT-04 | `kBufferTypeMotionVectors` | `prepassOutput.resolvedMotionVectorsBuffer` 在 `ResolveMotionVector`（`RenderGraph.cs:232-235`）之后 copy/import；WP-G G3b；不重算 | `Builtin.GetMotionVectorFormat()` = `R16G16_SFloat`（FP16×2）；dense primary camera+dynamic objects | `CalculateMotionVector`：clip-space delta `positionCS.xy/w - previousPositionCS.xy/w`，clamp `[-2,2]`，`UNITY_UV_STARTS_AT_TOP` 时 y 取反；`motionVectorsJittered=eTrue`（当前/上一帧投影含相机 jitter）；`mvecScaleX/Y=1.0f`（C-JIT-01 冻结） | 输入分辨率；捕获点为透明 MV resolve 之后（包含透明写 MV 的最终结果）；若 `NeedMotionVectorForTransparent` 分支改变格式/范围，G3b 记录并由 B3 验证 |
-| C-RT-05 | `kBufferTypeAlbedo` | `RRGuideUnpackPass` 按 `Lit.hlsl` feature 解 Deferred GBuffer0/2 为 `bsdfData.diffuseColor`；Forward Opaque 以 guide MRT/guide pass 覆盖；G1/G2 | linear `RGBA16F`（alpha=1.0）；sRGB 禁止 | 线性 diffuse reflectance；无坐标系；当前帧一致、无 dither/noise | 输入分辨率；天空/无效像素 `(0.5,0.5,0.5,1)`；有效表面不得全零 |
+| C-RT-03 | `kBufferTypeDepth` | `prepassOutput.resolvedDepthBuffer`（HDRP `CreateDepthBuffer`，`DepthBits.Depth32`）在 C-ORD-01 step 11（透明、`ResolveMotionVector`、`RenderDistortion`、custom pass 之后；G3b capture pass 固定在 `RenderCustomPass(BeforePostProcess,310)` 之后、`RenderAfterPostProcessObjects(318)` 之前）copy 到 persistent guide；WP-G G3b；若源格式非 `D32_SFLOAT` 由 copy 转换并记录 | persistent guide 固定 `D32_SFLOAT`（若改用 `kBufferTypeLinearDepth` 则为 `R32_SFloat` 线性深度，需先改本表）；`depthInverted=eTrue`（reversed-Z） | 硬件深度；使用当前相机 jittered 投影；与 C-RT-04 同 prepass/相机 | 输入分辨率；捕获点为透明后的 resolved depth（不剔除透明写入；透明深度限制由 G3b 记录并由 B3 验证）；不得用 depth pyramid |
+| C-RT-04 | `kBufferTypeMotionVectors` | `prepassOutput.resolvedMotionVectorsBuffer` 在 `ResolveMotionVector`（`RenderGraph.cs:232-235`）之后由 G3b 的独立 RenderGraph capture pass（C-ORD-01 step 11；精确调用点在 `RenderCustomPass(BeforePostProcess,310)` 之后、`RenderAfterPostProcessObjects(318)` 之前，即 `ResolveMotionVector` → `RenderDistortion` → `RenderCustomPass(BeforePostProcess)` → capture → `RenderPostProcess(320)`）copy/convert 到 persistent guide；不重算。copy pass 必须按 `PixelSetAsNoMotionVectors`（`inBuffer.x > 1.0`）把 `forceNoMotion` 哨兵归零（同 `DecodeMotionVector`），并保留 y 取反后的最终值 | `Builtin.GetMotionVectorFormat()` = `R16G16_SFloat`（FP16×2）；dense primary camera+dynamic objects | **存储值**：`CalculateMotionVector`（`BuiltinUtilities.hlsl:6-29`）先算 clip-space delta `positionCS.xy/w - previousPositionCS.xy/w`（clamp `[-2,2]`），所有写 MV RT 的 shader 再乘 `0.5` 后 `EncodeMotionVector`（`ShaderPassMotionVectors.hlsl:100-105`、`CameraMotionVectors.shader:76-77`、`ShaderPassForward.hlsl:238`、`ShaderPassForwardUnlit.hlsl:185`），即实际存储 `0.5*(positionCS.xy/w - previousPositionCS.xy/w)`（NDC 0..1 空间 delta，名义范围 `[-1,1]`），`UNITY_UV_STARTS_AT_TOP` 时 y 取反；`forceNoMotion` 写入哨兵 `(2,0,0,0)`（`ShaderPassMotionVectors.hlsl:107-118`，Forward/ForwardUnlit 初始化也为 2.0/x）并须由 G3b 归零；MV 使用 unjittered current/prev 矩阵（`MotionVectorVertexShaderCommon.hlsl:121,161,275,290,327` 用 `UNITY_MATRIX_UNJITTERED_VP`/`UNITY_MATRIX_PREV_VP`，`ShaderVariablesGlobal.cs:58` 标明 `_PrevViewProjMatrix` non-jittered），故 `motionVectorsJittered=eFalse`；`mvecScaleX/Y=1.0f`（C-JIT-01） | 输入分辨率；捕获点为透明 MV resolve 之后（包含透明写 MV 的最终结果）；**preflight 必须校验 `hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors)`；false 时 HDRP PostProcess 传入 `blackTextureXR`（`HDRenderPipeline.PostProcess.cs:494`），必须 fail-closed（ActiveMode=Off，不 bypass/不提交 RR）**；G3b/V4 增加 forceNoMotion 哨兵用例，guide dump 必须为 `(0,0)` 而非 `x=2`；若 `NeedMotionVectorForTransparent` 分支改变格式/范围，G3b 记录并由 B3 验证 |
+| C-RT-05 | `kBufferTypeAlbedo` | `RRGuideUnpackPass` 按 `Lit.hlsl` feature 解 Deferred GBuffer0/2 为 `bsdfData.diffuseColor`；Forward Opaque 以 guide MRT/guide pass 覆盖；G1/G2 | linear `RGBA16F`（alpha=1.0）；sRGB 禁止 | 线性 diffuse reflectance；无坐标系；当前帧一致、无 dither/noise | 输入分辨率；天空/无效像素 `(0.5,0.5,0.5,1)`；有效表面适用像素须由 producer 写入并由 coverage mask 证明，不得保留未初始化内容；合法黑色 albedo 允许为 0（C-VAL-01 item4 按适用像素/coverage 判定） |
 | C-RT-06 | `kBufferTypeSpecularAlbedo` | 同一 guide pack：`fresnel0`（GBuffer2 解码）+ `NdotV` + `linearRoughness`；rev4 冻结公式 `EnvBRDFApprox2(fresnel0, alpha, NdotV)`，其中 `linearRoughness = PerceptualRoughnessToRoughness(perceptual) = perceptual²`、`alpha = linearRoughness²`（对齐 RR Appendix 示例 `fRoughness * fRoughness`）；G1/G2 | linear `RGBA16F`（alpha=1.0） | 线性 specular reflectance；无坐标系；与 albedo 同像素/同帧 | 输入分辨率；天空 `(0,0,0,1)`；G1 以固定测试向量（perceptual 0.25/0.5/0.75）验证并记录数值；若锁定 SDK 文档证明公式不同，先改本表再改实现；ClearCoat/Anisotropy/Iridescence 以 HDRP 最终 `bsdfData` 为准，MVP 记录覆盖缺口 |
 | C-RT-07 | `kBufferTypeNormalRoughness`（packed） | `RRGuideUnpackPass`：`NormalBuffer.hlsl` 解码 world normal（归一化）+ `PerceptualRoughnessToRoughness(p)=p²` 转 linear roughness；Forward 补写；G1/G2 | `RGBA16F`；RGB = normal，A = roughness | **world-space** normal（Unity 左手系 x 右/y 上/z 前，与 HDRP 解码一致，不做 view 变换、不翻转、不对 normal 做 guide blending）；roughness 为 linear 而非 perceptual；`normalRoughnessMode=ePacked` | 输入分辨率；天空 `(0,0,0,0)`；hit-distance 路径强制 world-space；特殊材质（Hair/Fabric/Eye/AxF）MVP 记录覆盖缺口 |
-| C-RT-08 | `kBufferTypeSpecularHitDistance` | RTR Performance `DeferredLightingRT._RaytracingDistanceBuffer` 导出 → `RRSpecularHitDistancePass` 把 0/miss/无效转为 MAX；G4 | `R32_SFloat`（FP32 单通道） | world-space 距离（primary surface → hit，世界单位）；天空/无反射/无效 = `FP32_MAX`；transparent RTR 不产出；Quality RTR 无 producer → 该相机 RR unavailable | 输入分辨率；同时传 `worldToCameraView`/`cameraViewToWorld`（row-major unjittered）；不允许恒 MAX/全零/半覆盖假数据 |
+| C-RT-08 | `kBufferTypeSpecularHitDistance` | RTR Performance `DeferredLightingRT._RaytracingDistanceBuffer` 导出 → `RRSpecularHitDistancePass` 把 0/miss/无效转为 MAX；G4 | `R32_SFloat`（FP32 单通道） | world-space 距离（primary surface → hit，世界单位）；天空/无反射/无效 = `FP32_MAX`；transparent RTR 不产出；Quality RTR 无 producer → 该相机 RR unavailable | 输入分辨率；同时传 `worldToCameraView`/`cameraViewToWorld`（row-major unjittered）；不允许未经 coverage mask 证明的常量假数据/半覆盖；场景确无有效反射时的全 MAX 须由 coverage/preflight 认可并记录 |
 | C-RT-09 | `kBufferTypeColorBeforeTransparency` | WP-G G5 在 `RenderGraph.cs` 的 `RenderTransparency` 前捕获 `colorBuffer`（opaque+sky+atmosphere/clouds 后），WP-C 只接收 handle | 与 C-RT-01 **完全相同**的 HDRP color format（linear HDR） | 屏幕空间；与 noisy color 同帧、同分辨率、同曝光域 | 输入分辨率；MVP RR active 时**始终生成**（无透明也写同色快照）；格式不得与 noisy color 不同 |
 | C-RT-10 | `kBufferTypeScreenSpaceSubsurfaceScatteringGuide` | G6 在 C-ORD-01 step 6（普通 SSS/RTSSS 合成前后）捕获计算；`HDRenderPipeline.SubsurfaceScattering.cs`；rev4 冻结公式：`luminance(colorAfterSSS - colorBeforeSSS)`（final color 差值版）；若锁定 SDK/实测证明 HDRP 仅 diffuse 路径可用，必须先改本表再改 G6 | `R16_SFloat`（1ch FP16）标量 | 亮度差（luminance）；无坐标系；与 SSS 合成顺序一致 | 输入分辨率；无 SSS 像素 `0`；`FrameSettingsField.SubsurfaceScattering` 关闭时整个 guide omitted 并记录；开启时不能留未初始化 buffer |
+
+**C-RT → `dxgiFormat` 固定数值映射（C-ABI-01）**：`GlxRRResourceDesc.dxgiFormat` 为该表的数值；Runtime/RenderGraph 侧由单一映射 helper 生成，N2/C3/R 不得各自写不同转换。D3D12 实际资源格式不匹配时 preflight fail-closed（不静默替换）。
+
+| C-RT / 用途 | Unity 格式（GraphicsFormat） | DXGI_FORMAT 数值 |
+|---|---|---:|
+| C-RT-01/02/09（asset `colorBufferFormat=R11G11B10`，Balanced/Performant） | `B10G11R11_UFloatPack32`（74） | `DXGI_FORMAT_R11G11B10_FLOAT` = 26 |
+| C-RT-01/02/09（High Fidelity）及 C-RT-05/06/07（`RGBA16F`） | `R16G16B16A16_SFloat`（48） | `DXGI_FORMAT_R16G16B16A16_FLOAT` = 10 |
+| C-RT-03 固定 depth guide | `D32_SFloat` | `DXGI_FORMAT_D32_FLOAT` = 40 |
+| C-RT-03 可选线性深度替代及 C-RT-08 | `R32_SFloat` | `DXGI_FORMAT_R32_FLOAT` = 41 |
+| C-RT-04 motion vectors | `R16G16_SFloat` | `DXGI_FORMAT_R16G16_FLOAT` = 34 |
+| C-RT-10 SSS guide（1ch FP16） | `R16_SFloat` | `DXGI_FORMAT_R16_FLOAT` = 54 |
 
 ### 7.3 可选/后续 guide 决策
 
@@ -804,7 +872,7 @@ public interface IDlssRRBackend
 3. **RTR spec hit distance**：Performance RTR 的 `DeferredLightingRT` 把 `distanceBuffer` 暴露为 RenderGraph output（RR active 时写 persistent guide 或由后继 pass copy）；miss/0 映射为 `FP32_MAX`；非反射/透明表面按策略处理。
 4. **SSS/RTSSS**：按 C-RT-10 在 SSS/RTSSS 合成前后捕获 `colorBeforeSSS`/`colorAfterSSS`，用冻结公式 `luminance(colorAfterSSS - colorBeforeSSS)` 生成同一个 per-pixel SSS guide；无 SSS 像素 0。RR active 时按 C-MODE-01 跳 `DenoiseRTSSS`；若实测证明需改为 diffuse 公式，必须先改 C-RT-10 再改 G6。
 5. **ColorBeforeTransparency**：在 `RenderTransparency` 之前把 `colorBuffer` copy 到同格式 persistent snapshot（MVP 在 RR active 时始终生成，见 C-RT-09）。
-6. **Final Input Capture**：在 `BeforePost` RR 注入点把最终颜色（包含 transparent）copy/import 到 persistent RR color input；同时提供 depth/MV/guides 的 persistent 引用。该 capture callsite 由 WP-C 在 `HDRenderPipeline.PostProcess.cs` 接入；WP-G 只拥有 guide producer/resource helper。
+6. **Final Input Capture**：在 `BeforePost` 的 `RRBeforePostPass`（C5）把最终颜色（包含 transparent）copy/import 到 persistent RR color input；depth/MV 已在 C-ORD-01 step 11 由 WP-G G3b 的独立 RenderGraph capture pass（`RenderCustomPass(BeforePostProcess,310)` 之后、`RenderAfterPostProcessObjects(318)` 之前）写入 persistent guide，C5 只读取其 persistent 引用。该 capture callsite 由 WP-C 在 `HDRenderPipeline.PostProcess.cs` 接入；WP-G 拥有 `HDRenderPipeline.RenderGraph.cs` 中 step 11 capture pass 的插入与 guide producer/resource helper。
 7. **Sky/无效像素**：Deferred guide producer 先按 depth 有效性写默认，Forward producer 只覆盖其实际覆盖的像素；之后按 FrameSettings/producer coverage 检查所有有效表面，不依赖未初始化内容。
 8. **Debug Views**：增加 guide 可视化/导出开关（diffuse/spec albedo/normal-roughness/spec hit distance/color before transparency/SSS/MV/depth/jitter）；至少 dev/editor 可读，用于排查格式/清零/噪声/漏写。
 
@@ -834,21 +902,37 @@ public interface IDlssRRBackend
 9  RenderTransparency(227)（透明 SSR/折射；可能改 depth/MV）
 10 RenderTransparentUI(230) -> uiBuffer（不进 noisy color）；
    随后 ResolveMotionVector(232-235)（若 NeedMotionVectorForTransparent）
-11 BeforePost（RenderPostProcess）：
-     StopNaNs(522) -> DynamicExposure(524)
-     depth/MV guide 捕获固定在 ResolveMotionVector(232-235) 之后、BeforePost 之前，
-     取最终 resolved depth/MV（C-RT-03/C-RT-04）
-     RRInputCapture：最终当前帧 HDR color 写 persistent input（options exposure 对应当前颜色域）
-     spatial-upscale noisy input 到独立 fallbackColor（C5）
-     RR event: constants/options/tags/evaluate(kFeatureDLSS_RR) -> 成功写 rrOutput；
-     失败恢复状态后 copy fallbackColor 覆盖 rrOutput
-     SetCurrentResolutionGroup(AfterDynamicResUpscale)（PostProcess.cs:716）
-12 Post（输出分辨率）：DoF(550)、MotionBlur(561)、Bloom、Tonemap/ColorGrading、...
+11 Depth/MV guide capture（独立 RenderGraph pass，WP-G G3b；精确插入点在
+   HDRenderPipeline.RenderGraph.cs 的 RenderCustomPass(BeforePostProcess, 310) 之后、
+   RenderAfterPostProcessObjects(318) 之前，调用链为：
+   ResolveMotionVector(232-235) -> RenderDistortion(273-277) -> RenderCustomPass(BeforePostProcess,310)
+   -> G3b depth/MV capture pass -> RenderAfterPostProcessObjects(318) -> RenderPostProcess(320)）：
+   显式 ReadTexture 最终 resolvedDepthBuffer/resolvedMotionVectorsBuffer 后 copy/convert 到
+   persistent guide（C-RT-03/C-RT-04；MV forceNoMotion 哨兵归零）。放在 distortion 与
+   BeforePostProcess custom pass 之后，确保 custom pass 对 color/depth 的潜在修改不被遗漏；
+   capture pass 只读源 buffer，不修改 depth/MV
+12 BeforePost（RenderPostProcess）：
+   12.1 既有 StopNaNsPass(522) -> DynamicExposurePass(524)：HDRP 既有独立 RenderGraph pass，先于 RR pass；
+        不并入 C5 的 RRBeforePostPass render func，C5 不包裹/不重写现有 pass
+   12.2 RRBeforePostPass（C5 单一 render func；12.2–12.5 同一 CommandBuffer；12.6 在 RR pass 之后、后续 post 之前切换 resolution group）：
+        **事件发射门**：仅当本帧所需全部 ticket（首次：CREATE/ALLOCATE/EVALUATE；重建：RELEASE/CREATE/ALLOCATE/EVALUATE；
+        复用：EVALUATE）均成功入队，才在 12.3/12.4 的 capture/fallback 命令之前 emit viewport events
+        （首次 CREATE→ALLOCATE；重建 RELEASE→CREATE→ALLOCATE；复用无）并在 12.5 emit EVALUATE；
+        任一 ticket 入队失败时本帧不 emit 任何 VIEWPORT/EVALUATE events；12.3/12.4 仍生成 fallbackColor，
+        12.5 直接把预排 fallbackColor 完整 copy 到 rrOutput（QueueFailed，C-LIFE-01/C-FAIL-01）
+   12.3 RRCaptureInputPass 阶段：最终当前帧 HDR color 写 persistent input（options exposure 对应当前颜色域）
+   12.4 spatial-upscale noisy input 到独立 fallbackColor（C5）
+   12.5 仅当 12.2 全部 ticket 成功：用主线程预排 EVALUATE ticket emit RR event；Evaluate event 入口最开头
+        检查 viewport allocate 状态，未成功则跳过全部 Streamline API，成功则 constants/options/tags/evaluate
+        (kFeatureDLSS_RR) -> 成功写 rrOutput；allocate/evaluate 失败恢复状态后 copy fallbackColor 覆盖 rrOutput；
+        ticket 入队失败时：不 emit EVALUATE，直接把 fallbackColor 完整 copy 到 rrOutput（QueueFailed）
+   12.6 SetCurrentResolutionGroup(AfterDynamicResUpscale)（PostProcess.cs:716；在 RR pass 之后、后续 DoF/post 之前）
+13 Post（输出分辨率）：DoF(550)、MotionBlur(561)、Bloom、Tonemap/ColorGrading、...
    （TAA/AA/FXAA 关闭；MotionBlur 保持在此处，不得移到 RR 前）
-13 FinalPass(614)：合成 uiBuffer（UI/HUD 在 RR 之后）
+14 FinalPass(614)：合成 uiBuffer（UI/HUD 在 RR 之后）
 ```
 
-MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求实际提交的 color/depth/MV/guides 为有效、同尺寸的单采样资源。若 HDRP MSAA resolve 不能保证它们彼此一致，则 RR 对该相机 unavailable（不改全局 MSAA asset）。HDRP `RenderTransparency` 内部包含透明 SSR/折射，透明可能写 depth/MV 并触发 `ResolveMotionVector`（RenderGraph.cs:232-235）；MV/depth guide 的捕获点固定在这些调用之后（step 11），不能提前用 transparent 之前的 resolved buffer。`TransparentUI` 在 RenderGraph 中单独渲染到 `uiBuffer`。
+MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求实际提交的 color/depth/MV/guides 为有效、同尺寸的单采样资源。若 HDRP MSAA resolve 不能保证它们彼此一致，则 RR 对该相机 unavailable（不改全局 MSAA asset）。HDRP `RenderTransparency` 内部包含透明 SSR/折射，透明可能写 depth/MV 并触发 `ResolveMotionVector`（RenderGraph.cs:232-235）；MV/depth guide 的捕获点固定在这些调用以及 distortion、`RenderCustomPass(BeforePostProcess)` 之后（step 11，`RenderAfterPostProcessObjects(318)` 之前），不能提前用 transparent 之前的 resolved buffer。`TransparentUI` 在 RenderGraph 中单独渲染到 `uiBuffer`。
 
 > 顺序契约（C-ORD-01）只在本节定义；todolist 的依赖/Barrier 不复述或重排 pass 顺序，HANDOFF 不复述顺序；如需调整，先改本节并更新相关 ID 引用。
 
@@ -879,10 +963,10 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 | 事项 | 冻结契约 |
 |---|---|
 | 唯一生成者 | `HDCamera.GetJitteredProjectionMatrix`（`HDCamera.cs:1872-1943`）是唯一 jitter 生成/施加点：`HaltonSequence.Get((taaFrameIndex & 1023)+1, 2/3) - 0.5`，写入 `taaJitter=(x, y, x/W, y/H)`，并构造 jittered 投影矩阵。RR Native/SR/Post/任何 guide producer 不得再生成或叠加第二套 jitter。 |
-| 投影与矩阵 | 渲染 color/depth/MV 使用 jittered projection 矩阵；传给 RR 的 `cameraViewToClip/clipToCameraView/clipToPrevClip/prevClipToClip` 与 `worldToCameraView/cameraViewToWorld` 全部使用同一帧的 **unjittered** 原始矩阵（row-major）。 |
+| 投影与矩阵 | 渲染 color/depth 使用 jittered projection 矩阵；HDRP MV 使用 unjittered current/prev 矩阵（C-RT-04；`UNITY_MATRIX_UNJITTERED_VP` + non-jittered `_PrevViewProjMatrix`）；传给 RR 的 `cameraViewToClip/clipToCameraView/clipToPrevClip/prevClipToClip` 与 `worldToCameraView/cameraViewToWorld` 全部使用同一帧的 **unjittered** 原始矩阵（row-major）。 |
 | taaJitterScale / AA / 同步点门控 | RR candidate/active 必须与 SR 同级跳过 `HDCamera.cs:1893` 的 `taaJitterScale` 乘法（B1 将 RR candidate/active 纳入该条件，否则 jitter 被自定义 TAA 缩放）；`RequiresCameraJitter()`（`HDCamera.cs:807`）与 `IsTAAUEnabled()`（`:771`）必须包含 RR candidate/active；`UpsampleSyncPoint()`（`:782`）对 RR candidate 返回 `BeforePost`，确保 `DynamicResolutionHandler.instance.upsamplerSchedule` 在 history allocation 前设置。 |
-| RR `jitterOffset` | 固定映射（rev4 冻结）：`jitterOffsetX = taaJitter.x`，`jitterOffsetY = taaJitter.y`（render-res 像素，中心 0，不额外乘 scale、不翻转轴；`taaJitter.zw` 是 UV 偏移，不直接传）。与 C-RT-01/03/04 同帧同源；B2 dev overlay/pan 作为验证：若验证不匹配，只能先修改本表并记录，再改实现，禁止实现内私有 `-` 翻转或照抄 SR 的 `-taaJitter.x`/`invertYAxis=1`。 |
-| MV 归属与单位 | MV 唯一来源是 HDRP prepass（C-RT-04：`R16G16_SFloat`、clip-space delta `positionCS.xy/w - previousPositionCS.xy/w`、clamp `[-2,2]`、`UNITY_UV_STARTS_AT_TOP` 时 y 取反）。固定映射（rev4 冻结）：`motionVectorsJittered=eTrue`；`mvecScaleX=1.0f`，`mvecScaleY=1.0f`（HDRP MV 已是 clip-space 归一化 delta，不再乘 `1/width` 或 `-width`；Y 轴由 C-RT-04 的 y 取反对齐）。B2 overlay/pan 不匹配时按上行的契约变更流程处理，不引入实现内分支翻转。 |
+| RR `jitterOffset` | **待 B2 首帧验证的冻结假设（rev4）**：`jitterOffsetX = taaJitter.x`，`jitterOffsetY = taaJitter.y`（render-res 像素，中心 0，不额外乘 scale、不翻转轴；`taaJitter.zw` 是 UV 偏移，不直接传）。Streamline 文档（`rr.md` §6.0/§10、`main.md` §2.11.1）只规定 pixel-space jitter、矩阵不得含 jitter、至少 32 phases，**未规定 jitterOffset 相对投影 jitter 的符号/轴定义**；现有 SR 的 `-taaJitter.x`/`invertYAxis=1` 是 NVIDIA Unity 插件约定，不能直接证明适用于 Streamline RR，故本映射先作为 B2 首帧验证假设冻结。**B2 首帧失败流程**：若 dev overlay/pan 显示 jitter/锐度/鬼影与符号或轴不符，该 Run 判 fail；必须提交 C-JIT-01/C-RT-04 契约变更（候选如 `jitterOffset=-taaJitter` 等）并附 overlay 证据，再改实现复跑；禁止实现内私有翻转。 |
+| MV 归属与单位 | MV 唯一来源是 HDRP prepass（C-RT-04：`R16G16_SFloat`；存储值为 `0.5*(positionCS.xy/w - previousPositionCS.xy/w)`（NDC 0..1 空间 delta，名义 `[-1,1]`），`UNITY_UV_STARTS_AT_TOP` 时 y 取反；`forceNoMotion` 哨兵 `x>1` 在 G3b copy 时归零；MV 由 unjittered current/prev 矩阵计算）。**推导**：Streamline 文档（`rr.md` §6.0/§10.0、`main.md` §2.11.1）规定像素空间 MV 用 `mvecScale={1/renderW,1/renderH}`、归一化 `[-1,1]` 空间用 `{1,1}`；HDRP 以 `*0.5` 后存储的 NDC delta 已在名义 `[-1,1]` 范围，因此 `mvecScaleX=1.0f`、`mvecScaleY=1.0f`，不得乘 `1/width` 或 `-width`；因矩阵为 unjittered，`motionVectorsJittered=eFalse`。**B2 失败回退**：若 moving camera+object overlay/pan 显示 MV/拖影且归因为 scale/轴/哨兵，该 Run 判 fail；只能先提交 C-JIT-01/C-RT-04 契约变更并附 overlay/pan 证据，再改实现并复跑任务 V6；禁止在实现内加分支翻转。 |
 | 模式归属 | 各模式逐 pass 开关以 C-MODE-01 为准。本行只锁 jitter/MV 归属：RR candidate/active 使用同一 `HDCamera` jitter 并禁用 TAA/SR；Off/Classic 走原始 HDRP；SR 保留现有 NVIDIA 插件约定（`jitterX=-taaJitter.x`、`mvScaleX=-width`、`invertYAxis=1` 仅属 SR）；NoisyCaptureOverride 按 C-VAL-01 复用同一 HDRP jitter 且不 evaluate RR。 |
 | 相位覆盖 | 每相机至少覆盖 32 个 jitter 相位（`(taaFrameIndex & 1023)+1` 连续递增，Halton 2/3 前 32 点无重复）；dev overlay/jitter dump 在 reset/切换后重新计数；相位不足或复用旧相位判 B2 fail。 |
 
@@ -900,7 +984,7 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
   - per-camera HDRP-reported `ActiveMode`/`Availability` 与 execution outcome（NotSubmitted/Queued/Success/SpatialFallback/QueueFailed）、frame/submission id、failure code/reason；Runtime 不决定相机 ActiveMode；
   - Viewport command 与 frame submission 的 native ring ticket；主线程只 enqueue/poll，Unity render event 内 Native 执行 Streamline；
   - `Revision` 计数器、`ResetHistory`/`Retry` 命令；queue/evaluate fault 均按 camera/viewport latch，直到显式 retry 或 device/profile/requested mode-quality-preset-resolution revision 改变并重新验证，避免每帧重复失败；Runtime 持有 fault latch，HDRP 的状态报告不能清除它；
-  - `EstimatedVramBytes`（`slDLSSDGetState`）与最近帧 stats（可选）；
+  - `EstimatedVramBytes`（`slDLSSDGetState`/`glx_rr_get_state`，经 `IDlssRRBackend.TryGetVram`/`IDlssRRRuntimeService.TryGetVram` 与 `DlssRRServiceSnapshot.estimatedVramBytes` 暴露）与最近帧 stats（可选）；UI 只读 snapshot/service 方法；
   - 初始化失败/切换/回退日志前缀 `[Glx.DLSSRR]`。
 - **降级/回退**：状态语义与每类失败的帧内行为以 C-STATE-01/C-FAIL-01 为准；`mode=eOff` 只关闭 evaluate 不释放资源，释放走 C-LIFE-01；不因回退修改用户 Volume/质量资产，所有 bypass 属于 C-MODE-01。
 - 外部状态源：优先级 CLI/测试 override > 运行时 UI > 默认配置；配置资产仅保存请求模式/质量/preset/调试开关，不保存 native handle。MVP 可先实现配置 + 服务 API，UI 由可选调试面板提供。
@@ -915,8 +999,9 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 | optimal settings 失败 / 分辨率超限（`renderWidthMin/Max`、output 0/过大） | R1/N2 `TryGetOptimalSettings`、final preflight | 不 bypass；若已 early pin 固定尺寸但 preflight 失败 → C5 `BeforePostSpatialFallbackPass` | `ActiveMode=Off`；`NotSubmitted`；记录 reason | 日志记录 output/input 尺寸与 min/max；不输出坏尺寸 | resolution/mode revision 变化或 retry 后重新 preflight |
 | coverage/profile 未认证 / unsupported class / 动态内容未注册 / 未知内容 | C3 final preflight（G2 report） | preflight 失败：不 bypass，经典 denoise + C5 空间 fallback；不读未写 GPU mask | `Availability` 对应（`Faulted`/`Unsupported`）；`ActiveMode=Off`；`NotSubmitted` | report 的 visible/unsupported/unknown/producer mask 字段 + failureCode/reason；日志列出缺失/未知类别 | profile/content/renderer 注册 revision 变化或 retry |
 | 资源格式/尺寸/state 不合法、guide producer 缺失、输入不合法 | preflight 校验、N3 evaluate 前校验 | preflight 阶段拒绝（Off）；evaluate 阶段 Native 拒绝 → evaluate failure fallback 路径 | preflight：`ActiveMode=Off`/`NotSubmitted`；evaluate 阶段：`ActiveMode=RayReconstruction`（route 已选）、`SpatialFallback`、`Faulted` | 日志含 resource semantic/format/size/state、viewport/frame/submission id、`sl::Result`；D3D12 validation 结果 | 修复资源/revision 变化 + retry；不可静默忽略 |
-| queue failure（render event 未入队 / ring 拒收 / `TryQueueFrame` false） | C3 `TryQueueFrame` | 本帧已选 RR route（上游已 bypass）；预排 RR pass 将独立 `fallbackColor` 完整 copy 到 `rrOutput` | `ActiveMode=RayReconstruction`（route 已选）；`Outcome=QueueFailed`；`Availability=Faulted` | 日志记录 submissionId/frame/reason 与 fallback copy 路径；copy state/order 经 D3D12 validation | 下一帧 `ActiveMode=Off` 并恢复经典；fault latch 到 retry/revision 重新验证 |
-| evaluate failure（`slEvaluateFeature` 返回非 OK 或执行后检测失败） | Native render event 返回结果 | 恢复 Unity/Streamline command-list state 后 Native 将 `fallbackColor` 完整 copy 覆盖 `rrOutput`（含部分写入） | 本帧 `ActiveMode=RayReconstruction`（route 已选）；`Outcome=SpatialFallback`；`Availability=Faulted` | 日志记录 `sl::Result`、viewport/frame/submission/资源上下文；copy state/order D3D12 validation 结果 | 下一帧 `ActiveMode=Off` 且 fault latch；retry/revision 变化后才重新 preflight |
+| queue failure（render event 未入队 / ring 拒收 / `TryQueueViewportCommand` false / `TryQueueFrame` false / rebuild flush 失败或超时） | C5 主线程入队准备阶段 `TryQueueViewportCommand`/`TryQueueFrame` 或 rebuild flush | 本帧已选 RR route（上游已 bypass）；该帧不 emit 任何 VIEWPORT/EVALUATE events；预排 RR pass 将独立 `fallbackColor` 完整 copy 到 `rrOutput`；已入 ring 未 emit 的 ticket 按 frame 过期回收（C-LIFE-01）；flush 失败时不释放旧资源、不继续使用半重建状态 | `ActiveMode=RayReconstruction`（route 已选）；`Outcome=QueueFailed`；`Availability=Faulted` | 日志记录 submissionId/frame/具体失败 API 或 flush 结果/reason 与 fallback copy 路径；copy state/order：D3D12 层在 N0 验证、Streamline 后 restore 在 N3 验证 | 下一帧 `ActiveMode=Off` 并恢复经典；fault latch 到 retry/revision 重新验证 |
+| viewport release/create/allocate failure（RELEASE/CREATE/ALLOCATE 执行失败，含 `slFreeResources`/`slAllocateResources` 返回非 OK） | Native RELEASE/CREATE/ALLOCATE render event；同帧后续 `GLX_RR_EVENT_EVALUATE` 入口最开头复核 viewport allocate 状态 | Native 记录 viewport fault；Evaluate event 最开头检测到 viewport 未成功 allocate 时**跳过全部 Streamline 调用（`slGetNewFrameToken`/`slSetConstants`/`slDLSSDSetOptions`/`slSetTagForFrame`/`slEvaluateFeature` 均不调用；不重试 allocate）**，恢复 Unity/Streamline command-list state 后 Native 将 `fallbackColor` 完整 copy 覆盖 `rrOutput` | 本帧 `ActiveMode=RayReconstruction`（route 已选）；`Outcome=SpatialFallback`；`Availability=Faulted` | 日志记录 `sl::Result`、viewport/frame/submission id、资源上下文、跳过全部 Streamline API 原因及 copy state/order validation | 下一帧 `ActiveMode=Off` 且 fault latch；retry/revision 变化后重新 flush/release/create/allocate 并重新 preflight |
+| evaluate failure（已 allocate 后 Evaluate event 中 `slGetNewFrameToken`/`slSetConstants`/`slDLSSDSetOptions`/`slSetTagForFrame`/`slEvaluateFeature(kFeatureDLSS_RR)` 任一返回非 OK 或执行后检测失败） | Native EVALUATE render event 返回结果 | 恢复 Unity/Streamline command-list state 后 Native 将 `fallbackColor` 完整 copy 覆盖 `rrOutput`（含部分写入） | 本帧 `ActiveMode=RayReconstruction`（route 已选）；`Outcome=SpatialFallback`；`Availability=Faulted` | 日志记录具体失败 API/`sl::Result`、viewport/frame/submission/资源上下文；copy state/order D3D12 validation 结果 | 下一帧 `ActiveMode=Off` 且 fault latch；retry/revision 变化后才重新 preflight |
 | PostProcess disabled / Path Tracing / XR / 次级相机 / Quality RTR 无 hit-distance / 不支持平台 | early gate / final preflight | 不 bypass，经典路径/原路径 | `ActiveMode=Off`；`Unsupported`；`NotSubmitted` | 日志 reason code（含明确类别） | 配置/相机/asset 变化后重新评估 |
 | `mode=eOff`（requested off） | 服务/UI | 仅关闭 evaluate，不释放资源 | `ActiveMode=Off`；`Availability` 可 `Ready`；`NotSubmitted` | 记录 mode off；不误报 fault | 需要释放时按 C-LIFE-01 生命周期执行 |
 
@@ -957,7 +1042,7 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 8. evaluate 后命令列表/全局状态恢复，后续 post/UI 正常；`slFreeResources`/清理顺序安全。
 9. 至少有一次 RR 与经典路径/noisy 输入的可比较捕获（确定性场景/相机/曝光），并按 C-VAL-01 指标输出 pass/fail，不以主观截图判定。
 10. `RRGuideCoverageReport` 按 C-COV-01 在本帧 bypass 前通过且失败时 fail-closed；后续消费 `rrOutput` 的 pass 读到完整覆盖的输出；两条 fallback copy 的 D3D12 state/order 验证通过。
-11. **Guide 契约 gate（C-VAL-01）**：B2 首次真实 `slEvaluateFeature(kFeatureDLSS_RR)` 之前，任务 V4（Guide 契约验证）与 G8 的 guide buffer 数值/格式/默认值 dump 检查必须按 C-RT-01..10 逐项通过；此处 V4 指任务，不是 `validation/evidence/V4`。`NoisyCaptureOverride`、`Classic`、`RR` 对照按 C-VAL-01 固定输入与阈值判定，不可用“RR 能出图”代替。
+11. **Guide 契约 gate（C-VAL-01）**：首次真实 `slEvaluateFeature(kFeatureDLSS_RR)`（W2.5 R5b 最小曝光验证）之前，任务 V4（V4a W2a 静态 guides + V4b W2.5 C5 后 color input/output）与 G8 的 guide buffer 数值/格式/默认值 dump 检查必须按 C-RT-01..10 逐项通过；此处 V4 指任务，不是 `validation/evidence/V4`。V4/G8 通过后按 W2.5 顺序允许 R5b 做最小真实 RR evaluate 曝光验证并回填 D10，随后 B2 做完整最小 RR 首验与 Hard Gates。`NoisyCaptureOverride`、`Classic`、`RR` 对照按 C-VAL-01 固定输入与阈值判定，不可用“RR 能出图”代替。
 
 ### 10.3 捕获/对照矩阵
 
@@ -969,16 +1054,19 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 **C-VAL-01 可复现输入、dump 与 artifact 判定**：
 
 - **固定输入**：确定性测试场景 + 固定相机轨迹（预置关键帧或录制输入）、固定分辨率/曝光/帧号；同一次 Run 内 Noisy/Classic/RR/Reference 使用同一相机路径与相同帧；禁止手动摆拍对比；场景/轨迹/曝光版本随 Summary 记录。
-- **逐阶段 dump 开关**：G7 提供运行时/Development 可用的 guide dump（导出 color/depth/MV/albedo/specAlbedo/normalRoughness/specHitDistance/colorBeforeTransparency/SSS 与覆盖 mask），文件名带 mode/frame/尺寸；用于 B2/B3 与 V4/V5/V6；发布构建默认关闭且不增加发布开销。
-- **Gate**：V4/G8 guide 契约检查全部通过后才允许 B2 接入首次真实 RR evaluate；失败按 B2 硬失败处理，不降门槛。
+- **逐阶段 dump 开关**：G7 提供运行时/Development 可用的 guide dump（导出 color/depth/MV/albedo/specAlbedo/normalRoughness/specHitDistance/colorBeforeTransparency/SSS 与覆盖 mask），文件名带 mode/frame/尺寸；用于 B2/B3 与任务 V4a/V4b/任务 V5/任务 V6；发布构建默认关闭且不增加发布开销。
+- **Gate**：任务 V4（V4a/V4b Guide 契约验证）/G8 检查全部通过后才允许 W2.5 R5b 接入首次最小真实 RR evaluate 做曝光验证；R5b 完成后再进入 B2 做完整最小 RR 首验与 Hard Gates；失败按 B2 硬失败处理，不降门槛。
 - **Artifact 判定清单（逐项 pass/fail + 证据路径；以下阈值为 rev4 冻结判据，超阈即 fail 或必须写入 Issues 并给出归因；修改阈值只能通过更新 C-VAL-01）**：
   1. 静态闪烁：固定相机/固定曝光，暖机 30 帧后连续 60 帧，全帧平均 luminance 帧间变化 ≤ 0.5%，全帧平均绝对帧差（MAD，normalized luma）≤ 0.5%；NaN/Inf 像素数=0。任一超阈 fail，并保存前后帧直方图/差值图。
-  2. 移动相机/刚体：同一轨迹捕获 120 帧 Noisy/Classic/RR，RR vs Classic 全帧 MAD 均值 ≤ 2%、单帧 ≤ 4%；Laplacian variance 比值满足 RR/Noisy ≥ 0.7（低于判过度模糊）且 RR/Classic ≤ 1.3；拖影/重影按第 3 条判定。
-  3. disocclusion：遮挡解除后 8 帧窗口内 RR vs Classic 全帧 MAD ≤ 2%；单帧 >10% 亮度差像素占屏 ≤ 0.5%；连续 ≥ 3 帧超阈判拖影 fail（窗口在 B2 Summary 记录）。
-  4. 天空/无效像素/有效表面：guide dump 对 C-RT 默认值逐字段匹配（同格式逐像素相等或 FP 误差 ≤ 1 ULP）；有效表面非全零像素占比 100%；NaN/Inf=0。
-  5. 透明/粒子/SSS：透明/粒子相对 Classic 的覆盖面积差 ≤ 2% 且不消失；拖影/重影按第 2/3 条阈值；SSS 肤色测试按第 2 条阈值且 SSS guide 符合 C-RT-10；Forward/特殊材质 coverage 记录与 C-COV-01 report 一致。
+  2. 移动相机/刚体：同一轨迹捕获 120 帧 Noisy/Classic/RR，RR vs Classic 全帧 MAD 均值 ≤ 2%、单帧 ≤ 4%；Laplacian variance（按下方定义）以 Classic 为基准：`0.7 ≤ RR/Classic ≤ 1.3`（低于 0.7 判过度模糊，高于 1.3 判噪声/锐化异常）；Noisy/Classic/RR 三者绝对值必须同时记录并用于 B2 前 baseline 校准（Noisy 不被高频噪声抬高作为 pass/fail 分母）；拖影/重影按第 3 条判定。
+  3. disocclusion：遮挡解除后 8 帧窗口内 RR vs Classic 全帧 MAD ≤ 2%；以 Classic 为基准的归一化 luma 绝对差 `|Y_RR - Y_Classic| > 0.10`（满量程 `[0,1]` 的 10%）的像素占全帧 ≤ 0.5%；连续 ≥ 3 帧超阈判拖影 fail（窗口在 B2 Summary 记录）。
+  4. 天空/无效像素/guide 适用覆盖：guide dump 对 C-RT 默认值逐字段匹配：**在目标 guide 格式的编码后 buffer 上比较**；C-RT 规定的精确默认值（如 0、`(0.5,0.5,0.5,1)`、normal 0、`FP32_MAX`）须逐位相等；仅当路径经过非精确解码/格式转换 copy 时允许目标格式数值误差 ≤ 1 ULP，且必须同时保存 raw buffer 与转换链记录，不能仅以“经过 copy”放宽。**适用像素覆盖按 guide 分别判定（不再对所有 guide 统一要求“有效表面非全零 100%”）**：albedo/specular albedo/normal-roughness 的适用集合为有效覆盖表面像素（排除天空/无效默认）；SSS guide 仅以有 SSS 贡献/开启 SSS 的像素为适用集合（其余像素须精确为 0）；specular hit distance 仅以有反射的像素为适用集合（miss/天空/无反射须精确为 `FP32_MAX`）；ColorBeforeTransparency/color input/output/MV 为全帧像素（MV 的 `forceNoMotion` 像素须精确为 `(0,0)`）。适用集合覆盖率必须 100%（由 producer/coverage mask 证明已写入），合法零值/合法默认值不得误判为未写入；适用集合外像素须匹配对应 C-RT 默认值。NaN/Inf=0。
+  5. 透明/粒子/SSS：透明/粒子相对 Classic 的覆盖面积差 ≤ 2 个百分点且不消失；**覆盖面积定义**：在固定透明/粒子测试场景中，由测试 harness 导出透明/粒子贡献 mask（像素在仅透明/粒子层有贡献或 alpha coverage > 0；Noisy/Classic/RR 使用同一判定与同一 ROI），覆盖面积 = 该 mask 像素数 / 全帧像素数；面积差 = `|coverage_RR - coverage_Classic|`（以百分点计）；不消失 = `coverage_Classic > 0` 时 `coverage_RR > 0` 且 `coverage_RR ≥ 0.98 × coverage_Classic`；拖影/重影按第 2/3 条阈值；SSS 肤色测试按第 2 条阈值且 SSS guide 符合 C-RT-10；Forward/特殊材质 coverage 记录与 C-COV-01 报告一致。
   6. 输出与日志：NaN/Inf 像素=0、全黑帧=0；日志字段齐全（C-STATE-01/C-JIT-01/C-FAIL-01）；D3D12 validation error=0。
   7. 每次 Run 的 Summary 引用捕获、guide dump、测试 XML、日志路径与 SHA-256（raw 文件留存遵循 §10.6）。
+  8. 曝光（R5b）：fixed/auto exposure 场景下 RR vs Classic 全帧平均 luminance 比值在 `[0.98, 1.02]`，帧间变化 ≤ 0.5%；reset/cut 帧按 C-FAIL-01 规则；V4a/V4b 与 G8 guide gate 通过后由 R5b 在 W2.5 用最小真实 RR evaluate 按本 item 判定并回填 D10。
+
+- **度量定义与基线校准（唯一实现）**：测量工具统一由 V0 测试基础设施提供并随 Run 记录版本/哈希；ROI 默认全帧、不裁剪不缩放，Noisy/Classic/RR/Reference 使用相同输出分辨率、帧号、相机轨迹与 ROI。`Y` 为最终 LDR 输出先做 sRGB→linear 解码后的归一化 luma `Y=0.2126R+0.7152G+0.0722B`（`[0,1]`）；帧差/MAD 为 ROI 内 `mean(|Y_a-Y_b|)`；Laplacian variance 为 ROI 内 `Y` 的四邻域离散 Laplacian `L=4Y(x,y)-Y(x-1,y)-Y(x+1,y)-Y(x,y-1)-Y(x,y+1)`（排除 1 像素边界）的方差；item3 亮度差像素使用归一化 luma 绝对差并以 Classic 为基准。NaN/Inf 单独计数且 item6 直接判 fail，不静默剔除；若存在 NaN/Inf 仅保留诊断性 MAD 不作为 pass 依据。B2 前用固定测试场景做一次 baseline 校准（必须先于 B2 gate 完成），记录工具版本/哈希与 Noisy/Classic/RR 的 MAD/Laplacian variance/曝光指标到 B2 Summary；校准不修改本表阈值，若校准证据证明阈值会误杀，必须先通过 C-VAL-01 契约变更并记录变更依据，再执行 gate。
 
 ### 10.4 Barrier 与并行纪律（对应 todolist.md）
 
@@ -1043,13 +1131,13 @@ Barrier 摘要用 `validation/B0`–`validation/B4`；以下 `validation/evidenc
 | 证据版本 | 固定主题 | 关联任务/Barrier |
 |---|---|---|
 | `V1` | N0–N1 初始化、支持查询、SDK/驱动/错误回退 | N0/N1、B1 |
-| `V2` | Native device/viewport/render-event、frame token、资源状态/restore、enqueue/evaluate failure fallback | N2–N4、B2 |
+| `V2` | Native device/viewport/render-event、frame token、资源状态/restore、enqueue/create-allocate/evaluate failure fallback | N2–N4、B2 |
 | `V3` | RR-only facade、SR/Classic 回归、模式切换、PostProcess/DRS schedule | C1–C5、B1/B2 |
 | `V4` | HDRP bypass/fullres/reset/固定尺寸/unsupported fallback | B1–B8、C4、B2 |
 | `V5` | Guide 静态数值/格式/默认值/producer coverage（deferred/forward/depth/albedo/normal/roughness/hit distance） | G0–G4/G8、B2 |
 | `V6` | Guide 当前帧一致性、jitter/MV/depth/曝光、SSS/RTSSS producer | G3/G6/B7/R5、B2/B3 |
-| `V7` | 静态场景与相机平移/旋转时序 | V5/V6、B3 |
-| `V8` | 移动物体/反射移动/反射 hit-distance | G4/V6、B3 |
+| `V7` | 静态场景与相机平移/旋转时序 | 任务 V5/任务 V6、B3 |
+| `V8` | 移动物体/反射移动/反射 hit-distance | G4/任务 V6、B3 |
 | `V9` | 透明/粒子/SSS/Forward 与特殊材质覆盖或明确 fallback | G2/G5/G6/B6、B3 |
 
 B0–B4 Summary 只引用对应 V 包路径/Run id；不要把任务编号 V1（静态/依赖测试工作项）和 `validation/evidence/V1`（Native 初始化证据版）当成同一概念。
@@ -1069,7 +1157,7 @@ B0–B4 Summary 只引用对应 V 包路径/Run id；不要把任务编号 V1（
 | D7 | 透明保留在 noisy color + `ColorBeforeTransparency`；不拆 `TransparencyLayer` | 冻结（rev4，MVP） |
 | D8 | Guide 覆盖顺序：Deferred 解包优先，Forward 用 MRT/guide pass；特殊材质诚实列缺口 | 冻结（rev4，MVP） |
 | D9 | RR preset 初值使用 `eDefault`，最终值按 §8.1 在 B2 以锁定 SDK header/dev overlay 确认；不引入 A–C；不据 F latest 断言支持所有 optional guides | **开放验证项（B2）** |
-| D10 | 曝光域映射按 §8.1/§5.5：R5a 冻结注入边界颜色域与 `preExposure/exposureScale` 映射，C5 消费，R5b 集成后验证；不确定帧走经典 fallback | **开放验证项（R5a/R5b）** |
+| D10 | 曝光域映射按 §8.1/§5.5：R5a 冻结注入边界颜色域与 `preExposure/exposureScale` 映射，C5 消费；V4a/V4b 与 G8 guide gate 通过后由 R5b 在 W2.5 做最小真实 RR evaluate 曝光验证；不确定帧走经典 fallback | **开放验证项（R5a/R5b）** |
 | D11 | XR/Android/Vulkan/Path Tracing/次级相机不支持 RR（回退） | 冻结（rev4，MVP） |
 | D12 | 子代理不跑 Unity；集成者跑 Barrier；Dev DLL 不入发布 | 冻结（rev4） |
 
@@ -1086,7 +1174,7 @@ B0–B4 Summary 只引用对应 V 包路径/Run id；不要把任务编号 V1（
 | HDRP guide 覆盖不全（Forward/特殊材质/透明/SSS） | RR 糊/鬼影/错误去噪 | Guide debug views + renderable inventory + 分阶段覆盖；未覆盖时回退/日志，不静默 |
 | PerceptualRoughness vs LinearRoughness / spec albedo 参数 | 反射/粗糙度错误 | 公式已按 C-RT-06 冻结；G1 固定测试向量验证，B2 overlay 复核；不匹配按 C-RT-06 变更流程 |
 | preExposure/ApplyExposure/auto exposure 历史域不一致 | 闪烁/亮度漂移 | 固定/自动曝光场景专项测试；必要时调整 pass 顺序/参数并回填 |
-| Jitter 符号/单位、MV 是否含 jitter、mvecScale 错 | 拖影/重影/严重模糊 | C-JIT-01 已冻结 `jitterOffset`/`mvecScale`/`motionVectorsJittered` 值；dev overlay/pan 只做验证，失败先改契约；与 SR 负号约定区分 |
+| Jitter 符号/单位、MV 是否含 jitter、mvecScale/forceNoMotion 哨兵错 | 拖影/重影/严重模糊 | `mvecScale=1.0`/`motionVectorsJittered=eFalse` 已由 HDRP 存储格式推导并冻结；`jitterOffset` 符号/轴标记为待 B2 首帧 overlay 验证假设；MV `x>1` 哨兵由 G3b 归零；失败先改契约再改实现 |
 | DRS pinned 实现细节/实际分辨率偏差 | RR 反复重建/不支持 | 校验 `actualWidth/Height == optimal`；输出/窗口变化重建并 reset |
 | RTR Quality 无法输出 hit distance / transparent RTR | guide 缺失或假数据 | MVP 限制/降级 RTR 路径；禁止用全 0/MAX 假 hit distance 冒充有效 |
 | 透明/折射/SSR 积累与 guide 不一致 | 重影/洗掉粒子 | 验证 colorBeforeTransparency + 透明策略；必要时后续拆 TransparencyLayer 或禁用 SSR |
