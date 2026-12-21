@@ -1,6 +1,6 @@
 # 02 · 研究：第三方资源、Streamline 文档与 HDRP 源码证据
 
-**状态：W0 完成（2026-12-21）。** 本文只记录“采用/参考/不引入”的依据、可复查的源码行号/上游文档位置、以及仍需 spike 验证的未知项。与 [DESIGN.md](DESIGN.md) 配合阅读。引用抓取/核对日期为 **2026-12-21**；Streamline 文档快照标识版本 **2.14.16**（以快照文件头为准，实施前需按实际 SDK 版本复核）。
+**状态：W0 完成（2026-12-21 rev4 终稿）。** 本文只记录“采用/参考/不引入”的依据、可复查的源码行号/上游文档位置、以及仍需 spike 验证的未知项。**本文不定义项目契约**：所有契约（状态、顺序、引导 buffer、jitter/MV、ABI、失败回退、验证判定）以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文引用相关证据，不复述/重定义契约。与 DESIGN 配合阅读。引用抓取/核对日期为 **2026-12-21**；Streamline 文档快照标识版本 **2.14.16**（以快照文件头为准，实施前需按实际 SDK 版本复核）。
 
 ---
 
@@ -9,6 +9,7 @@
 | 资源 | 类别 | 结论 | 使用方式/边界 |
 |---|---|---|---|
 | NVIDIA Streamline SDK / 文档 / 头文件 | 第三方渲染中间件（NVIDIA） | **采用（仅 RR 路径）** | 通过 `Glx.DLSSRR.Native` 薄包装；使用 `kFeatureDLSS_RR`、`slDLSSD*`、Streamline 通用 API；不把 SDK 类型泄漏到 HDRP |
+| NGX App ID / 审批状态 | 外部配置/审批依赖 | **待确认（阻塞项）** | 通过 `GlxRRInitDesc.appId` 外部配置注入；未确认/未获批前 RR unavailable 回退经典；审批状态/可用环境记录到 `validation/B0/Environment.md`（冻结项见 DESIGN C-ENV-01） |
 | Streamline DLSS-RR 集成指南与检查清单 | 官方集成文档/Agent 检查清单 | **采用为设计与验证门禁** | 用作 §0 硬约束与 §12 验证标准；检查清单可作为 review 清单 |
 | NVIDIA `RTX UI Developer Guidelines` | 官方 UI 规范（随 DLSS SDK 提供） | **参考 UI 约束** | 用于 DLSS/RR 模式 UI、互斥选项、状态提示；不照搬全部产品 UI |
 | 现有 HDRP `DLSSPass` / NVIDIA Unity 插件 | 引擎内置/已接入插件 | **保留 SR；不用于 RR** | 现有路径只支持 SR；RR 不能塞进 `NVIDIA.DLSSContext`；双模式共用外层 HDRP 生命周期 |
@@ -255,7 +256,7 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 - `RenderPipeline/Camera/HDCamera.cs:766-786`：`IsDLSSEnabled()` 只是 `m_AdditionalCameraData.cameraCanRenderDLSS`；`IsTAAUEnabled()` 已排除 DLSS；`IsDLSSEnabled` 决定 `GetDLSSInjectionPoint`。
 - `:807-809` `RequiresCameraJitter()`：TAA / DLSS / TAAU 且非 PathTracing → true。
 - `:1533-1620` 记录上一帧上采样 state；`UpdateAntialiasing` 在 `RequiresCameraJitter` 假时清零 `taaFrameIndex/taaJitter`，并在 AA 切换时 `resetPostProcessingHistory=true`。
-- `:1872-1915` `GetJitteredProjectionMatrix`：Halton `(taaFrameIndex & 1023)+1` 的序列 2/3，`jitterX/Y - 0.5`；`taaJitter = (jitterX, jitterY, jitterX/actualWidth, jitterY/actualHeight)`；`taaJitterScale` 对非 DLSS/TAAU/SceneView 生效；投影矩阵加入 jitter。**RR 需要 unjittered 矩阵 + render-res pixel jitter，符号/缩放需用 dev overlay 确定。**
+- `:1872-1915` `GetJitteredProjectionMatrix`：Halton `(taaFrameIndex & 1023)+1` 的序列 2/3；`jitterX/Y = Halton - 0.5`；`taaJitter = (jitterX, jitterY, jitterX/actualWidth, jitterY/actualHeight)`（x/y 为 render-res 像素偏移，z/w 为 UV 偏移）；`:1893` 的 `taaJitterScale` 条件当前只排除 `IsDLSSEnabled()/IsTAAUEnabled()/SceneView`，RR candidate/active 需按 C-JIT-01 纳入。投影矩阵加入 jitter。**RR 需要 unjittered 矩阵 + render-res pixel jitter，符号/缩放需用 dev overlay 确定。**
 - `RenderPipeline/Camera/HDAdditionalCameraData.cs:376-403`：`allowDeepLearningSuperSampling`、custom quality/attributes、optimal settings、sharpness；`cameraCanRenderDLSS` 为 internal 运行时状态。
 - `Packages/com.unity.render-pipelines.core@14.0.12/Runtime/Common/GlobalDynamicResolutionSettings.cs:55-135`：`GlobalDynamicResolutionSettings` 含 `enabled/enableDLSS/DLSSPerfQualitySetting/DLSSInjectionPoint/DLSSUseOptimalSettings/DLSSSharpness`、`max/minPercentage`、`forceResolution/forcedPercentage` 等。RR 的固定缩放需评估 `forceResolution/forcedPercentage` 或独立 pinned scaler，不修改资产磁盘值。
 
@@ -347,6 +348,7 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 | 待复核项 | 当前证据/假设 | 复核方式 | 所属 Barrier |
 |---|---|---|---|
 | Streamline 实际版本与 API | 研究快照 2.14.16；不同版本 header/guide 可能变化 | 锁定项目引入的 SDK 版本，核对 `sl_dlss_d.h`/`sl_core_types.h`/`slConsts` 与文档版本 | W0/B0 或 N1 |
+| NGX App ID / 审批状态 | `GlxRRInitDesc.appId` 需要外部 App ID；当前未确认是否获批、审批状态、有效期及 Editor/Player 可用性 | owner 提供 App ID 与审批记录；写入 `validation/B0/Environment.md`；未获批前按 unavailable 回退 | W0.5/B0（N0/N1 前） |
 | `slInit` 早于 Unity D3D12 device 的可行性 | 文档明确要求；Unity 时序未验证 | N0 spike：NVIDIA 插件加载/手动 hook/延迟兜底；记录日志/返回码 | N0 |
 | Unity 原生 D3D12 device/queue/command list 获取方式 | 需从本机 Unity 头文件确认接口版本 | N0：编译最小 native plugin，在 `IssuePluginEventAndData` 中取 command list 并记录/执行 no-op/copy + restore；不做 RR feature evaluate（需等完整 guides） | N0 |
 | `ID3D12Resource*` 从 RTHandle/Texture 获取与格式/resource state 对齐 | 需验证 Unity 2022.3 D3D12 上 `GetNativeTexturePtr` 返回类型与 RenderGraph/import 关系 | S1/N2：读回/日志验证；必要时使用持久 RTHandle 和显式状态记录 | N2/G0 |
