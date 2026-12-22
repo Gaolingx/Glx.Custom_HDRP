@@ -1,0 +1,479 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="61" result="Failed(Child)" total="61" passed="59" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:41Z" duration="4.0530284">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="119" result="Failed" site="Child" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:41Z" duration="4.053028" total="61" passed="59" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1171" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="61" result="Failed" site="Child" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:41Z" duration="4.044443" total="61" passed="59" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="21360" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestFixture" id="1096" name="RuntimeExampleTest" fullname="RuntimeExampleTest" classname="RuntimeExampleTest" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.019721" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1097" name="PlayModeSampleTestSimplePasses" fullname="RuntimeExampleTest.PlayModeSampleTestSimplePasses" methodname="PlayModeSampleTestSimplePasses" classname="RuntimeExampleTest" runstate="Runnable" seed="392241199" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.005395" asserts="0">
+          <properties />
+        </test-case>
+        <test-case id="1098" name="PlayModeSampleTestWithEnumeratorPasses" fullname="RuntimeExampleTest.PlayModeSampleTestWithEnumeratorPasses" methodname="PlayModeSampleTestWithEnumeratorPasses" classname="RuntimeExampleTest" runstate="Runnable" seed="605222672" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.003785" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestSuite" id="1172" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="59" result="Failed" site="Child" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:41Z" duration="4.022880" total="59" passed="57" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1173" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="59" result="Failed" site="Child" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:41Z" duration="4.022083" total="59" passed="57" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1174" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="59" result="Failed" site="Child" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:41Z" duration="4.021308" total="59" passed="57" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1175" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="59" result="Failed" site="Child" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:41Z" duration="4.020466" total="59" passed="57" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1099" name="DLSSPassRegressionTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.092788" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1107" name="ClassicToSRAndBack_PreservesInjectionAndCameraOverrides" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.ClassicToSRAndBack_PreservesInjectionAndCameraOverrides" methodname="ClassicToSRAndBack_PreservesInjectionAndCameraOverrides" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" seed="1507048585" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.056599" asserts="0">
+                  <properties />
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1102" name="NonRRRequestsDoNotProbeTheBackend" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.NonRRRequestsDoNotProbeTheBackend" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.002156" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1100" name="NonRRRequestsDoNotProbeTheBackend(Off)" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.NonRRRequestsDoNotProbeTheBackend(Off)" methodname="NonRRRequestsDoNotProbeTheBackend" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" seed="624241259" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.000626" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1101" name="NonRRRequestsDoNotProbeTheBackend(SuperResolution)" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.NonRRRequestsDoNotProbeTheBackend(SuperResolution)" methodname="NonRRRequestsDoNotProbeTheBackend" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" seed="371120223" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.000090" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1105" name="NoSR_FacadeIsInertEvenWithRRCapability" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.NoSR_FacadeIsInertEvenWithRRCapability" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.001519" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1103" name="NoSR_FacadeIsInertEvenWithRRCapability(False)" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.NoSR_FacadeIsInertEvenWithRRCapability(False)" methodname="NoSR_FacadeIsInertEvenWithRRCapability" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" seed="469948583" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.000992" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1104" name="NoSR_FacadeIsInertEvenWithRRCapability(True)" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.NoSR_FacadeIsInertEvenWithRRCapability(True)" methodname="NoSR_FacadeIsInertEvenWithRRCapability" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" seed="876667846" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.000100" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-case id="1106" name="SR_AutomaticDRS_UsesIntersectionAndSmallerSuggestedRatio" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.SR_AutomaticDRS_UsesIntersectionAndSmallerSuggestedRatio" methodname="SR_AutomaticDRS_UsesIntersectionAndSmallerSuggestedRatio" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" seed="1375547955" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.000948" asserts="0">
+                  <properties />
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1111" name="SR_RenderGraphResolvesOptionalBiasMask" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.SR_RenderGraphResolvesOptionalBiasMask" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.028672" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1109" name="SR_RenderGraphResolvesOptionalBiasMask(False)" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.SR_RenderGraphResolvesOptionalBiasMask(False)" methodname="SR_RenderGraphResolvesOptionalBiasMask" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" seed="1569497802" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.026850" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1110" name="SR_RenderGraphResolvesOptionalBiasMask(True)" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.SR_RenderGraphResolvesOptionalBiasMask(True)" methodname="SR_RenderGraphResolvesOptionalBiasMask" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" seed="632589125" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.001133" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-case id="1108" name="SR_ViewContextRetainedUntilCleanup_ThenReacquiredClean" fullname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests.SR_ViewContextRetainedUntilCleanup_ThenReacquiredClean" methodname="SR_ViewContextRetainedUntilCleanup_ThenReacquiredClean" classname="UnityEngine.Rendering.HighDefinition.Tests.DLSSPassRegressionTests" runstate="Runnable" seed="1229859206" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:37Z" duration="0.001827" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestSuite" id="1176" name="RayTracingRR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:40Z" duration="2.541731" total="31" passed="31" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestSuite" id="1177" name="WPB" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:40Z" duration="2.540739" total="31" passed="31" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="TestFixture" id="1134" name="RRBranchTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:40Z" duration="2.504042" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1143" name="AreaShadowFilterToggle" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.AreaShadowFilterToggle" methodname="AreaShadowFilterToggle" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="705006075" result="Passed" start-time="2026-12-22 17:10:37Z" end-time="2026-12-22 17:10:38Z" duration="1.323428" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup AreaShadow frame=1333
+RRProbe submit AreaShadow frame=1334 noisy=False
+V3 AreaShadow frame=1334 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+Area filter=True historyWrites=1 resolves=0 invalidRG=False
+RRProbe submit AreaShadow frame=1335 noisy=True
+V3 AreaShadow frame=1335 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+Area filter=False historyWrites=0 resolves=1 invalidRG=False
+RRProbe submit AreaShadow frame=1336 noisy=False
+V3 AreaShadow frame=1336 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+Area filter=True historyWrites=1 resolves=0 invalidRG=False
+]]></output>
+                    </test-case>
+                    <test-case id="1141" name="PunctualShadow" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.PunctualShadow" methodname="PunctualShadow" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1503684199" result="Passed" start-time="2026-12-22 17:10:38Z" end-time="2026-12-22 17:10:38Z" duration="0.142966" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup PunctualShadow frame=1345
+RRProbe submit PunctualShadow frame=1346 noisy=False
+V3 PunctualShadow frame=1346 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+RRProbe submit PunctualShadow frame=1347 noisy=True
+V3 PunctualShadow frame=1347 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+RRProbe submit PunctualShadow frame=1348 noisy=False
+V3 PunctualShadow frame=1348 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+]]></output>
+                    </test-case>
+                    <test-case id="1138" name="RTAO" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.RTAO" methodname="RTAO" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1791868411" result="Passed" start-time="2026-12-22 17:10:38Z" end-time="2026-12-22 17:10:39Z" duration="0.125604" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup RTAO frame=1357
+RRProbe submit RTAO frame=1358 noisy=False
+V3 RTAO frame=1358 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+RRProbe submit RTAO frame=1359 noisy=True
+V3 RTAO frame=1359 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+RRProbe submit RTAO frame=1360 noisy=False
+V3 RTAO frame=1360 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+]]></output>
+                    </test-case>
+                    <test-case id="1136" name="RTGI" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.RTGI" methodname="RTGI" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="475860607" result="Passed" start-time="2026-12-22 17:10:39Z" end-time="2026-12-22 17:10:39Z" duration="0.212560" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup RTGI frame=1369
+RRProbe submit RTGI frame=1370 noisy=False
+V3 RTGI frame=1370 noisy=False groups=(40, 30) full=(80, 60) dispatches=1 readbacks=1 denoise=1 upscale=1
+RRProbe submit RTGI frame=1371 noisy=True
+V3 RTGI frame=1371 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+RRProbe submit RTGI frame=1372 noisy=False
+V3 RTGI frame=1372 noisy=False groups=(40, 30) full=(80, 60) dispatches=1 readbacks=1 denoise=1 upscale=1
+]]></output>
+                    </test-case>
+                    <test-case id="1135" name="RTR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.RTR" methodname="RTR" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="311924663" result="Passed" start-time="2026-12-22 17:10:39Z" end-time="2026-12-22 17:10:39Z" duration="0.148495" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup RTR frame=1381
+RRProbe submit RTR frame=1382 noisy=False
+V3 RTR frame=1382 noisy=False groups=(40, 30) full=(80, 60) dispatches=1 readbacks=1 denoise=1 upscale=1
+RRProbe submit RTR frame=1383 noisy=True
+V3 RTR frame=1383 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+RRProbe submit RTR frame=1384 noisy=False
+V3 RTR frame=1384 noisy=False groups=(40, 30) full=(80, 60) dispatches=1 readbacks=1 denoise=1 upscale=1
+]]></output>
+                    </test-case>
+                    <test-case id="1139" name="RTSSS" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.RTSSS" methodname="RTSSS" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1441155966" result="Passed" start-time="2026-12-22 17:10:39Z" end-time="2026-12-22 17:10:39Z" duration="0.175060" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup RTSSS frame=1393
+RRProbe submit RTSSS frame=1394 noisy=False
+V3 RTSSS frame=1394 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+RRProbe submit RTSSS frame=1395 noisy=True
+V3 RTSSS frame=1395 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+RRProbe submit RTSSS frame=1396 noisy=False
+V3 RTSSS frame=1396 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+]]></output>
+                    </test-case>
+                    <test-case id="1140" name="Shadow" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.Shadow" methodname="Shadow" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="585208434" result="Passed" start-time="2026-12-22 17:10:39Z" end-time="2026-12-22 17:10:39Z" duration="0.144240" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup Shadow frame=1405
+RRProbe submit Shadow frame=1406 noisy=False
+V3 Shadow frame=1406 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+RRProbe submit Shadow frame=1407 noisy=True
+V3 Shadow frame=1407 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+RRProbe submit Shadow frame=1408 noisy=False
+V3 Shadow frame=1408 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+]]></output>
+                    </test-case>
+                    <test-case id="1142" name="SpotShadow" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.SpotShadow" methodname="SpotShadow" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1241725523" result="Passed" start-time="2026-12-22 17:10:39Z" end-time="2026-12-22 17:10:39Z" duration="0.116047" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup SpotShadow frame=1417
+RRProbe submit SpotShadow frame=1418 noisy=False
+V3 SpotShadow frame=1418 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+RRProbe submit SpotShadow frame=1419 noisy=True
+V3 SpotShadow frame=1419 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+RRProbe submit SpotShadow frame=1420 noisy=False
+V3 SpotShadow frame=1420 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+]]></output>
+                    </test-case>
+                    <test-case id="1137" name="SSGI" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.SSGI" methodname="SSGI" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1494433103" result="Passed" start-time="2026-12-22 17:10:39Z" end-time="2026-12-22 17:10:40Z" duration="0.113351" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup SSGI frame=1429
+RRProbe submit SSGI frame=1430 noisy=False
+V3 SSGI frame=1430 noisy=False groups=(40, 30) full=(80, 60) dispatches=1 readbacks=1 denoise=1 upscale=1
+RRProbe submit SSGI frame=1431 noisy=True
+V3 SSGI frame=1431 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+RRProbe submit SSGI frame=1432 noisy=False
+V3 SSGI frame=1432 noisy=False groups=(40, 30) full=(80, 60) dispatches=1 readbacks=1 denoise=1 upscale=1
+]]></output>
+                    </test-case>
+                  </test-suite>
+                  <test-suite type="TestFixture" id="1144" name="RRCallsiteTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.014350" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1148" name="FullResolutionDirectionsUsePixelAndFrameNotHalfResolutionCoordinates" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests.FullResolutionDirectionsUsePixelAndFrameNotHalfResolutionCoordinates" methodname="FullResolutionDirectionsUsePixelAndFrameNotHalfResolutionCoordinates" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests" runstate="Runnable" seed="413269312" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.004525" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1145" name="PreflightUsesCurrentCullAfterResizeBeforePost" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests.PreflightUsesCurrentCullAfterResizeBeforePost" methodname="PreflightUsesCurrentCullAfterResizeBeforePost" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests" runstate="Runnable" seed="869187835" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.001356" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1147" name="RasterSSRStopsBeforeTransparentResolveAndHistoryButKeepsRTR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests.RasterSSRStopsBeforeTransparentResolveAndHistoryButKeepsRTR" methodname="RasterSSRStopsBeforeTransparentResolveAndHistoryButKeepsRTR" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests" runstate="Runnable" seed="1012634068" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.001015" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1149" name="RawSignalsKeepCompositionAndQualityRTRKeepsClassicFilter" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests.RawSignalsKeepCompositionAndQualityRTRKeepsClassicFilter" methodname="RawSignalsKeepCompositionAndQualityRTRKeepsClassicFilter" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests" runstate="Runnable" seed="1984017498" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.001715" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1146" name="SSGIUsesOneResolutionForDispatchAndBothKernelsBeforeBypass" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests.SSGIUsesOneResolutionForDispatchAndBothKernelsBeforeBypass" methodname="SSGIUsesOneResolutionForDispatchAndBothKernelsBeforeBypass" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests" runstate="Runnable" seed="1989133869" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000502" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-suite type="TestFixture" id="1150" name="RRCameraGateTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.021503" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1170" name="CandidateJittersWithoutAAOrBypassAndRequiresExactFinalSize" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.CandidateJittersWithoutAAOrBypassAndRequiresExactFinalSize" methodname="CandidateJittersWithoutAAOrBypassAndRequiresExactFinalSize" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="669060868" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.008104" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-suite type="ParameterizedMethod" id="1163" name="PinnedSizeMatchesCoreEveryFrame" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PinnedSizeMatchesCoreEveryFrame" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.004264" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                      <properties />
+                      <test-case id="1159" name="PinnedSizeMatchesCoreEveryFrame(1920,1080,1280,720)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PinnedSizeMatchesCoreEveryFrame(1920,1080,1280,720)" methodname="PinnedSizeMatchesCoreEveryFrame" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="1330273848" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.001932" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1160" name="PinnedSizeMatchesCoreEveryFrame(3840,2160,1920,1080)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PinnedSizeMatchesCoreEveryFrame(3840,2160,1920,1080)" methodname="PinnedSizeMatchesCoreEveryFrame" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="860318495" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000405" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1161" name="PinnedSizeMatchesCoreEveryFrame(2560,1440,1706,960)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PinnedSizeMatchesCoreEveryFrame(2560,1440,1706,960)" methodname="PinnedSizeMatchesCoreEveryFrame" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="637302954" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000374" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1162" name="PinnedSizeMatchesCoreEveryFrame(1919,1079,1919,1079)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PinnedSizeMatchesCoreEveryFrame(1919,1079,1919,1079)" methodname="PinnedSizeMatchesCoreEveryFrame" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="1515464572" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000369" asserts="0">
+                        <properties />
+                      </test-case>
+                    </test-suite>
+                    <test-suite type="ParameterizedMethod" id="1158" name="PrimaryGameOnly" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PrimaryGameOnly" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.001666" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                      <properties />
+                      <test-case id="1151" name="PrimaryGameOnly(Game,True,False,False,True)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PrimaryGameOnly(Game,True,False,False,True)" methodname="PrimaryGameOnly" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="2105867172" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000307" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1152" name="PrimaryGameOnly(Game,False,False,False,False)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PrimaryGameOnly(Game,False,False,False,False)" methodname="PrimaryGameOnly" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="567608969" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000081" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1153" name="PrimaryGameOnly(Game,True,True,False,False)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PrimaryGameOnly(Game,True,True,False,False)" methodname="PrimaryGameOnly" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="1178017570" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000064" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1154" name="PrimaryGameOnly(Game,True,False,True,False)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PrimaryGameOnly(Game,True,False,True,False)" methodname="PrimaryGameOnly" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="1468313536" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000065" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1155" name="PrimaryGameOnly(Reflection,True,False,False,False)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PrimaryGameOnly(Reflection,True,False,False,False)" methodname="PrimaryGameOnly" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="387804637" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000067" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1156" name="PrimaryGameOnly(SceneView,True,False,False,False)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PrimaryGameOnly(SceneView,True,False,False,False)" methodname="PrimaryGameOnly" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="1846126202" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000062" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1157" name="PrimaryGameOnly(Preview,True,False,False,False)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.PrimaryGameOnly(Preview,True,False,False,False)" methodname="PrimaryGameOnly" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="1090602482" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000064" asserts="0">
+                        <properties />
+                      </test-case>
+                    </test-suite>
+                    <test-suite type="ParameterizedMethod" id="1169" name="UnrepresentablePinLeavesSettingsUntouched" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.UnrepresentablePinLeavesSettingsUntouched" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.001386" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                      <properties />
+                      <test-case id="1164" name="UnrepresentablePinLeavesSettingsUntouched(0,720)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.UnrepresentablePinLeavesSettingsUntouched(0,720)" methodname="UnrepresentablePinLeavesSettingsUntouched" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="145597229" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000425" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1165" name="UnrepresentablePinLeavesSettingsUntouched(1279,720)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.UnrepresentablePinLeavesSettingsUntouched(1279,720)" methodname="UnrepresentablePinLeavesSettingsUntouched" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="1953233223" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000081" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1166" name="UnrepresentablePinLeavesSettingsUntouched(1280,722)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.UnrepresentablePinLeavesSettingsUntouched(1280,722)" methodname="UnrepresentablePinLeavesSettingsUntouched" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="1271439710" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000064" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1167" name="UnrepresentablePinLeavesSettingsUntouched(1922,1080)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.UnrepresentablePinLeavesSettingsUntouched(1922,1080)" methodname="UnrepresentablePinLeavesSettingsUntouched" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="306989038" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000063" asserts="0">
+                        <properties />
+                      </test-case>
+                      <test-case id="1168" name="UnrepresentablePinLeavesSettingsUntouched(96,54)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests.UnrepresentablePinLeavesSettingsUntouched(96,54)" methodname="UnrepresentablePinLeavesSettingsUntouched" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCameraGateTests" runstate="Runnable" seed="317127609" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.000060" asserts="0">
+                        <properties />
+                      </test-case>
+                    </test-suite>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestFixture" id="1121" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="11" result="Failed" site="Child" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:41Z" duration="1.371607" total="11" passed="9" failed="2" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1132" name="CaptureDepthMotionDistanceSnapshotAndSignedSss" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.CaptureDepthMotionDistanceSnapshotAndSignedSss" methodname="CaptureDepthMotionDistanceSnapshotAndSignedSss" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1875889159" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.015390" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1126" name="CoverageRejectsUnknownUnsupportedAndIncomplete" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.CoverageRejectsUnknownUnsupportedAndIncomplete" methodname="CoverageRejectsUnknownUnsupportedAndIncomplete" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1477556024" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.002567" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1128" name="G8ClassicGuideCapture" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8ClassicGuideCapture" methodname="G8ClassicGuideCapture" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1026559565" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.355418" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Needs a configured HDRP main camera with full-resolution Performance RTR" />
+                  </properties>
+                  <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RTR RayTracing Performance full=True min=0 length=100
+E:\DLSSRR-Evidence\B2-W2a-02\Motion01\Run-20261223-011019-090\WPG_Classic_35398_1448_b74768a0ebcd4e429bfe3595328c2ad3: scheduled=DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, depth=D32_SFloat_S8_UInt, motion=R16G16_SFloat
+ForceNoMotion=2255, SSS stencil=312, nonzero=299, omitted=False
+Deferred applicable=301578, defaults=5622, depth mismatches=0
+RTR hits=283817, misses=23383
+]]></output>
+                </test-case>
+                <test-case id="1129" name="G8ForwardGuideCapture" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8ForwardGuideCapture" methodname="G8ForwardGuideCapture" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1213146913" result="Passed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.380335" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires Sponza D3D12 Forward Lit" />
+                  </properties>
+                  <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RTR RayTracing Performance full=True min=0 length=100
+E:\DLSSRR-Evidence\B2-W2a-02\Motion01\Run-20261223-011019-090\WPG_Classic_35550_1456_b1a08d688c1746c6af015fe60917a2d6: scheduled=DepthMotion, HitDistance, BeforeTransparency, Sss, Forward, depth=D32_SFloat_S8_UInt, motion=R16G16_SFloat
+ForceNoMotion=2255, SSS stencil=312, nonzero=299, omitted=False
+Forward applicable=301578, defaults=5622, depth mismatches=0
+RTR hits=283817, misses=23383
+]]></output>
+                </test-case>
+                <test-case id="1131" name="G8MovingObjectWithoutSss" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8MovingObjectWithoutSss" methodname="G8MovingObjectWithoutSss" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1020449456" result="Failed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:40Z" duration="0.159411" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires Sponza D3D12 object motion" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: less than 0.000199999995f
+  But was:  0.0625f
+]]></message>
+                    <stack-trace><![CDATA[at UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests+<CaptureCamera>d__13.MoveNext () [0x00748] in .\Packages\com.unity.render-pipelines.high-definition@14.0.12\Tests\Runtime\RayTracingRR\WP-G\RRGuideTests.cs:354
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RTR RayTracing Performance full=True min=0 length=100
+E:\DLSSRR-Evidence\B2-W2a-02\Motion01\Run-20261223-011019-090\WPG_Classic_35702_1464_b3c56347d69e4bef837cc54cb8c26ee3: scheduled=DepthMotion, Deferred, HitDistance, BeforeTransparency, depth=D32_SFloat_S8_UInt, motion=R16G16_SFloat
+Object MV 8x8 expected=(0.0625,0.03125) maxError=0.0625
+]]></output>
+                </test-case>
+                <test-case id="1130" name="G8RtSssGuideCapture" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8RtSssGuideCapture" methodname="G8RtSssGuideCapture" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="435472526" result="Failed" start-time="2026-12-22 17:10:40Z" end-time="2026-12-22 17:10:41Z" duration="0.428733" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires Sponza D3D12 RTSSS" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[Unhandled log message: '[Error] Cascade Shadow atlasing has failed, only one directional light can cast shadows at a time'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                    <stack-trace><![CDATA[UnityEngine.SetupCoroutine:InvokeMoveNext (System.Collections.IEnumerator,intptr)
+
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+Cascade Shadow atlasing has failed, only one directional light can cast shadows at a time
+]]></output>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1124" name="MockDescriptors" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.MockDescriptors" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.006324" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <output><![CDATA[There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+]]></output>
+                  <test-case id="1122" name="MockDescriptors(R16G16B16A16_SFloat,10)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.MockDescriptors(R16G16B16A16_SFloat,10)" methodname="MockDescriptors" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="877023411" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.001447" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1123" name="MockDescriptors(B10G11R11_UFloatPack32,26)" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.MockDescriptors(B10G11R11_UFloatPack32,26)" methodname="MockDescriptors" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="913300138" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.000257" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-case id="1127" name="PersistentGenerationAndDelayedRelease" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.PersistentGenerationAndDelayedRelease" methodname="PersistentGenerationAndDelayedRelease" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="753612956" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.009653" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1125" name="ResolvedDepthAndMotion" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.ResolvedDepthAndMotion" methodname="ResolvedDepthAndMotion" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1322621229" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.000544" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1133" name="UnpackStandardSssAnisotropyAndSky" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.UnpackStandardSssAnisotropyAndSky" methodname="UnpackStandardSssAnisotropyAndSky" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1146822035" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.011005" asserts="0">
+                  <properties />
+                  <output><![CDATA[E:\DLSSRR-Evidence\B2-W2a-02\Motion01\Run-20261223-011019-090\WPG_DeferredMock_fc342c2ab9094562a7adf0aa513fe61c_4x1_Albedo.rgba16f
+RR Albedo[0] = RGBA(0.000000, 0.000000, 0.000000, 1.000000)
+RR Albedo[1] = RGBA(0.399902, 0.399902, 0.399902, 1.000000)
+RR Albedo[2] = RGBA(0.193481, 0.193481, 0.193481, 1.000000)
+RR Albedo[3] = RGBA(0.500000, 0.500000, 0.500000, 1.000000)
+E:\DLSSRR-Evidence\B2-W2a-02\Motion01\Run-20261223-011019-090\WPG_DeferredMock_4d4cf40df45d48f2b549c55a43d5adfb_4x1_SpecularAlbedo.rgba16f
+RR SpecularAlbedo[0] = RGBA(0.231934, 0.231934, 0.231934, 1.000000)
+RR SpecularAlbedo[1] = RGBA(0.092041, 0.092041, 0.092041, 1.000000)
+RR SpecularAlbedo[2] = RGBA(0.194092, 0.194092, 0.194092, 1.000000)
+RR SpecularAlbedo[3] = RGBA(0.000000, 0.000000, 0.000000, 1.000000)
+E:\DLSSRR-Evidence\B2-W2a-02\Motion01\Run-20261223-011019-090\WPG_DeferredMock_5ad22a94d9554346ad2c44c9bf2809b2_4x1_NormalRoughness.rgba16f
+RR NormalRoughness[0] = RGBA(0.000244, 0.000244, 0.999512, 0.062500)
+RR NormalRoughness[1] = RGBA(0.000244, 0.000244, 0.999512, 0.250000)
+RR NormalRoughness[2] = RGBA(0.000244, 0.000244, 0.999512, 0.562500)
+RR NormalRoughness[3] = RGBA(0.000000, 0.000000, 0.000000, 0.000000)
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1112" name="RRPreflightTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.013081" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <output><![CDATA[There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+]]></output>
+                <test-case id="1115" name="C3FakeRejectsDiagnosticOnlyCoverage" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.C3FakeRejectsDiagnosticOnlyCoverage" methodname="C3FakeRejectsDiagnosticOnlyCoverage" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="1704447067" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.003919" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1113" name="CertifiedRouteDoesNotAllocateOrSubmit" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.CertifiedRouteDoesNotAllocateOrSubmit" methodname="CertifiedRouteDoesNotAllocateOrSubmit" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="193222982" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.000455" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1118" name="CoverageMustBeCurrentCompleteAndCertified" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.CoverageMustBeCurrentCompleteAndCertified" methodname="CoverageMustBeCurrentCompleteAndCertified" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="206498579" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.000674" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1119" name="DeviceAndProfileFailuresKeepServiceDiagnostics" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.DeviceAndProfileFailuresKeepServiceDiagnostics" methodname="DeviceAndProfileFailuresKeepServiceDiagnostics" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="331202426" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.000333" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1120" name="EveryFramePrerequisiteIsMandatory" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.EveryFramePrerequisiteIsMandatory" methodname="EveryFramePrerequisiteIsMandatory" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="732369072" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.000990" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1117" name="ExistingFaultRemainsLatched" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.ExistingFaultRemainsLatched" methodname="ExistingFaultRemainsLatched" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="1653425720" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.000283" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1114" name="MissingLiveEvidenceCannotActivate" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.MissingLiveEvidenceCannotActivate" methodname="MissingLiveEvidenceCannotActivate" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="1157277240" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.000180" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1116" name="NonCandidateAndSRDoNotOverwriteState" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.NonCandidateAndSRDoNotOverwriteState" methodname="NonCandidateAndSRDoNotOverwriteState" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="1721996588" result="Passed" start-time="2026-12-22 17:10:41Z" end-time="2026-12-22 17:10:41Z" duration="0.000310" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

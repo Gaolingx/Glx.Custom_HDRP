@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.2070433">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="125" result="Passed" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.207043" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1177" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="67" result="Passed" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.198454" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="3544" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1178" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="65" result="Passed" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.197215" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1179" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="65" result="Passed" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.196280" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1180" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="65" result="Passed" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.195246" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1181" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="65" result="Passed" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.194287" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1182" name="RayTracingRR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.193063" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestSuite" id="1183" name="WPB" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.192470" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="TestFixture" id="1139" name="RRBranchTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.190687" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1149" name="RTGIDirectionPeriodProbe" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.RTGIDirectionPeriodProbe" methodname="RTGIDirectionPeriodProbe" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1009446124" result="Passed" start-time="2026-12-22 18:35:20Z" end-time="2026-12-22 18:35:36Z" duration="16.178404" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup RTGI frame=1462
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsHalfRes at RaytracingReflections.compute(53) (on d3d11)
+RRProbe submit RTGI frame=1463 noisy=True
+B7 normal=(0.32556760, 0.00000000, 0.94551870)
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsHalfRes at RaytracingReflections.compute(53) (on d3d11)
+V3 RTGI frame=1463 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1463 cameraFrame=2 lag=0 valid=65536 same=65536
+B7 RTGI frame=1463 lag=0 same=65536/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1464 noisy=True
+V3 RTGI frame=1464 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1464 cameraFrame=3 lag=1 valid=65536 same=0
+B7 RTGI frame=1464 lag=1 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1465 noisy=True
+V3 RTGI frame=1465 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1465 cameraFrame=4 lag=2 valid=65536 same=0
+B7 RTGI frame=1465 lag=2 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1466 noisy=True
+V3 RTGI frame=1466 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1466 cameraFrame=5 lag=3 valid=65536 same=0
+B7 RTGI frame=1466 lag=3 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1467 noisy=True
+V3 RTGI frame=1467 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1467 cameraFrame=6 lag=4 valid=65536 same=0
+B7 RTGI frame=1467 lag=4 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1468 noisy=True
+V3 RTGI frame=1468 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1468 cameraFrame=7 lag=5 valid=65536 same=0
+B7 RTGI frame=1468 lag=5 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1469 noisy=True
+V3 RTGI frame=1469 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1469 cameraFrame=8 lag=6 valid=65536 same=0
+B7 RTGI frame=1469 lag=6 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1470 noisy=True
+V3 RTGI frame=1470 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1470 cameraFrame=9 lag=7 valid=65536 same=0
+B7 RTGI frame=1470 lag=7 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1471 noisy=True
+V3 RTGI frame=1471 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1471 cameraFrame=10 lag=8 valid=65536 same=0
+B7 RTGI frame=1471 lag=8 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1472 noisy=True
+V3 RTGI frame=1472 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1472 cameraFrame=11 lag=9 valid=65536 same=0
+B7 RTGI frame=1472 lag=9 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1473 noisy=True
+V3 RTGI frame=1473 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1473 cameraFrame=12 lag=10 valid=65536 same=0
+B7 RTGI frame=1473 lag=10 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1474 noisy=True
+V3 RTGI frame=1474 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1474 cameraFrame=13 lag=11 valid=65536 same=0
+B7 RTGI frame=1474 lag=11 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1475 noisy=True
+V3 RTGI frame=1475 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1475 cameraFrame=14 lag=12 valid=65536 same=0
+B7 RTGI frame=1475 lag=12 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1476 noisy=True
+V3 RTGI frame=1476 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1476 cameraFrame=15 lag=13 valid=65536 same=0
+B7 RTGI frame=1476 lag=13 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1477 noisy=True
+V3 RTGI frame=1477 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1477 cameraFrame=16 lag=14 valid=65536 same=0
+B7 RTGI frame=1477 lag=14 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1478 noisy=True
+V3 RTGI frame=1478 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1478 cameraFrame=17 lag=15 valid=65536 same=0
+B7 RTGI frame=1478 lag=15 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1479 noisy=True
+V3 RTGI frame=1479 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1479 cameraFrame=18 lag=16 valid=65536 same=0
+B7 RTGI frame=1479 lag=16 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1480 noisy=True
+V3 RTGI frame=1480 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1480 cameraFrame=19 lag=17 valid=65536 same=0
+B7 RTGI frame=1480 lag=17 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1481 noisy=True
+V3 RTGI frame=1481 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1481 cameraFrame=20 lag=18 valid=65536 same=0
+B7 RTGI frame=1481 lag=18 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1482 noisy=True
+V3 RTGI frame=1482 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1482 cameraFrame=21 lag=19 valid=65536 same=0
+B7 RTGI frame=1482 lag=19 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1483 noisy=True
+V3 RTGI frame=1483 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1483 cameraFrame=22 lag=20 valid=65536 same=0
+B7 RTGI frame=1483 lag=20 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1484 noisy=True
+V3 RTGI frame=1484 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1484 cameraFrame=23 lag=21 valid=65536 same=0
+B7 RTGI frame=1484 lag=21 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1485 noisy=True
+V3 RTGI frame=1485 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1485 cameraFrame=24 lag=22 valid=65536 same=0
+B7 RTGI frame=1485 lag=22 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1486 noisy=True
+V3 RTGI frame=1486 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1486 cameraFrame=25 lag=23 valid=65536 same=0
+B7 RTGI frame=1486 lag=23 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1487 noisy=True
+V3 RTGI frame=1487 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1487 cameraFrame=26 lag=24 valid=65536 same=0
+B7 RTGI frame=1487 lag=24 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1488 noisy=True
+V3 RTGI frame=1488 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1488 cameraFrame=27 lag=25 valid=65536 same=0
+B7 RTGI frame=1488 lag=25 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1489 noisy=True
+V3 RTGI frame=1489 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1489 cameraFrame=28 lag=26 valid=65536 same=0
+B7 RTGI frame=1489 lag=26 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1490 noisy=True
+V3 RTGI frame=1490 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1490 cameraFrame=29 lag=27 valid=65536 same=0
+B7 RTGI frame=1490 lag=27 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1491 noisy=True
+V3 RTGI frame=1491 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1491 cameraFrame=30 lag=28 valid=65536 same=0
+B7 RTGI frame=1491 lag=28 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1492 noisy=True
+V3 RTGI frame=1492 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1492 cameraFrame=31 lag=29 valid=65536 same=0
+B7 RTGI frame=1492 lag=29 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1493 noisy=True
+V3 RTGI frame=1493 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1493 cameraFrame=32 lag=30 valid=65536 same=0
+B7 RTGI frame=1493 lag=30 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1494 noisy=True
+V3 RTGI frame=1494 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1494 cameraFrame=33 lag=31 valid=65536 same=0
+B7 RTGI frame=1494 lag=31 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+RRProbe submit RTGI frame=1495 noisy=True
+V3 RTGI frame=1495 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 RTR frame=1495 cameraFrame=34 lag=32 valid=65536 same=0
+B7 RTGI frame=1495 lag=32 same=0/65536 x128=0/32768 y128=0/32768 x127=0/33024
+]]></output>
+                    </test-case>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

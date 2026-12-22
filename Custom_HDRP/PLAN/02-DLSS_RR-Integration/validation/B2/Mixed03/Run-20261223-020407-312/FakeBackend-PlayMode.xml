@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 18:04:58Z" end-time="2026-12-22 18:05:01Z" duration="3.031669">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="124" result="Failed" site="Child" start-time="2026-12-22 18:04:58Z" end-time="2026-12-22 18:05:01Z" duration="3.031669" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1015" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="10" result="Failed" site="Child" start-time="2026-12-22 18:04:58Z" end-time="2026-12-22 18:05:01Z" duration="3.023855" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="44984" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1016" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="10" result="Failed" site="Child" start-time="2026-12-22 18:04:58Z" end-time="2026-12-22 18:05:01Z" duration="3.023297" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1017" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="10" result="Failed" site="Child" start-time="2026-12-22 18:04:58Z" end-time="2026-12-22 18:05:01Z" duration="3.022942" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1018" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="10" result="Failed" site="Child" start-time="2026-12-22 18:04:58Z" end-time="2026-12-22 18:05:01Z" duration="3.022474" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1019" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="10" result="Failed" site="Child" start-time="2026-12-22 18:04:58Z" end-time="2026-12-22 18:05:01Z" duration="3.022080" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestSuite" id="1020" name="WPV" fullname="Glx.DLSSRR.Tests.PlayMode.WPV" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-12-22 18:04:58Z" end-time="2026-12-22 18:05:01Z" duration="3.021723" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="TestFixture" id="1006" name="CameraRegressionTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-22 18:04:58Z" end-time="2026-12-22 18:04:59Z" duration="0.921737" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1009" name="CandidatePinsWithoutActivatingAndUnpins" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests.CandidatePinsWithoutActivatingAndUnpins" methodname="CandidatePinsWithoutActivatingAndUnpins" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" seed="1578003793" result="Passed" start-time="2026-12-22 18:04:58Z" end-time="2026-12-22 18:04:59Z" duration="0.910868" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="WPVFakeBackend" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[B1] SR=False frame=0 camera=Camera_1 input=320x240 output=640x480 color=B10G11R11_UFloatPack32 jitter=(-0.25, 0.17, 0.00, 0.00) RR submissions=0
+[B1] SR=False frame=1 camera=Camera_1 input=640x480 output=640x480 color=B10G11R11_UFloatPack32 jitter=(0.00, 0.00, 0.00, 0.00) RR submissions=0
+[B1] SR=False frame=2 camera=Camera_1 input=640x480 output=640x480 color=B10G11R11_UFloatPack32 jitter=(0.00, 0.00, 0.00, 0.00) RR submissions=0
+]]></output>
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1010" name="FakeBackendTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" classname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-22 18:04:59Z" end-time="2026-12-22 18:05:01Z" duration="2.098669" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="Category" value="WPVFakeBackend" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1012" name="RejectedViewportDoesNotLeakConfiguredTicket" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests.RejectedViewportDoesNotLeakConfiguredTicket" methodname="RejectedViewportDoesNotLeakConfiguredTicket" classname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" runstate="Runnable" seed="1662081143" result="Passed" start-time="2026-12-22 18:04:59Z" end-time="2026-12-22 18:04:59Z" duration="0.002206" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1011" name="ViewportLifecycleAcrossRequestChanges" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests.ViewportLifecycleAcrossRequestChanges" methodname="ViewportLifecycleAcrossRequestChanges" classname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" runstate="Runnable" seed="1565958112" result="Failed" start-time="2026-12-22 18:04:59Z" end-time="2026-12-22 18:05:01Z" duration="2.088443" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[Unhandled log message: '[Assert] D3D12Fence::Wait(1418) error: got 18446744073709551615. Device removal.
+'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                      <stack-trace><![CDATA[
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[[WPV/mock] step=1 camera=7 request=RayReconstruction command=Create outcome=Success
+D3D12Fence::Wait(1418) error: got 18446744073709551615. Device removal.
+
+[WPV/mock] step=2 camera=7 request=RayReconstruction command=Allocate outcome=Success
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

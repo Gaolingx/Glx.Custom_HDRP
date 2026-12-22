@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 18:14:12Z" end-time="2026-12-22 18:14:13Z" duration="0.9734689">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="125" result="Passed" start-time="2026-12-22 18:14:12Z" end-time="2026-12-22 18:14:13Z" duration="0.973469" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1015" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.965498" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="63652" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1016" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.964918" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1017" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.964558" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1018" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.964076" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1019" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.963666" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1020" name="WPV" fullname="Glx.DLSSRR.Tests.PlayMode.WPV" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.963327" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1006" name="CameraRegressionTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.948881" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1009" name="CandidatePinsWithoutActivatingAndUnpins" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests.CandidatePinsWithoutActivatingAndUnpins" methodname="CandidatePinsWithoutActivatingAndUnpins" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" seed="557018658" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.938090" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="WPVFakeBackend" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[B1] SR=False frame=0 camera=Camera_1 input=320x240 output=640x480 color=B10G11R11_UFloatPack32 jitter=(-0.25, 0.17, 0.00, 0.00) RR submissions=0
+[B1] SR=False frame=1 camera=Camera_1 input=640x480 output=640x480 color=B10G11R11_UFloatPack32 jitter=(0.00, 0.00, 0.00, 0.00) RR submissions=0
+[B1] SR=False frame=2 camera=Camera_1 input=640x480 output=640x480 color=B10G11R11_UFloatPack32 jitter=(0.00, 0.00, 0.00, 0.00) RR submissions=0
+[WPV] Sponza unloaded frame=1395
+]]></output>
+                  </test-case>
+                </test-suite>
+                <test-suite type="TestFixture" id="1010" name="FakeBackendTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" classname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.013244" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="Category" value="WPVFakeBackend" />
+                  </properties>
+                  <test-case id="1012" name="RejectedViewportDoesNotLeakConfiguredTicket" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests.RejectedViewportDoesNotLeakConfiguredTicket" methodname="RejectedViewportDoesNotLeakConfiguredTicket" classname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" runstate="Runnable" seed="577436682" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.002174" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1011" name="ViewportLifecycleAcrossRequestChanges" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests.ViewportLifecycleAcrossRequestChanges" methodname="ViewportLifecycleAcrossRequestChanges" classname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" runstate="Runnable" seed="480628096" result="Passed" start-time="2026-12-22 18:14:13Z" end-time="2026-12-22 18:14:13Z" duration="0.009855" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                    <output><![CDATA[[WPV/mock] step=1 camera=7 request=RayReconstruction command=Create outcome=Success
+[WPV/mock] step=2 camera=7 request=RayReconstruction command=Allocate outcome=Success
+[WPV/mock] step=3 camera=7 request=Off command=Release outcome=Success
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
