@@ -1,6 +1,6 @@
 # 02 · DLSS-RR Integration 最终设计文档
 
-**状态：rev5（2026-12-22；B0 owner 已签收；W0.5 SDK-independent event baseline 已提交于 `b87578a`；D3D12 inspection/copy/state-restore preparation 与 HDRP Editor color-format measurement 已提交于 `c021c05`/`128e2b0`；N0 probe DLL 已本地 staging 并精确忽略（`d8a17aa`）；N0 runtime 尚未运行）。** Contracts/asmdef/preflight stub 已落地，未启用任何 RR 渲染行为；N0 runtime 仍待 C-ENV-01 环境门关闭。本文是后续实现与验收的唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。不要为了“让 RR 跑起来”而绕过本文的硬门禁。
+**状态：rev6（2026-12-22；B0 owner 已签收；C-ENV-01 已澄清为冻结 SDK/runtime 路径、文件集、许可、App ID 与适用范围，兼容性由 N0 运行证据判定；W0.5 SDK-independent event baseline 已提交于 `b87578a`；D3D12 inspection/copy/state-restore preparation 与 HDRP Editor color-format measurement 已提交于 `c021c05`/`128e2b0`；N0 probe DLL 已本地 staging 并精确忽略（`d8a17aa`）；N0 runtime 尚未运行）。** Contracts/asmdef/preflight stub 已落地，未启用任何 RR 渲染行为；N0 runtime 仍待 C-ENV-01 环境门关闭。本文是后续实现与验收的唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。不要为了“让 RR 跑起来”而绕过本文的硬门禁。
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -118,7 +118,7 @@
 | HDRP / Core | `14.0.12` 内嵌包 | 冻结 |
 | 渲染后端 / 平台 / OS | Windows x64 + Direct3D 12；Editor PlayMode + StandaloneWindows64 Player；不启用 XR/Vulkan/Android；具体 Windows OS build 在 W0.5 记录 | 平台冻结；OS build W0.5 记录 |
 | 色彩 | Linear + HDR；noisy color 格式按运行期 `HDRenderPipeline.GetColorBufferFormat()`，具体格式契约见 C-RT-01 | 冻结 |
-| Streamline SDK | 文档/头文件研究快照为 `2.14.16`（仅证据）；实际引入的 SDK 版本、头文件、许可、运行时文件 `GlxDLSSRR`/`sl.common`/`sl.dlss_d`/`nvngx_dlssd`（及条件手动 hook 的 `sl.interposer`）的文件路径必须在 W0.5 写入 `validation/B0/Environment.md` | **W0.5 内关闭的阻塞项（N0 runtime execution/N1 依赖）；SDK-independent 的 N0 preparation 可先准备，但不得包含 Streamline header/link/API 调用；未关闭不得执行 N0 runtime；owner 提供 SDK/许可，集成者记录** |
+| Streamline SDK | 文档/头文件研究快照为 `2.14.16`（仅证据）；实际引入的 SDK 版本、头文件、许可、运行时文件 `GlxDLSSRR`/`sl.common`/`sl.dlss_d`/`nvngx_dlssd`（及条件手动 hook 的 `sl.interposer`）的文件路径必须在 W0.5 写入 `validation/B0/Environment.md`；不要求存在统一的 Streamline↔NGX 静态版本表，API macro、签名或 DLL FileVersion 不能替代运行验证 | **W0.5 冻结运行前置（N0 runtime execution/N1 依赖）**：SDK 路径/文件集、许可、App ID 与 Editor/Player 适用范围必须关闭；SDK-independent N0 preparation 可先准备，但不得包含 Streamline header/link/API 调用；门关闭前不得执行 N0 runtime 的 `slInit`/support query/API。N0 运行时再独立记录实际加载、`slGetFeatureRequirements`、`slIsFeatureSupported`、`slGetFeatureVersion`、日志与 Editor/Player 差异；兼容性是 N0 结果，不是静态版本表前置；owner 提供，集成者记录 |
 | NGX App ID / 审批状态 | `GlxRRInitDesc.appId` 必须来自外部配置；需记录 App ID 值/审批状态/有效期/可用环境（Editor/Player）；状态字段：`STATE`（approved/pending/rejected/missing）、`DATE`、`OWNER` | **W0.5 前置阻塞（N0 runtime execution 前）；owner 提供 App ID/审批，集成者写入 Environment.md；缺失/未获批时不得执行 slInit/support-query N0，RR 按 unavailable 回退经典路径** |
 | GPU / 驱动 | RTX GPU 型号、驱动版本、OS build、支持查询结果；硬件/驱动不满足直接走 C-FAIL-01 | W0.5 写入 `validation/B0/Environment.md` |
 | 插件目录 | `Assets/Plugins/Glx.DLSSRR/x86_64/` 放运行时 `GlxDLSSRR`/`sl.common`/`sl.dlss_d`/`nvngx_dlssd`（条件手动 hook 路径再放 `sl.interposer`）；dev DLL 仅外部调试 staging | 布局冻结；实际 staging 按许可 |
