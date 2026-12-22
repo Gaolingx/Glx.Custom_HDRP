@@ -1,0 +1,11 @@
+# B1 — SR / Classic regression
+
+2026-12-22, D3D12, Unity 2022.3.62f1, RTX 5060 Ti / 595.97. Commands and log mapping: [B1 Summary](Summary.md). Tests explicitly render `Sponza_2` / `Camera_1` and observe the HDRP BeforePost color RT (`B10G11R11_UFloatPack32`).
+
+- [Classic](Final/Run-20261222-221617-621/Classic-PlayMode.xml): 1/1, no failures or skips. Three frames 640×480 → 640×480, no SR, no RR candidate, no RR active or submissions.
+- [Fake](Final/Run-20261222-221617-621/FakeBackend-PlayMode.xml): 3/3, no failures or skips. Requested candidate 320×240 for two frames at 640×480 output, distinct nonzero jitter, AA off, stub Off and no submissions. Request Off restored 640×480 and zero jitter. Separate logical viewport Create/Allocate/Release across frames used the managed service with fake tickets and pending then completed results, no native callbacks. This is not C5 spatial fallback evidence.
+- [SR](B1-SR/Run-20261222-221447-771/SR-PlayMode.xml): 1/1, no failures or skips. Three renders with SR enabled and the same non-null NVIDIA DLSS context, no RR submissions. Input 640×480, 640×480, 320×240; output 640×480 throughout. [Earlier run](B1-SR/Run-20261222-221127-019/SR-PlayMode.xml) also 1/1. HDRP suite separately checks bias mask, sharpening, injection selection, automatic scale and view reuse.
+
+The project baseline does not enable `com.unity.modules.nvidia` or asset DLSS. SR used an external project copy at `E:\DLSSRR-Evidence\B1-W1-01\Variant` (Assets, Packages, Library and ProjectSettings, excluding x86_64 staging). With Unity closed, `python E:\DLSSRR-Evidence\B1-W1-01\variant.py sr` synced W1 sources, restored the standard Runtime.Tests import, added built-in module `com.unity.modules.nvidia` 1.0.0 to the copy and set `dynamicResolutionSettings.enabled`, `enableDLSS` and `DLSSUseOptimalSettings` to 1 on its ClassicSponza HDRP assets. No production Streamline configuration or project asset changes. SR is not claimed enabled by default.
+
+The existing missing-script warning in Sponza persists (also in B0); all observed passes resolved the expected camera and RT. These are routing, context and resource regressions, not image-quality comparisons, RR evaluations, or a complete audit of active denoisers.

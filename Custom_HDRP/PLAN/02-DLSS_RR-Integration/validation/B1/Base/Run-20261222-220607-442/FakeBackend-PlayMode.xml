@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.0519166">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="91" result="Passed" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.051917" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1012" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.043374" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="46916" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1013" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.042761" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1014" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.042402" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1015" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.041932" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1016" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.041525" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1017" name="WPV" fullname="Glx.DLSSRR.Tests.PlayMode.WPV" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.041183" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1009" name="FakeBackendTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" classname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.040073" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="Category" value="WPVFakeBackend" />
+                  </properties>
+                  <test-case id="1011" name="RejectedViewportDoesNotLeakConfiguredTicket" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests.RejectedViewportDoesNotLeakConfiguredTicket" methodname="RejectedViewportDoesNotLeakConfiguredTicket" classname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" runstate="Runnable" seed="2131186881" result="Passed" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.014723" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1010" name="ViewportLifecycleAcrossRequestChanges" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests.ViewportLifecycleAcrossRequestChanges" methodname="ViewportLifecycleAcrossRequestChanges" classname="Glx.DLSSRR.Tests.PlayMode.WPV.FakeBackendTests" runstate="Runnable" seed="1563387928" result="Passed" start-time="2026-12-22 14:06:23Z" end-time="2026-12-22 14:06:23Z" duration="0.013961" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                    <output><![CDATA[[WPV/mock] step=1 camera=7 request=RayReconstruction command=Create outcome=Success
+[WPV/mock] step=2 camera=7 request=RayReconstruction command=Allocate outcome=Success
+[WPV/mock] step=3 camera=7 request=Off command=Release outcome=Success
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
