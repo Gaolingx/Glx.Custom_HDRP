@@ -1283,6 +1283,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 return;
 
             hdCam.cameraCanRenderDLSS = cameraRequestedDynamicRes
+                && DlssRRServiceRegistry.Service?.RequestedMode != DlssRRRequestedMode.RayReconstruction
                 && HDDynamicResolutionPlatformCapabilities.DLSSDetected
                 && hdCam.allowDeepLearningSuperSampling
                 && m_Asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enableDLSS

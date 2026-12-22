@@ -1211,6 +1211,10 @@ namespace UnityEngine.Rendering.HighDefinition
             }
             else
             {
+                // Both raster SSR variants reproject the previous color pyramid, even without accumulation.
+                if (hdCamera.IsDLSSRREnabled())
+                    return renderGraph.defaultResources.blackTextureXR;
+
                 if (transparent)
                 {
                     // NOTE: Currently we profiled that generating the HTile for SSR and using it is not worth it the optimization.
