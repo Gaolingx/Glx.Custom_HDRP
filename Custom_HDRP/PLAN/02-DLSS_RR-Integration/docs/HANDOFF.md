@@ -77,7 +77,7 @@
 1. C-* 契约索引、preflight/fallback 时序、测试落点与证据目录规则已由 B0 owner 于 2026-12-22 签收；D9/D10 仍按原计划作为开放验证项。
 2. D9 preset 与 D10 exposure 仍为明确开放验证项（owner/task/acceptance 见 DESIGN §11 与 todolist R5a/R5b）；实现不能自行猜。
 3. **W0.5 / N0 前置门**：Streamline SDK 路径/实际版本/许可、NGX App ID 与审批状态（`STATE/DATE/OWNER`）由 owner 提供并写入 `validation/B0/Environment.md`。门未关闭时只允许 WP-N 准备 SDK-independent 的 no-op/copy harness，不得执行 `slInit`、support query、Streamline link/API；门关闭且 B0 通过后集成者执行 N0 runtime。不要把 SDK 全量/Dev DLL 直接提交；B4 notices/DLL 清单落点由 W0.5 在 `validation/B0/Environment.md` 冻结，默认使用 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt`。
-4. `validation/B0/Environment.md` 已记录项目/Unity executable、OS build、MSVC/Windows SDK/CMake、GPU/driver、Test Framework resolved version、batch command templates 与外置 raw evidence root `E:\DLSSRR-Evidence`。仍阻塞：Streamline 实际 SDK/version/hash/license、NGX App ID approval、D3D12/Player runtime 与目标相机实际 color-buffer format；Quality/Asset 静态格式不能替代运行期采样。
+4. `validation/B0/Environment.md` 已记录项目/Unity executable、OS build、MSVC/Windows SDK/CMake、GPU/driver、Test Framework resolved version、batch command templates 与外置 raw evidence root `E:\DLSSRR-Evidence`。HDRP Editor 目标相机颜色格式已通过独立 D3D12 PlayMode 实测记录为 `B10G11R11_UFloatPack32`；仍阻塞：Streamline 实际 SDK/version/hash/license、NGX App ID approval、StandaloneWindows64 Player 与 Editor/Player N0 runtime。Quality/Asset 静态格式不能替代运行期采样。
 
 ### 5.2 第二步：W0.5 骨架（集成者，不能交给并行子代理抢）
 
@@ -156,7 +156,7 @@
 | Forward/特殊材质 guide 覆盖（Hair/Fabric/Eye/AxF/Decal） | 完整性认证规则见 C-COV-01 | G2 / B3 |
 | SSS 公式（final color vs diffuse）与 HDRP SSS 顺序 | 已在 C-RT-10/C-ORD-01 冻结；影响皮肤效果 | G6 / B2-B3 |
 | 透明/折射与 SSR accumulation | C-MODE-01 默认禁用非 RT SSR accumulation；透明/折射仍需 coverage/depth/MV 测试 | G5/B6 / B3-B4 |
-| D3D12/Player runtime 与 HDRP camera color-buffer format | Unity executable、RTX/driver 已记录；实际 D3D12/Player 运行后端及目标相机 RT `graphicsFormat` 尚未采样，Quality/Asset 配置不能替代实测 | 集成者 / W0.5、N0（格式可独立于 Streamline 门测量） |
+| D3D12/Player runtime 与 HDRP camera color-buffer format | D3D12 Editor 相机 RT 已独立采样为 `B10G11R11_UFloatPack32`；StandaloneWindows64 Player 后端和 N0 runtime 尚未验证 | 集成者 / W0.5、N0（格式测量独立于 Streamline 门） |
 | Native 资源生命周期/D3D12 state/命令列表恢复 | 高风险，需反复测试 | N0/N3/C4 / B2 |
 | PostProcess SR-only gates / RR-only facade creation / PostProcess disabled | 可能静默跳过 RR 或在错误颜色域执行 | C5 + B1；RR-only/mock 验证 / B1-B2 |
 | Early eligibility 与 Resize 后 final preflight 的状态交接 | 若提前写 ActiveMode，会在尺寸/coverage 未确认时 bypass；GPU producer mask 尚未执行不可用于 preflight | W0.5 stub + B1 callsite 传入 `CullingResults`；C3 fake 后由 WP-C 汇总 WP-G 的 CPU coverage/resources/exposure，在 RenderGraph 构建前选择 route；producer written mask 留给 G8/B3 验证 |

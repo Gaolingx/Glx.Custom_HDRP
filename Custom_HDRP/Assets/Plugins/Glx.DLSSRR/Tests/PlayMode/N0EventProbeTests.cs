@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace Glx.DLSSRR.Tests.PlayMode
@@ -56,43 +57,81 @@ namespace Glx.DLSSRR.Tests.PlayMode
         [DllImport("GlxDLSSRRN0Probe", CallingConvention = CallingConvention.StdCall)]
         private static extern uint glx_n0_get_command_list_available();
 
-        [UnityTest, Explicit("Read the active HDRP camera color RT graphics format without changing rendering")]
+        [UnityTest, Explicit("Read the active HDRP scene camera color RT graphics format without changing rendering")]
         [Category("HDRPColorFormat")]
         public IEnumerator ReadsActiveCameraColorBufferGraphicsFormat()
         {
             CameraColorFormatProbePass.Reset();
-            var cameraObject = new GameObject("DLSS-RR camera format probe camera");
+            var previousActiveScene = SceneManager.GetActiveScene();
+            var load = SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
+            Assert.That(load, Is.Not.Null, "The HDRP measurement scene could not be loaded.");
+            while (!load.isDone)
+                yield return null;
+
+            var scene = SceneManager.GetSceneByPath("Assets/Art/ClassicSponza/Scenes/Sponza_2.unity");
+            Assert.That(scene.IsValid() && scene.isLoaded, Is.True, "Sponza_2 did not finish loading.");
+            SceneManager.SetActiveScene(scene);
+            var camera = FindEnabledSceneCamera(scene);
+            Assert.That(camera, Is.Not.Null, "Sponza_2 has no active scene camera.");
+
+            var additionalData = camera.GetComponent<HDAdditionalCameraData>();
+            Assert.That(additionalData, Is.Not.Null, "The active scene camera has no HDRP camera data.");
+            camera.gameObject.SetActive(true);
+            camera.enabled = true;
+            camera.stereoTargetEye = StereoTargetEyeMask.None;
+            additionalData.xrRendering = false;
+            additionalData.customRenderingSettings = true;
+            additionalData.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.CustomPass, true);
+            additionalData.renderingPathCustomFrameSettingsOverrideMask.mask[(int)FrameSettingsField.CustomPass] = true;
+
             var volumeObject = new GameObject("DLSS-RR camera format probe volume");
+            SceneManager.MoveGameObjectToScene(volumeObject, scene);
             try
             {
-                var camera = cameraObject.AddComponent<Camera>();
-                var additionalData = cameraObject.AddComponent<HDAdditionalCameraData>();
-                additionalData.customRenderingSettings = true;
-                additionalData.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.CustomPass, true);
-                additionalData.renderingPathCustomFrameSettingsOverrideMask.mask[(int)FrameSettingsField.CustomPass] = true;
-                camera.cullingMask = 0;
-                camera.enabled = true;
-
                 var volume = volumeObject.AddComponent<CustomPassVolume>();
+                volume.isGlobal = true;
                 volume.targetCamera = camera;
                 volume.injectionPoint = CustomPassInjectionPoint.BeforePostProcess;
                 volume.AddPassOfType(typeof(CameraColorFormatProbePass));
 
+                camera.Render();
                 for (var frame = 0; frame < 60 && !CameraColorFormatProbePass.Captured; frame++)
+                {
+                    camera.Render();
                     yield return new WaitForEndOfFrame();
+                }
 
+                Assert.That(CameraColorFormatProbePass.Executed, Is.True,
+                    $"The HDRP Custom Pass did not execute for scene camera '{camera.name}'.");
                 Assert.That(CameraColorFormatProbePass.Captured, Is.True,
-                    "HDRP did not expose an allocated camera color RenderTexture to the Custom Pass.");
+                    $"The active scene camera color handle {CameraColorFormatProbePass.HandleId} had no RenderTexture.");
                 Assert.That(CameraColorFormatProbePass.CameraId, Is.EqualTo(camera.GetInstanceID()));
                 Assert.That(CameraColorFormatProbePass.Format, Is.Not.EqualTo(GraphicsFormat.None));
                 Debug.Log($"[DLSS-RR] CameraColor graphicsFormat={CameraColorFormatProbePass.Format}, " +
-                          $"cameraId={CameraColorFormatProbePass.CameraId}");
+                          $"cameraId={CameraColorFormatProbePass.CameraId}, handleId={CameraColorFormatProbePass.HandleId}");
             }
             finally
             {
-                UnityEngine.Object.Destroy(cameraObject);
                 UnityEngine.Object.Destroy(volumeObject);
+                if (previousActiveScene.IsValid() && previousActiveScene.isLoaded)
+                    SceneManager.SetActiveScene(previousActiveScene);
+                if (scene.IsValid() && scene.isLoaded)
+                    SceneManager.UnloadSceneAsync(scene);
             }
+        }
+
+        private static Camera FindEnabledSceneCamera(Scene scene)
+        {
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                foreach (var camera in root.GetComponentsInChildren<Camera>(true))
+                {
+                    if (camera.isActiveAndEnabled)
+                        return camera;
+                }
+            }
+
+            return null;
         }
 
         [UnityTest, Explicit("Run only after staging the SDK-independent N0 probe DLL on Windows D3D12")]
@@ -164,26 +203,33 @@ namespace Glx.DLSSRR.Tests.PlayMode
 
     public sealed class CameraColorFormatProbePass : CustomPass
     {
+        public static bool Executed { get; private set; }
         public static bool Captured { get; private set; }
         public static GraphicsFormat Format { get; private set; }
         public static int CameraId { get; private set; }
+        public static int HandleId { get; private set; }
 
         public static void Reset()
         {
+            Executed = false;
             Captured = false;
             Format = GraphicsFormat.None;
             CameraId = 0;
+            HandleId = 0;
         }
 
         protected override void Execute(CustomPassContext ctx)
         {
+            Executed = true;
+            CameraId = ctx.hdCamera.camera.GetInstanceID();
+            HandleId = ctx.cameraColorBuffer?.GetInstanceID() ?? 0;
+
             var renderTexture = ctx.cameraColorBuffer?.rt;
             if (renderTexture == null)
                 return;
 
             Captured = true;
             Format = renderTexture.graphicsFormat;
-            CameraId = ctx.hdCamera.camera.GetInstanceID();
         }
     }
 }
