@@ -1,6 +1,6 @@
 # 02 · 研究：第三方资源、Streamline 文档与 HDRP 源码证据
 
-**状态：rev5（2026-12-22；B0 owner 已签收；W0.5 event-only preparation 提交于 `b87578a`；其后新增的 D3D12 read-only inspection/copy-state-restore preparation 尚未提交）。** Streamline SDK/许可与 NGX App ID 仍阻塞 N0 runtime。本文只记录“采用/参考/不引入”的依据、可复查的源码行号/上游文档位置、以及仍需 spike 验证的未知项。**本文不定义项目契约**：所有契约（状态、顺序、引导 buffer、jitter/MV、ABI、失败回退、验证判定）以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文引用相关证据，不复述/重定义契约。与 DESIGN 配合阅读。引用抓取/核对日期为 **2026-12-21**；Streamline 文档快照标识版本 **2.14.16**（以快照文件头为准，实施前需按实际 SDK 版本复核）。
+**状态：rev5（2026-12-22；B0 owner 已签收；W0.5 event-only preparation 提交于 `b87578a`；D3D12 inspection/copy/state-restore preparation 与 HDRP Editor color-format fixture 已提交于 `128e2b0`，但 N0 runtime 尚未运行）。** Streamline SDK/许可与 NGX App ID 仍阻塞 N0 runtime。本文只记录“采用/参考/不引入”的依据、可复查的源码行号/上游文档位置、以及仍需 spike 验证的未知项。**本文不定义项目契约**：所有契约（状态、顺序、引导 buffer、jitter/MV、ABI、失败回退、验证判定）以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文引用相关证据，不复述/重定义契约。与 DESIGN 配合阅读。引用抓取/核对日期为 **2026-12-21**；Streamline 文档快照标识版本 **2.14.16**（以快照文件头为准，实施前需按实际 SDK 版本复核）。
 
 ---
 

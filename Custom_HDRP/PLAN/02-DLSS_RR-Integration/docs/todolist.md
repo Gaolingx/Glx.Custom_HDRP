@@ -1,6 +1,6 @@
 # 02-DLSS_RR-Integration 任务实施计划
 
-**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5 骨架与 N0 event-only baseline 已提交于 `b87578a`；当前工作树另有未提交的 D3D12 read-only inspection and explicit copy/state-restore preparation/build。** 本机 Unity/Windows/MSVC/Windows SDK/CMake 已核实，SDK-independent inspection probe 已外置构建但未运行；Streamline SDK/许可与 NGX App ID 审批仍阻塞 N0 runtime。Contracts/asmdef、测试骨架、Native probe 及恒 Off preflight stub 已准备；未实现 RR 渲染行为。本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
+**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5 skeleton、SDK-independent event baseline 与 D3D12 probe preparations 已提交（`b87578a`、`c021c05`）；HDRP Editor camera format measurement 已提交于 `128e2b0` 并运行通过。** Unity/Windows/MSVC/Windows SDK/CMake 已核实；Streamline SDK/许可与 NGX App ID 审批仍阻塞 N0 runtime。Contracts/asmdef、测试骨架、Native probe 与恒 Off preflight stub 已准备；未实现 RR 渲染行为。本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
 
 ---
 
@@ -337,8 +337,8 @@ Barrier 文件夹 `validation/B0`–`B4` 记录门禁结果及附属报告（例
 | 任务 | 状态 | 证据/备注 |
 |---|---|---|
 | W0 设计文档（DESIGN/research/todolist/HANDOFF） | rev5 B0 已签收；当前工作树有待审查的文档状态同步 | B0 owner 于 2026-12-22 签收；不包含产品代码修改 |
-| W0.5 骨架准备 | 已建立并验证部分环境；仍进行中 | Unity/VS/CMake/SDK 记录完成；SDK-independent event/D3D12 inspection + explicit copy/state-restore probe 已外置构建，未运行；Streamline SDK/许可与 NGX 审批仍阻塞 N0 runtime |
-| N0-N5 | N0 runtime 未开始 | N0 probe 仅编译、未运行；N0 仍需 slInit/device/queue/command-list/no-op-copy-restore/Editor-Player evidence |
+| W0.5 骨架准备 | 已建立并验证部分环境；仍进行中 | Unity/VS/CMake 记录完成；SDK-independent event/D3D12 inspection + explicit copy/state-restore preparation 已提交，外置构建但未运行；HDRP Editor camera-format PlayMode measurement 已通过并记录 `B10G11R11_UFloatPack32`；Streamline SDK/许可与 NGX 审批仍阻塞 N0 runtime |
+| N0-N5 | N0 runtime 未开始 | N0 probe 已构建，N0 Editor/Player runtime 尚未运行；通过后需按门禁验证 `slInit`/device/queue/command-list/no-op-copy-restore 和 Editor/Player evidence |
 | C0-C5 | 未开始 | C0 Contracts 先冻结 |
 | B1-B8 | 未开始 | 旁路/门控按 DESIGN §5 |
 | G0-G8 | 未开始 | Guide 契约按 DESIGN §7 |
