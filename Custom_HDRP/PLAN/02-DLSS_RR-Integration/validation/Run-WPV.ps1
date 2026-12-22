@@ -52,7 +52,12 @@ foreach ($name in ($Suite | Select-Object -Unique)) {
         $counts[$key] = [int]$result.GetAttribute($key)
     }
     $counts | ConvertTo-Json | Tee-Object -FilePath "$prefix.counts.json"
-    if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath "$prefix.log" -PathType Leaf) -or
+    # A green aggregate without executed leaves is not evidence. This is a
+    # per-suite check only; Test-WPVEvidence.py reviews cross-suite coverage.
+    $cases = $xml.SelectNodes('/test-run//test-case')
+    $passed = $xml.SelectNodes("/test-run//test-suite[@type='Assembly' and @name='$assembly.dll']//test-case[@result='Passed' and normalize-space(@fullname)]")
+    if ($cases.Count -ne $counts.total -or $passed.Count -ne $cases.Count -or
+        $process.ExitCode -ne 0 -or !(Test-Path -LiteralPath "$prefix.log" -PathType Leaf) -or
         $result.result -ne 'Passed' -or $counts.total -lt 1 -or $counts.passed -ne $counts.total -or
         $counts.failed -ne 0 -or $counts.skipped -ne 0) { throw "Validation incomplete: $prefix" }
 }
