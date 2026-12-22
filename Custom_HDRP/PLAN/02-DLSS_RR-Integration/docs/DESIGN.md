@@ -1,6 +1,6 @@
 # 02 · DLSS-RR Integration 最终设计文档
 
-**状态：rev5（2026-12-22；B0 owner 已签收；W0.5 SDK-independent event baseline 已提交于 `b87578a`；D3D12 inspection/copy/state-restore preparation 与 HDRP Editor color-format measurement 已提交于 `c021c05`/`128e2b0`；N0 runtime 尚未运行）。** Contracts/asmdef/preflight stub 已落地，未启用任何 RR 渲染行为；N0 runtime 仍待 C-ENV-01 环境门关闭。本文是后续实现与验收的唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。不要为了“让 RR 跑起来”而绕过本文的硬门禁。
+**状态：rev5（2026-12-22；B0 owner 已签收；W0.5 SDK-independent event baseline 已提交于 `b87578a`；D3D12 inspection/copy/state-restore preparation 与 HDRP Editor color-format measurement 已提交于 `c021c05`/`128e2b0`；N0 probe DLL 已本地 staging 并精确忽略（`d8a17aa`）；N0 runtime 尚未运行）。** Contracts/asmdef/preflight stub 已落地，未启用任何 RR 渲染行为；N0 runtime 仍待 C-ENV-01 环境门关闭。本文是后续实现与验收的唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。不要为了“让 RR 跑起来”而绕过本文的硬门禁。
 
 | 阅读顺序 | 内容归属 |
 |---|---|
