@@ -15,7 +15,13 @@
 #include <cstring>
 #include <cwchar>
 #include <string>
+#include <cmath>
 #include <sl.h>
+#include <sl_dlss_d.h>
+
+static_assert(sizeof(GlxRRViewportDesc) == 172 && offsetof(GlxRRViewportDesc, viewportId) == 4 &&
+    offsetof(GlxRRViewportDesc, dlssMode) == 24 && offsetof(GlxRRViewportDesc, colorBuffersHDR) == 36 &&
+    offsetof(GlxRRViewportDesc, worldToCameraView) == 44 && offsetof(GlxRRViewportDesc, cameraViewToWorld) == 108);
 
 #if !defined(_M_X64)
 #error C-ABI-01 requires Windows x64
@@ -52,7 +58,16 @@ struct Guard {
 struct Status { GlxRRResult code; const char* reason; int slCode = -1; };
 constexpr Status cold{GLX_RR_E_NOT_INITIALIZED, "not initialized"};
 Status last = cold;
+Status lifecycle = cold; // N2 argument failures must not replace N1 init/device diagnostics.
+struct Viewport {
+    uint32_t handle{};
+    GlxRRViewportDesc desc{};
+    bool allocated{};
+};
 struct Session {
+    PFun_slGetFeatureFunction* resolve{};
+    bool supported{};
+    Viewport active{}; // Published only by a successful render event, never by preparation.
     HMODULE module{};
     HANDLE files[_countof(binaries)]{};
     PFun_slInit* init{};
@@ -109,6 +124,12 @@ GlxRRResult record(Status s)
         OutputDebugStringA(text);
     }
     return s.code;
+}
+
+GlxRRResult recordLifecycle(Status s)
+{
+    lifecycle = s;
+    return record(s);
 }
 
 bool trusted(HANDLE file, const wchar_t* path, const char* expected)
@@ -196,6 +217,7 @@ Status start(const GlxRRInitDesc& d)
     RESOLVE(requirements, slGetFeatureRequirements);
     RESOLVE(support, slIsFeatureSupported);
     RESOLVE(version, slGetFeatureVersion);
+    RESOLVE(resolve, slGetFeatureFunction);
 #undef RESOLVE
     if (!s.init || !s.shutdown || !s.bind || !s.requirements || !s.support || !s.version)
         return {GLX_RR_E_UNAVAILABLE, "plugin: missing Streamline export"};
@@ -219,8 +241,8 @@ Status start(const GlxRRInitDesc& d)
 
 Status query(const GlxRRAdapterInfo& adapter, GlxRRSupport& out)
 {
-    if (!session.initialized) return last;
-    if (!session.bound) return last.code == GLX_RR_OK ? Status{GLX_RR_E_DEVICE, "device: not bound"} : last;
+    if (!session.initialized) return lifecycle;
+    if (!session.bound) return lifecycle.code == GLX_RR_OK ? Status{GLX_RR_E_DEVICE, "device: not bound"} : lifecycle;
     if (memcmp(adapter.deviceLuid, &session.luid, sizeof(LUID)))
         return {GLX_RR_E_DEVICE, "GPU: LUID mismatch"};
     sl::FeatureRequirements req{};
@@ -256,7 +278,7 @@ extern "C" GlxRRResult GLX_RR_CALL glx_rr_init(const GlxRRInitDesc* desc)
     try { result = start(*desc); }
     catch (...) { result = {GLX_RR_E_INTERNAL, "initialization exception"}; }
     if (!session.initialized) release();
-    return record(result);
+    return recordLifecycle(result);
 }
 
 extern "C" GlxRRResult GLX_RR_CALL glx_rr_shutdown(void)
@@ -268,11 +290,11 @@ extern "C" GlxRRResult GLX_RR_CALL glx_rr_shutdown(void)
         session.bind = nullptr;
         try {
             auto r = session.shutdown();
-            if (r != sl::Result::eOk) return record(classify(r));
-        } catch (...) { return record({GLX_RR_E_INTERNAL, "shutdown exception"}); }
+            if (r != sl::Result::eOk) return recordLifecycle(classify(r));
+        } catch (...) { return recordLifecycle({GLX_RR_E_INTERNAL, "shutdown exception"}); }
     }
     release();
-    last = cold;
+    last = lifecycle = cold;
     return GLX_RR_OK;
 }
 
@@ -284,12 +306,12 @@ extern "C" GlxRRResult GLX_RR_CALL glx_rr_set_d3d12_device(void* d3d12Device)
     if (session.bound) return GLX_RR_E_DEVICE;
     try {
         auto* device = static_cast<ID3D12Device*>(d3d12Device);
-        if (FAILED(device->GetDeviceRemovedReason())) return record({GLX_RR_E_DEVICE, "device: removed"});
+        if (FAILED(device->GetDeviceRemovedReason())) return recordLifecycle({GLX_RR_E_DEVICE, "device: removed"});
         session.luid = device->GetAdapterLuid();
         auto r = session.bind(device);
         session.bound = r == sl::Result::eOk;
-        return record(classify(r));
-    } catch (...) { return record({GLX_RR_E_INTERNAL, "device binding exception"}); }
+        return recordLifecycle(classify(r));
+    } catch (...) { return recordLifecycle({GLX_RR_E_INTERNAL, "device binding exception"}); }
 }
 
 extern "C" GlxRRResult GLX_RR_CALL glx_rr_query_support(const GlxRRAdapterInfo* adapter, GlxRRSupport* out)
@@ -303,9 +325,220 @@ extern "C" GlxRRResult GLX_RR_CALL glx_rr_query_support(const GlxRRAdapterInfo* 
         try { result = query(*adapter, *out); }
         catch (...) { result = {GLX_RR_E_INTERNAL, "support query exception"}; }
     }
-    out->supported = result.code == GLX_RR_OK;
+    session.supported = result.code == GLX_RR_OK;
+    out->supported = session.supported;
     out->result = result.code;
     if (result.slCode >= 0) sprintf_s(out->reason, "%s (sl=%d)", result.reason, result.slCode);
     else strcpy_s(out->reason, result.reason);
     return result.code;
+}
+
+namespace {
+constexpr Status ok{GLX_RR_OK, "ok"};
+constexpr Status invalid{GLX_RR_E_INVALID_ARG, "invalid viewport arguments"};
+constexpr Status disconnected{GLX_RR_E_UNAVAILABLE, "render event queue not connected"};
+
+Status ready()
+{
+    if (!session.initialized) return cold;
+    if (!session.bound) return {GLX_RR_E_DEVICE, "device: not bound"};
+    if (!session.supported) return {GLX_RR_E_UNSUPPORTED, "RR support not confirmed"};
+    return ok;
+}
+
+// Resolve under gate for this session only. SDK inline helpers cache pointers across unload.
+template<class F> Status lookup(const char* name, F*& fn)
+{
+    auto status = ready();
+    if (status.code != GLX_RR_OK) return status;
+    if (!session.resolve) return {GLX_RR_E_UNAVAILABLE, "missing slGetFeatureFunction"};
+    void* address{};
+    auto r = session.resolve(feature, name, address);
+    if (r != sl::Result::eOk) return classify(r);
+    if (!address) return {GLX_RR_E_UNAVAILABLE, name};
+    fn = reinterpret_cast<F*>(address);
+    return ok;
+}
+
+bool matrix(const float (&src)[16], sl::float4x4& dst)
+{
+    for (float value : src) if (!std::isfinite(value)) return false;
+    for (unsigned i = 0; i < 4; ++i) {
+        const auto* row = src + 4*i;
+        dst.setRow(i, {row[0], row[1], row[2], row[3]});
+    }
+    return true;
+}
+
+bool options(const GlxRRViewportDesc& d, sl::DLSSDOptions& o, float preExposure = 1, float exposureScale = 1)
+{
+    constexpr unsigned limit = D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION;
+    if (d.structSize != sizeof(d) || !d.outputWidth || !d.outputHeight ||
+        d.outputWidth > limit || d.outputHeight > limit || d.colorBuffersHDR != 1 || d.alphaUpscaling ||
+        (d.normalRoughnessMode != 0 && d.normalRoughnessMode != 1) ||
+        !std::isfinite(preExposure) || preExposure <= 0 || !std::isfinite(exposureScale) || exposureScale <= 0)
+        return false;
+    using P = sl::DLSSDPreset;
+    constexpr P presets[] = {P::eDefault, P::ePresetD, P::ePresetE, P::ePresetF};
+    if (d.preset < GLX_RR_PRESET_DEFAULT || d.preset > GLX_RR_PRESET_F) return false;
+    o = {};
+    const auto preset = presets[d.preset];
+    using M = sl::DLSSMode;
+    switch (d.dlssMode) {
+    case GLX_RR_MODE_QUALITY: o.mode = M::eMaxQuality; o.qualityPreset = preset; break;
+    case GLX_RR_MODE_BALANCED: o.mode = M::eBalanced; o.balancedPreset = preset; break;
+    case GLX_RR_MODE_PERFORMANCE: o.mode = M::eMaxPerformance; o.performancePreset = preset; break;
+    case GLX_RR_MODE_ULTRA_PERFORMANCE: o.mode = M::eUltraPerformance; o.ultraPerformancePreset = preset; break;
+    case GLX_RR_MODE_DLAA: o.mode = M::eDLAA; o.dlaaPreset = preset; break;
+    default: return false;
+    }
+    o.outputWidth = d.outputWidth;
+    o.outputHeight = d.outputHeight;
+    o.preExposure = preExposure;
+    o.exposureScale = exposureScale;
+    o.colorBuffersHDR = sl::Boolean::eTrue;
+    o.alphaUpscalingEnabled = sl::Boolean::eFalse;
+    o.normalRoughnessMode = d.normalRoughnessMode ? sl::DLSSDNormalRoughnessMode::ePacked : sl::DLSSDNormalRoughnessMode::eUnpacked;
+    return matrix(d.worldToCameraView, o.worldToCameraView) && matrix(d.cameraViewToWorld, o.cameraViewToWorld);
+}
+
+bool validAxis(uint32_t size, uint32_t low, uint32_t high, uint32_t output)
+{
+    return low && low <= size && size <= high && size <= output && high <= D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION;
+}
+
+struct ViewportCommand {
+    GlxRRRenderEventId event;
+    Viewport viewport;
+    sl::DLSSDOptions initial;
+};
+
+// Input is the projected viewport for this batch, not necessarily the live GPU state.
+// The future queue owns handle assignment and publication. Never mutate active here.
+Status prepare(const Viewport& current, GlxRRRenderEventId event, uint32_t handle,
+    const GlxRRViewportDesc* d, ViewportCommand& cmd)
+{
+    cmd = {event, current, {}};
+    if (event == GLX_RR_EVENT_VIEWPORT_CREATE) {
+        if (!d || d->structSize != sizeof(*d) || !d->viewportId || !d->inputWidth || !d->inputHeight ||
+            d->inputWidth > d->outputWidth || d->inputHeight > d->outputHeight ||
+            !options(*d, cmd.initial)) return invalid;
+        if (current.handle) return {GLX_RR_E_INVALID_ARG, "release required before create"};
+        cmd.viewport = {0, *d, false};
+        return ok;
+    }
+    if (!handle || handle != current.handle) return invalid;
+    if (event == GLX_RR_EVENT_VIEWPORT_RELEASE) return ok;
+    if (event == GLX_RR_EVENT_VIEWPORT_ALLOCATE && !current.allocated && options(current.desc, cmd.initial)) return ok;
+    return invalid;
+}
+
+// Dry-run for the synthetic command stream. External revisions require an explicit
+// rebuild; per-frame matrices and exposure are not allocation keys.
+struct ViewportPlan {
+    ViewportCommand commands[3]{};
+    unsigned count{};
+};
+
+[[maybe_unused]] Status planViewport(const Viewport& current, const GlxRRViewportDesc& next,
+    uint32_t newHandle, bool revisionChanged, ViewportPlan& plan)
+{
+    plan.count = 0;
+    ViewportCommand create{};
+    auto s = prepare({}, GLX_RR_EVENT_VIEWPORT_CREATE, 0, &next, create);
+    if (s.code != GLX_RR_OK) return s;
+    const auto& old = current.desc;
+    if (current.handle && current.allocated && !revisionChanged && old.viewportId == next.viewportId &&
+        old.inputWidth == next.inputWidth && old.inputHeight == next.inputHeight &&
+        old.outputWidth == next.outputWidth && old.outputHeight == next.outputHeight &&
+        old.dlssMode == next.dlssMode && old.preset == next.preset &&
+        old.normalRoughnessMode == next.normalRoughnessMode) return ok;
+    if (!newHandle || newHandle == current.handle) return invalid;
+    create.viewport.handle = newHandle;
+    unsigned n = 0;
+    if (current.handle) {
+        s = prepare(current, GLX_RR_EVENT_VIEWPORT_RELEASE, current.handle, nullptr, plan.commands[n++]);
+        if (s.code != GLX_RR_OK) return s;
+    }
+    plan.commands[n++] = create;
+    s = prepare(create.viewport, GLX_RR_EVENT_VIEWPORT_ALLOCATE, newHandle, nullptr, plan.commands[n++]);
+    if (s.code == GLX_RR_OK) plan.count = n;
+    return s;
+}
+
+GlxRRResult request(GlxRRRenderEventId event, uint32_t handle, const GlxRRViewportDesc* d, int32_t* id)
+{
+    Guard lock;
+    if (!id) return record(invalid);
+    *id = 0;
+    ViewportCommand cmd{};
+    auto s = prepare(session.active, event, handle, d, cmd);
+    if (s.code != GLX_RR_OK) return record(s);
+    s = ready();
+    return record(s.code == GLX_RR_OK ? disconnected : s);
+}
+} // namespace
+
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_create_viewport(const GlxRRViewportDesc* d, uint32_t* handle, int32_t* id)
+{
+    if (handle) *handle = 0;
+    return request(GLX_RR_EVENT_VIEWPORT_CREATE, 0, handle ? d : nullptr, id);
+}
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_allocate_viewport(uint32_t handle, int32_t* id)
+{
+    return request(GLX_RR_EVENT_VIEWPORT_ALLOCATE, handle, nullptr, id);
+}
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_destroy_viewport(uint32_t handle, int32_t* id)
+{
+    return request(GLX_RR_EVENT_VIEWPORT_RELEASE, handle, nullptr, id);
+}
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_update_viewport(uint32_t handle, const GlxRRViewportDesc* d, int32_t* id)
+{
+    Guard lock;
+    if (id) *id = 0;
+    sl::DLSSDOptions o{};
+    if (!id || !handle || !d || !options(*d, o)) return record(invalid);
+    return record({GLX_RR_E_UNSUPPORTED, "UPDATE reserved; release/create/allocate required"});
+}
+extern "C" GlxRRRenderEventFunc GLX_RR_CALL glx_rr_get_render_event_func(void) { return nullptr; }
+
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_get_optimal_settings(const GlxRRViewportDesc* d, uint32_t* w, uint32_t* h)
+{
+    Guard lock;
+    sl::DLSSDOptions o{};
+    if (!w || !h || w == h || !d || !options(*d, o)) return record(invalid);
+    try {
+        PFun_slDLSSDGetOptimalSettings* fn{};
+        auto s = lookup("slDLSSDGetOptimalSettings", fn);
+        if (s.code != GLX_RR_OK) return record(s);
+        sl::DLSSDOptimalSettings result{};
+        auto r = fn(o, result);
+        if (r != sl::Result::eOk) return record(classify(r));
+        if (!validAxis(result.optimalRenderWidth, result.renderWidthMin, result.renderWidthMax, o.outputWidth) ||
+            !validAxis(result.optimalRenderHeight, result.renderHeightMin, result.renderHeightMax, o.outputHeight))
+            return record({GLX_RR_E_STREAMLINE, "invalid optimal settings range"});
+        *w = result.optimalRenderWidth;
+        *h = result.optimalRenderHeight;
+        return GLX_RR_OK;
+    } catch (...) { return record({GLX_RR_E_INTERNAL, "optimal settings exception"}); }
+}
+
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_get_state(uint32_t handle, uint64_t* bytes)
+{
+    Guard lock;
+    if (!handle || !bytes) return record(invalid);
+    auto s = ready();
+    if (s.code != GLX_RR_OK) return record(s);
+    const auto& v = session.active;
+    if (v.handle != handle || !v.allocated) return record(invalid);
+    try {
+        PFun_slDLSSDGetState* fn{};
+        s = lookup("slDLSSDGetState", fn);
+        if (s.code != GLX_RR_OK) return record(s);
+        sl::DLSSDState state{};
+        auto r = fn(sl::ViewportHandle(v.desc.viewportId), state);
+        if (r != sl::Result::eOk) return record(classify(r));
+        *bytes = state.estimatedVRAMUsageInBytes;
+        return GLX_RR_OK;
+    } catch (...) { return record({GLX_RR_E_INTERNAL, "state query exception"}); }
 }

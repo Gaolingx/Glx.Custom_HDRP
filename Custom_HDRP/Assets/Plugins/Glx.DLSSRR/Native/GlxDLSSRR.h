@@ -12,7 +12,20 @@
 extern "C" {
 #endif
 
-// DESIGN section 4.3, C-ABI-01 (N1 subset). Strings are borrowed UTF-8.
+// DESIGN section 4.3, C-ABI-01 (N1/N2). Strings are borrowed UTF-8.
+typedef void (GLX_RR_CALL *GlxRRRenderEventFunc)(int eventId, void* data);
+typedef enum GlxRRRenderEventId {
+    GLX_RR_EVENT_VIEWPORT_CREATE = 1, GLX_RR_EVENT_VIEWPORT_UPDATE = 2,
+    GLX_RR_EVENT_VIEWPORT_ALLOCATE = 3, GLX_RR_EVENT_VIEWPORT_RELEASE = 4,
+    GLX_RR_EVENT_EVALUATE = 5
+} GlxRRRenderEventId;
+typedef enum GlxRRMode {
+    GLX_RR_MODE_OFF = 0, GLX_RR_MODE_QUALITY = 1, GLX_RR_MODE_BALANCED = 2,
+    GLX_RR_MODE_PERFORMANCE = 3, GLX_RR_MODE_ULTRA_PERFORMANCE = 4, GLX_RR_MODE_DLAA = 5
+} GlxRRMode;
+typedef enum GlxRRPreset {
+    GLX_RR_PRESET_DEFAULT = 0, GLX_RR_PRESET_D = 1, GLX_RR_PRESET_E = 2, GLX_RR_PRESET_F = 3
+} GlxRRPreset;
 typedef enum GlxRRResult {
     GLX_RR_OK = 0,
     GLX_RR_E_UNAVAILABLE = 1,
@@ -50,7 +63,21 @@ typedef struct GlxRRSupport {
     uint64_t driverVersion;
     char reason[256];
 } GlxRRSupport;
+
+typedef struct GlxRRViewportDesc {
+    uint32_t structSize, viewportId, inputWidth, inputHeight, outputWidth, outputHeight;
+    int32_t dlssMode, preset, normalRoughnessMode, colorBuffersHDR, alphaUpscaling;
+    float worldToCameraView[16], cameraViewToWorld[16];
+} GlxRRViewportDesc;
 #pragma pack(pop)
+
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_create_viewport(const GlxRRViewportDesc* desc, uint32_t* outHandle, int32_t* outSubmissionId);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_allocate_viewport(uint32_t handle, int32_t* outSubmissionId);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_update_viewport(uint32_t handle, const GlxRRViewportDesc* desc, int32_t* outSubmissionId);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_destroy_viewport(uint32_t handle, int32_t* outSubmissionId);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_optimal_settings(const GlxRRViewportDesc* desc, uint32_t* outW, uint32_t* outH);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_state(uint32_t handle, uint64_t* outEstimatedVramBytes);
+GLX_RR_API GlxRRRenderEventFunc GLX_RR_CALL glx_rr_get_render_event_func(void);
 
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_init(const GlxRRInitDesc* desc);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_shutdown(void);
