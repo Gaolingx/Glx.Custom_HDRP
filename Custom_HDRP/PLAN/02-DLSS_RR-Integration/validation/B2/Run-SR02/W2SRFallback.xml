@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 15:09:38Z" end-time="2026-12-22 15:09:39Z" duration="1.0378329">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="107" result="Passed" start-time="2026-12-22 15:09:38Z" end-time="2026-12-22 15:09:39Z" duration="1.037833" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1015" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-01/SRProject/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 15:09:38Z" end-time="2026-12-22 15:09:39Z" duration="1.029998" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="28224" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1016" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 15:09:38Z" end-time="2026-12-22 15:09:39Z" duration="1.029472" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1017" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 15:09:38Z" end-time="2026-12-22 15:09:39Z" duration="1.029134" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1018" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 15:09:38Z" end-time="2026-12-22 15:09:39Z" duration="1.028677" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1019" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 15:09:38Z" end-time="2026-12-22 15:09:39Z" duration="1.028278" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1021" name="WPB" fullname="Glx.DLSSRR.Tests.PlayMode.WPB" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-22 15:09:38Z" end-time="2026-12-22 15:09:39Z" duration="1.027929" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1013" name="RRUnsupportedTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests" classname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-22 15:09:38Z" end-time="2026-12-22 15:09:39Z" duration="1.026876" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1014" name="UnavailableRRDoesNotFallThroughToSR" fullname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests.UnavailableRRDoesNotFallThroughToSR" methodname="UnavailableRRDoesNotFallThroughToSR" classname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests" runstate="Explicit" seed="1178962551" result="Passed" start-time="2026-12-22 15:09:38Z" end-time="2026-12-22 15:09:39Z" duration="1.015697" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="W2SRFallback" />
+                      <property name="_SKIPREASON" value="Requires NVIDIA-enabled SR asset" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[W2] request=SuperResolution SR=True RR availability=Initializing code=0
+[Glx.DLSSRR] support 3: RR unsupported
+[W2] request=RayReconstruction SR=False RR availability=Unsupported code=3
+[W2] request=RayReconstruction SR=False RR availability=Unsupported code=3
+[W2] request=SuperResolution SR=True RR availability=Unsupported code=3
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

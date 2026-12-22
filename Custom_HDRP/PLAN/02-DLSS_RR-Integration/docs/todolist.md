@@ -1,6 +1,6 @@
 # 02-DLSS_RR-Integration 任务实施计划
 
-**进度：2026-12-22 N1/W1 完成，B1 PASS（本机开发范围，含测试导入与 SR 隔离配置）；未启动 W2，B2 未完成。** 见 [B1 汇总](../validation/B1/Summary.md)。
+**进度：2026-12-22 N1/W1 完成，B1 PASS（本机开发范围，含测试导入与 SR 隔离配置）；W2a 已启动，[B2 未通过](../validation/B2/Summary.md)。** 见 [B1 汇总](../validation/B1/Summary.md)。
 
 **基线：rev6（2026-12-22）；B0 owner 已签收；W0.5 skeleton、HDRP Editor camera color format measurement（`B10G11R11_UFloatPack32`）、Streamline v2.14.16 SDK/许可证据、开发限定 NGX App ID 0 范围均已记录；SDK-independent N0 probe 在 Editor 与 StandaloneWindows64 Development Player 均通过 2/2；official signed development SL-diagnostic 在更新后的 driver `595.97` 上于 Editor/Player 均通过 1/1，所有 API 结果码为 0 且 D3D12 supported，Editor NGX log 无 RR2 driver-floor disablement。完整 N0 对本机 owner-approved development scope PASS；production runtime 对 temporary App ID 0 的拒绝保留为历史证据；没有调用 `slEvaluateFeature(kFeatureDLSS_RR)`。按阶段门进入 N1/W1；N2/W2 仍需后续 Barrier 验收。** Streamline SDK/DLL 证据、许可范围、App ID 范围、运行命令与原始结果见 `validation/B0/Environment.md` 和 `validation/B1/N0/Report.md`；项目未实现 RR 渲染行为。本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
 
