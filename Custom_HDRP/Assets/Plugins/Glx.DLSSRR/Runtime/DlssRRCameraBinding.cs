@@ -18,12 +18,12 @@ namespace Glx.DLSSRR.Runtime
             if (!isActiveAndEnabled) return;
             cameraId = GetComponent<Camera>().GetInstanceID();
             owner = DlssRRServiceRegistry.Service as DLSSRRRuntimeService;
-            owner?.BindProfile(cameraId, profile);
+            owner?.BindProfile(cameraId, profile, this);
         }
 
         void OnDisable()
         {
-            owner?.UnbindProfile(cameraId);
+            owner?.UnbindProfile(cameraId, this);
             owner = null;
         }
     }
