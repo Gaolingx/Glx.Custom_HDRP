@@ -25,6 +25,19 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
         [UnityTest, Category("WPVFakeBackend")]
         public IEnumerator CandidatePinsWithoutActivatingAndUnpins() => RenderScene(false, true);
 
+        internal static object RequireSRContext(Camera camera)
+        {
+            var pass = typeof(HDRenderPipeline).GetField("m_DLSSPass", PrivateInstance).GetValue(RenderPipelineManager.currentPipeline);
+            Assert.NotNull(pass);
+            var states = (IDictionary)pass.GetType().GetField("m_CameraStates", PrivateInstance).GetValue(pass);
+            var state = states[camera.GetInstanceID()];
+            Assert.NotNull(state);
+            var views = (IList)state.GetType().GetProperty("ViewStates").GetValue(state);
+            var context = views[0].GetType().GetProperty("DLSSContext").GetValue(views[0]);
+            Assert.NotNull(context);
+            return context;
+        }
+
         static IEnumerator RenderScene(bool sr, bool candidate = false)
         {
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
@@ -34,6 +47,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
             var oldService = DlssRRServiceRegistry.Service;
             var backend = new FakeDlssRRBackend();
             var service = new FakeDlssRRRuntimeService(backend);
+            AsyncOperation unload;
             try
             {
                 SceneManager.SetActiveScene(scene);
@@ -73,14 +87,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                     Assert.AreEqual(sr, typeof(HDAdditionalCameraData).GetField("cameraCanRenderDLSS", PrivateInstance).GetValue(data));
                     if (sr)
                     {
-                        var pass = typeof(HDRenderPipeline).GetField("m_DLSSPass", PrivateInstance).GetValue(RenderPipelineManager.currentPipeline);
-                        Assert.NotNull(pass);
-                        var states = (IDictionary)pass.GetType().GetField("m_CameraStates", PrivateInstance).GetValue(pass);
-                        var state = states[camera.GetInstanceID()];
-                        Assert.NotNull(state);
-                        var views = (IList)state.GetType().GetProperty("ViewStates").GetValue(state);
-                        var context = views[0].GetType().GetProperty("DLSSContext").GetValue(views[0]);
-                        Assert.NotNull(context);
+                        var context = RequireSRContext(camera);
                         if (i == 0) firstContext = context;
                         else Assert.AreSame(firstContext, context);
                     }
@@ -106,8 +113,13 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                 DlssRRServiceRegistry.Unregister(service);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
-                SceneManager.UnloadSceneAsync(scene);
+                foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
+                unload = SceneManager.UnloadSceneAsync(scene);
             }
+            Assert.NotNull(unload);
+            yield return unload;
+            Assert.IsFalse(scene.isLoaded);
+            Debug.Log($"[WPV] Sponza unloaded frame={Time.frameCount}");
         }
     }
 }

@@ -23,6 +23,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
             var scene = SceneManager.GetSceneByName("Sponza_2");
             var saved = DlssRRServiceRegistry.Service;
             var backend = new FakeDlssRRBackend { SupportQuerySucceeds = false, FailureCode = 3, FailureReason = "RR unsupported" };
+            AsyncOperation unload;
             int errors = 0;
             using var service = new DLSSRRRuntimeService(backend, log: message => { errors++; Debug.Log(message); });
             try
@@ -33,13 +34,14 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 var data = camera.GetComponent<HDAdditionalCameraData>();
                 data.xrRendering = false;
                 camera.stereoTargetEye = StereoTargetEyeMask.None;
-                data.allowDynamicResolution = data.allowDeepLearningSuperSampling = true;
                 DlssRRServiceRegistry.Register(service);
                 const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
                 var enabled = typeof(HDAdditionalCameraData).GetField("cameraCanRenderDLSS", flags);
                 foreach (var request in new[] { DlssRRRequestedMode.SuperResolution, DlssRRRequestedMode.RayReconstruction,
-                    DlssRRRequestedMode.RayReconstruction, DlssRRRequestedMode.SuperResolution })
+                    DlssRRRequestedMode.RayReconstruction, DlssRRRequestedMode.Off, DlssRRRequestedMode.SuperResolution })
                 {
+                    Assert.AreSame(camera, Camera.main);
+                    data.allowDynamicResolution = data.allowDeepLearningSuperSampling = request != DlssRRRequestedMode.Off;
                     service.RequestedMode = request;
                     camera.Render();
                     var hd = HDCamera.GetOrCreate(camera);
@@ -53,6 +55,15 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                         Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome);
                         Assert.AreEqual(3, state.FailureCode);
                     }
+                    Assert.AreEqual(false, typeof(HDCamera).GetMethod("IsDLSSRREnabled", flags).Invoke(hd, null));
+                    if (request == DlssRRRequestedMode.SuperResolution)
+                        WPV.CameraRegressionTests.RequireSRContext(camera);
+                    if (request == DlssRRRequestedMode.Off)
+                    {
+                        Assert.AreEqual(camera.pixelWidth, hd.actualWidth);
+                        Assert.AreEqual(camera.pixelHeight, hd.actualHeight);
+                    }
+                    TestContext.WriteLine($"W2Switch frame={Time.frameCount} request={request} SR={enabled.GetValue(data)} RR=False attempts={backend.FrameAttempts + backend.ViewportAttempts}");
                     Debug.Log($"[W2] request={request} SR={enabled.GetValue(data)} RR availability={state.Availability} code={state.FailureCode}");
                     yield return null;
                 }
@@ -64,8 +75,12 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 DlssRRServiceRegistry.Unregister(service);
                 if (saved != null) DlssRRServiceRegistry.Register(saved);
                 SceneManager.SetActiveScene(previous);
-                SceneManager.UnloadSceneAsync(scene);
+                foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
+                unload = SceneManager.UnloadSceneAsync(scene);
             }
+            Assert.NotNull(unload);
+            yield return unload;
+            Assert.IsFalse(scene.isLoaded);
         }
     }
 }

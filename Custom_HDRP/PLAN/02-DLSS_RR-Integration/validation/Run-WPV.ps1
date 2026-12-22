@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Contracts','FakeBackend','ContractsRuntime','HDRPEdit','HDRPRuntime','Classic','SR')]
+    [ValidateSet('Contracts','FakeBackend','ContractsRuntime','HDRPEdit','HDRPRuntime','Classic','SR','SRFallback')]
     [string[]]$Suite = @('Contracts','FakeBackend'),
     [string]$UnityExe = 'D:\Program Files\Unity\Hub\Editor\2022.3.62f1\Editor\Unity.exe',
     [string]$EvidenceRoot = 'E:\DLSSRR-Evidence\V0',
@@ -19,12 +19,18 @@ $plans = @{
     ContractsRuntime = @('EditMode', $edit, '')
     Classic = @('PlayMode', 'Glx.DLSSRR.PlayModeTests', 'B1Classic')
     SR = @('PlayMode', 'Glx.DLSSRR.PlayModeTests', 'B1SR')
+    SRFallback = @('PlayMode', 'Glx.DLSSRR.PlayModeTests', 'W2SRFallback')
     HDRPEdit = @('EditMode', 'Unity.RenderPipelines.HighDefinition.Runtime.Tests', '')
     HDRPRuntime = @('PlayMode', 'Unity.RenderPipelines.HighDefinition.Runtime.Tests', '')
 }
 if ($Execute) {
     if (!(Test-Path -LiteralPath $UnityExe -PathType Leaf)) { throw "Missing editor: $UnityExe" }
     New-Item -ItemType Directory -Path $run | Out-Null
+}
+function Assert-DeviceHealthy([string]$log, [int]$editorId) {
+    $pattern = 'D3D12Fence::Wait.*Device removal|Device removed reason \(|DXGI_ERROR_DEVICE_(HUNG|REMOVED|RESET)|failed \(887a000[567]\)'
+    $loss = Select-String -LiteralPath $log -Pattern $pattern | Select-Object -First 1
+    if ($loss) { throw "GPU device failure (Unity PID $editorId) at ${log}:$($loss.LineNumber): $($loss.Line)" }
 }
 foreach ($name in ($Suite | Select-Object -Unique)) {
     $mode, $assembly, $category = $plans[$name]
@@ -40,7 +46,13 @@ foreach ($name in ($Suite | Select-Object -Unique)) {
     $previousDumpRoot = $env:GLX_RR_TEST_DUMP_DIR
     try {
         $env:GLX_RR_TEST_DUMP_DIR = $run
-        $process = Start-Process -FilePath $UnityExe -ArgumentList $line -PassThru -Wait
+        $process = Start-Process -FilePath $UnityExe -ArgumentList $line -PassThru
+        while (!$process.WaitForExit(3000)) {
+            if (Test-Path -LiteralPath "$prefix.log" -PathType Leaf) {
+                Assert-DeviceHealthy "$prefix.log" $process.Id
+            }
+        }
+        Assert-DeviceHealthy "$prefix.log" $process.Id
     } finally {
         $env:GLX_RR_TEST_DUMP_DIR = $previousDumpRoot
     }

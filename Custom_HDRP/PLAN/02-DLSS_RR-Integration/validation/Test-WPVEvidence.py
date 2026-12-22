@@ -1,9 +1,8 @@
 """Offline W2a evidence review (Python 3.10+). Point at ONE Run-* directory.
 Only SR may use a separate, explicitly selected run. No recursive/latest lookup.
 
-V3.json: object keyed by RTAO, RTGI, RTR, RTSSS, Shadow, SSGI. Each record:
-{case: HDRP NUnit fullname, fullResolution: true, denoiseCalls: 0,
- upscaleCalls: 0, offRestored: true}. Use measured hooks, not source checks.
+V3: read Classic/noisy/Classic hook measurements directly from NUnit XML.
+Shadow is directional; PunctualShadow is required independently.
 
 V4a.json (review index over G8 exports, not a replacement producer):
 {width, height, colorFormat, c3Reject, g2Reject, guides: {"C-RT-03": ...}}
@@ -18,6 +17,7 @@ Only exact encoded defaults accepted; conversion exceptions need manual review.
 import argparse
 import json
 import math
+import re
 import struct
 import sys
 import xml.etree.ElementTree as ET
@@ -69,6 +69,27 @@ def require(names, *required):
     check(not missing, 'Missing cases: ' + ', '.join(sorted(missing)))
 
 
+def switch_sequence(output):
+    rows = [line for line in output.splitlines() if line.startswith('W2Switch ')]
+    modes = ['SuperResolution', 'RayReconstruction', 'RayReconstruction', 'Off', 'SuperResolution']
+    check(len(rows) == len(modes), 'Missing or extra switch frame')
+    previous = None
+    for row, mode in zip(rows, modes):
+        sr = mode == 'SuperResolution'
+        match = re.fullmatch(rf'W2Switch frame=(\d+) request={mode} SR={sr} RR=False attempts=0', row)
+        check(match, f'Wrong fallback state: {row}')
+        frame = int(match[1])
+        check(previous is None or frame == previous + 1, 'Nonconsecutive switch frames')
+        previous = frame
+
+
+def sr_fallback(sr):
+    case = 'Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests.UnavailableRRDoesNotFallThroughToSR'
+    require(suite(sr, 'SRFallback'), case)
+    tree = ET.parse(sr / 'SRFallback-PlayMode.xml')
+    switch_sequence(tree.findtext(f".//test-case[@fullname='{case}']/output", ''))
+
+
 def v2(run, sr, hd):
     require(suite(run, 'Classic'), CAM + 'ClassicWithRROff')
     require(suite(sr, 'SR'), CAM + 'SuperResolutionWithRROff')
@@ -97,17 +118,41 @@ def v3(run, hd):
             WPB + 'RRCallsiteTests.RawSignalsKeepCompositionAndQualityRTRKeepsClassicFilter')
     require(suite(run, 'FakeBackend'), CAM + 'CandidatePinsWithoutActivatingAndUnpins')
     print('V3 structural checks present; checking measured branches')
-    branches = index(run, 'V3')
-    for branch in ('RTAO', 'RTGI', 'RTR', 'RTSSS', 'Shadow', 'SSGI'):
-        entry = branches[branch]
-        case = entry['case']
+    outputs = {c.get('fullname'): c.findtext('output', '') for c in
+               ET.parse(run / 'HDRPRuntime-PlayMode.xml').iter('test-case')}
+    for branch in ('RTAO', 'RTGI', 'RTR', 'RTSSS', 'Shadow', 'PunctualShadow', 'SpotShadow', 'SSGI'):
+        case = WPB + 'RRBranchTests.' + branch
         require(hd, case)
-        check(case.startswith(WPB) and 'RRCallsiteTests.' not in case and branch.lower() in case.lower(),
-              f'{branch}: missing branch-specific hook test')
-        check(entry['fullResolution'] is True and entry['offRestored'] is True and
-              all(type(entry[k]) is int and entry[k] == 0 for k in ('denoiseCalls', 'upscaleCalls')),
-              f'{branch}: bypass/off restoration')
+        measured_branch(branch, outputs[case])
         print(branch, case)
+    area = WPB + 'RRBranchTests.AreaShadowFilterToggle'
+    if area in hd:
+        measured_branch('AreaShadow', outputs[area])
+        area_filter(outputs[area])
+        print('Additional diagnostic only: area light filter toggle, not RR bypass')
+
+
+def area_filter(output):
+    rows = [line for line in output.splitlines() if line.startswith('Area ')]
+    expected = [f'Area filter={on} historyWrites={int(on)} resolves={int(not on)} invalidRG=False'
+                for on in (True, False, True)]
+    check(rows == expected, 'Invalid area shadow filter sequence')
+
+
+def measured_branch(branch, output):
+    rows = [line for line in output.splitlines() if line.startswith('V3 ')]
+    check(len(rows) == 3, f'{branch}: missing or duplicate measurements')
+    previous, size = -1, None
+    for line, noisy in zip(rows, (False, True, False)):
+        match = re.fullmatch(rf'V3 {branch} frame=(\d+) noisy={noisy} groups=\((\d+), (\d+)\) '
+                             r'full=\((\d+), (\d+)\) dispatches=1 readbacks=1 denoise=(\d+) upscale=(\d+)', line)
+        check(match, f'{branch}: invalid dispatch/readback or phase: {line}')
+        frame, x, y, w, h, denoise, upscale = map(int, match.groups())
+        check(frame > previous and min(x, y, w, h) > 0 and size in (None, (w, h)), f'{branch}: stale frame or resize')
+        previous, size = frame, (w, h)
+        half = not noisy and branch in ('RTGI', 'RTR', 'SSGI')
+        check((x, y) == ((w // 2, h // 2) if half else size) and denoise == int(not noisy) and
+              upscale == int(half), f'{branch}: unexpected resolution or filter count: {line}')
 
 
 # Target format, bytes/pixel, encoded default outside the applicable set.
@@ -126,7 +171,7 @@ def pixels(key, fmt, default, raw, mask, size):
     check(len(raw) == size * layout.size and len(mask) == size, f'{key}: dump size')
     applicable = sentinel = 0
     for i, (flags, values) in enumerate(zip(mask, layout.iter_unpack(raw))):
-        if flags not in (0, 2, 3, 7) or (flags == 7 and key != 'C-RT-04'):
+        if flags not in (2, 3, 7) or (flags == 7 and key != 'C-RT-04'):
             raise ValueError(f'{key}[{i}]: invalid mask or missing write')
         if fmt == PACKED:
             finite = all(((values[0] >> shift) & 31) != 31 for shift in (6, 17, 27))
@@ -135,8 +180,11 @@ def pixels(key, fmt, default, raw, mask, size):
         if not finite:
             raise ValueError(f'{key}[{i}]: NaN/Inf')
         if flags & 1:
-            if key == 'C-RT-07':
-                check(any(values[:3]) and 0 <= values[3] <= 1, f'{key}[{i}]: invalid surface normal/roughness')
+            if key in ('C-RT-05', 'C-RT-06'):
+                check(values[3] == 1 and -65504 not in values, f'{key}[{i}]: invalid alpha or poison')
+            elif key == 'C-RT-07':
+                check(abs(math.hypot(*values[:3]) - 1) <= .001 and 0 <= values[3] <= 1,
+                      f'{key}[{i}]: invalid surface normal/roughness')
             elif key == 'C-RT-08':
                 check(0 < values[0] < 3.4028234663852886e38, f'{key}[{i}]: invalid hit distance')
             elif key == 'C-RT-03':
@@ -185,25 +233,142 @@ def v4a(run, hd):
         print(key, producer, case, raw, mask, f'{count}/{count} covered')
 
 
+CLASSIC = {'ClassicGuideCapture': ('Deferred', 'Sss'), 'ForwardGuideCapture': ('Forward', 'Sss'),
+           'MixedUnlitRejected': ('Deferred', 'Sss'),
+           'MovingCamera': ('Deferred', 'Sss'), 'JitterCamera': ('Deferred', 'Sss'),
+           'JitterStatic': ('Deferred', 'Sss'),
+           'MovingObjectWithoutSss': ('Deferred', None), 'RtSssGuideCapture': ('Deferred', 'RtSss')}
+SLOTS = ('Depth', 'MotionVectors', 'Albedo', 'SpecularAlbedo', 'NormalRoughness',
+         'SpecularHitDistance', 'ColorBeforeTransparency', 'SubsurfaceScattering')
+
+
+def classic_folder(run, output, surface, sss):
+    rows = [line for line in output.splitlines() if ': scheduled=' in line]
+    check(len(rows) == 1, 'Missing or duplicate capture')
+    path, schedule = rows[0].split(': scheduled=', 1)
+    folder = Path(path).resolve()
+    check(folder.parent == run and re.fullmatch(r'WPG_Classic_-?\d+_\d+_[a-f0-9]{32}', folder.name),
+          'Capture outside selected run')
+    producers = ['DepthMotion', surface, 'HitDistance', 'BeforeTransparency'] + ([sss] if sss else [])
+    tags, sep, formats = schedule.partition(', depth=')
+    check(sorted(tags.split(', ')) == sorted(producers) and sep and
+          formats == 'D32_SFloat_S8_UInt, motion=R16G16_SFloat', 'Wrong producers or source format')
+    return folder
+
+
+def jitter_motion(output, frame, w, h, raw, flags, moving):
+    warm = re.findall(r'^Warmup frame=(\d+) jitter=\(([^)]+)\)$', output, re.M)
+    current = re.findall(r'^G8 frame=(\d+) jitter=\(([^)]+)\)$', output, re.M)
+    stats = re.findall(r'^Jitter MV near=(\S+) far=(\S+) maxError=(\S+)$', output, re.M)
+    check(len(warm) == len(current) == len(stats) == 1, 'Missing or duplicate jitter records')
+    check(int(warm[0][0]) + 1 == int(current[0][0]) == frame, 'Stale jitter frame')
+    a, b = map(float, warm[0][1].split(','))
+    x, y, u, v = map(float, current[0][1].split(','))
+    check(all(abs(n) <= .5 for n in (a, b, x, y)) and min(math.hypot(a, b), math.hypot(x, y)) > 0
+          and math.hypot(x-a, y-b) > .2 and abs(x-u*w) < 1e-6 and abs(y-v*h) < 1e-6, 'Invalid jitter units or sequence')
+    near, far, reported = map(float, stats[0])
+    check(0 < near < far < math.inf and 0 <= reported < .0002, 'Invalid clipping planes or MV error')
+    scale = max(.5, 2*near) / 16 if moving else 0
+    worst = 0
+    for (z,), (dx, dy), flag in zip(struct.iter_unpack('<f', raw['Depth']),
+                                   struct.iter_unpack('<ee', raw['MotionVectors']), flags, strict=True):
+        expected = 0 if flag == 7 else scale * (z/near + (1-z)/far)
+        worst = max(worst, abs(dx-expected), abs(dy+expected/2))
+    check(worst < .0002 and abs(worst-reported) < 1e-7, 'Jitter MV mismatch')
+    return worst
+
+
+def surface_gaps(depth, albedo, motion, mixed):
+    gaps = 0
+    for (z,), flag, mv in zip(struct.iter_unpack('<f', depth), albedo, motion, strict=True):
+        if mixed and mv == 7:
+            check(.4 < z < .6 and flag == 2, 'Occluded Deferred surface or missing Unlit depth')
+            gaps += 1
+        else:
+            check((z > 0) == (flag == 3), 'Surface/depth mismatch')
+    check(not mixed or gaps, 'Missing Unlit negative control')
+    return gaps
+
+
+def classic(run, hd):
+    require(hd, HD + 'RRPreflightTests.C3FakeRejectsDiagnosticOnlyCoverage',
+            HD + 'RRGuideTests.CoverageRejectsUnknownUnsupportedAndIncomplete')
+    outputs = {c.get('fullname'): c.findtext('output', '') for c in
+               ET.parse(run / 'HDRPRuntime-PlayMode.xml').iter('test-case')}
+    seen = set()
+    for fixture, (surface, sss) in CLASSIC.items():
+        case = HD + 'RRGuideTests.G8' + fixture
+        require(hd, case)
+        output = outputs[case]
+        folder = classic_folder(run, output, surface, sss)
+        check(folder not in seen, 'Duplicate G8 capture')
+        seen.add(folder)
+        depth = list(folder.glob('*_Depth_R32_SFloat.raw'))
+        check(len(depth) == 1, 'Expected one depth dump')
+        size = depth[0].name.split('_')[0]
+        check(re.fullmatch(r'[1-9]\d*x[1-9]\d*', size), 'Invalid dimensions')
+        w, h = map(int, size.split('x'))
+        files, raw, mask, counts = set(), {}, {}, {}
+        for slot, (fmt, default) in zip(SLOTS if sss else SLOTS[:-1], GUIDES):
+            fmt = fmt or PACKED
+            stored = 'R32_SFloat' if slot == 'Depth' else fmt
+            data = folder / f'{size}_{slot}_{stored}.raw'
+            flags = folder / (('Albedo' if slot in SLOTS[2:5] else slot) + '.mask')
+            check(all(p.resolve(strict=True).parent == folder for p in (data, flags)), 'Foreign capture file')
+            files.update((data, flags))
+            raw[slot], mask[slot] = data.read_bytes(), flags.read_bytes()
+            counts[slot] = pixels(f'C-RT-{SLOTS.index(slot)+3:02}', fmt, default, raw[slot], mask[slot], w*h)
+        check(files == set(folder.glob('*.raw')) | set(folder.glob('*.mask')), 'Unexpected guide or mask')
+        mixed = fixture == 'MixedUnlitRejected'
+        gaps = surface_gaps(raw['Depth'], mask['Albedo'], mask['MotionVectors'], mixed)
+        if mixed:
+            check('Mixed rejection: Unsupported RR renderable classes: Unlit' in output.splitlines(),
+                  'Missing G2 Unlit rejection')
+            print('Rejected Unlit pixels:', gaps)
+        scattering = counts.get(SLOTS[-1], 0)
+        nonzero = sum(v != 0 for (v,) in struct.iter_unpack('<e', raw.get(SLOTS[-1], b'')))
+        check(not sss or nonzero, 'No SSS contribution')
+        hits = counts['SpecularHitDistance']
+        lines = output.splitlines()
+        check(f'ForceNoMotion={mask["MotionVectors"].count(7)}, SSS stencil={scattering}, nonzero={nonzero}, omitted={not sss}' in lines
+              and f'RTR hits={hits}, misses={w*h-hits}' in lines and
+              f'{surface} applicable={counts["Albedo"]}, defaults={w*h-counts["Albedo"]}, depth mismatches={gaps}' in lines,
+              'Capture counts disagree with XML')
+        if fixture in ('JitterStatic', 'JitterCamera'):
+            worst = jitter_motion(output, int(folder.name.split('_')[3]), w, h, raw, mask['MotionVectors'], fixture == 'JitterCamera')
+            print(fixture, 'full-frame MV maxError', worst)
+        if fixture in ('MovingObjectWithoutSss', 'MovingCamera', 'JitterCamera'):
+            source = 'Object' if fixture == 'MovingObjectWithoutSss' else 'Camera'
+            match = re.search(rf'{source} MV 8x8 expected=\(([^,]+),([^)]+)\) maxError=(\S+)', output)
+            check(match and min(w, h) >= 8, 'Missing motion reference')
+            dx, dy, reported = map(float, match.groups())
+            check(abs(dx) > .05 and abs(dy) > .02 and 0 <= reported < .0002, 'Invalid motion reference')
+            error = 0
+            for y in range(h//2-4, h//2+4):
+                for x in range(w//2-4, w//2+4):
+                    check(mask['MotionVectors'][y*w+x] == 3, 'Unexpected sentinel on motion target')
+                    a, b = struct.unpack_from('<ee', raw['MotionVectors'], 4*(y*w+x))
+                    error = max(error, abs(a-dx), abs(b-dy))
+            check(error < .0002 and abs(error-reported) < 1e-7, f'{source} MV error')
+        print(fixture, folder.name, size, counts)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('run', type=Path)
     parser.add_argument('--sr-run', type=Path)
-    parser.add_argument('--gate', choices=['V2', 'V3', 'V4a', 'all'], default='all')
+    gates = {'V2': lambda r, hd: v2(r, args.sr_run or r, hd), 'V3': v3, 'V4a': v4a, 'ClassicGuides': classic,
+             'SRFallback': lambda r, hd: sr_fallback(args.sr_run or r)}
+    parser.add_argument('--gate', choices=[*gates, 'all'], default='all')
     args = parser.parse_args()
     run = args.run.resolve()
     failed = False
-    for gate in ('V2', 'V3', 'V4a'):
+    for gate in gates:
         if args.gate not in ('all', gate):
             continue
         try:
             hd = suite(run, 'HDRPRuntime')
-            if gate == 'V2':
-                v2(run, args.sr_run or run, hd)
-            elif gate == 'V3':
-                v3(run, hd)
-            else:
-                v4a(run, hd)
+            gates[gate](run, hd)
             print(f'PASS {gate} evidence only; not V4b/G8 or authorization to evaluate')
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as error:
             failed = True
