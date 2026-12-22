@@ -6,6 +6,19 @@ Texture2D<float>  _ScramblingTileXSPP;
 Texture2D<float>  _RankingTileXSPP;
 Texture2D<float2> _ScramblingTexture;
 
+// PCG3D, with disjoint frame domains for GI and reflections and pixel high bits for retries.
+float2 RRDirectionSample(uint2 pixel, uint frame, uint effect, uint attempt)
+{
+    uint3 v = uint3(pixel.x | (attempt << 16u), pixel.y, frame ^ effect) * 1664525u + 1013904223u;
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    return (float2(v.xy >> 16u) + 0.5) * (1.0 / 65536.0);
+}
+
 float ScramblingValueFloat(uint2 pixelCoord)
 {
     pixelCoord = pixelCoord & 255;

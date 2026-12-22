@@ -164,6 +164,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaUpdateShadowHistoryKernel, HDShaderIDs._AreaShadowHistoryRW, data.shadowHistoryArray);
                 using (new ProfilingScope(cmd, s_AreaRTShadowUpdateShadowHistory))
                     cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaUpdateShadowHistoryKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                if (data.probe != null) data.probe.areaHistoryWrites++;
+#endif
 
                 // Inject parameters for noise estimation
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaEstimateNoiseKernel, HDShaderIDs._DepthTexture, data.depthStencilBuffer);
@@ -195,6 +198,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaSecondDenoiseKernel, HDShaderIDs._DenoiseOutputTextureRW, data.outputShadowTexture);
                 using (new ProfilingScope(cmd, s_AreaRTShadowSecondDenoise))
                     cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaSecondDenoiseKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                if (data.probe != null) data.probe.denoiseCalls++;
+#endif
             }
             else
             {
@@ -202,11 +208,20 @@ namespace UnityEngine.Rendering.HighDefinition
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaShadowNoDenoiseKernel, HDShaderIDs._DenoiseOutputTextureRW, data.outputShadowTexture);
                 using (new ProfilingScope(cmd, s_AreaRTShadowResolve))
                     cmd.DispatchCompute(data.screenSpaceShadowsFilterCS, data.areaShadowNoDenoiseKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                if (data.probe != null) data.probe.areaResolves++;
+#endif
             }
+#if UNITY_EDITOR
+            data.probe?.Dispatch(cmd, data.outputShadowTexture, data.texWidth, data.texHeight, 1);
+#endif
         }
 
         class RTShadowAreaPassData
         {
+#if UNITY_EDITOR
+            internal RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -295,6 +310,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.worldToLocalMatrix = passData.worldToLocalMatrix.inverse;
                 passData.historyValidity = EvaluateHistoryValidity(hdCamera);
                 passData.filterTracedShadow = additionalLightData.filterTracedShadow;
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "AreaShadow");
+#endif
                 passData.areaShadowSlot = m_GpuLightsBuilder.lights[lightIndex].screenSpaceShadowIndex;
                 passData.filterSize = additionalLightData.filterSizeTraced;
 

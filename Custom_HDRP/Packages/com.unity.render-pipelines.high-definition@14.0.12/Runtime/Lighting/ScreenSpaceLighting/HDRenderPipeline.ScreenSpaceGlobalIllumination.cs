@@ -123,6 +123,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class TraceSSGIPassData
         {
+#if UNITY_EDITOR
+            internal RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -240,6 +243,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.outputBuffer = builder.WriteTexture(renderGraph.CreateTexture(new TextureDesc(Vector2.one, true, true)
                 { colorFormat = GraphicsFormat.B10G11R11_UFloatPack32, enableRandomWrite = true, name = "SSGI Color" }));
 
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "SSGI");
+#endif
                 builder.SetRenderFunc(
                     (TraceSSGIPassData data, RenderGraphContext ctx) =>
                     {
@@ -299,6 +305,9 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Do the re-projection
                         using (new ProfilingScope(ctx.cmd, s_SSGIProject))
                             ctx.cmd.DispatchCompute(data.ssGICS, data.projectKernel, numTilesXHR, numTilesYHR, data.viewCount);
+#if UNITY_EDITOR
+                        data.probe?.Dispatch(ctx.cmd, data.outputBuffer, numTilesXHR, numTilesYHR, ssgiTileSize);
+#endif
                     });
 
                 return passData.outputBuffer;
@@ -326,6 +335,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         TextureHandle UpscaleSSGI(RenderGraph renderGraph, HDCamera hdCamera, GlobalIllumination giSettings, HDUtils.PackedMipChainInfo info, TextureHandle depthPyramid, TextureHandle inputBuffer)
         {
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "SSGI") is RRBranchProbe probe) probe.upscaleCalls++;
+#endif
             using (var builder = renderGraph.AddRenderPass<UpscaleSSGIPassData>("Upscale SSGI", out var passData, ProfilingSampler.Get(HDProfileId.SSGIUpscale)))
             {
                 builder.EnableAsyncCompute(false);
@@ -391,6 +403,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         TextureHandle DenoiseSSGI(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle rtGIBuffer, TextureHandle depthPyramid, TextureHandle normalBuffer, TextureHandle motionVectorBuffer, TextureHandle historyValidationTexture, bool fullResolution)
         {
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "SSGI") is RRBranchProbe probe) probe.denoiseCalls++;
+#endif
             var giSettings = hdCamera.volumeStack.GetComponent<GlobalIllumination>();
             if (giSettings.denoiseSS)
             {
@@ -470,6 +485,9 @@ namespace UnityEngine.Rendering.HighDefinition
             {
                 // Trace the signal
                 bool rrActive = hdCamera.IsDLSSRREnabled();
+#if UNITY_EDITOR
+                rrActive |= RRBranchProbe.For(hdCamera, "SSGI")?.noisy == true;
+#endif
                 bool fullResolution = rrActive || giSettings.fullResolutionSS.value;
                 TextureHandle colorBuffer = TraceSSGI(renderGraph, hdCamera, giSettings, depthPyramid, normalBuffer, depthStencilBuffer, motionVectorsBuffer, lightList, fullResolution);
                 if (rrActive)

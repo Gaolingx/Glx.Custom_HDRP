@@ -52,7 +52,11 @@ namespace UnityEngine.Rendering.HighDefinition
             var traceResult = TraceAO(renderGraph, hdCamera, depthBuffer, normalBuffer, rayCountTexture, shaderVariablesRaytracing);
 
             // Denoise if required
-            TextureHandle ao = hdCamera.IsDLSSRREnabled() ? traceResult.signalBuffer
+            bool rrActive = hdCamera.IsDLSSRREnabled();
+#if UNITY_EDITOR
+            rrActive |= RRBranchProbe.For(hdCamera, "RTAO")?.noisy == true;
+#endif
+            TextureHandle ao = rrActive ? traceResult.signalBuffer
                 : DenoiseAO(renderGraph, hdCamera, traceResult, depthBuffer, normalBuffer, motionVectors, historyValidationBuffer);
 
             // Compose the result to be done
@@ -67,6 +71,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class TraceRTAOPassData
         {
+#if UNITY_EDITOR
+            internal RRBranchProbe probe;
+#endif
             // Camera data
             public int actualWidth;
             public int actualHeight;
@@ -96,6 +103,9 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             using (var builder = renderGraph.AddRenderPass<TraceRTAOPassData>("Tracing the rays for RTAO", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingAmbientOcclusion)))
             {
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "RTAO");
+#endif
                 TraceAmbientOcclusionResult traceOutput = new TraceAmbientOcclusionResult();
 
                 builder.EnableAsyncCompute(false);
@@ -159,6 +169,9 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Run the computation
                         using (new ProfilingScope(ctx.cmd, s_RTAOTrace))
                             ctx.cmd.DispatchRays(data.aoShaderRT, m_AORayGenShaderName, (uint)data.actualWidth, (uint)data.actualHeight, (uint)data.viewCount);
+#if UNITY_EDITOR
+                        data.probe?.Dispatch(ctx.cmd, data.outputTexture, data.actualWidth, data.actualHeight, 1);
+#endif
                     });
 
                 traceOutput.signalBuffer = passData.outputTexture;
@@ -169,6 +182,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         TextureHandle DenoiseAO(RenderGraph renderGraph, HDCamera hdCamera, TraceAmbientOcclusionResult traceAOResult, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle motionVectorBuffer, TextureHandle historyValidationBuffer)
         {
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "RTAO") is RRBranchProbe probe) probe.denoiseCalls++;
+#endif
             var aoSettings = hdCamera.volumeStack.GetComponent<ScreenSpaceAmbientOcclusion>();
             if (aoSettings.denoise)
             {

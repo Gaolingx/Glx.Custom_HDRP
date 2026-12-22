@@ -51,6 +51,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class TraceRTSSSPassData
         {
+#if UNITY_EDITOR
+            internal RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -128,6 +131,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.outputBuffer = builder.WriteTexture(renderGraph.CreateTexture(new TextureDesc(Vector2.one, true, true)
                 { colorFormat = GraphicsFormat.R16G16B16A16_SFloat, enableRandomWrite = true, name = "Ray Traced SSS" }));
 
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "RTSSS");
+#endif
                 builder.SetRenderFunc(
                     (TraceRTSSSPassData data, RenderGraphContext ctx) =>
                     {
@@ -193,6 +199,9 @@ namespace UnityEngine.Rendering.HighDefinition
                             // Compute the Lighting
                             using (new ProfilingScope(ctx.cmd, s_RTSSSDeferred))
                                 ctx.cmd.DispatchCompute(data.deferredRayTracingCS, data.rtDeferredLightingKernel, numTilesXHR, numTilesYHR, data.viewCount);
+#if UNITY_EDITOR
+                            data.probe?.Dispatch(ctx.cmd, data.outputBuffer, data.texWidth, data.texHeight, 1);
+#endif
                         }
                     });
 
@@ -202,7 +211,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         TextureHandle DenoiseRTSSS(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle rayTracedSSS, TextureHandle depthPyramid, TextureHandle normalBuffer, TextureHandle motionVectorBuffer, TextureHandle historyValidationTexture)
         {
-            // Evaluate the history's validity
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "RTSSS") is RRBranchProbe probe) probe.denoiseCalls++;
+#endif
             float historyValidity = HDRenderPipeline.EvaluateHistoryValidity(hdCamera);
 
             // Run the temporal denoiser
@@ -307,7 +318,11 @@ namespace UnityEngine.Rendering.HighDefinition
                 TextureHandle rtsssResult = TraceRTSSS(renderGraph, hdCamera, depthStencilBuffer, normalBuffer, sssColor, ssgiBuffer, colorBuffer);
 
                 // Denoise the result
-                if (!hdCamera.IsDLSSRREnabled())
+                bool rrActive = hdCamera.IsDLSSRREnabled();
+#if UNITY_EDITOR
+                rrActive |= RRBranchProbe.For(hdCamera, "RTSSS")?.noisy == true;
+#endif
+                if (!rrActive)
                     rtsssResult = DenoiseRTSSS(renderGraph, hdCamera, rtsssResult, depthStencilBuffer, normalBuffer, motionVectorsBuffer, historyValidationTexture);
 
                 // Push this version of the texture for debug

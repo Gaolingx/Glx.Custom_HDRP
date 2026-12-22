@@ -45,6 +45,15 @@ struct GGXSample
     float pdf;
 };
 
+int _RRReflectionSampleFrame;
+
+float2 ReflectionSample(uint2 pixel, int frameIndex, uint attempt)
+{
+    [branch] if (_RRReflectionSampleFrame >= 0)
+        return RRDirectionSample(pixel, (uint)_RRReflectionSampleFrame, 0xd2545252u, attempt);
+    return float2(GetBNDSequenceSample(pixel, frameIndex, 0), GetBNDSequenceSample(pixel, frameIndex, 1));
+}
+
 GGXSample GenerateGGXSampleDirection(uint2 currentCoord, float3 normalWS, float3 viewWS, float roughness, int frameIndex)
 {
     // Create the local ortho basis
@@ -52,9 +61,7 @@ GGXSample GenerateGGXSampleDirection(uint2 currentCoord, float3 normalWS, float3
 
     // Generate the new sample (follwing values of the sequence)
     int initialFrameIndex = frameIndex;
-    float2 theSample;
-    theSample.x = GetBNDSequenceSample(currentCoord, initialFrameIndex, 0);
-    theSample.y = GetBNDSequenceSample(currentCoord, initialFrameIndex, 1);
+    float2 theSample = ReflectionSample(currentCoord, initialFrameIndex, 0u);
 
     // Importance sample the direction
     float3 sampleDir = float3(0.0, 0.0, 0.0);
@@ -70,8 +77,7 @@ GGXSample GenerateGGXSampleDirection(uint2 currentCoord, float3 normalWS, float3
         if (dot(sampleDir, normalWS) >= 0.00f)
             break;
 
-        theSample.x = GetBNDSequenceSample(currentCoord, initialFrameIndex + i, 0);
-        theSample.y = GetBNDSequenceSample(currentCoord, initialFrameIndex + i, 1);
+        theSample = ReflectionSample(currentCoord, initialFrameIndex + i, (uint)i);
         SampleGGXDir(theSample, viewWS, localToWorld, roughness, sampleDir, NdotL, NdotH, VdotH);
     }
 

@@ -36,6 +36,9 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             // Is the history still valid?
             int dirShadowIndex = m_CurrentSunLightDirectionalLightData.screenSpaceShadowIndex & (int)LightDefinitions.s_ScreenSpaceShadowIndexMask;
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "Shadow") is RRBranchProbe probe) probe.denoiseCalls++;
+#endif
             float historyValidity = EvaluateHistoryValidityDirectionalShadow(hdCamera, dirShadowIndex, m_CurrentSunLightAdditionalLightData);
 
             // Grab the history buffers for shadows
@@ -72,6 +75,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class RTSDirectionalTracePassData
         {
+#if UNITY_EDITOR
+            internal RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -124,6 +130,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 // Evaluation parameters
                 passData.softShadow = softShadows;
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "Shadow");
+#endif
                 // If the surface is infinitively small, we force it to one sample.
                 passData.numShadowSamples = passData.softShadow ? m_CurrentSunLightAdditionalLightData.numRayTracingSamples : 1;
                 passData.colorShadow = m_CurrentSunLightAdditionalLightData.colorShadow;
@@ -231,6 +240,9 @@ namespace UnityEngine.Rendering.HighDefinition
                             // Evaluate the visibility
                             using (new ProfilingScope(ctx.cmd, s_DirectionalRTShadowTrace))
                                 ctx.cmd.DispatchRays(data.screenSpaceShadowRT, directionaLightShadowShader, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+#if UNITY_EDITOR
+                            data.probe?.Dispatch(ctx.cmd, data.outputShadowBuffer, data.texWidth, data.texHeight, 1);
+#endif
                         }
 
                         // Now that we are done with the ray tracing bit, disable the multi compile that was potentially enabled
@@ -243,7 +255,11 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             // If required, denoise the shadow
-            if (m_CurrentSunLightAdditionalLightData.filterTracedShadow && softShadows && !hdCamera.IsDLSSRREnabled())
+            bool rrActive = hdCamera.IsDLSSRREnabled();
+#if UNITY_EDITOR
+            rrActive |= RRBranchProbe.For(hdCamera, "Shadow")?.noisy == true;
+#endif
+            if (m_CurrentSunLightAdditionalLightData.filterTracedShadow && softShadows && !rrActive)
             {
                 directionalShadow = DenoiseDirectionalScreenSpaceShadow(renderGraph, hdCamera,
                     depthBuffer, normalBuffer, motionVetorsBuffer, historyValidityBuffer,

@@ -99,8 +99,14 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
         #region Direction Generation
+        static readonly int s_RRReflectionSampleFrame = Shader.PropertyToID("_RRReflectionSampleFrame");
+
         class DirGenRTRPassData
         {
+            public int rrSampleFrame;
+#if UNITY_EDITOR
+            internal RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -122,13 +128,16 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle outputBuffer;
         }
 
-        TextureHandle DirGenRTR(RenderGraph renderGraph, HDCamera hdCamera, ScreenSpaceReflection settings, TextureHandle depthBuffer, TextureHandle stencilBuffer, TextureHandle normalBuffer, TextureHandle clearCoatTexture, bool fullResolution, bool transparent)
+        TextureHandle DirGenRTR(RenderGraph renderGraph, HDCamera hdCamera, ScreenSpaceReflection settings, TextureHandle depthBuffer, TextureHandle stencilBuffer, TextureHandle normalBuffer, TextureHandle clearCoatTexture, bool fullResolution, bool transparent, bool rrActive)
         {
             using (var builder = renderGraph.AddRenderPass<DirGenRTRPassData>("Generating the rays for RTR", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingReflectionDirectionGeneration)))
             {
                 builder.EnableAsyncCompute(false);
 
                 // Set the camera parameters
+#if UNITY_EDITOR
+                passData.probe = transparent ? null : RRBranchProbe.For(hdCamera, "RTR");
+#endif
                 passData.texWidth = fullResolution ? hdCamera.actualWidth : hdCamera.actualWidth / 2;
                 passData.texHeight = fullResolution ? hdCamera.actualHeight : hdCamera.actualHeight / 2;
                 passData.viewCount = hdCamera.viewCount;
@@ -137,6 +146,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.minSmoothness = settings.minSmoothness;
 
                 // Grab the right kernel
+                passData.rrSampleFrame = rrActive && fullResolution && !transparent ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : -1;
                 passData.directionGenCS = m_GlobalSettings.renderPipelineRayTracingResources.reflectionRaytracingCS;
                 if (fullResolution)
                     passData.dirGenKernel = transparent ? m_RaytracingReflectionsTransparentFullResKernel : m_RaytracingReflectionsFullResKernel;
@@ -181,8 +191,12 @@ namespace UnityEngine.Rendering.HighDefinition
                         int numTilesX = (data.texWidth + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                         int numTilesY = (data.texHeight + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                         // Compute the directions
+                        ctx.cmd.SetComputeIntParam(data.directionGenCS, s_RRReflectionSampleFrame, data.rrSampleFrame);
                         using (new ProfilingScope(ctx.cmd, s_RTRDirGen))
                             ctx.cmd.DispatchCompute(data.directionGenCS, data.dirGenKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                        data.probe?.Dispatch(ctx.cmd, data.outputBuffer, numTilesX, numTilesY, rtReflectionsComputeTileSize);
+#endif
                     });
 
                 return passData.outputBuffer;
@@ -297,6 +311,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         TextureHandle UpscaleRTR(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthBuffer, TextureHandle lightingTexture)
         {
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "RTR") is RRBranchProbe probe) probe.upscaleCalls++;
+#endif
             using (var builder = renderGraph.AddRenderPass<UpscaleRTRPassData>("Upscale RTR", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingReflectionUpscale)))
             {
                 builder.EnableAsyncCompute(false);
@@ -417,10 +434,13 @@ namespace UnityEngine.Rendering.HighDefinition
 
             // Evaluate if the effect runs in full res
             bool rrActive = hdCamera.IsDLSSRREnabled();
+#if UNITY_EDITOR
+            rrActive |= !transparent && RRBranchProbe.For(hdCamera, "RTR")?.noisy == true;
+#endif
             bool fullResolution = rrActive || settings.fullResolution || !RayTracingHalfResAllowed();
 
             // Generate the directions for the effect
-            TextureHandle directionBuffer = DirGenRTR(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.stencilBuffer, prepassOutput.normalBuffer, clearCoatTexture, fullResolution, transparent);
+            TextureHandle directionBuffer = DirGenRTR(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.stencilBuffer, prepassOutput.normalBuffer, clearCoatTexture, fullResolution, transparent, rrActive);
 
             DeferredLightingRTParameters deferredParamters = PrepareReflectionDeferredLightingRTParameters(hdCamera, fullResolution, transparent);
             // TraceGBuffer can return without writing sky/invalid pixels. Clear only the
@@ -627,6 +647,9 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle input, TextureHandle depthPyramid, TextureHandle normalBuffer, TextureHandle motionVectors, TextureHandle clearCoatTexture)
         {
             // Prepare the parameters and the resources
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "RTR") is RRBranchProbe probe) probe.denoiseCalls++;
+#endif
             HDReflectionDenoiser reflectionDenoiser = GetReflectionDenoiser();
             float historyValidity = EvaluateRayTracedReflectionHistoryValidity(hdCamera, fullResolution, true);
             RTHandle historySignal = RequestRayTracedReflectionsHistoryTexture(hdCamera);

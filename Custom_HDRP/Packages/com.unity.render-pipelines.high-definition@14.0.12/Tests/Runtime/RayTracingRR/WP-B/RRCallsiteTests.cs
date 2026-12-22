@@ -70,8 +70,13 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                 Ordered(Source(rt + "HDRenderPipeline.Raytracing" + effect), "deferredParameters.halfResolution = !fullResolution;",
                     "bool fullResolution = rrActive || settings.fullResolution || !RayTracingHalfResAllowed();");
             Ordered(RuntimeFile(rt + "Shaders/IndirectDiffuse/RaytracingIndirectDiffuse.compute"),
+                "if (_RRIndirectSampleFrame >= 0)", "RRDirectionSample(currentCoord, (uint)_RRIndirectSampleFrame, 0x47495252u, 0u)",
                 "GetBNDSequenceSample(currentCoord, _RaytracingFrameIndex, 0)", "GetBNDSequenceSample(currentCoord, _RaytracingFrameIndex, 1)");
-            Ordered(RuntimeFile(rt + "Shaders/Reflections/RaytracingReflections.compute"), "GetBNDSequenceSample(currentCoord, initialFrameIndex, 0)",
+            Ordered(RuntimeFile(rt + "Shaders/Reflections/RaytracingReflections.compute"),
+                "if (_RRReflectionSampleFrame >= 0)", "RRDirectionSample(pixel, (uint)_RRReflectionSampleFrame, 0xd2545252u, attempt)",
+                "GetBNDSequenceSample(pixel, frameIndex, 0)", "GetBNDSequenceSample(pixel, frameIndex, 1)",
+                "ReflectionSample(currentCoord, initialFrameIndex, 0u)", "ReflectionSample(currentCoord, initialFrameIndex + i, (uint)i)",
+                "void RaytracingReflectionsFullRes(",
                 "GenerateGGXSampleDirection(currentCoord, normalData.normalWS, viewWS, roughness, _RaytracingFrameIndex)");
             Ordered(RuntimeFile("Lighting/ScreenSpaceLighting/ScreenSpaceGlobalIllumination.compute"),
                 "GetBNDSequenceSample(currentCoord.xy, _IndirectDiffuseFrameIndex, 0)", "GetBNDSequenceSample(currentCoord.xy, _IndirectDiffuseFrameIndex, 1)");
@@ -81,16 +86,16 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
         public void RawSignalsKeepCompositionAndQualityRTRKeepsClassicFilter()
         {
             const string rt = "RenderPipeline/Raytracing/HDRenderPipeline.Raytracing";
-            Ordered(Source(rt + "AmbientOcclusion"), "= TraceAO(", "IsDLSSRREnabled() ? traceResult.signalBuffer", ": DenoiseAO(", "return ComposeAO(renderGraph, hdCamera, ao)");
+            Ordered(Source(rt + "AmbientOcclusion"), "= TraceAO(", "bool rrActive = hdCamera.IsDLSSRREnabled();", "rrActive ? traceResult.signalBuffer", ": DenoiseAO(", "return ComposeAO(renderGraph, hdCamera, ao)");
             Ordered(Source(rt + "IndirectDiffuse"), "= hdCamera.IsDLSSRREnabled();", "fullResolution = rrActive ||", "= DirGenRTGI(",
                 "lightingBuffer = DeferredLightingRT(", "if (rrActive)", "return lightingBuffer;", "= UpscaleRTGI(", "= DenoiseRTGI(",
                 "= QualityRTGI(", "if (!hdCamera.IsDLSSRREnabled())", "= DenoiseRTGI(");
             Ordered(Source(rt + "Reflection"), "= hdCamera.IsDLSSRREnabled();", "fullResolution = rrActive ||", "= DirGenRTR(",
                 "= AdjustWeightRTR(", "if (!rrActive && settings.denoise && !transparent)", "= DenoiseReflection(",
                 "if (!fullResolution)", "= UpscaleRTR(", "TextureHandle RenderReflectionsQuality(", "if (settings.denoise && !transparent)", "= DenoiseReflection(");
-            Ordered(Source(rt + "SubsurfaceScattering"), "= TraceRTSSS(", "if (!hdCamera.IsDLSSRREnabled())", "= DenoiseRTSSS(", "= CombineRTSSS(");
+            Ordered(Source(rt + "SubsurfaceScattering"), "= TraceRTSSS(", "bool rrActive = hdCamera.IsDLSSRREnabled();", "if (!rrActive)", "= DenoiseRTSSS(", "= CombineRTSSS(");
             foreach (var kind in new[] { "Directional", "Punctual" })
-                Ordered(Source("Lighting/Shadow/HDRenderPipeline.ScreenSpaceShadows" + kind), "filterTracedShadow &&", "&& !hdCamera.IsDLSSRREnabled()",
+                Ordered(Source("Lighting/Shadow/HDRenderPipeline.ScreenSpaceShadows" + kind), "bool rrActive = hdCamera.IsDLSSRREnabled();", "filterTracedShadow &&", "&& !rrActive)",
                     "= Denoise" + kind + "ScreenSpaceShadow(", "WriteScreenSpaceShadow(");
         }
     }

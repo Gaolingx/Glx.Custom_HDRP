@@ -44,6 +44,9 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle noisyBuffer, TextureHandle velocityBuffer, TextureHandle distanceBufferI)
         {
             // Is the history still valid?
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "PunctualShadow") is RRBranchProbe probe) probe.denoiseCalls++;
+#endif
             float historyValidity = EvaluateHistoryValidityPointShadow(hdCamera, lightData, additionalLightData);
 
             // Evaluate the channel mask
@@ -92,6 +95,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class RTSPunctualTracePassData
         {
+#if UNITY_EDITOR
+            internal RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -153,6 +159,9 @@ namespace UnityEngine.Rendering.HighDefinition
             using (var builder = renderGraph.AddRenderPass<RTSPunctualTracePassData>("Punctual RT Shadow", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingLightShadow)))
             {
                 // Set the camera parameters
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "PunctualShadow");
+#endif
                 passData.texWidth = hdCamera.actualWidth;
                 passData.texHeight = hdCamera.actualHeight;
                 passData.viewCount = hdCamera.viewCount;
@@ -271,6 +280,9 @@ namespace UnityEngine.Rendering.HighDefinition
                             CoreUtils.SetKeyword(ctx.cmd, "TRANSPARENT_COLOR_SHADOW", data.semiTransparentShadow);
                             using (new ProfilingScope(ctx.cmd, s_PunctualRTShadowTrace))
                                 ctx.cmd.DispatchRays(data.screenSpaceShadowRT, data.semiTransparentShadow ? m_RayGenSemiTransparentShadowSegmentSingleName : m_RayGenShadowSegmentSingleName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+#if UNITY_EDITOR
+                            data.probe?.Dispatch(ctx.cmd, data.outputShadowBuffer, data.texWidth, data.texHeight, 1);
+#endif
                             CoreUtils.SetKeyword(ctx.cmd, "TRANSPARENT_COLOR_SHADOW", false);
                         }
                     });
@@ -280,7 +292,11 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             // If required, denoise the shadow
-            if (additionalLightData.filterTracedShadow && props.softShadow && !hdCamera.IsDLSSRREnabled())
+            bool rrActive = hdCamera.IsDLSSRREnabled();
+#if UNITY_EDITOR
+            rrActive |= RRBranchProbe.For(hdCamera, "PunctualShadow")?.noisy == true;
+#endif
+            if (additionalLightData.filterTracedShadow && props.softShadow && !rrActive)
             {
                 pointShadowBuffer = DenoisePunctualScreenSpaceShadow(renderGraph, hdCamera,
                     additionalLightData, lightData, props,

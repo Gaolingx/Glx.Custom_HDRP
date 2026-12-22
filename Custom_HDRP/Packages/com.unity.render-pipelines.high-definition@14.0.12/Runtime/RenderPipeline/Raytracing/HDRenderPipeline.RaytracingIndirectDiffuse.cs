@@ -103,8 +103,14 @@ namespace UnityEngine.Rendering.HighDefinition
             return deferredParameters;
         }
 
+        static readonly int s_RRIndirectSampleFrame = Shader.PropertyToID("_RRIndirectSampleFrame");
+
         class DirGenRTGIPassData
         {
+            public int rrSampleFrame;
+#if UNITY_EDITOR
+            internal RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -124,7 +130,7 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle outputBuffer;
         }
 
-        TextureHandle DirGenRTGI(RenderGraph renderGraph, HDCamera hdCamera, GlobalIllumination settings, TextureHandle depthStencilbuffer, TextureHandle normalBuffer, bool fullResolution)
+        TextureHandle DirGenRTGI(RenderGraph renderGraph, HDCamera hdCamera, bool rrActive, TextureHandle depthStencilbuffer, TextureHandle normalBuffer, bool fullResolution)
         {
             using (var builder = renderGraph.AddRenderPass<DirGenRTGIPassData>("Generating the rays for RTGI", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingIndirectDiffuseDirectionGeneration)))
             {
@@ -137,8 +143,12 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 // Set the generation parameters
                 passData.fullResolution = fullResolution;
+                passData.rrSampleFrame = rrActive ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : -1;
 
                 // Grab the right kernel
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "RTGI");
+#endif
                 passData.directionGenCS = m_GlobalSettings.renderPipelineRayTracingResources.indirectDiffuseRaytracingCS;
                 passData.dirGenKernel = fullResolution ? m_RaytracingIndirectDiffuseFullResKernel : m_RaytracingIndirectDiffuseHalfResKernel;
 
@@ -168,6 +178,7 @@ namespace UnityEngine.Rendering.HighDefinition
                         int numTilesXHR, numTilesYHR;
                         if (data.fullResolution)
                         {
+                            ctx.cmd.SetComputeIntParam(data.directionGenCS, s_RRIndirectSampleFrame, data.rrSampleFrame);
                             // Evaluate the dispatch parameters
                             numTilesXHR = (data.texWidth + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                             numTilesYHR = (data.texHeight + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
@@ -182,6 +193,9 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Compute the directions
                         using (new ProfilingScope(ctx.cmd, s_RTGIDirGen))
                             ctx.cmd.DispatchCompute(data.directionGenCS, data.dirGenKernel, numTilesXHR, numTilesYHR, data.viewCount);
+#if UNITY_EDITOR
+                        data.probe?.Dispatch(ctx.cmd, data.outputBuffer, numTilesXHR, numTilesYHR, rtReflectionsComputeTileSize);
+#endif
                     });
 
                 return passData.outputBuffer;
@@ -211,6 +225,9 @@ namespace UnityEngine.Rendering.HighDefinition
         TextureHandle UpscaleRTGI(RenderGraph renderGraph, HDCamera hdCamera, GlobalIllumination settings,
             TextureHandle depthPyramid, TextureHandle normalBuffer, TextureHandle indirectDiffuseBuffer, TextureHandle directionBuffer, bool fullResolution)
         {
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "RTGI") is RRBranchProbe probe) probe.upscaleCalls++;
+#endif
             using (var builder = renderGraph.AddRenderPass<UpscaleRTGIPassData>("Upscale the RTGI result", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingIndirectDiffuseUpscale)))
             {
                 builder.EnableAsyncCompute(false);
@@ -287,10 +304,13 @@ namespace UnityEngine.Rendering.HighDefinition
 
             // Evaluate if the effect runs in full res
             bool rrActive = hdCamera.IsDLSSRREnabled();
+#if UNITY_EDITOR
+            rrActive |= RRBranchProbe.For(hdCamera, "RTGI")?.noisy == true;
+#endif
             bool fullResolution = rrActive || settings.fullResolution || !RayTracingHalfResAllowed();
 
             // Generate the directions for the effect
-            TextureHandle directionBuffer = DirGenRTGI(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.normalBuffer, fullResolution);
+            TextureHandle directionBuffer = DirGenRTGI(renderGraph, hdCamera, rrActive, prepassOutput.depthBuffer, prepassOutput.normalBuffer, fullResolution);
 
             // Trace the rays and evaluate the lighting
             DeferredLightingRTParameters deferredParamters = PrepareIndirectDiffuseDeferredLightingRTParameters(hdCamera, fullResolution);
@@ -483,6 +503,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         TextureHandle DenoiseRTGI(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle rtGIBuffer, TextureHandle depthStencilBuffer, TextureHandle normalBuffer, TextureHandle motionVectorBuffer, TextureHandle historyValidationTexture, bool fullResolution)
         {
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "RTGI") is RRBranchProbe probe) probe.denoiseCalls++;
+#endif
             var giSettings = hdCamera.volumeStack.GetComponent<GlobalIllumination>();
             if (giSettings.denoise)
             {
