@@ -134,7 +134,10 @@ namespace Glx.DLSSRR.Runtime
             if (string.IsNullOrWhiteSpace(reason)) reason = message;
         }
 
-        static int ExceptionCode(Exception ex) => ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is BadImageFormatException
+        internal static DlssRRAvailability SupportStatus(int code) => code == 0 ? DlssRRAvailability.Ready :
+            code == (int)RRResult.Unavailable || code == (int)RRResult.Unsupported ? DlssRRAvailability.Unsupported : DlssRRAvailability.Faulted;
+
+        internal static int ExceptionCode(Exception ex) => ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is BadImageFormatException
             ? (int)RRResult.Unavailable : (int)RRResult.Internal;
 
         public bool QuerySupport(out int failureCode, out string reason)
@@ -153,9 +156,7 @@ namespace Glx.DLSSRR.Runtime
                         Error(ref code, ref detail, RRResult.Unsupported, "RR unsupported");
                 }
                 catch (Exception ex) { code = ExceptionCode(ex); detail = ex.Message; }
-                var status = code == 0 ? DlssRRAvailability.Ready :
-                    code == (int)RRResult.Unavailable || code == (int)RRResult.Unsupported ? DlssRRAvailability.Unsupported : DlssRRAvailability.Faulted;
-                Support = new DlssRRSupport(status, code, detail, Support.Requirements);
+                Support = new DlssRRSupport(SupportStatus(code), code, detail, Support.Requirements);
                 checkedSupport = true;
                 if (code != 0) log($"[Glx.DLSSRR] support {code}: {detail}");
             }
