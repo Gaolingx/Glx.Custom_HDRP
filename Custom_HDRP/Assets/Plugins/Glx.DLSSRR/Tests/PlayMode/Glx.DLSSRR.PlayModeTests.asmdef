@@ -4,7 +4,9 @@
   "references": [
     "Glx.DLSSRR.Contracts",
     "Glx.DLSSRR.Runtime",
-    "Glx.DLSSRR.TestFakes"
+    "Glx.DLSSRR.TestFakes",
+    "Unity.RenderPipelines.HighDefinition.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

@@ -1,6 +1,6 @@
 # 02 · DLSS-RR Integration 最终设计文档
 
-**状态：rev5（2026-12-22；B0 owner 已签收；W0.5/N0 event-only preparation 已提交于 `b87578a`）。** Contracts/asmdef/preflight stub 已落地，未启用任何 RR 渲染行为；Unity/N0 runtime 验证仍待环境门关闭。本文是后续实现与验收的唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。不要为了“让 RR 跑起来”而绕过本文的硬门禁。
+**状态：rev5（2026-12-22；B0 owner 已签收；W0.5 SDK-independent event baseline 已提交于 `b87578a`；工作树另有未提交的 D3D12 inspection/copy/state-restore preparation/build，尚未运行）。** Contracts/asmdef/preflight stub 已落地，未启用任何 RR 渲染行为；Unity/N0 runtime 验证仍待环境门关闭。本文是后续实现与验收的唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。不要为了“让 RR 跑起来”而绕过本文的硬门禁。
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -838,11 +838,11 @@ public interface IDlssRRBackend
 | C-RT-03 | `kBufferTypeDepth` | `prepassOutput.resolvedDepthBuffer`（HDRP `CreateDepthBuffer`，`DepthBits.Depth32`）在 C-ORD-01 step 11（透明、`ResolveMotionVector`、`RenderDistortion`、custom pass 之后；G3b capture pass 固定在 `RenderCustomPass(BeforePostProcess,310)` 之后、`RenderAfterPostProcessObjects(318)` 之前）copy 到 persistent guide；WP-G G3b；若源格式非 `D32_SFLOAT` 由 copy 转换并记录 | persistent guide 固定 `D32_SFLOAT`（若改用 `kBufferTypeLinearDepth` 则为 `R32_SFloat` 线性深度，需先改本表）；`depthInverted=eTrue`（reversed-Z） | 硬件深度；使用当前相机 jittered 投影；与 C-RT-04 同 prepass/相机 | 输入分辨率；捕获点为透明后的 resolved depth（不剔除透明写入；透明深度限制由 G3b 记录并由 B3 验证）；不得用 depth pyramid |
 | C-RT-04 | `kBufferTypeMotionVectors` | `prepassOutput.resolvedMotionVectorsBuffer` 在 `ResolveMotionVector`（`RenderGraph.cs:232-235`）之后由 G3b 的独立 RenderGraph capture pass（C-ORD-01 step 11；精确调用点在 `RenderCustomPass(BeforePostProcess,310)` 之后、`RenderAfterPostProcessObjects(318)` 之前，即 `ResolveMotionVector` → `RenderDistortion` → `RenderCustomPass(BeforePostProcess)` → capture → `RenderPostProcess(320)`）copy/convert 到 persistent guide；不重算。copy pass 必须按 `PixelSetAsNoMotionVectors`（`inBuffer.x > 1.0`）把 `forceNoMotion` 哨兵归零（同 `DecodeMotionVector`），并保留 y 取反后的最终值 | `Builtin.GetMotionVectorFormat()` = `R16G16_SFloat`（FP16×2）；dense primary camera+dynamic objects | **存储值**：`CalculateMotionVector`（`BuiltinUtilities.hlsl:6-29`）先算 clip-space delta `positionCS.xy/w - previousPositionCS.xy/w`（clamp `[-2,2]`），所有写 MV RT 的 shader 再乘 `0.5` 后 `EncodeMotionVector`（`ShaderPassMotionVectors.hlsl:100-105`、`CameraMotionVectors.shader:76-77`、`ShaderPassForward.hlsl:238`、`ShaderPassForwardUnlit.hlsl:185`），即实际存储 `0.5*(positionCS.xy/w - previousPositionCS.xy/w)`（NDC 0..1 空间 delta，名义范围 `[-1,1]`），`UNITY_UV_STARTS_AT_TOP` 时 y 取反；`forceNoMotion` 写入哨兵 `(2,0,0,0)`（`ShaderPassMotionVectors.hlsl:107-118`，Forward/ForwardUnlit 初始化也为 2.0/x）并须由 G3b 归零；MV 使用 unjittered current/prev 矩阵（`MotionVectorVertexShaderCommon.hlsl:121,161,275,290,327` 用 `UNITY_MATRIX_UNJITTERED_VP`/`UNITY_MATRIX_PREV_VP`，`ShaderVariablesGlobal.cs:58` 标明 `_PrevViewProjMatrix` non-jittered），故 `motionVectorsJittered=eFalse`；`mvecScaleX/Y=1.0f`（C-JIT-01） | 输入分辨率；捕获点为透明 MV resolve 之后（包含透明写 MV 的最终结果）；**preflight 必须校验 `hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors)`；false 时 HDRP PostProcess 传入 `blackTextureXR`（`HDRenderPipeline.PostProcess.cs:494`），必须 fail-closed（ActiveMode=Off，不 bypass/不提交 RR）**；G3b/V4 增加 forceNoMotion 哨兵用例，guide dump 必须为 `(0,0)` 而非 `x=2`；若 `NeedMotionVectorForTransparent` 分支改变格式/范围，G3b 记录并由 B3 验证 |
 | C-RT-05 | `kBufferTypeAlbedo` | `RRGuideUnpackPass` 按 `Lit.hlsl` feature 解 Deferred GBuffer0/2 为 `bsdfData.diffuseColor`；Forward Opaque 以 guide MRT/guide pass 覆盖；G1/G2 | linear `RGBA16F`（alpha=1.0）；sRGB 禁止 | 线性 diffuse reflectance；无坐标系；当前帧一致、无 dither/noise | 输入分辨率；天空/无效像素 `(0.5,0.5,0.5,1)`；有效表面适用像素须由 producer 写入并由 coverage mask 证明，不得保留未初始化内容；合法黑色 albedo 允许为 0（C-VAL-01 item4 按适用像素/coverage 判定） |
-| C-RT-06 | `kBufferTypeSpecularAlbedo` | 同一 guide pack：`fresnel0`（GBuffer2 解码）+ `NdotV` + `linearRoughness`；rev4 冻结公式 `EnvBRDFApprox2(fresnel0, alpha, NdotV)`，其中 `linearRoughness = PerceptualRoughnessToRoughness(perceptual) = perceptual²`、`alpha = linearRoughness²`（对齐 RR Appendix 示例 `fRoughness * fRoughness`）；G1/G2 | linear `RGBA16F`（alpha=1.0） | 线性 specular reflectance；无坐标系；与 albedo 同像素/同帧 | 输入分辨率；天空 `(0,0,0,1)`；G1 以固定测试向量（perceptual 0.25/0.5/0.75）验证并记录数值；若锁定 SDK 文档证明公式不同，先改本表再改实现；ClearCoat/Anisotropy/Iridescence 以 HDRP 最终 `bsdfData` 为准，MVP 记录覆盖缺口 |
+| C-RT-06 | `kBufferTypeSpecularAlbedo` | 同一 guide pack：`fresnel0`（GBuffer2 解码）+ `NdotV` + `linearRoughness`；rev5 B0 冻结（承接 rev4 基线）公式 `EnvBRDFApprox2(fresnel0, alpha, NdotV)`，其中 `linearRoughness = PerceptualRoughnessToRoughness(perceptual) = perceptual²`、`alpha = linearRoughness²`（对齐 RR Appendix 示例 `fRoughness * fRoughness`）；G1/G2 | linear `RGBA16F`（alpha=1.0） | 线性 specular reflectance；无坐标系；与 albedo 同像素/同帧 | 输入分辨率；天空 `(0,0,0,1)`；G1 以固定测试向量（perceptual 0.25/0.5/0.75）验证并记录数值；若锁定 SDK 文档证明公式不同，先改本表再改实现；ClearCoat/Anisotropy/Iridescence 以 HDRP 最终 `bsdfData` 为准，MVP 记录覆盖缺口 |
 | C-RT-07 | `kBufferTypeNormalRoughness`（packed） | `RRGuideUnpackPass`：`NormalBuffer.hlsl` 解码 world normal（归一化）+ `PerceptualRoughnessToRoughness(p)=p²` 转 linear roughness；Forward 补写；G1/G2 | `RGBA16F`；RGB = normal，A = roughness | **world-space** normal（Unity 左手系 x 右/y 上/z 前，与 HDRP 解码一致，不做 view 变换、不翻转、不对 normal 做 guide blending）；roughness 为 linear 而非 perceptual；`normalRoughnessMode=ePacked` | 输入分辨率；天空 `(0,0,0,0)`；hit-distance 路径强制 world-space；特殊材质（Hair/Fabric/Eye/AxF）MVP 记录覆盖缺口 |
 | C-RT-08 | `kBufferTypeSpecularHitDistance` | RTR Performance `DeferredLightingRT._RaytracingDistanceBuffer` 导出 → `RRSpecularHitDistancePass` 把 0/miss/无效转为 MAX；G4 | `R32_SFloat`（FP32 单通道） | world-space 距离（primary surface → hit，世界单位）；天空/无反射/无效 = `FP32_MAX`；transparent RTR 不产出；Quality RTR 无 producer → 该相机 RR unavailable | 输入分辨率；同时传 `worldToCameraView`/`cameraViewToWorld`（row-major unjittered）；不允许未经 coverage mask 证明的常量假数据/半覆盖；场景确无有效反射时的全 MAX 须由 coverage/preflight 认可并记录 |
 | C-RT-09 | `kBufferTypeColorBeforeTransparency` | WP-G G5 在 `RenderGraph.cs` 的 `RenderTransparency` 前捕获 `colorBuffer`（opaque+sky+atmosphere/clouds 后），WP-C 只接收 handle | 与 C-RT-01 **完全相同**的 HDRP color format（linear HDR） | 屏幕空间；与 noisy color 同帧、同分辨率、同曝光域 | 输入分辨率；MVP RR active 时**始终生成**（无透明也写同色快照）；格式不得与 noisy color 不同 |
-| C-RT-10 | `kBufferTypeScreenSpaceSubsurfaceScatteringGuide` | G6 在 C-ORD-01 step 6（普通 SSS/RTSSS 合成前后）捕获计算；`HDRenderPipeline.SubsurfaceScattering.cs`；rev4 冻结公式：`luminance(colorAfterSSS - colorBeforeSSS)`（final color 差值版）；若锁定 SDK/实测证明 HDRP 仅 diffuse 路径可用，必须先改本表再改 G6 | `R16_SFloat`（1ch FP16）标量 | 亮度差（luminance）；无坐标系；与 SSS 合成顺序一致 | 输入分辨率；无 SSS 像素 `0`；`FrameSettingsField.SubsurfaceScattering` 关闭时整个 guide omitted 并记录；开启时不能留未初始化 buffer |
+| C-RT-10 | `kBufferTypeScreenSpaceSubsurfaceScatteringGuide` | G6 在 C-ORD-01 step 6（普通 SSS/RTSSS 合成前后）捕获计算；`HDRenderPipeline.SubsurfaceScattering.cs`；rev5 B0 冻结（承接 rev4 基线）公式：`luminance(colorAfterSSS - colorBeforeSSS)`（final color 差值版）；若锁定 SDK/实测证明 HDRP 仅 diffuse 路径可用，必须先改本表再改 G6 | `R16_SFloat`（1ch FP16）标量 | 亮度差（luminance）；无坐标系；与 SSS 合成顺序一致 | 输入分辨率；无 SSS 像素 `0`；`FrameSettingsField.SubsurfaceScattering` 关闭时整个 guide omitted 并记录；开启时不能留未初始化 buffer |
 
 **C-RT → `dxgiFormat` 固定数值映射（C-ABI-01）**：`GlxRRResourceDesc.dxgiFormat` 为该表的数值；Runtime/RenderGraph 侧由单一映射 helper 生成，N2/C3/R 不得各自写不同转换。D3D12 实际资源格式不匹配时 preflight fail-closed（不静默替换）。
 
@@ -965,7 +965,7 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 | 唯一生成者 | `HDCamera.GetJitteredProjectionMatrix`（`HDCamera.cs:1872-1943`）是唯一 jitter 生成/施加点：`HaltonSequence.Get((taaFrameIndex & 1023)+1, 2/3) - 0.5`，写入 `taaJitter=(x, y, x/W, y/H)`，并构造 jittered 投影矩阵。RR Native/SR/Post/任何 guide producer 不得再生成或叠加第二套 jitter。 |
 | 投影与矩阵 | 渲染 color/depth 使用 jittered projection 矩阵；HDRP MV 使用 unjittered current/prev 矩阵（C-RT-04；`UNITY_MATRIX_UNJITTERED_VP` + non-jittered `_PrevViewProjMatrix`）；传给 RR 的 `cameraViewToClip/clipToCameraView/clipToPrevClip/prevClipToClip` 与 `worldToCameraView/cameraViewToWorld` 全部使用同一帧的 **unjittered** 原始矩阵（row-major）。 |
 | taaJitterScale / AA / 同步点门控 | RR candidate/active 必须与 SR 同级跳过 `HDCamera.cs:1893` 的 `taaJitterScale` 乘法（B1 将 RR candidate/active 纳入该条件，否则 jitter 被自定义 TAA 缩放）；`RequiresCameraJitter()`（`HDCamera.cs:807`）与 `IsTAAUEnabled()`（`:771`）必须包含 RR candidate/active；`UpsampleSyncPoint()`（`:782`）对 RR candidate 返回 `BeforePost`，确保 `DynamicResolutionHandler.instance.upsamplerSchedule` 在 history allocation 前设置。 |
-| RR `jitterOffset` | **待 B2 首帧验证的冻结假设（rev4）**：`jitterOffsetX = taaJitter.x`，`jitterOffsetY = taaJitter.y`（render-res 像素，中心 0，不额外乘 scale、不翻转轴；`taaJitter.zw` 是 UV 偏移，不直接传）。Streamline 文档（`rr.md` §6.0/§10、`main.md` §2.11.1）只规定 pixel-space jitter、矩阵不得含 jitter、至少 32 phases，**未规定 jitterOffset 相对投影 jitter 的符号/轴定义**；现有 SR 的 `-taaJitter.x`/`invertYAxis=1` 是 NVIDIA Unity 插件约定，不能直接证明适用于 Streamline RR，故本映射先作为 B2 首帧验证假设冻结。**B2 首帧失败流程**：若 dev overlay/pan 显示 jitter/锐度/鬼影与符号或轴不符，该 Run 判 fail；必须提交 C-JIT-01/C-RT-04 契约变更（候选如 `jitterOffset=-taaJitter` 等）并附 overlay 证据，再改实现复跑；禁止实现内私有翻转。 |
+| RR `jitterOffset` | **rev5 B0 冻结、待 B2 首帧验证的假设（承接 rev4 基线）**：`jitterOffsetX = taaJitter.x`，`jitterOffsetY = taaJitter.y`（render-res 像素，中心 0，不额外乘 scale、不翻转轴；`taaJitter.zw` 是 UV 偏移，不直接传）。Streamline 文档（`rr.md` §6.0/§10、`main.md` §2.11.1）只规定 pixel-space jitter、矩阵不得含 jitter、至少 32 phases，**未规定 jitterOffset 相对投影 jitter 的符号/轴定义**；现有 SR 的 `-taaJitter.x`/`invertYAxis=1` 是 NVIDIA Unity 插件约定，不能直接证明适用于 Streamline RR，故本映射先作为 B2 首帧验证假设冻结。**B2 首帧失败流程**：若 dev overlay/pan 显示 jitter/锐度/鬼影与符号或轴不符，该 Run 判 fail；必须提交 C-JIT-01/C-RT-04 契约变更（候选如 `jitterOffset=-taaJitter` 等）并附 overlay 证据，再改实现复跑；禁止实现内私有翻转。 |
 | MV 归属与单位 | MV 唯一来源是 HDRP prepass（C-RT-04：`R16G16_SFloat`；存储值为 `0.5*(positionCS.xy/w - previousPositionCS.xy/w)`（NDC 0..1 空间 delta，名义 `[-1,1]`），`UNITY_UV_STARTS_AT_TOP` 时 y 取反；`forceNoMotion` 哨兵 `x>1` 在 G3b copy 时归零；MV 由 unjittered current/prev 矩阵计算）。**推导**：Streamline 文档（`rr.md` §6.0/§10.0、`main.md` §2.11.1）规定像素空间 MV 用 `mvecScale={1/renderW,1/renderH}`、归一化 `[-1,1]` 空间用 `{1,1}`；HDRP 以 `*0.5` 后存储的 NDC delta 已在名义 `[-1,1]` 范围，因此 `mvecScaleX=1.0f`、`mvecScaleY=1.0f`，不得乘 `1/width` 或 `-width`；因矩阵为 unjittered，`motionVectorsJittered=eFalse`。**B2 失败回退**：若 moving camera+object overlay/pan 显示 MV/拖影且归因为 scale/轴/哨兵，该 Run 判 fail；只能先提交 C-JIT-01/C-RT-04 契约变更并附 overlay/pan 证据，再改实现并复跑任务 V6；禁止在实现内加分支翻转。 |
 | 模式归属 | 各模式逐 pass 开关以 C-MODE-01 为准。本行只锁 jitter/MV 归属：RR candidate/active 使用同一 `HDCamera` jitter 并禁用 TAA/SR；Off/Classic 走原始 HDRP；SR 保留现有 NVIDIA 插件约定（`jitterX=-taaJitter.x`、`mvScaleX=-width`、`invertYAxis=1` 仅属 SR）；NoisyCaptureOverride 按 C-VAL-01 复用同一 HDRP jitter 且不 evaluate RR。 |
 | 相位覆盖 | 每相机至少覆盖 32 个 jitter 相位（`(taaFrameIndex & 1023)+1` 连续递增，Halton 2/3 前 32 点无重复）；dev overlay/jitter dump 在 reset/切换后重新计数；相位不足或复用旧相位判 B2 fail。 |
@@ -1056,7 +1056,7 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 - **固定输入**：确定性测试场景 + 固定相机轨迹（预置关键帧或录制输入）、固定分辨率/曝光/帧号；同一次 Run 内 Noisy/Classic/RR/Reference 使用同一相机路径与相同帧；禁止手动摆拍对比；场景/轨迹/曝光版本随 Summary 记录。
 - **逐阶段 dump 开关**：G7 提供运行时/Development 可用的 guide dump（导出 color/depth/MV/albedo/specAlbedo/normalRoughness/specHitDistance/colorBeforeTransparency/SSS 与覆盖 mask），文件名带 mode/frame/尺寸；用于 B2/B3 与任务 V4a/V4b/任务 V5/任务 V6；发布构建默认关闭且不增加发布开销。
 - **Gate**：任务 V4（V4a/V4b Guide 契约验证）/G8 检查全部通过后才允许 W2.5 R5b 接入首次最小真实 RR evaluate 做曝光验证；R5b 完成后再进入 B2 做完整最小 RR 首验与 Hard Gates；失败按 B2 硬失败处理，不降门槛。
-- **Artifact 判定清单（逐项 pass/fail + 证据路径；以下阈值为 rev4 冻结判据，超阈即 fail 或必须写入 Issues 并给出归因；修改阈值只能通过更新 C-VAL-01）**：
+- **Artifact 判定清单（逐项 pass/fail + 证据路径；以下阈值为 rev5 B0 冻结判据（承接 rev4 基线），超阈即 fail 或必须写入 Issues 并给出归因；修改阈值只能通过更新 C-VAL-01）**：
   1. 静态闪烁：固定相机/固定曝光，暖机 30 帧后连续 60 帧，全帧平均 luminance 帧间变化 ≤ 0.5%，全帧平均绝对帧差（MAD，normalized luma）≤ 0.5%；NaN/Inf 像素数=0。任一超阈 fail，并保存前后帧直方图/差值图。
   2. 移动相机/刚体：同一轨迹捕获 120 帧 Noisy/Classic/RR，RR vs Classic 全帧 MAD 均值 ≤ 2%、单帧 ≤ 4%；Laplacian variance（按下方定义）以 Classic 为基准：`0.7 ≤ RR/Classic ≤ 1.3`（低于 0.7 判过度模糊，高于 1.3 判噪声/锐化异常）；Noisy/Classic/RR 三者绝对值必须同时记录并用于 V4b/G8 gate 与 R5b 最小真实 evaluate 之后、B2 gate 前的 baseline 校准（Noisy 不被高频噪声抬高作为 pass/fail 分母）；拖影/重影按第 3 条判定。
   3. disocclusion：遮挡解除后 8 帧窗口内 RR vs Classic 全帧 MAD ≤ 2%；以 Classic 为基准的归一化 luma 绝对差 `|Y_RR - Y_Classic| > 0.10`（满量程 `[0,1]` 的 10%）的像素占全帧 ≤ 0.5%；连续 ≥ 3 帧超阈判拖影 fail（窗口在 B2 Summary 记录）。
@@ -1146,22 +1146,22 @@ B0–B4 Summary 只引用对应 V 包路径/Run id；不要把任务编号 V1（
 
 ## 11. 已冻结/待确认决策
 
-本表“冻结（rev4）”表示技术决策已冻结为设计基线；不代表 rev5 B0 已由 owner 签收。B0 仍须按本设计 C-* 契约索引及 todolist §3.0 出口条件统一签收后，才允许进入 W0.5。
+D1–D8、D11–D12 的技术取舍源自 rev4 基线，并由 rev5 B0 owner 于 2026-12-22 签收；其状态为 rev5 B0 冻结。D9/D10 仍按各自状态保留开放验证。B0 已通过，可进入 W0.5；C-ENV-01 的 Streamline SDK/许可与 NGX 审批门仍须在 N0 runtime 前关闭。
 
 | 编号 | 决策 | 状态 |
 |---|---|---|
-| D1 | 混合管线旁路 + 统一 noisy HDR + 完整引导；不改纯 Path Tracer | 冻结（rev4） |
-| D2 | RR 仅走 Streamline `kFeatureDLSS_RR`；第一阶段 SR 保留现有 NVIDIA 插件，不迁移 | 冻结（rev4） |
-| D3 | HDRP 只依赖 `Glx.DLSSRR.Contracts`；Native 封装在 `Glx.DLSSRR.Native` + `Glx.DLSSRR.Runtime` | 冻结（rev4） |
-| D4 | Requested/Active 分离；所有失败可回退且日志可诊断 | 冻结（rev4） |
-| D5 | RR 只允许 `BeforePost`；DOF 后置；UI 后置；关闭 TAA/其他 AA；不使用 DRS 动态变化 | 冻结（rev4） |
-| D6 | MVP 反射引导走 `SpecularHitDistance` + 矩阵；`SpecularMotionVectors` 后置；RTR 先支持 Performance 路径；Quality RTR 无 hit-distance 时该相机 RR unavailable | 冻结（rev4） |
-| D7 | 透明保留在 noisy color + `ColorBeforeTransparency`；不拆 `TransparencyLayer` | 冻结（rev4，MVP） |
-| D8 | Guide 覆盖顺序：Deferred 解包优先，Forward 用 MRT/guide pass；特殊材质诚实列缺口 | 冻结（rev4，MVP） |
+| D1 | 混合管线旁路 + 统一 noisy HDR + 完整引导；不改纯 Path Tracer | 冻结（rev5 B0） |
+| D2 | RR 仅走 Streamline `kFeatureDLSS_RR`；第一阶段 SR 保留现有 NVIDIA 插件，不迁移 | 冻结（rev5 B0） |
+| D3 | HDRP 只依赖 `Glx.DLSSRR.Contracts`；Native 封装在 `Glx.DLSSRR.Native` + `Glx.DLSSRR.Runtime` | 冻结（rev5 B0） |
+| D4 | Requested/Active 分离；所有失败可回退且日志可诊断 | 冻结（rev5 B0） |
+| D5 | RR 只允许 `BeforePost`；DOF 后置；UI 后置；关闭 TAA/其他 AA；不使用 DRS 动态变化 | 冻结（rev5 B0） |
+| D6 | MVP 反射引导走 `SpecularHitDistance` + 矩阵；`SpecularMotionVectors` 后置；RTR 先支持 Performance 路径；Quality RTR 无 hit-distance 时该相机 RR unavailable | 冻结（rev5 B0） |
+| D7 | 透明保留在 noisy color + `ColorBeforeTransparency`；不拆 `TransparencyLayer` | 冻结（rev5 B0，MVP） |
+| D8 | Guide 覆盖顺序：Deferred 解包优先，Forward 用 MRT/guide pass；特殊材质诚实列缺口 | 冻结（rev5 B0，MVP） |
 | D9 | RR preset 初值使用 `eDefault`，最终值按 §8.1 在 B2 以锁定 SDK header/dev overlay 确认；不引入 A–C；不据 F latest 断言支持所有 optional guides | **开放验证项（B2）** |
 | D10 | 曝光域映射按 §8.1/§5.5：R5a 冻结注入边界颜色域与 `preExposure/exposureScale` 映射，C5 消费；V4a/V4b 与 G8 guide gate 通过后由 R5b 在 W2.5 做最小真实 RR evaluate 曝光验证；不确定帧走经典 fallback | **开放验证项（R5a/R5b）** |
-| D11 | XR/Android/Vulkan/Path Tracing/次级相机不支持 RR（回退） | 冻结（rev4，MVP） |
-| D12 | 子代理不跑 Unity；集成者跑 Barrier；Dev DLL 不入发布 | 冻结（rev4） |
+| D11 | XR/Android/Vulkan/Path Tracing/次级相机不支持 RR（回退） | 冻结（rev5 B0，MVP） |
+| D12 | 子代理不跑 Unity；集成者跑 Barrier；Dev DLL 不入发布 | 冻结（rev5 B0） |
 
 ---
 

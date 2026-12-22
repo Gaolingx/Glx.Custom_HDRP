@@ -1,6 +1,6 @@
 # 02-DLSS_RR-Integration 任务实施计划
 
-**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5 骨架与 N0 event-only preparation 已提交于 `b87578a`；等待本地工具链/Unity 环境验证。** Contracts/asmdef、测试骨架、Native probe 及恒 Off preflight stub 已准备；未实现 RR 渲染行为。本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
+**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5 骨架与 N0 event-only baseline 已提交于 `b87578a`；当前工作树另有未提交的 D3D12 read-only inspection and explicit copy/state-restore preparation/build。** 本机 Unity/Windows/MSVC/Windows SDK/CMake 已核实，SDK-independent inspection probe 已外置构建但未运行；Streamline SDK/许可与 NGX App ID 审批仍阻塞 N0 runtime。Contracts/asmdef、测试骨架、Native probe 及恒 Off preflight stub 已准备；未实现 RR 渲染行为。本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
 
 ---
 
@@ -136,7 +136,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 2. early eligibility 与 Resize 后 final preflight 分开；依赖图无环（含 G3b/C5 边界）、W1/W2 fake contract work 不等待真实 Native；每个共享 HDRP 文件单一阶段 owner。
 3. PostProcess RR-only/asset injection/SR mask/AfterPost/FinalPass 门控与 PostProcess disabled 策略按 C-MODE-01；测试落点/命令模板、失败处理、evidence 与临时产物清理规则明确。
 4. D9/D10 保持显式开放验证项（owner/验收写清）；SDK/NGX App ID 作为 W0.5 内关闭的阻塞项，不混入 B0 签收。门关闭前可准备 SDK-independent 的 N0 harness；**未关闭不得执行 N0 runtime（`slInit`/support query/Streamline API）**。
-5. 更新 HANDOFF 与 B0 签收记录；rev5 修订以状态头所列当前基线为准；B0 owner 签收通过后才进入 W0.5。
+5. 更新 HANDOFF 与 B0 签收记录；rev5 修订以状态头所列当前基线为准。B0 owner 已于 2026-12-22 签收，允许进入 W0.5；C-ENV-01 外部 SDK/许可与 NGX 审批门仍阻塞 N0 runtime。
 
 ### 3.1 W0.5：骨架准备（集成者，单线程）
 
@@ -145,7 +145,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 1. 创建 `Assets/Plugins/Glx.DLSSRR/Runtime/Contracts/` 及 `Glx.DLSSRR.Contracts.asmdef` 与最小 C0 契约（仅 DTO/接口/注册表）；明确 HDRP 只解析 `IDlssRRRuntimeService`，service 内部持有 backend，HDRP 自己计算 per-camera ActiveMode。
 2. 创建 `Runtime/Glx.DLSSRR.Runtime.asmdef`、`Native/`、项目侧 `Tests/EditMode`/`Tests/PlayMode` asmdef 与共享 `Tests/Shared/Fakes`；HDRP Runtime.Tests asmdef 已存在，仅创建 `Packages/.../Tests/Runtime/RayTracingRR/` 文件夹，不重复造 test asmdef。
 3. 创建 HDRP 新 partial/guide 文件占位；集成者在 `HDRenderPipeline.RRDispatch.cs` 建立已冻结签名的 `FinalizeRRPreflight(HDCamera, CullingResults)` compile stub，W1 恒返回 Off、不允许 RR bypass，W2a 由 WP-C 在 C3 fake 阶段替换为可测实现；在 HDRP runtime asmdef **及现有 `Unity.RenderPipelines.HighDefinition.Runtime.Tests.asmdef`** 增加必要 Contracts reference（仅集成者改 asmdef）；确保测试仍使用现有 TestAssemblies/`UNITY_INCLUDE_TESTS` 配置。
-4. 记录本机 Unity 2022.3.62f1 executable/project path、OS build、MSVC/Windows SDK 版本、batch commands/filter/XML/log output、D3D12 RTX GPU/driver、Streamline SDK version/path/license、**NGX App ID 与审批状态**（`STATE/DATE/OWNER`：owner 提供，缺失/未获批必须明确标为阻塞并回退策略）、运行期 `GetColorBufferFormat` 实际值、uGUI/TMP/Test Framework 版本，以及 git worktree 外 `validation-local` 的绝对根路径到 `validation/B0/Environment.md` 和 HANDOFF（C-ENV-01）；若不能放 worktree 外，先设置精确本地 ignore 并记录 `git check-ignore -v` 结果。SDK/NGX 门未关闭前允许 N0 preparation，但**不得执行 N0 runtime（`slInit`/support query/Streamline API）**。
+4. 已记录本机 Unity 2022.3.62f1 executable/project path、OS build、MSVC/Windows SDK/CMake、batch commands/filter/XML/log output、RTX GPU/driver、uGUI/TMP/Test Framework 版本，以及 git worktree 外 `E:\DLSSRR-Evidence` raw evidence 根路径。仍待冻结：Streamline 实际 SDK version/path/hash/license、**NGX App ID 与审批状态**（`STATE/DATE/OWNER`：owner 提供，缺失/未获批明确阻塞）、目标 D3D12 相机实际 `GetColorBufferFormat`/RT `graphicsFormat`（不能以 Quality/Asset 静态值替代），并验证 D3D12/Player 环境。SDK/NGX 门未关闭前允许 N0 preparation，但**不得执行 N0 runtime（`slInit`/support query/Streamline API）**。
 5. 为 W1 各 WP 指定单文件 owner/禁止路径；创建 Editor Windows Player build entrypoint 或明确复用路径。
 
 **进入 W1 的条件**：Contracts 空壳可编译、目录/asmdef 无同名冲突、Environment/test command 可复跑、各 WP brief 已按本计划签发。
@@ -336,9 +336,9 @@ Barrier 文件夹 `validation/B0`–`B4` 记录门禁结果及附属报告（例
 
 | 任务 | 状态 | 证据/备注 |
 |---|---|---|
-| W0 设计文档（DESIGN/research/todolist/HANDOFF） | rev5 B0 前修订；待 B0 owner 签收 | 无产品代码修改 |
-| W0.5 骨架准备 | 未开始 | 等 B0 后由集成者执行 |
-| N0-N5 | 未开始 | N0 为最高优先 spike |
+| W0 设计文档（DESIGN/research/todolist/HANDOFF） | rev5 B0 已签收；当前工作树有待审查的文档状态同步 | B0 owner 于 2026-12-22 签收；不包含产品代码修改 |
+| W0.5 骨架准备 | 已建立并验证部分环境；仍进行中 | Unity/VS/CMake/SDK 记录完成；SDK-independent event/D3D12 inspection + explicit copy/state-restore probe 已外置构建，未运行；Streamline SDK/许可与 NGX 审批仍阻塞 N0 runtime |
+| N0-N5 | N0 runtime 未开始 | N0 probe 仅编译、未运行；N0 仍需 slInit/device/queue/command-list/no-op-copy-restore/Editor-Player evidence |
 | C0-C5 | 未开始 | C0 Contracts 先冻结 |
 | B1-B8 | 未开始 | 旁路/门控按 DESIGN §5 |
 | G0-G8 | 未开始 | Guide 契约按 DESIGN §7 |

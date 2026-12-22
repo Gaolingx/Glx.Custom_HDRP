@@ -1,7 +1,15 @@
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-    message(FATAL_ERROR "The N0 event probe requires Windows x64")
+    message(FATAL_ERROR "The N0 probe requires Windows x64")
+endif()
+
+if(NOT DEFINED UNITY_PLUGIN_API_DIR OR NOT EXISTS "${UNITY_PLUGIN_API_DIR}/IUnityGraphicsD3D12.h")
+    message(FATAL_ERROR "Set UNITY_PLUGIN_API_DIR to the matching Unity Editor PluginAPI directory")
 endif()
 
 add_library(GlxDLSSRRN0Probe SHARED N0EventProbe.cpp)
 target_compile_features(GlxDLSSRRN0Probe PRIVATE cxx_std_17)
+target_include_directories(GlxDLSSRRN0Probe PRIVATE "${UNITY_PLUGIN_API_DIR}")
+if(MSVC)
+    target_compile_options(GlxDLSSRRN0Probe PRIVATE /utf-8)
+endif()
 set_target_properties(GlxDLSSRRN0Probe PROPERTIES OUTPUT_NAME "GlxDLSSRRN0Probe")
