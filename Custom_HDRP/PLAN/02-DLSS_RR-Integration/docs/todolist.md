@@ -1,6 +1,6 @@
 # 02-DLSS_RR-Integration 任务实施计划
 
-**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5 skeleton、SDK-independent event baseline 与 D3D12 probe preparations 已提交（`b87578a`、`c021c05`）；HDRP Editor camera format measurement 已提交于 `128e2b0` 并运行通过；Streamline SDK/头文件/许可证证据已提交于 `dcafa01`，开发限定 NGX App ID 0 范围已提交于 `9a291af`。** Streamline v2.14.16 Production x64 的 `sl.common.dll`、`sl.dlss_d.dll` 与 `sl.interposer.dll` 已构建成功（日志与 SHA-256 见 `validation/B0/Environment.md`），但仅在 SDK `_artifacts`；本机 Nsight Graphics 中存在 `nvngx_dlssd.dll` 候选，兼容性与许可范围尚未确认且未使用；许可证/再分发确认与 canonical notices 路径仍缺，故 N0 runtime 继续阻塞。Unity/Windows/MSVC/Windows SDK/CMake 已核实；Contracts/asmdef、测试骨架、Native probe 与恒 Off preflight stub 已准备；未实现 RR 渲染行为。本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
+**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5 skeleton、SDK-independent event baseline 与 D3D12 probe preparations 已提交（`b87578a`、`c021c05`）；HDRP Editor camera format measurement 已提交于 `128e2b0` 并运行通过；Streamline SDK/头文件/许可证证据已提交于 `dcafa01`，开发限定 NGX App ID 0 范围已提交于 `9a291af`。** Streamline v2.14.16 Production x64 的 `sl.common.dll`、`sl.dlss_d.dll` 与 `sl.interposer.dll` 已构建成功（日志与 SHA-256 见 `validation/B0/Environment.md`），但仅在 SDK `_artifacts`；owner 已接受 Streamline/NGX/Reflex 许可用于本地开发，并确认 canonical notices 路径 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt`。本机 Nsight Graphics 的 NVIDIA 签名 `nvngx_dlssd.dll` 候选只授权在技术兼容性确认后用于本机 Editor/Development Player N0，不打包、不分发；兼容性和 runtime 组件完整性仍未确认，故 N0 runtime 继续阻塞。Unity/Windows/MSVC/Windows SDK/CMake 已核实；Contracts/asmdef、测试骨架、Native probe 与恒 Off preflight stub 已准备；未实现 RR 渲染行为。本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
 
 ---
 
@@ -337,7 +337,7 @@ Barrier 文件夹 `validation/B0`–`B4` 记录门禁结果及附属报告（例
 | 任务 | 状态 | 证据/备注 |
 |---|---|---|
 | W0 设计文档（DESIGN/research/todolist/HANDOFF） | rev5 B0 已签收；当前工作树有待审查的文档状态同步 | B0 owner 于 2026-12-22 签收；不包含产品代码修改 |
-| W0.5 骨架准备 | 已建立并验证部分环境；仍进行中 | Unity/VS/CMake 记录完成；SDK-independent event/D3D12 inspection + explicit copy/state-restore preparation 已提交，外置构建但未运行；HDRP Editor camera-format PlayMode measurement 已通过并记录 `B10G11R11_UFloatPack32`；Streamline SDK/许可与 NGX 审批仍阻塞 N0 runtime |
+| W0.5 骨架准备 | 已建立并验证部分环境；仍进行中 | Unity/VS/CMake 记录完成；SDK-independent event/D3D12 inspection + explicit copy/state-restore preparation 已提交，外置构建但未运行；HDRP Editor camera-format PlayMode measurement 已通过并记录 `B10G11R11_UFloatPack32`；NGX App ID 0 与本地开发许可已确认；Nsight NGX 候选兼容性/runtime 组件完整性仍阻塞 N0 runtime |
 | N0-N5 | N0 runtime 未开始 | N0 probe 已构建，N0 Editor/Player runtime 尚未运行；通过后需按门禁验证 `slInit`/device/queue/command-list/no-op-copy-restore 和 Editor/Player evidence |
 | C0-C5 | 未开始 | C0 Contracts 先冻结 |
 | B1-B8 | 未开始 | 旁路/门控按 DESIGN §5 |
