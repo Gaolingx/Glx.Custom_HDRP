@@ -1,6 +1,6 @@
 # 02 · 研究：第三方资源、Streamline 文档与 HDRP 源码证据
 
-**状态：rev5（2026-12-22；B0 owner 已签收；W0.5 event-only preparation 提交于 `b87578a`；D3D12 inspection/copy/state-restore preparation 与 HDRP Editor color-format fixture 已提交于 `128e2b0`，但 N0 runtime 尚未运行）。** Streamline SDK/许可与 NGX App ID 仍阻塞 N0 runtime。本文只记录“采用/参考/不引入”的依据、可复查的源码行号/上游文档位置、以及仍需 spike 验证的未知项。**本文不定义项目契约**：所有契约（状态、顺序、引导 buffer、jitter/MV、ABI、失败回退、验证判定）以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文引用相关证据，不复述/重定义契约。与 DESIGN 配合阅读。引用抓取/核对日期为 **2026-12-21**；Streamline 文档快照标识版本 **2.14.16**（以快照文件头为准，实施前需按实际 SDK 版本复核）。
+**状态：rev5（2026-12-22；B0 owner 已签收；W0.5 event-only preparation 提交于 `b87578a`；D3D12 inspection/copy/state-restore preparation 与 HDRP Editor color-format fixture 已提交于 `128e2b0`；SDK-independent N0-prep/probe 已在 Editor 与 StandaloneWindows64 Development Player 各通过 2/2）。** Streamline SDK、许可与 App ID 0 的本机范围已记录；官方 NVIDIA v2.14.16 package 的 SHA-256/Authenticode 及 production/development candidate diagnostics 均已记录。Owner 更新 driver 至 `595.97` 后，official signed development no-evaluate API diagnostics 在 Editor/Player 均通过，Editor NGX log 不再报告 RR2 driver-floor disablement；完整 N0 对本机 authorized development scope PASS，production App ID 与 RR evaluation 仍未授权/执行。本文只记录“采用/参考/不引入”的依据、可复查的源码行号/上游文档位置、以及仍需 spike 验证的未知项。**本文不定义项目契约**：所有契约（状态、顺序、引导 buffer、jitter/MV、ABI、失败回退、验证判定）以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文引用相关证据，不复述/重定义契约。与 DESIGN 配合阅读。引用抓取/核对日期为 **2026-12-21**；Streamline 文档快照标识版本 **2.14.16**（以快照文件头为准，实施前需按实际 SDK 版本复核）。
 
 ---
 
@@ -9,7 +9,7 @@
 | 资源 | 类别 | 结论 | 使用方式/边界 |
 |---|---|---|---|
 | NVIDIA Streamline SDK / 文档 / 头文件 | 第三方渲染中间件（NVIDIA） | **采用（仅 RR 路径）** | 通过 `Glx.DLSSRR.Native` 薄包装；使用 `kFeatureDLSS_RR`、`slDLSSD*`、Streamline 通用 API；不把 SDK 类型泄漏到 HDRP |
-| NGX App ID / 审批状态 | 外部配置/审批依赖 | **待确认（阻塞项）** | 通过 `GlxRRInitDesc.appId` 外部配置注入；未确认/未获批前 RR unavailable 回退经典；审批状态/可用环境记录到 `validation/B0/Environment.md`（冻结项见 DESIGN C-ENV-01） |
+| NGX App ID / 审批状态 | 外部配置/审批依赖 | **App ID 0 仅获本机范围确认，但 production runtime 实测无效** | 通过 `GlxRRInitDesc.appId` 外部配置注入；官方 production package 在 Editor diagnostic 中将 0 判为临时 ID 并禁用 NGX，故需有效且获授权的 application ID 或 project ID 后才能关闭 N0；生产/发布用途仍未授权。审批状态/可用环境与运行证据记录到 `validation/B0/Environment.md`（冻结项见 DESIGN C-ENV-01） |
 | Streamline DLSS-RR 集成指南与检查清单 | 官方集成文档/Agent 检查清单 | **采用为设计与验证门禁** | 用作 §0 硬约束与 §12 验证标准；检查清单可作为 review 清单 |
 | NVIDIA `RTX UI Developer Guidelines` | 官方 UI 规范（随 DLSS SDK 提供） | **参考 UI 约束** | 用于 DLSS/RR 模式 UI、互斥选项、状态提示；不照搬全部产品 UI |
 | 现有 HDRP `DLSSPass` / NVIDIA Unity 插件 | 引擎内置/已接入插件 | **保留 SR；不用于 RR** | 现有路径只支持 SR；RR 不能塞进 `NVIDIA.DLSSContext`；双模式共用外层 HDRP 生命周期 |
@@ -360,8 +360,8 @@ struct DLSSDState { uint64_t estimatedVRAMUsageInBytes; };
 
 | 待复核项 | 当前证据/假设 | 复核方式 | 所属 Barrier |
 |---|---|---|---|
-| Streamline 实际版本与 API | Streamline v2.14.16 checkout/tag/commit、关键 headers、Production x64 build hashes、license scope、选定 NGX 310.9.16.0 candidate 与外部静态 import audit 已记录；没有统一 Streamline↔NGX 静态版本表作为前提 | **C-ENV-01 仍开放于最终 runtime 路径/组件集与 N0 harness 冻结**：兼容性/support/version 必须在 Editor/Player N0 中通过实际 loading、`slGetFeatureRequirements`、`slIsFeatureSupported`、`slGetFeatureVersion` 和日志证据判定；在门关闭前不得执行 Streamline API | 集成者记录 / N0 runtime |
-| NGX App ID / 审批状态 | App ID `0` 已由 owner 确认仅用于本机 Windows x64 D3D12 Unity Editor PlayMode 与 StandaloneWindows64 Development Player N0；不是生产/发布授权 | **W0.5 前置子门已关闭**：`STATE=approved`、`DATE=2026-12-22`、`OWNER=project owner` 已写入 `validation/B0/Environment.md`；仍不得在最终 runtime 路径/组件集和 N0 harness 冻结前执行 `slInit`/support query；N0 结果必须独立记录 | owner 已确认 / 集成者记录 / N0 runtime |
+| Streamline 实际版本与 API | Streamline v2.14.16 checkout/tag/commit、关键 headers、Production x64 build hashes、license scope、official production/development package hashes 与外部静态 import audit 已记录；没有统一 Streamline↔NGX 静态版本表作为前提 | **N0 diagnostics 分层结果已记录**：原始 unsigned set 的 Editor run 在 `slInit` 返回 8；official production candidate 的 Editor run因 temporary App ID 0 被拒而 support=32；official signed development candidate 在 owner 更新至 driver `595.97` 后，Editor/Player no-evaluate API diagnostics 均通过并加载 DLSSD/NGX RR，Editor NGX log 无 RR2 driver-floor disablement，故完整 N0 对本机 development scope PASS；不绕过签名校验 | 集成者记录 / 达到 RR2 driver floor 后复验 N0 |
+| NGX App ID / 审批状态 | App ID `0` 由 owner 确认用于本机 Windows x64 D3D12 Unity Editor PlayMode 与 StandaloneWindows64 Development Player N0；不是生产/发布授权 | **development-only 子门已按 scope 验证**：signed development diagnostics 在 Editor/Player 接受 App ID 0；production runtime 拒绝 temporary 0。driver `595.97` 下完整 N0 对本机 owner-approved development scope PASS；production 授权仍独立未关闭，证据与批准范围记入 `validation/B0/Environment.md` | owner 提供满足 driver floor 的获授权环境 / 集成者记录 / N0 runtime |
 | `slInit` 早于 Unity D3D12 device 的可行性 | 文档明确要求；Unity 时序未验证 | N0 spike：NVIDIA 插件加载/手动 hook/延迟兜底；记录日志/返回码 | N0 |
 | Unity 原生 D3D12 device/queue/command list 获取方式 | 需从本机 Unity 头文件确认接口版本 | N0 preparation 可先准备 SDK-independent 的 native event/no-op/copy harness；只有 SDK/App ID 环境门关闭后才执行 N0 runtime（含 `slInit`/support query），在 `IssuePluginEventAndData` 中取 command list 并记录/执行 no-op/copy + restore；不做 RR feature evaluate | N0 preparation / N0 runtime 分阶段 |
 | `ID3D12Resource*` 从 RTHandle/Texture 获取与格式/resource state 对齐 | 需验证 Unity 2022.3 D3D12 上 `GetNativeTexturePtr` 返回类型与 RenderGraph/import 关系 | S1/N2：读回/日志验证；必要时使用持久 RTHandle 和显式状态记录 | N2/G0 |

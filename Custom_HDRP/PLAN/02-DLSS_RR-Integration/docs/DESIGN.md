@@ -1,6 +1,6 @@
 # 02 · DLSS-RR Integration 最终设计文档
 
-**状态：rev6（2026-12-22；B0 owner 已签收；C-ENV-01 已澄清为冻结 SDK/runtime 路径、文件集、许可、App ID 与适用范围，兼容性由 N0 运行证据判定；W0.5 SDK-independent event baseline 已提交于 `b87578a`；D3D12 inspection/copy/state-restore preparation 与 HDRP Editor color-format measurement 已提交于 `c021c05`/`128e2b0`；N0 probe DLL 已本地 staging 并精确忽略（`d8a17aa`）；N0 runtime 尚未运行）。** Contracts/asmdef/preflight stub 已落地，未启用任何 RR 渲染行为；N0 runtime 仍待 C-ENV-01 环境门关闭。本文是后续实现与验收的唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。不要为了“让 RR 跑起来”而绕过本文的硬门禁。
+**状态：rev6（2026-12-22；B0 owner 已签收；C-ENV-01 已澄清为冻结 SDK/runtime 路径、文件集、许可、App ID 与适用范围，兼容性由 N0 运行证据判定；W0.5 SDK-independent event baseline 已提交于 `b87578a`；D3D12 inspection/copy/state-restore probe preparation 与 HDRP Editor color-format measurement 已提交于 `c021c05`/`128e2b0`；N0 probe DLL 已本地 staging 并精确忽略（`d8a17aa`）；SDK-independent N0 Editor event 与 copy 子用例已分别通过，StandaloneWindows64 probe 正在验证；SL-diagnostic N0 尚未运行）。** Contracts/asmdef/preflight stub 已落地，未启用任何 RR 渲染行为；N0 runtime 仍待 C-ENV-01 环境门关闭。本文是后续实现与验收的唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。不要为了“让 RR 跑起来”而绕过本文的硬门禁。
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -118,10 +118,10 @@
 | HDRP / Core | `14.0.12` 内嵌包 | 冻结 |
 | 渲染后端 / 平台 / OS | Windows x64 + Direct3D 12；Editor PlayMode + StandaloneWindows64 Player；不启用 XR/Vulkan/Android；具体 Windows OS build 在 W0.5 记录 | 平台冻结；OS build W0.5 记录 |
 | 色彩 | Linear + HDR；noisy color 格式按运行期 `HDRenderPipeline.GetColorBufferFormat()`，具体格式契约见 C-RT-01 | 冻结 |
-| Streamline SDK | 文档/头文件研究快照为 `2.14.16`（仅证据）；实际引入的 SDK 版本、头文件、许可、运行时文件 `GlxDLSSRR`/`sl.common`/`sl.dlss_d`/`nvngx_dlssd`（及条件手动 hook 的 `sl.interposer`）的文件路径必须在 W0.5 写入 `validation/B0/Environment.md`；不要求存在统一的 Streamline↔NGX 静态版本表，API macro、签名或 DLL FileVersion 不能替代运行验证 | **W0.5 冻结运行前置（N0 runtime execution/N1 依赖）**：SDK 路径/文件集、许可、App ID 与 Editor/Player 适用范围必须关闭；SDK-independent N0 preparation 可先准备，但不得包含 Streamline header/link/API 调用；门关闭前不得执行 N0 runtime 的 `slInit`/support query/API。N0 运行时再独立记录实际加载、`slGetFeatureRequirements`、`slIsFeatureSupported`、`slGetFeatureVersion`、日志与 Editor/Player 差异；兼容性是 N0 结果，不是静态版本表前置；owner 提供，集成者记录 |
-| NGX App ID / 审批状态 | `GlxRRInitDesc.appId` 必须来自外部配置；需记录 App ID 值/审批状态/有效期/可用环境（Editor/Player）；状态字段：`STATE`（approved/pending/rejected/missing）、`DATE`、`OWNER` | **W0.5 前置阻塞（N0 runtime execution 前）；owner 提供 App ID/审批，集成者写入 Environment.md；缺失/未获批时不得执行 slInit/support-query N0，RR 按 unavailable 回退经典路径** |
+| Streamline SDK | 文档/头文件研究快照为 `2.14.16`（仅证据）；N0-prep 的 `GlxDLSSRRN0Probe` 路径与哈希、以及 SL-diagnostic harness 的 `sl.common`/`sl.dlss_d`/`nvngx_dlssd`（条件手动 hook 的 `sl.interposer`）路径写入 `validation/B0/Environment.md`；产品桥接 `GlxDLSSRR` 是 N1 产物，不是 N0 环境输入；不要求统一的 Streamline↔NGX 静态版本表，API macro、签名或 DLL FileVersion 不能替代运行验证 | **W0.5/N0 状态**：N0 harness、SL-diagnostic 文件集、许可、App ID 与 Editor/Player 适用范围已记录；SDK-independent probe 在 Editor/Player 均通过；原始 unsigned runtime set 的 Editor 诊断因签名失败，官方 production candidate 因 temporary `applicationId=0` 被 NGX 拒绝，均保留为历史证据；owner 更新 driver 至 `595.97` 后，official signed development candidate 的 no-evaluate API diagnostics 在 Editor/Player 均通过，Editor NGX log 不再报告 RR2 driver-floor disablement，故完整 N0 对本机 owner-approved development scope PASS；RR evaluate 未执行；生产 App ID 授权仍独立未关闭；兼容性仍由运行证据判定，不由静态版本表替代；owner 提供，集成者记录 |
+| NGX App ID / 审批状态 | `GlxRRInitDesc.appId` 必须来自外部配置；需记录 App ID 值/审批状态/有效期/可用环境（Editor/Player）；状态字段：`STATE`（approved/pending/rejected/missing）、`DATE`、`OWNER` | **本机 N0 开发门已通过（App ID 范围 + driver）**：owner 对 App ID `0` 的本地开发范围作了确认，official signed development runtime 在 Editor/Player diagnostic 中接受该值并完成 no-evaluate API checks；NVIDIA GeForce RTX 5060 Ti driver `595.97` 高于先前日志观测的 `580.00` floor，更新后 Editor/Player SL-diagnostic 均通过且 Editor NGX log 不再报告 RR2 driver-floor disablement。完整 N0 在该本机 development scope 下 PASS；官方 production runtime 对 temporary `0` 的拒绝仍保留为历史证据，不构成 production 授权。批准日期/owner/非生产范围及运行证据记入 `validation/B0/Environment.md`；生产/发布授权仍无效。 |
 | GPU / 驱动 | RTX GPU 型号、驱动版本、OS build、支持查询结果；硬件/驱动不满足直接走 C-FAIL-01 | W0.5 写入 `validation/B0/Environment.md` |
-| 插件目录 | `Assets/Plugins/Glx.DLSSRR/x86_64/` 放运行时 `GlxDLSSRR`/`sl.common`/`sl.dlss_d`/`nvngx_dlssd`（条件手动 hook 路径再放 `sl.interposer`）；dev DLL 仅外部调试 staging | 布局冻结；实际 staging 按许可 |
+| 插件目录 | N0-prep harness `GlxDLSSRRN0Probe` 可临时放入 `Assets/Plugins/Glx.DLSSRR/x86_64/` 并精确本地忽略；N1 后的产品目录放 `GlxDLSSRR` 与 SL-diagnostic 文件集 `sl.common`/`sl.dlss_d`/`nvngx_dlssd`（条件手动 hook 再放 `sl.interposer`）；dev DLL 仅外部调试 staging | N0 harness 路径已冻结；产品目录为 N1 交付，实际 staging 按许可 |
 | 构建工具 | MSVC / Windows SDK 具体版本；C++ 运行时（/MT 或 /MD）与 Unity 进程兼容性 | W0.5 记录版本，N1 记录兼容性/N5 打包 |
 | 现有包版本 | uGUI `1.0.0`、TMP `3.0.7`、Test Framework（随 Unity 开发包）；Unity executable/project path | W0.5 写入 Environment.md |
 | 工程配置 | `Packages/manifest.json`、ProjectSettings、资产默认不修改（除集成者批准的 asmdef/测试目录） | 冻结 |
@@ -255,7 +255,7 @@ Streamline 文档要求 `slInit` 尽可能早，最好在任何 DXGI/D3D12 API �
 - 或在同一 queue 上提交明确同步的独立 command list（高复杂度、必须证明与 Unity command list 顺序一致）；
 - 以上都不可行 → **阻塞 RR 接入**，回到方案评审，不能假装在 Unity 主 command buffer 内执行。
 
-N0 分为两个阶段：**N0 preparation** 仅准备 SDK-independent 的 Unity native event/no-op/copy harness、执行步骤与报告模板，不包含 Streamline header/link/API 调用；**N0 runtime execution** 只有在 C-ENV-01 的 SDK 版本/路径/许可和 NGX App ID/审批字段全部关闭后，才由集成者在 Unity 环境运行，检查 `slInit` 时机、`slSetD3DDevice`/support query、命令列表与 state restore。报告作为 B1 附属证据写到 `validation/B1/N0/Report.md`，记录 Unity/D3D12/GPU/驱动、返回码、日志、Editor/Player 差异与验证层结果。N0 不执行 `slEvaluateFeature(kFeatureDLSS_RR)`。N3 的 Native synthetic-resource smoke evaluate 只验证 Native API/command stream 合法性，不代表 HDRP 生产链路；**首次 production/HDRP RR evaluate** 在 W2.5 R5b（V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整 MVP RR 首验与 Hard Gates。
+N0 分为两个证据层：**N0-prep/probe** 只准备并运行 SDK-independent 的 Unity native event/no-op/copy harness，不包含 Streamline header/link/API，结果只能证明 Unity/D3D12 probe 行为；**N0 SL-diagnostic runtime** 在 C-ENV-01 的 N0 harness、SL-diagnostic 文件集、许可和 NGX App ID/审批字段关闭后，由集成者在 Unity Editor/Player 分别运行，检查 `slInit` 时机、`slSetD3DDevice`/support query、`slGetFeatureRequirements`、`slIsFeatureSupported`、`slGetFeatureVersion`、命令列表与 state restore。报告作为 B1 附属证据写到 `validation/B1/N0/Report.md`，分层记录 Unity/D3D12/GPU/驱动、返回码、日志、Editor/Player 差异与验证层结果。N0 两层均不执行 `slEvaluateFeature(kFeatureDLSS_RR)`；产品桥接 `GlxDLSSRR` 是 N1 产物。N3 的 Native synthetic-resource smoke evaluate 只验证 Native API/command stream 合法性，不代表 HDRP 生产链路；**首次 production/HDRP RR evaluate** 在 W2.5 R5b（V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整 MVP RR 首验与 Hard Gates。
 
 ### 4.3 C ABI 契约（C-ABI-01）
 
@@ -1146,7 +1146,7 @@ B0–B4 Summary 只引用对应 V 包路径/Run id；不要把任务编号 V1（
 
 ## 11. 已冻结/待确认决策
 
-D1–D8、D11–D12 的技术取舍源自 rev4 基线，并由 rev5 B0 owner 于 2026-12-22 签收；其状态为 rev5 B0 冻结。D9/D10 仍按各自状态保留开放验证。B0 已通过，可进入 W0.5；C-ENV-01 的 Streamline SDK/许可与 NGX 审批门仍须在 N0 runtime 前关闭。
+D1–D8、D11–D12 的技术取舍源自 rev4 基线，并由 rev5 B0 owner 于 2026-12-22 签收；其状态为 rev5 B0 冻结。D9/D10 仍按各自状态保留开放验证。B0、W0.5 与本机 owner-approved development scope 的 N0 已通过；production App ID/redistribution scope 不由本机 N0 通过推定。N1/W1 依各自准入条件推进，B1 通过前不进入 W2。
 
 | 编号 | 决策 | 状态 |
 |---|---|---|

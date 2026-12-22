@@ -13,3 +13,23 @@ if(MSVC)
     target_compile_options(GlxDLSSRRN0Probe PRIVATE /utf-8)
 endif()
 set_target_properties(GlxDLSSRRN0Probe PROPERTIES OUTPUT_NAME "GlxDLSSRRN0Probe")
+
+if(DEFINED STREAMLINE_INCLUDE_DIR)
+    if(NOT EXISTS "${STREAMLINE_INCLUDE_DIR}/sl.h")
+        message(FATAL_ERROR
+            "STREAMLINE_INCLUDE_DIR must contain the Streamline SDK headers")
+    endif()
+
+    add_library(GlxDLSSRRN0SLDiagnostic SHARED N0StreamlineDiagnostic.cpp)
+    target_compile_features(GlxDLSSRRN0SLDiagnostic PRIVATE cxx_std_17)
+    target_include_directories(
+        GlxDLSSRRN0SLDiagnostic PRIVATE
+        "${UNITY_PLUGIN_API_DIR}"
+        "${STREAMLINE_INCLUDE_DIR}")
+    if(MSVC)
+        target_compile_options(GlxDLSSRRN0SLDiagnostic PRIVATE /utf-8)
+    endif()
+    set_target_properties(
+        GlxDLSSRRN0SLDiagnostic
+        PROPERTIES OUTPUT_NAME "GlxDLSSRRN0SLDiagnostic")
+endif()

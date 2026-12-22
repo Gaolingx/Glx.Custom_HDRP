@@ -30,6 +30,42 @@ namespace Glx.DLSSRR.Tests.PlayMode
         [DllImport("GlxDLSSRRN0Probe", CallingConvention = CallingConvention.StdCall)]
         private static extern void glx_n0_reset_probe();
 
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n0_sl_get_event_id();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern IntPtr glx_n0_sl_get_event_func();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern void glx_n0_sl_reset();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n0_sl_get_state();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n0_sl_get_init_result();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n0_sl_get_device_result();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n0_sl_get_requirements_result();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n0_sl_get_support_result();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n0_sl_get_version_result();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n0_sl_get_shutdown_result();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern uint glx_n0_sl_get_d3d12_supported();
+
+        [DllImport("GlxDLSSRRN0SLDiagnostic", CallingConvention = CallingConvention.StdCall)]
+        private static extern IntPtr glx_n0_sl_get_loaded_path(uint index);
+
         [DllImport("GlxDLSSRRN0Probe", CallingConvention = CallingConvention.StdCall)]
         private static extern uint glx_n0_get_event_count();
 
@@ -156,7 +192,7 @@ namespace Glx.DLSSRR.Tests.PlayMode
             }
 
             for (var frame = 0; frame < 8 && glx_n0_get_event_count() == 0; frame++)
-                yield return new WaitForEndOfFrame();
+                yield return null;
 
             Assert.That(glx_n0_get_event_count(), Is.EqualTo(1));
             Assert.That(glx_n0_get_last_data().ToUInt64(), Is.EqualTo(unchecked((ulong)DataMarker.ToInt64())));
@@ -184,7 +220,7 @@ namespace Glx.DLSSRR.Tests.PlayMode
                     commandBuffer.Clear();
                     commandBuffer.IssuePluginEventAndData(callback, eventId, IntPtr.Zero);
                     Graphics.ExecuteCommandBuffer(commandBuffer);
-                    yield return new WaitForEndOfFrame();
+                    yield return null;
 
                     var result = glx_n0_get_copy_result();
                     if (result != 0 && result != 1)
@@ -198,6 +234,56 @@ namespace Glx.DLSSRR.Tests.PlayMode
 
             Assert.That(glx_n0_get_copy_result(), Is.EqualTo(2));
             Assert.That(glx_n0_get_copy_restore_recorded(), Is.EqualTo(1));
+        }
+
+        [UnityTest, Explicit("Run only with the frozen local Streamline runtime set on Windows D3D12")]
+        [Category("N0SLDiagnostic")]
+        public IEnumerator StreamlineDiagnosticInitializesQueriesAndShutsDownWithoutEvaluate()
+        {
+            glx_n0_sl_reset();
+            var eventId = glx_n0_sl_get_event_id();
+            Assert.That(eventId, Is.GreaterThanOrEqualTo(0));
+            var callback = glx_n0_sl_get_event_func();
+            Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+
+            var commandBuffer = new CommandBuffer { name = "DLSS-RR N0 Streamline Diagnostic" };
+            try
+            {
+                commandBuffer.IssuePluginEvent(callback, eventId);
+                Graphics.ExecuteCommandBuffer(commandBuffer);
+            }
+            finally
+            {
+                commandBuffer.Release();
+            }
+
+            for (var frame = 0; frame < 120 && glx_n0_sl_get_state() == 0; frame++)
+                yield return null;
+
+            var state = glx_n0_sl_get_state();
+            var paths = new string[5];
+            for (uint index = 0; index < paths.Length; index++)
+                paths[index] = Marshal.PtrToStringUni(glx_n0_sl_get_loaded_path(index));
+
+            var diagnostic = $"[DLSS-RR] SL diagnostic state={state}, init={glx_n0_sl_get_init_result()}, " +
+                             $"device={glx_n0_sl_get_device_result()}, requirements={glx_n0_sl_get_requirements_result()}, " +
+                             $"support={glx_n0_sl_get_support_result()}, version={glx_n0_sl_get_version_result()}, " +
+                             $"shutdown={glx_n0_sl_get_shutdown_result()}, d3d12Supported={glx_n0_sl_get_d3d12_supported()}, " +
+                             $"paths=[{string.Join(";", paths)}]";
+            Debug.Log(diagnostic);
+            Assert.That(state, Is.Not.EqualTo(0), diagnostic);
+            Assert.That(state, Is.EqualTo(2), diagnostic);
+
+            Assert.That(glx_n0_sl_get_init_result(), Is.EqualTo(0));
+            Assert.That(glx_n0_sl_get_device_result(), Is.EqualTo(0));
+            Assert.That(glx_n0_sl_get_requirements_result(), Is.Not.EqualTo(-1));
+            Assert.That(glx_n0_sl_get_support_result(), Is.Not.EqualTo(-1));
+            Assert.That(glx_n0_sl_get_version_result(), Is.Not.EqualTo(-1));
+            Assert.That(glx_n0_sl_get_shutdown_result(), Is.EqualTo(0));
+            Assert.That(paths[0], Is.Not.Null.And.Not.Empty);
+            Assert.That(paths[1], Is.Not.Null.And.Not.Empty);
+            Assert.That(paths[2], Is.Not.Null.And.Not.Empty);
+            Assert.That(paths[3], Is.Not.Null.And.Not.Empty);
         }
     }
 

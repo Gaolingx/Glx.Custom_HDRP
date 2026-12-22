@@ -1,6 +1,6 @@
 # 02 · DLSS-RR Integration：交接与状态入口
 
-**状态：rev6（2026-12-22）；B0 owner 已签收；W0.5/N0 event-only preparation 已提交于 `b87578a`；D3D12 read-only inspection/copy/state-restore probe preparation 已提交于 `c021c05`；HDRP Editor camera-format fixture 与测量记录已提交于 `128e2b0`；本地 N0 probe DLL staging/忽略记录已提交于 `d8a17aa`；Streamline SDK/头文件/许可证证据已记录于 `dcafa01`，NGX App ID 0 的开发限定范围已记录于 `9a291af`。** Streamline Production x64 构建现已成功：`sl.common.dll`、`sl.dlss_d.dll`、`sl.interposer.dll` 留在 SDK `_artifacts` 目录，构建日志与 SHA-256 见 `validation/B0/Environment.md`；未复制到 Unity 项目。已取得 TechPowerUp `nvngx_dlssd.dll` 310.9.16.0 x64、NVIDIA 签名有效的本地候选（ZIP/DLL 哈希见环境表）；owner 已确认 Streamline/NGX/Reflex 许可仅限本地开发，并授权该签名候选仅用于本机 Editor/Development Player N0 兼容性验证，不打包、不分发。canonical notices 路径已确认是 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt`。候选与 Streamline 2.14.16 的技术兼容性及 runtime 组件完整性尚未通过运行时证据确认，C-ENV-01 仍开放于最终 runtime 路径/组件集冻结，N0 runtime 尚未执行。已创建 Contracts/Runtime/Native/测试骨架与环境记录，添加恒 Off preflight stub；尚未改变渲染行为。契约定义/状态/顺序/三模式矩阵/ABI/失败与验证判据以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文只报状态/阻塞/下一步，不复述设计。**N0 runtime 前置门未全部关闭时，不得执行 `slInit`/support query 或任何 Streamline API。** D9/D10 保持开放验证项（B2/R5a-R5b）。N0 runtime 由集成者执行并通过后才允许 N1；N3 Native synthetic-resource smoke evaluate 只验证 Native API/command stream，首次 production/HDRP RR evaluate 在 W2.5 R5b（任务 V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整 MVP RR 首验与 Hard Gates。
+**状态：rev6（2026-12-22）；B0 owner 已签收；W0.5/N0 event-only preparation 已提交于 `b87578a`；D3D12 read-only inspection/copy/state-restore probe preparation 已提交于 `c021c05`；HDRP Editor camera-format fixture 与测量记录已提交于 `128e2b0`；本地 N0 probe DLL staging/忽略记录已提交于 `d8a17aa`；Streamline SDK/头文件/许可证证据已记录于 `dcafa01`，NGX App ID 0 的开发限定范围已记录于 `9a291af`。** Streamline Production x64 构建现已成功：`sl.common.dll`、`sl.dlss_d.dll`、`sl.interposer.dll` 留在 SDK `_artifacts` 目录，构建日志与 SHA-256 见 `validation/B0/Environment.md`；未复制到 Unity 项目。已取得 TechPowerUp `nvngx_dlssd.dll` 310.9.16.0 x64、NVIDIA 签名有效的本地候选（ZIP/DLL 哈希见环境表）；owner 已确认 Streamline/NGX/Reflex 许可仅限本地开发，并授权该签名候选仅用于本机 Editor/Development Player N0 兼容性验证，不打包、不分发。canonical notices 路径已确认是 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt`。SDK-independent probe 已在 Editor 与 StandaloneWindows64 Development Player 分别通过 2/2；其 XML/log 路径见 `validation/B0/Environment.md`，仅为 N0-prep 子证据。SL-diagnostic 的 unsigned/production/development 组件集与独立 harness 均已按候选分开记录运行证据；development API diagnostic 在 Editor/Player 通过，但 RR2 被低于 `580.00` 的驱动禁用，故完整 N0/C-ENV-01 仍开放。已创建 Contracts/Runtime/Native/测试骨架与环境记录，添加恒 Off preflight stub；尚未改变渲染行为。契约定义/状态/顺序/三模式矩阵/ABI/失败与验证判据以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文只报状态/阻塞/下一步，不复述设计。**SL-diagnostic N0 前置门未关闭时，不得执行 `slInit`/support query 或任何 Streamline API。** D9/D10 保持开放验证项（B2/R5a-R5b）。完整 N0 由集成者执行并通过后才允许 N1；N3 Native synthetic-resource smoke evaluate 只验证 Native API/command stream，首次 production/HDRP RR evaluate 在 W2.5 R5b（任务 V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整 MVP RR 首验与 Hard Gates。
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -13,10 +13,10 @@
 
 ## 1. 当前结论（状态摘要，设计细节以 DESIGN 为准）
 
-- **结论**：可行，走最小侵入混合管线；范围/非目标/硬约束见 DESIGN §0–§1，硬门禁见 DESIGN §10.2，决策见 DESIGN §11。
-- **设计定义**：状态机=C-STATE-01；三模式逐 pass 矩阵=C-MODE-01；顺序=C-ORD-01；Guide=C-RT-01..10；jitter/MV=C-JIT-01；ABI/ticket=C-ABI-01；生命周期=C-LIFE-01；改造符号=C-MOD-01；coverage=C-COV-01；失败=C-FAIL-01；验证=C-VAL-01；环境冻结=C-ENV-01。
-- **当前阻塞**：N0 runtime 的初始化/命令列表风险与最终 runtime 路径/组件集冻结见 §7；本地开发许可及 App ID 0 的本机范围已确认，但在 C-ENV-01 关闭前不得执行 Streamline API；兼容性由后续 N0 运行证据判定；N0 runtime 通过前不启动 N1/N2；N3 只做 Native synthetic-resource smoke，首次 production/HDRP RR evaluate 在 W2.5 R5b（V4a/V4b 与 G8 guide gate 之后）；B2 做完整最小 RR 首验与 Hard Gates。
-- **MVP 边界**：见 DESIGN §1.1–§1.2 与 §11（D1–D12）；本文件不再列一份。
+- **目标**：在 Windows x64/D3D12、Unity 2022.3.62f1、HDRP 14.0.12 中按 DESIGN 的 C-* 契约完成并验证 DLSS-RR；只有 B2 Hard Gates 全部有可复核证据才算完成，任何阶段不得以编译或部分探针结果代替。
+- **唯一规范**：状态机=C-STATE-01；三模式逐 pass 矩阵=C-MODE-01；顺序=C-ORD-01；Guide=C-RT-01..10；jitter/MV=C-JIT-01；ABI/ticket=C-ABI-01；生命周期=C-LIFE-01；改造符号=C-MOD-01；coverage=C-COV-01；失败=C-FAIL-01；环境冻结=C-ENV-01；验证=C-VAL-01。实现与并行分工必须服从 DESIGN。
+- **阶段门**：先冻结并核验 W0.5 输入；分别完成 N0-prep/probe 与 N0 SL-diagnostic；完整 N0 通过后才开 N1/W1；B1 通过后才开 W2；N3 synthetic evaluate、R5b 首次 production/HDRP evaluate、B2 full MVP evaluate 保持三个不同门，详见 DESIGN/todolist。
+- **当前状态**：SDK-independent N0-prep/probe 在 Editor 与 StandaloneWindows64 Development Player 均通过 2/2。原始 unsigned SL set 的 Editor 失败和官方 signed production candidate 的 App ID 0 拒绝保留为独立历史证据；在 owner 更新的 driver `595.97` 上，official signed development no-evaluate SL-diagnostic 在 Editor/Player 各通过 1/1，所有 API 结果码为 0，D3D12 supported，且 Editor NGX log 无 RR2 driver-floor disablement。完整 N0 对已授权的本地 development scope PASS；未执行 RR evaluate，production App ID 仍未授权。N1/W1 可按既定 gate 启动；N2/W2 仍受 B1 gate 约束。
 
 ---
 
@@ -30,15 +30,15 @@
 
 - **本轮已修改/创建**：
   - 四份计划文档：`DESIGN.md`、`research.md`、`todolist.md`、`HANDOFF.md`（状态同步到 B0 签收与 W0.5）。
-  - `validation/B0/Environment.md`：记录已测环境与阻塞项；Unity executable、MSVC/Windows SDK、CMake、RTX GPU/driver、Streamline v2.14.16 checkout/header/license hashes、外置 Production x64 build 产物 hashes 与构建日志已记录；本地开发许可与 canonical notices 路径已由 owner 确认，`nvngx_dlssd.dll` 候选仅限本机 N0 的兼容性验证；最终 runtime 路径/组件集仍需冻结，兼容性由 N0 运行证据确认。
+  - `validation/B0/Environment.md`：记录已测环境与阻塞项；Unity executable、MSVC/Windows SDK、CMake、RTX GPU/driver、Streamline v2.14.16 checkout/header/license hashes、官方 release package SHA-256/Authenticode 与构建日志已记录；本地开发许可与 canonical notices 路径已由 owner 确认。原始未签名、官方 production 与官方 development 三种 runtime 的 Editor/Player 诊断结果已分别记录；更新至 driver `595.97` 后 development no-evaluate API 诊断在 Editor/Player 通过，Editor NGX log 无 RR2 driver-floor disablement；完整 N0 对本机 owner-approved development scope PASS，RR evaluate 未执行且 production App ID 仍未授权。
   - `Assets/Plugins/Glx.DLSSRR/`：Contracts DTO/接口/registry、Runtime/Contracts asmdef、Runtime asmdef、Native CMake skeleton、EditMode/PlayMode/TestFakes asmdef 与 fake backend/runtime service、Windows Development Player 菜单入口。
   - HDRP Runtime asmdef 与现有 Runtime.Tests asmdef 增加 Contracts reference；新增 `HDRenderPipeline.RRDispatch.cs` 恒 Off preflight stub，未接入调用点、不改变渲染行为。
   - `docs/chat/HDRP各信号降噪器为何独立运行.md` 为既有附件，本轮未修改。
-- **未修改**：`Packages/manifest.json`、`ProjectSettings`、场景/资产及现有第三方插件；未加入 Streamline SDK/DLL。
+- **未修改**：`Packages/manifest.json`、`ProjectSettings`、场景/资产及现有第三方插件；未加入 Streamline SDK/DLL。SL-diagnostic DLL 与 runtime set 仅为本地 ignored staging，不进入提交。
 - **环境**：Unity `2022.3.62f1`（`ProjectSettings/ProjectVersion.txt` 提交 `4af31df58517`）；HDRP/Core `14.0.12` 内嵌包；Linear；uGUI 1.0.0 + TMP 3.0.7；Test Framework 通过开发包可用。
 - **现有 DLSS**：HDRP `DLSSPass.cs` 是 SR-only，依赖 `ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE`、`NVIDIA.NVUnityPlugin`、`NVIDIA.GraphicsDevice`、`NVIDIA.DLSSContext`；项目当前**没有** Streamline SDK/插件源码或 DLL（仅 `Library/ShaderCache` 有 DLSS 缓存文件），需要后续引入/锁定版本并在 Runtime/Player 配置插件目录。
 - **现有参考实现（不要破坏）**：`PLAN/01-GraphicsDebugConsole/docs/*` 与 `Assets/Plugins/Glx.GraphicsDebugConsole/**`（UGUI/TMP 调试台，仅作为可选 RR 调试 UI 参考/宿主）；`Assets/ThirdParty/UnityIngameDebugConsole/**` 与本任务无关，不修改。
-- **Git**：当前分支 `main`；W0.5/N0 event-only preparation 为 `b87578a`；D3D12 inspection/copy/state-restore probe preparation 为 `c021c05`；HDRP Editor camera-format fixture/measurement 为 `128e2b0`；本地 N0 probe staging 状态为 `d8a17aa`；Streamline checkout/header/license 事实为 `dcafa01`；NGX App ID 0 的开发限定范围为 `9a291af`。本次环境状态同步记录于本文件与 `validation/B0/Environment.md`。Streamline SDK 构建 DLL 位于 `E:\GitHub\Streamline\_artifacts`，未复制进项目；已取得 NVIDIA 签名的 `nvngx_dlssd.dll` `310.9.16.0` 本地候选（外部 ZIP/DLL hash 见 `validation/B0/Environment.md`），仅用于本机 Editor/Development Player N0 兼容性验证，不打包、不分发；本地开发许可与 notices path 已确认，但最终 runtime 路径/组件集仍需冻结，兼容性由 N0 的 runtime loading、`slGetFeatureVersion`、requirements/support query 与日志证据判定。N0 Editor/Player runtime 尚未运行；HDRP Editor 格式测量结果和原始 XML/log 记录在 `validation/B0/Environment.md` 与外置证据目录。
+- **Git**：当前分支 `main`；W0.5/N0 event-only preparation 为 `b87578a`；D3D12 inspection/copy/state-restore probe preparation 为 `c021c05`；HDRP Editor camera-format fixture/measurement 为 `128e2b0`；本地 N0 probe staging 状态为 `d8a17aa`；Streamline checkout/header/license 事实为 `dcafa01`；NGX App ID 0 的开发限定范围为 `9a291af`。本次环境状态同步记录于本文件与 `validation/B0/Environment.md`。Streamline SDK 构建 DLL 位于 `E:\GitHub\Streamline\_artifacts`，未复制进项目；已取得 NVIDIA 签名的 `nvngx_dlssd.dll` `310.9.16.0` 本地候选（外部 ZIP/DLL hash 见 `validation/B0/Environment.md`），仅用于本机 Editor/Development Player N0 兼容性验证，不打包、不分发；本地开发许可与 notices path 已确认，runtime 路径/组件集与独立诊断 harness 已冻结。SDK-independent N0-prep/probe 已在 Editor/Player 各通过 2/2；原始 unsigned Editor SL-diagnostic、official signed production App-ID rejection、official signed development Editor/Player API diagnostics 均已分别记录；driver `595.97` 下 development diagnostics 在 Editor/Player 通过，Editor NGX log 无 RR2 driver-floor disablement，完整 N0 对本机 owner-approved development scope PASS；RR evaluate 未执行，production App ID 仍未授权。N0-prep 和 SL-diagnostic XML/log、HDRP Editor 格式测量结果与原始证据路径见 `validation/B0/Environment.md` 与 `validation/B1/N0/Report.md`。
 
 ---
 
@@ -76,8 +76,8 @@
 
 1. C-* 契约索引、preflight/fallback 时序、测试落点与证据目录规则已由 B0 owner 于 2026-12-22 签收；D9/D10 仍按原计划作为开放验证项。
 2. D9 preset 与 D10 exposure 仍为明确开放验证项（owner/task/acceptance 见 DESIGN §11 与 todolist R5a/R5b）；实现不能自行猜。
-**W0.5 / N0 前置门**：Streamline SDK 路径/实际版本/header/DLL hash 已记录；owner 已接受 Streamline/NGX/Reflex 许可仅限本地开发，批准 NGX App ID 0 用于本机 Windows x64 D3D12 Editor/Development Player N0，并确认 canonical notices 路径 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt`。TechPowerUp `nvngx_dlssd.dll` 310.9.16.0 候选仅用于该本机 N0 兼容性验证，不打包、不分发。C-ENV-01 仍开放于最终 runtime 路径/组件集冻结；兼容性是 N0 运行结果，此阶段不得执行 `slInit`、support query 或 Streamline API。不要把 SDK 全量/Dev DLL 直接提交。
-4. `validation/B0/Environment.md` 已记录项目/Unity executable、OS build、MSVC/Windows SDK/CMake、GPU/driver、Test Framework resolved version、batch command templates 与外置 raw evidence root `E:\DLSSRR-Evidence`。HDRP Editor 目标相机颜色格式已通过独立 D3D12 PlayMode 实测记录为 `B10G11R11_UFloatPack32`；已完成 SDK source/version/hash 记录、本地开发许可接受与 NGX App ID 0 的本地范围批准；仍开放：最终 runtime 路径/组件集冻结与 Editor/Player N0 runtime；兼容性在 N0 中通过加载、requirements/support/version 与日志证据判定。Quality/Asset 静态格式不能替代运行期采样。
+**W0.5 / N0 状态**：Streamline SDK 路径/实际版本/header/DLL hash 已记录；owner 已接受 Streamline/NGX/Reflex 许可仅限本地开发，确认 canonical notices 路径 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt`，并对 App ID 0 作了本机范围确认。官方 release package 的 SHA-256/Authenticode 与各 runtime 的 Editor/Player evidence 已记录：更新后 driver `595.97` 的 signed development API diagnostics 均通过，Editor NGX log 无 RR2 driver-floor disablement。完整 N0 对本机 owner-approved development scope PASS；C-ENV-01 的生产 App ID 授权仍未关闭；RR evaluate 未执行。N1/W1 依阶段门开放，N2/W2 仍等待 B1。不得绕过签名校验或伪造环境/标识；不要把 SDK 全量/Dev DLL 直接提交。
+4. `validation/B0/Environment.md` 已记录项目/Unity executable、OS build、MSVC/Windows SDK/CMake、GPU/driver、Test Framework resolved version、batch command templates 与外置 raw evidence root `E:\DLSSRR-Evidence`。HDRP Editor 目标相机颜色格式已通过独立 D3D12 PlayMode 实测记录为 `B10G11R11_UFloatPack32`；已完成 SDK source/version/hash、官方 release package SHA-256/Authenticode、本地开发许可与 App ID 0 范围记录；SL-diagnostic runtime set/路径和独立 harness 已冻结。原始 unsigned 集合 FAIL，官方 signed production candidate 的 Editor rerun 因 production NGX 拒绝临时 App ID 0 而 FAIL；official signed development candidate 的 Editor/Player API diagnostics 均通过，但 driver floor 仍使 RR2 不可用。兼容性仍通过 N0 加载、requirements/support/version 与日志证据判定；Quality/Asset 静态格式不能替代运行期采样。
 
 ### 5.2 第二步：W0.5 骨架（集成者，不能交给并行子代理抢）
 
@@ -144,9 +144,9 @@
 
 | 项 | 状态/影响 | 负责/解决 Barrier |
 |---|---|---|
-| N0：`slInit` 与 Unity DXGI/D3D12 时序 + 原生 command list 获取 | **最高阻塞风险**，未验证 | WP-N / B1（N0） |
+| N0：`slInit` 与 Unity DXGI/D3D12 时序 + 原生 command list 获取 | **通过（本机开发范围）：SDK-independent probes 与 official signed development no-evaluate API diagnostic 在 Editor/Player 通过；driver `595.97`，Editor NGX log 无 RR2 driver-floor disablement；production/App-ID 与原始签名失败均保留为单独历史证据；未执行 RR evaluate** | 集成者 / B1（N0）；在满足 NGX RR2 driver floor 的获授权环境中重新确认 support |
 | NGX App ID 与审批状态 | App ID `0` 的开发限定批准已记录（`STATE/DATE/OWNER` 见 `validation/B0/Environment.md`）；本机 Editor/Development Player N0 范围内该子门已关闭，无生产/发布效力 | 已关闭（本地开发范围） |
-| Streamline SDK/runtime/Dev DLL 策略 | SDK v2.14.16 source/version/build hashes 与本地开发许可范围已记录；选定 TechPowerUp `nvngx_dlssd.dll` 310.9.16.0 候选及静态导入审计已记录；C-ENV-01 仍开放于最终 runtime 路径/组件集冻结与 N0 初始化 harness；兼容性在 N0 运行中验证；未关门不得执行 N0 runtime 或 N1；不提交 SDK/Dev DLL | 集成者冻结 runtime set / W0.5-N0 |
+| Streamline SDK/runtime/Dev DLL 策略 | SDK v2.14.16 source/version/build hashes、官方 release package SHA-256/Authenticode 与本地开发许可范围已记录；runtime set/路径和独立 harness 已冻结。原始 unsigned、官方 production 与官方 signed development 候选结果均保留；driver `595.97` 下 development API diagnostic 在 Editor/Player 通过，Editor NGX log 无 RR2 driver-floor disablement；不绕过签名校验、不提交 SDK/Dev DLL | 集成者在达到 RR2 driver floor 的获授权环境中重验 / W0.5-N0 |
 | `eDefault` vs `Preset F` 与 ColorBeforeTransparency 兼容 | 决定 D9 未冻结 | B2 实测（C/G/R） |
 | `preExposure` clamp / ApplyExposure / 自动曝光历史域 | D10；先 R5a 契约，后 R5b 验证 | R5a/C5/V4b/G8/R5b / B2-B3 |
 | RTSSS temporal denoiser + SSS guide 公式/顺序 | 公式与顺序已在 C-RT-10/C-ORD-01 冻结；B8/G6 验证 | B8/G6 / B2-B3 |
@@ -156,7 +156,7 @@
 | Forward/特殊材质 guide 覆盖（Hair/Fabric/Eye/AxF/Decal） | 完整性认证规则见 C-COV-01 | G2 / B3 |
 | SSS 公式（final color vs diffuse）与 HDRP SSS 顺序 | 已在 C-RT-10/C-ORD-01 冻结；影响皮肤效果 | G6 / B2-B3 |
 | 透明/折射与 SSR accumulation | C-MODE-01 默认禁用非 RT SSR accumulation；透明/折射仍需 coverage/depth/MV 测试 | G5/B6 / B3-B4 |
-| D3D12/Player runtime 与 HDRP camera color-buffer format | D3D12 Editor 相机 RT 已独立采样为 `B10G11R11_UFloatPack32`；StandaloneWindows64 Player 后端和 N0 runtime 尚未验证 | 集成者 / W0.5、N0（格式测量独立于 Streamline 门） |
+| D3D12/Player runtime 与 HDRP camera color-buffer format | Editor 与 StandaloneWindows64 SDK-independent N0 probe 已在 D3D12 运行并分别通过 2/2；HDRP Editor 相机 RT 已独立采样为 `B10G11R11_UFloatPack32`；官方 signed development N0 SL-diagnostic 在 Editor/Player 通过 API 检查；driver `595.97` 下 Editor NGX log 无 RR2 driver-floor disablement，完整 N0 对本机 owner-approved development scope PASS | 集成者 / W0.5、N0（格式测量独立于 Streamline 门） |
 | Native 资源生命周期/D3D12 state/命令列表恢复 | 高风险，需反复测试 | N0/N3/C4 / B2 |
 | PostProcess SR-only gates / RR-only facade creation / PostProcess disabled | 可能静默跳过 RR 或在错误颜色域执行 | C5 + B1；RR-only/mock 验证 / B1-B2 |
 | Early eligibility 与 Resize 后 final preflight 的状态交接 | 若提前写 ActiveMode，会在尺寸/coverage 未确认时 bypass；GPU producer mask 尚未执行不可用于 preflight | W0.5 stub + B1 callsite 传入 `CullingResults`；C3 fake 后由 WP-C 汇总 WP-G 的 CPU coverage/resources/exposure，在 RenderGraph 构建前选择 route；producer written mask 留给 G8/B3 验证 |
@@ -166,7 +166,7 @@
 
 ## 8. 验收台账与证据索引
 
-- 当前：`validation/` 已创建；B0 已由 owner 签收；W0.5 SDK-independent event/D3D12 probe preparation 已提交（`b87578a`、`c021c05`）；HDRP Editor camera-format measurement 已通过并随 `128e2b0` 记录。N0 Editor/Player runtime 仍待 C-ENV-01 完成最终 runtime 路径/组件集冻结；兼容性由 N0 的加载、requirements/support/version 与日志证据判定。HDRP Runtime PlayMode 的 2 个通用样例不构成 DLSS-RR/N0 证据。
+- 当前：`validation/` 已创建；B0 已由 owner 签收；W0.5 SDK-independent event/D3D12 probe preparation 已提交（`b87578a`、`c021c05`）；HDRP Editor camera-format measurement 已通过并随 `128e2b0` 记录；N0-prep Editor 与 StandaloneWindows64 probe 均通过 2/2，报告在 `validation/B1/N0/Report.md`。完整 N0 的 SL-diagnostic Editor/Player 已在官方 signed development runtime 与 driver `595.97` 下通过 no-evaluate 诊断；XML/log 与哈希见 `validation/B1/N0/Report.md`。本机 owner-approved development scope N0 PASS；production App ID 与 `slEvaluateFeature` 仍未授权/执行。HDRP Runtime PlayMode 的 2 个通用样例不构成 DLSS-RR/N0 证据。
 - Barrier 目录 `validation/B0`–`B4` 保存 Summary 和必要的门禁附属报告；例如 `validation/B1/N0/Report.md`、`validation/B2/WP-B/B6-Audit.md`、`validation/B2/WP-G/G8-GuideContract.md`。这些路径不构成第二套 canonical evidence bundle。
 - 可追溯证据包统一存入 `validation/evidence/V1`–`V9/Run-nn/`，raw logs/视频/RenderDoc dump 默认放 git worktree 外的本机 `E:\DLSSRR-Evidence`（绝对根路径已写入 B0 Environment）；若不得不放 worktree 内，先设精确本地 ignore 并用 `git check-ignore -v` 验证。每个 Barrier Summary 引用具体 Vn/Run。包内保留环境/命令/结果 Summary、Issues、自动化测试 XML（适用时）、可判读 overlay/status 截图，以及该版本要求的代表捕获/metrics。
 - 证据要求：命令可复跑、测试结果明确、日志包含 requested/active/渲染尺寸/jitter/MV scale/reset/guide 缺失/fallback reason；不得只附主观截图。
