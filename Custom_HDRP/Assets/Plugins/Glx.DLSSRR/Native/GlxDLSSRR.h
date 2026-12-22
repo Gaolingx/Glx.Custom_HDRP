@@ -12,7 +12,7 @@
 extern "C" {
 #endif
 
-// DESIGN section 4.3, C-ABI-01 (N1/N2). Strings are borrowed UTF-8.
+// DESIGN section 4.3, C-ABI-01 (N1/N2/N3). Strings are borrowed UTF-8.
 typedef void (GLX_RR_CALL *GlxRRRenderEventFunc)(int eventId, void* data);
 typedef enum GlxRRRenderEventId {
     GLX_RR_EVENT_VIEWPORT_CREATE = 1, GLX_RR_EVENT_VIEWPORT_UPDATE = 2,
@@ -69,7 +69,51 @@ typedef struct GlxRRViewportDesc {
     int32_t dlssMode, preset, normalRoughnessMode, colorBuffersHDR, alphaUpscaling;
     float worldToCameraView[16], cameraViewToWorld[16];
 } GlxRRViewportDesc;
+
+typedef enum GlxRRBufferSemantic {
+    GLX_RR_SEMANTIC_INPUT_COLOR = 1, GLX_RR_SEMANTIC_OUTPUT_COLOR = 2,
+    GLX_RR_SEMANTIC_DEPTH = 3, GLX_RR_SEMANTIC_MOTION_VECTORS = 4,
+    GLX_RR_SEMANTIC_ALBEDO = 5, GLX_RR_SEMANTIC_SPECULAR_ALBEDO = 6,
+    GLX_RR_SEMANTIC_NORMAL_ROUGHNESS = 7, GLX_RR_SEMANTIC_SPECULAR_HIT_DISTANCE = 8,
+    GLX_RR_SEMANTIC_COLOR_BEFORE_TRANSPARENCY = 9, GLX_RR_SEMANTIC_SSS = 10,
+    GLX_RR_SEMANTIC_FALLBACK_COLOR = 11
+} GlxRRBufferSemantic;
+typedef enum GlxRRResourceLifetime {
+    GLX_RR_LIFETIME_ONLY_VALID_NOW = 0, GLX_RR_LIFETIME_VALID_UNTIL_EVALUATE = 1,
+    GLX_RR_LIFETIME_VALID_UNTIL_PRESENT = 2
+} GlxRRResourceLifetime;
+typedef enum GlxRRExecutionOutcome {
+    GLX_RR_OUTCOME_NOT_SUBMITTED = 0, GLX_RR_OUTCOME_QUEUED = 1,
+    GLX_RR_OUTCOME_SUCCESS = 2, GLX_RR_OUTCOME_SPATIAL_FALLBACK = 3,
+    GLX_RR_OUTCOME_QUEUE_FAILED = 4
+} GlxRRExecutionOutcome;
+
+typedef struct GlxRRConstants {
+    float cameraViewToClip[16], clipToCameraView[16], prevClipToClip[16], clipToPrevClip[16];
+    float cameraViewToClipPrev[16]; // Reserved, zero.
+    float jitterOffsetX, jitterOffsetY, mvecScaleX, mvecScaleY;
+    float cameraPos[3], cameraUp[3], cameraRight[3], cameraForward[3];
+    float cameraNear, cameraFar, cameraFOV, aspectRatio;
+    int32_t depthInverted, motionVectorsJittered, reset;
+} GlxRRConstants;
+typedef struct GlxRRResourceDesc {
+    uint64_t nativeResource, resourceGeneration;
+    uint32_t width, height, dxgiFormat, semantic;
+    int32_t resourceState, lifecycle, optional;
+} GlxRRResourceDesc;
+typedef struct GlxRRFrameDesc {
+    uint32_t structSize, viewportId, frameIndex;
+    float preExposure, exposureScale;
+    GlxRRConstants constants;
+    const GlxRRResourceDesc* resources; // Inputs and guides; tag rrOutput separately.
+    uint32_t resourceCount;
+    GlxRRResourceDesc fallbackColor, rrOutput;
+} GlxRRFrameDesc;
 #pragma pack(pop)
+
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_submit_frame(const GlxRRFrameDesc* frame, int32_t* outSubmissionId);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_submission_result(int32_t submissionId, GlxRRExecutionOutcome* outOutcome, int32_t* outFailureCode);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_last_error(char* buffer, uint32_t bufferSize);
 
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_create_viewport(const GlxRRViewportDesc* desc, uint32_t* outHandle, int32_t* outSubmissionId);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_allocate_viewport(uint32_t handle, int32_t* outSubmissionId);

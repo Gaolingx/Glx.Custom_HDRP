@@ -466,6 +466,166 @@ struct ViewportPlan {
     return s;
 }
 
+static_assert(sizeof(GlxRRConstants) == 412 && offsetof(GlxRRConstants, jitterOffsetX) == 320 &&
+    offsetof(GlxRRConstants, reset) == 408);
+static_assert(sizeof(GlxRRResourceDesc) == 48 && offsetof(GlxRRResourceDesc, resourceState) == 32);
+static_assert(sizeof(GlxRRFrameDesc) == 544 && offsetof(GlxRRFrameDesc, constants) == 20 &&
+    offsetof(GlxRRFrameDesc, resources) == 432 && offsetof(GlxRRFrameDesc, fallbackColor) == 448 &&
+    offsetof(GlxRRFrameDesc, rrOutput) == 496);
+
+namespace n3 {
+constexpr Status badFrame{GLX_RR_E_INVALID_ARG, "invalid frame or constants"};
+constexpr Status badResource{GLX_RR_E_INVALID_ARG, "invalid resource binding, format, extent, generation or state"};
+constexpr unsigned output = GLX_RR_SEMANTIC_OUTPUT_COLOR, fallback = GLX_RR_SEMANTIC_FALLBACK_COLOR;
+// Indexed by ABI semantic. Fallback is copy-only and has no SDK tag.
+constexpr sl::BufferType types[] = {0, sl::kBufferTypeScalingInputColor, sl::kBufferTypeScalingOutputColor,
+    sl::kBufferTypeDepth, sl::kBufferTypeMotionVectors, sl::kBufferTypeAlbedo, sl::kBufferTypeSpecularAlbedo,
+    sl::kBufferTypeNormalRoughness, sl::kBufferTypeSpecularHitDistance, sl::kBufferTypeColorBeforeTransparency,
+    sl::kBufferTypeScreenSpaceSubsurfaceScatteringGuide};
+static_assert(_countof(types) == fallback);
+
+struct Frame {
+    uint32_t handle{}, viewport{}, index{}, tagCount{};
+    sl::Constants constants{};
+    sl::DLSSDOptions perFrame{};
+    GlxRRResourceDesc slots[fallback + 1]{}; // No borrowed array or self-referential tags.
+};
+
+bool constants(const GlxRRConstants& c, sl::Constants& dst)
+{
+    for (float v : c.cameraViewToClipPrev) if (v != 0) return false;
+    if (!matrix(c.cameraViewToClip, dst.cameraViewToClip) || !matrix(c.clipToCameraView, dst.clipToCameraView) ||
+        !matrix(c.prevClipToClip, dst.prevClipToClip) || !matrix(c.clipToPrevClip, dst.clipToPrevClip) ||
+        !std::isfinite(c.jitterOffsetX) || !std::isfinite(c.jitterOffsetY) || c.mvecScaleX != 1 || c.mvecScaleY != 1 ||
+        c.depthInverted != 1 || c.motionVectorsJittered || (c.reset != 0 && c.reset != 1) ||
+        !(c.cameraNear > 0 && c.cameraNear < c.cameraFar && std::isfinite(c.cameraFar) &&
+          c.cameraFOV > 0 && c.cameraFOV < 3.1415927f && c.aspectRatio > 0 && std::isfinite(c.aspectRatio))) return false;
+    for (int i = 0; i < 3; ++i)
+        if (!std::isfinite(c.cameraPos[i]) || !std::isfinite(c.cameraUp[i]) ||
+            !std::isfinite(c.cameraRight[i]) || !std::isfinite(c.cameraForward[i])) return false;
+    dst.cameraPos = {c.cameraPos[0], c.cameraPos[1], c.cameraPos[2]};
+    dst.cameraUp = {c.cameraUp[0], c.cameraUp[1], c.cameraUp[2]};
+    dst.cameraRight = {c.cameraRight[0], c.cameraRight[1], c.cameraRight[2]};
+    dst.cameraFwd = {c.cameraForward[0], c.cameraForward[1], c.cameraForward[2]};
+    dst.cameraNear = c.cameraNear; dst.cameraFar = c.cameraFar;
+    dst.cameraFOV = c.cameraFOV; dst.cameraAspectRatio = c.aspectRatio;
+    dst.jitterOffset = {c.jitterOffsetX, c.jitterOffsetY}; dst.mvecScale = {1, 1};
+    dst.depthInverted = dst.cameraMotionIncluded = sl::Boolean::eTrue;
+    dst.motionVectorsJittered = dst.motionVectors3D = sl::Boolean::eFalse;
+    dst.reset = c.reset ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+    return true;
+}
+
+// Synthetic profile: exact entry states, one persistent set generation, SSS known externally.
+Status snapshot(const Viewport& projected, const GlxRRFrameDesc& f, bool sss, uint64_t generation, Frame& out)
+{
+    const auto& v = projected.desc;
+    if (!projected.handle) return badFrame;
+    Frame a{};
+    a.handle = projected.handle;
+    if (f.structSize != sizeof(f) || !f.viewportId || f.viewportId != v.viewportId || !f.frameIndex ||
+        !v.inputWidth || !v.inputHeight || v.inputWidth > v.outputWidth || v.inputHeight > v.outputHeight ||
+        v.normalRoughnessMode != 1 || f.exposureScale != 1 || !options(v, a.perFrame, f.preExposure, f.exposureScale) ||
+        !constants(f.constants, a.constants)) return badFrame;
+    a.viewport = f.viewportId; a.index = f.frameIndex; a.tagCount = sss ? 10 : 9;
+    if (!generation || !f.resources || f.resourceCount != a.tagCount - 1 ||
+        f.rrOutput.semantic != output || f.fallbackColor.semantic != fallback) return badResource;
+    const auto hdr = f.rrOutput.dxgiFormat;
+    if (hdr != DXGI_FORMAT_R11G11B10_FLOAT && hdr != DXGI_FORMAT_R16G16B16A16_FLOAT) return badResource;
+    const uint32_t formats[] = {0, hdr, hdr, DXGI_FORMAT_D32_FLOAT, DXGI_FORMAT_R16G16_FLOAT,
+        DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT,
+        DXGI_FORMAT_R32_FLOAT, hdr, DXGI_FORMAT_R16_FLOAT, hdr};
+    a.slots[output] = f.rrOutput; a.slots[fallback] = f.fallbackColor;
+    for (unsigned i = 0; i < f.resourceCount; ++i) {
+        const auto& r = f.resources[i];
+        if (!r.semantic || r.semantic > a.tagCount || a.slots[r.semantic].semantic) return badResource;
+        a.slots[r.semantic] = r;
+    }
+    for (unsigned i = 1; i <= fallback; ++i) {
+        if (i > a.tagCount && i != fallback) continue;
+        const auto& r = a.slots[i];
+        const bool full = i == output || i == fallback;
+        const auto state = i == output ? D3D12_RESOURCE_STATE_UNORDERED_ACCESS :
+            i == fallback ? D3D12_RESOURCE_STATE_COPY_SOURCE : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+        if (!r.nativeResource || r.resourceGeneration != generation || r.dxgiFormat != formats[i] ||
+            r.width != (full ? v.outputWidth : v.inputWidth) || r.height != (full ? v.outputHeight : v.inputHeight) ||
+            r.optional || r.lifecycle != GLX_RR_LIFETIME_VALID_UNTIL_PRESENT || r.resourceState != state) return badResource;
+        for (unsigned j = 1; j < i; ++j) if (r.nativeResource == a.slots[j].nativeResource) return badResource;
+    }
+    out = a;
+    return ok;
+}
+
+// Synchronous offline seam only. The DLL has no command sink, device path or ticket producer.
+struct Result {
+    GlxRRResult code;
+    GlxRRExecutionOutcome outcome;
+};
+
+enum class Binding { Pipeline, RootSignature, DescriptorHeaps, Viewport, Scissor, UnityGlobals };
+
+template<class Sink>
+bool restore(Sink& cmd)
+{
+    bool restored = cmd.clearTemporaryState();
+    for (auto binding : {Binding::Pipeline, Binding::RootSignature, Binding::DescriptorHeaps,
+                         Binding::Viewport, Binding::Scissor, Binding::UnityGlobals})
+        restored &= cmd.rebind(binding); // Attempt all bindings even after a failure.
+    return restored;
+}
+
+// Input is the ALLOCATE command prepared by N2. No publication to session.active.
+template<class Sink>
+GlxRRResult allocate(const ViewportCommand& c, Viewport& active, Sink& cmd)
+{
+    const auto id = c.viewport.desc.viewportId;
+    if (c.event != GLX_RR_EVENT_VIEWPORT_ALLOCATE || !c.viewport.handle || !id || c.viewport.allocated ||
+        active.allocated || active.handle != c.viewport.handle || active.desc.viewportId != id)
+        return GLX_RR_E_INVALID_ARG;
+    const bool success = cmd.setOptions(id, c.initial) && cmd.allocate(sl::kFeatureDLSS_RR, id);
+    if (!restore(cmd)) return GLX_RR_E_DEVICE;
+    active.allocated = success;
+    return success ? GLX_RR_OK : GLX_RR_E_STREAMLINE;
+}
+
+template<class Sink>
+Result execute(const Frame& f, const Viewport& active, Sink& cmd)
+{
+    sl::Resource resources[fallback - 1]{};
+    sl::ResourceTag tags[fallback - 1]{};
+    auto run = [&]() -> GlxRRResult {
+        if (!active.allocated || !active.handle || active.handle != f.handle || active.desc.viewportId != f.viewport)
+            return GLX_RR_E_DEVICE;
+        if ((f.tagCount != 9 && f.tagCount != 10) || !cmd.matches(f.slots[fallback])) return GLX_RR_E_INVALID_ARG;
+        for (unsigned i = 0; i < f.tagCount; ++i) {
+            const auto& r = f.slots[i + 1];
+            if (!cmd.matches(r)) return GLX_RR_E_INVALID_ARG;
+            auto& resource = resources[i];
+            resource.native = reinterpret_cast<void*>(r.nativeResource);
+            resource.state = r.resourceState;
+            resource.width = r.width; resource.height = r.height; resource.nativeFormat = r.dxgiFormat;
+            tags[i] = sl::ResourceTag(&resource, types[i + 1], sl::ResourceLifecycle::eValidUntilPresent);
+        }
+        const auto token = cmd.token(f.index);
+        if (!token || !cmd.setConstants(f.viewport, token, f.constants) || !cmd.setOptions(f.viewport, f.perFrame) ||
+            !cmd.tag(f.viewport, token, tags, f.tagCount) || !cmd.evaluate(sl::kFeatureDLSS_RR, f.viewport, token))
+            return GLX_RR_E_STREAMLINE;
+        return GLX_RR_OK;
+    };
+    const auto status = run();
+    constexpr Result unsafe{GLX_RR_E_DEVICE, GLX_RR_OUTCOME_NOT_SUBMITTED};
+    if (!restore(cmd)) return unsafe;
+    if (status == GLX_RR_OK) return {status, GLX_RR_OUTCOME_SUCCESS};
+    const auto& dst = f.slots[output];
+    const auto& src = f.slots[fallback];
+    if (!cmd.matches(src) || !cmd.matches(dst) ||
+        !cmd.transition(dst, dst.resourceState, D3D12_RESOURCE_STATE_COPY_DEST)) return unsafe;
+    const bool copied = cmd.copy(src, dst);
+    if (!cmd.transition(dst, D3D12_RESOURCE_STATE_COPY_DEST, dst.resourceState) || !copied) return unsafe;
+    return {status, GLX_RR_OUTCOME_SPATIAL_FALLBACK};
+}
+} // namespace n3
+
 GlxRRResult request(GlxRRRenderEventId event, uint32_t handle, const GlxRRViewportDesc* d, int32_t* id)
 {
     Guard lock;
@@ -501,6 +661,34 @@ extern "C" GlxRRResult GLX_RR_CALL glx_rr_update_viewport(uint32_t handle, const
     return record({GLX_RR_E_UNSUPPORTED, "UPDATE reserved; release/create/allocate required"});
 }
 extern "C" GlxRRRenderEventFunc GLX_RR_CALL glx_rr_get_render_event_func(void) { return nullptr; }
+
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_submit_frame(const GlxRRFrameDesc* frame, int32_t* id)
+{
+    Guard lock;
+    if (id) *id = 0;
+    if (!id || !frame || frame->structSize != sizeof(*frame) || !frame->viewportId || !frame->frameIndex ||
+        !frame->resources || !frame->resourceCount) return record(n3::badFrame);
+    // No queue or authoritative resource registry yet. Never infer generation from caller data.
+    const auto s = ready();
+    return record(s.code == GLX_RR_OK ? disconnected : s);
+}
+
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_get_submission_result(int32_t id, GlxRRExecutionOutcome* outcome, int32_t* failure)
+{
+    Guard lock;
+    if (outcome) *outcome = GLX_RR_OUTCOME_NOT_SUBMITTED;
+    if (id <= 0 || !outcome || !failure) return record({GLX_RR_E_INVALID_ARG, "invalid submission query"});
+    return record(disconnected); // No issued IDs; no pending or completed result.
+}
+
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_get_last_error(char* buffer, uint32_t size)
+{
+    Guard lock;
+    if (!buffer || !size) return GLX_RR_E_INVALID_ARG;
+    const int n = last.slCode < 0 ? std::snprintf(buffer, size, "%s", last.reason) :
+        std::snprintf(buffer, size, "%s (sl=%d)", last.reason, last.slCode);
+    return n >= 0 && static_cast<uint32_t>(n) < size ? GLX_RR_OK : GLX_RR_E_INVALID_ARG;
+}
 
 extern "C" GlxRRResult GLX_RR_CALL glx_rr_get_optimal_settings(const GlxRRViewportDesc* d, uint32_t* w, uint32_t* h)
 {
