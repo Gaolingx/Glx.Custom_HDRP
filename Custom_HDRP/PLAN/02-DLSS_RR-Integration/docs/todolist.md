@@ -1,6 +1,6 @@
 # 02-DLSS_RR-Integration 任务实施计划
 
-**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5 skeleton、SDK-independent event baseline 与 D3D12 probe preparations 已提交（`b87578a`、`c021c05`）；HDRP Editor camera format measurement 已提交于 `128e2b0` 并运行通过；Streamline SDK/头文件/许可证证据已提交于 `dcafa01`，开发限定 NGX App ID 0 范围已提交于 `9a291af`。** Streamline v2.14.16 Production x64 的 `sl.common.dll`、`sl.dlss_d.dll` 与 `sl.interposer.dll` 已构建成功（日志与 SHA-256 见 `validation/B0/Environment.md`），但仅在 SDK `_artifacts`；owner 已接受 Streamline/NGX/Reflex 许可用于本地开发，并确认 canonical notices 路径 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt`。本机 Nsight Graphics 的 NVIDIA 签名 `nvngx_dlssd.dll` 候选只授权在技术兼容性确认后用于本机 Editor/Development Player N0，不打包、不分发；兼容性和 runtime 组件完整性仍未确认，故 N0 runtime 继续阻塞。Unity/Windows/MSVC/Windows SDK/CMake 已核实；Contracts/asmdef、测试骨架、Native probe 与恒 Off preflight stub 已准备；未实现 RR 渲染行为。本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
+**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5 skeleton、SDK-independent event baseline 与 D3D12 probe preparations 已提交（`b87578a`、`c021c05`）；HDRP Editor camera format measurement 已提交于 `128e2b0` 并运行通过；Streamline SDK/头文件/许可证证据已提交于 `dcafa01`，开发限定 NGX App ID 0 范围已提交于 `9a291af`。** Streamline v2.14.16 Production x64 的 `sl.common.dll`、`sl.dlss_d.dll` 与 `sl.interposer.dll` 已构建成功（日志与 SHA-256 见 `validation/B0/Environment.md`），但仅在 SDK `_artifacts`；owner 已接受 Streamline/NGX/Reflex 许可用于本地开发，并确认 canonical notices 路径 `Assets/Plugins/Glx.DLSSRR/THIRD-PARTY-NOTICES.txt`。已取得 TechPowerUp 提供的 NVIDIA 签名 `nvngx_dlssd.dll` `310.9.16.0` 本地候选（ZIP/DLL hash 见 `validation/B0/Environment.md`），仅授权用于本机 Editor/Development Player N0，不打包、不分发；Streamline 2.14.16 的实际兼容性仍需 runtime loading、`slGetFeatureVersion` 和 support query 证据，故 N0 runtime 继续阻塞。Unity/Windows/MSVC/Windows SDK/CMake 已核实；Contracts/asmdef、测试骨架、Native probe 与恒 Off preflight stub 已准备；未实现 RR 渲染行为。本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
 
 ---
 
@@ -9,7 +9,7 @@
 ```text
 W0 文档/事实/契约草案完成
   ▼ Barrier B0（集成者审查；owner 指令授权本次文档复核/提交）
-W0.5 集成者建骨架并冻结 C0 Contracts；冻结已确认的本地许可/App ID 范围并关闭 runtime 兼容性/组件完整性/Editor-Player 适用性环境门，记录 Unity/RTX/test 环境
+W0.5 集成者建骨架并冻结 C0 Contracts；冻结已确认的本地许可/App ID 范围和最终 runtime 路径/组件集，记录 Unity/RTX/test 环境；兼容性与 Editor/Player applicability 由后续 N0 运行证据确认
   ▼
 W1a Native N0 preparation（WP-N，不含 Streamline header/link/API） || 其他 WP 并行准备 mock/不依赖 Native 的任务
   ▼ C-ENV-01 全部关闭后，集成者在 Unity 2022.3.62f1 + D3D12 环境执行 N0 runtime；通过才启动 N1
@@ -136,7 +136,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 2. early eligibility 与 Resize 后 final preflight 分开；依赖图无环（含 G3b/C5 边界）、W1/W2 fake contract work 不等待真实 Native；每个共享 HDRP 文件单一阶段 owner。
 3. PostProcess RR-only/asset injection/SR mask/AfterPost/FinalPass 门控与 PostProcess disabled 策略按 C-MODE-01；测试落点/命令模板、失败处理、evidence 与临时产物清理规则明确。
 4. D9/D10 保持显式开放验证项（owner/验收写清）；SDK/NGX App ID 作为 W0.5 内关闭的阻塞项，不混入 B0 签收。门关闭前可准备 SDK-independent 的 N0 harness；**未关闭不得执行 N0 runtime（`slInit`/support query/Streamline API）**。
-5. 更新 HANDOFF 与 B0 签收记录；rev5 修订以状态头所列当前基线为准。B0 owner 已于 2026-12-22 签收，允许进入 W0.5；C-ENV-01 的本地许可与 NGX App ID 0 范围已确认；NGX runtime 兼容性/组件完整性仍阻塞 N0 runtime。
+5. 更新 HANDOFF 与 B0 签收记录；rev5 修订以状态头所列当前基线为准。B0 owner 已于 2026-12-22 签收，允许进入 W0.5；C-ENV-01 的本地许可与 NGX App ID 0 范围已确认，最终 runtime 路径/组件集仍需冻结；兼容性在 N0 runtime 中由 loading、requirements/support/version 和日志证据判定。
 
 ### 3.1 W0.5：骨架准备（集成者，单线程）
 
@@ -337,7 +337,7 @@ Barrier 文件夹 `validation/B0`–`B4` 记录门禁结果及附属报告（例
 | 任务 | 状态 | 证据/备注 |
 |---|---|---|
 | W0 设计文档（DESIGN/research/todolist/HANDOFF） | rev5 B0 已签收；当前工作树有待审查的文档状态同步 | B0 owner 于 2026-12-22 签收；不包含产品代码修改 |
-| W0.5 骨架准备 | 已建立并验证部分环境；仍进行中 | Unity/VS/CMake 记录完成；SDK-independent event/D3D12 inspection + explicit copy/state-restore preparation 已提交，外置构建但未运行；HDRP Editor camera-format PlayMode measurement 已通过并记录 `B10G11R11_UFloatPack32`；NGX App ID 0 与本地开发许可已确认；Nsight NGX 候选兼容性/runtime 组件完整性仍阻塞 N0 runtime |
+| W0.5 骨架准备 | 已建立并验证部分环境；仍进行中 | Unity/VS/CMake 记录完成；SDK-independent event/D3D12 inspection + explicit copy/state-restore preparation 已提交，外置构建但未运行；HDRP Editor camera-format PlayMode measurement 已通过并记录 `B10G11R11_UFloatPack32`；NGX App ID 0 与本地开发许可已确认；最终 runtime 路径/组件集仍需冻结，兼容性留给 N0 runtime 验证 |
 | N0-N5 | N0 runtime 未开始 | N0 probe 已构建，N0 Editor/Player runtime 尚未运行；通过后需按门禁验证 `slInit`/device/queue/command-list/no-op-copy-restore 和 Editor/Player evidence |
 | C0-C5 | 未开始 | C0 Contracts 先冻结 |
 | B1-B8 | 未开始 | 旁路/门控按 DESIGN §5 |
