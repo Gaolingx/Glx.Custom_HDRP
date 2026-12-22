@@ -9,7 +9,7 @@
 ```text
 W0 文档/事实/契约草案完成
   ▼ Barrier B0（集成者审查；owner 指令授权本次文档复核/提交）
-W0.5 集成者建骨架并冻结 C0 Contracts；关闭 SDK/许可/NGX App ID 环境门，记录 Unity/RTX/test 环境
+W0.5 集成者建骨架并冻结 C0 Contracts；冻结已确认的本地许可/App ID 范围并关闭 runtime 兼容性/组件完整性/Editor-Player 适用性环境门，记录 Unity/RTX/test 环境
   ▼
 W1a Native N0 preparation（WP-N，不含 Streamline header/link/API） || 其他 WP 并行准备 mock/不依赖 Native 的任务
   ▼ C-ENV-01 全部关闭后，集成者在 Unity 2022.3.62f1 + D3D12 环境执行 N0 runtime；通过才启动 N1
@@ -136,7 +136,7 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 2. early eligibility 与 Resize 后 final preflight 分开；依赖图无环（含 G3b/C5 边界）、W1/W2 fake contract work 不等待真实 Native；每个共享 HDRP 文件单一阶段 owner。
 3. PostProcess RR-only/asset injection/SR mask/AfterPost/FinalPass 门控与 PostProcess disabled 策略按 C-MODE-01；测试落点/命令模板、失败处理、evidence 与临时产物清理规则明确。
 4. D9/D10 保持显式开放验证项（owner/验收写清）；SDK/NGX App ID 作为 W0.5 内关闭的阻塞项，不混入 B0 签收。门关闭前可准备 SDK-independent 的 N0 harness；**未关闭不得执行 N0 runtime（`slInit`/support query/Streamline API）**。
-5. 更新 HANDOFF 与 B0 签收记录；rev5 修订以状态头所列当前基线为准。B0 owner 已于 2026-12-22 签收，允许进入 W0.5；C-ENV-01 外部 SDK/许可与 NGX 审批门仍阻塞 N0 runtime。
+5. 更新 HANDOFF 与 B0 签收记录；rev5 修订以状态头所列当前基线为准。B0 owner 已于 2026-12-22 签收，允许进入 W0.5；C-ENV-01 的本地许可与 NGX App ID 0 范围已确认；NGX runtime 兼容性/组件完整性仍阻塞 N0 runtime。
 
 ### 3.1 W0.5：骨架准备（集成者，单线程）
 

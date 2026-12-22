@@ -15,7 +15,7 @@
 
 - **结论**：可行，走最小侵入混合管线；范围/非目标/硬约束见 DESIGN §0–§1，硬门禁见 DESIGN §10.2，决策见 DESIGN §11。
 - **设计定义**：状态机=C-STATE-01；三模式逐 pass 矩阵=C-MODE-01；顺序=C-ORD-01；Guide=C-RT-01..10；jitter/MV=C-JIT-01；ABI/ticket=C-ABI-01；生命周期=C-LIFE-01；改造符号=C-MOD-01；coverage=C-COV-01；失败=C-FAIL-01；验证=C-VAL-01；环境冻结=C-ENV-01。
-- **当前阻塞**：N0 runtime 的初始化/命令列表风险与 NGX App ID/SDK 许可见 §7；环境门关闭前可准备 SDK-independent N0 harness，但不得执行 Streamline API；N0 runtime 通过前不启动 N1/N2；N3 只做 Native synthetic-resource smoke，首次 production/HDRP RR evaluate 在 W2.5 R5b（V4a/V4b 与 G8 guide gate 之后）；B2 做完整最小 RR 首验与 Hard Gates。
+- **当前阻塞**：N0 runtime 的初始化/命令列表风险与 NGX runtime 组件缺口见 §7；本地开发许可及 App ID 0 的本机范围已确认，但技术兼容性/组件完整性门关闭前不得执行 Streamline API；N0 runtime 通过前不启动 N1/N2；N3 只做 Native synthetic-resource smoke，首次 production/HDRP RR evaluate 在 W2.5 R5b（V4a/V4b 与 G8 guide gate 之后）；B2 做完整最小 RR 首验与 Hard Gates。
 - **MVP 边界**：见 DESIGN §1.1–§1.2 与 §11（D1–D12）；本文件不再列一份。
 
 ---
@@ -145,8 +145,8 @@
 | 项 | 状态/影响 | 负责/解决 Barrier |
 |---|---|---|
 | N0：`slInit` 与 Unity DXGI/D3D12 时序 + 原生 command list 获取 | **最高阻塞风险**，未验证 | WP-N / B1（N0） |
-| NGX App ID 与审批状态 | **W0.5（N0 runtime 前）前置阻塞**：`STATE/DATE/OWNER` 记录于 `validation/B0/Environment.md`；未关闭时只允许 SDK-independent N0 preparation，不得执行 N0 runtime 的 `slInit`/support query/Streamline API；RR 回退经典（C-ENV-01） | owner 提供 / 集成者记录 / W0.5 |
-| Streamline SDK 版本/许可/放置路径与 Dev DLL 策略 | **W0.5（N0 runtime 前）前置阻塞**：实际版本/路径/许可由 owner 确认并记录（C-ENV-01）；未关闭不得执行 N0 runtime/N1，但允许 SDK-independent N0 preparation；不提交全量/Dev DLL | owner 提供 / 集成者记录 / W0.5 |
+| NGX App ID 与审批状态 | App ID `0` 的开发限定批准已记录（`STATE/DATE/OWNER` 见 `validation/B0/Environment.md`）；本机 Editor/Development Player N0 范围内该子门已关闭，无生产/发布效力 | 已关闭（本地开发范围） |
+| Streamline SDK/runtime/Dev DLL 策略 | SDK v2.14.16 source/version/build hashes 与本地开发许可范围已记录；C-ENV-01 仍 **BLOCKED**：checkout/build tree 缺少 `nvngx_dlssd.dll`，Nsight 候选兼容性、完整 runtime 组件集及 Editor/Player applicability 未确认；未关门不得执行 N0 runtime 或 N1；不提交 SDK/Dev DLL | 集成者核验 runtime set / W0.5-N0 |
 | `eDefault` vs `Preset F` 与 ColorBeforeTransparency 兼容 | 决定 D9 未冻结 | B2 实测（C/G/R） |
 | `preExposure` clamp / ApplyExposure / 自动曝光历史域 | D10；先 R5a 契约，后 R5b 验证 | R5a/C5/V4b/G8/R5b / B2-B3 |
 | RTSSS temporal denoiser + SSS guide 公式/顺序 | 公式与顺序已在 C-RT-10/C-ORD-01 冻结；B8/G6 验证 | B8/G6 / B2-B3 |
@@ -166,7 +166,7 @@
 
 ## 8. 验收台账与证据索引
 
-- 当前：`validation/` 已创建；B0 已由 owner 签收；W0.5 SDK-independent event/D3D12 probe preparation 已提交（`b87578a`、`c021c05`）；HDRP Editor camera-format measurement 已通过并随 `128e2b0` 记录。N0 Editor/Player runtime 仍待 Streamline SDK/许可与 NGX 审批门关闭。HDRP Runtime PlayMode 的 2 个通用样例不构成 DLSS-RR/N0 证据。
+- 当前：`validation/` 已创建；B0 已由 owner 签收；W0.5 SDK-independent event/D3D12 probe preparation 已提交（`b87578a`、`c021c05`）；HDRP Editor camera-format measurement 已通过并随 `128e2b0` 记录。N0 Editor/Player runtime 仍待 NGX runtime 兼容性/组件完整性与 Editor/Player applicability 门关闭。HDRP Runtime PlayMode 的 2 个通用样例不构成 DLSS-RR/N0 证据。
 - Barrier 目录 `validation/B0`–`B4` 保存 Summary 和必要的门禁附属报告；例如 `validation/B1/N0/Report.md`、`validation/B2/WP-B/B6-Audit.md`、`validation/B2/WP-G/G8-GuideContract.md`。这些路径不构成第二套 canonical evidence bundle。
 - 可追溯证据包统一存入 `validation/evidence/V1`–`V9/Run-nn/`，raw logs/视频/RenderDoc dump 默认放 git worktree 外的本机 `E:\DLSSRR-Evidence`（绝对根路径已写入 B0 Environment）；若不得不放 worktree 内，先设精确本地 ignore 并用 `git check-ignore -v` 验证。每个 Barrier Summary 引用具体 Vn/Run。包内保留环境/命令/结果 Summary、Issues、自动化测试 XML（适用时）、可判读 overlay/status 截图，以及该版本要求的代表捕获/metrics。
 - 证据要求：命令可复跑、测试结果明确、日志包含 requested/active/渲染尺寸/jitter/MV scale/reset/guide 缺失/fallback reason；不得只附主观截图。
