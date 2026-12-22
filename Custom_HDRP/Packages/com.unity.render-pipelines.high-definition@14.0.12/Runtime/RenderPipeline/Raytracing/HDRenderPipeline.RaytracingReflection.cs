@@ -416,7 +416,8 @@ namespace UnityEngine.Rendering.HighDefinition
             ScreenSpaceReflection settings = hdCamera.volumeStack.GetComponent<ScreenSpaceReflection>();
 
             // Evaluate if the effect runs in full res
-            bool fullResolution = settings.fullResolution || !RayTracingHalfResAllowed();
+            bool rrActive = hdCamera.IsDLSSRREnabled();
+            bool fullResolution = rrActive || settings.fullResolution || !RayTracingHalfResAllowed();
 
             // Generate the directions for the effect
             TextureHandle directionBuffer = DirGenRTR(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.stencilBuffer, prepassOutput.normalBuffer, clearCoatTexture, fullResolution, transparent);
@@ -427,7 +428,8 @@ namespace UnityEngine.Rendering.HighDefinition
             rtrResult = AdjustWeightRTR(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.normalBuffer, clearCoatTexture, lightingBuffer, directionBuffer, fullResolution);
 
             // Denoise if required
-            if (settings.denoise && !transparent)
+            // Transparent RTR keeps its no-denoise policy; only opaque RTR can supply a guide.
+            if (!rrActive && settings.denoise && !transparent)
             {
                 rtrResult = DenoiseReflection(renderGraph, hdCamera, fullResolution, settings.denoiserRadius, singleReflectionBounce: true, settings.affectSmoothSurfaces,
                     rtrResult, prepassOutput.depthBuffer, prepassOutput.normalBuffer, prepassOutput.motionVectorsBuffer, clearCoatTexture);
@@ -624,20 +626,21 @@ namespace UnityEngine.Rendering.HighDefinition
             return rtrResult;
         }
 
+        bool UsesQualityRTR(ScreenSpaceReflection settings)
+        {
+            var mode = m_Asset.currentPlatformRenderPipelineSettings.supportedRayTracingMode;
+            return mode == RenderPipelineSettings.SupportedRayTracingMode.Quality ||
+                (mode == RenderPipelineSettings.SupportedRayTracingMode.Both &&
+                 settings.tracing.value == RayCastingMode.RayTracing && settings.mode.value == RayTracingMode.Quality);
+        }
+
         TextureHandle RenderRayTracedReflections(RenderGraph renderGraph, HDCamera hdCamera,
             in PrepassOutput prepassOutput, TextureHandle clearCoatTexture, Texture skyTexture, TextureHandle rayCountTexture,
             ShaderVariablesRaytracing shaderVariablesRaytracing, bool transparent)
         {
             ScreenSpaceReflection reflectionSettings = hdCamera.volumeStack.GetComponent<ScreenSpaceReflection>();
 
-            bool qualityMode = false;
-
-            // Based on what the asset supports, follow the volume or force the right mode.
-            if (m_Asset.currentPlatformRenderPipelineSettings.supportedRayTracingMode == RenderPipelineSettings.SupportedRayTracingMode.Both)
-                qualityMode = (reflectionSettings.tracing.value == RayCastingMode.RayTracing) && (reflectionSettings.mode.value == RayTracingMode.Quality);
-            else
-                qualityMode = m_Asset.currentPlatformRenderPipelineSettings.supportedRayTracingMode == RenderPipelineSettings.SupportedRayTracingMode.Quality;
-
+            bool qualityMode = UsesQualityRTR(reflectionSettings);
 
             if (qualityMode)
                 return RenderReflectionsQuality(renderGraph, hdCamera,

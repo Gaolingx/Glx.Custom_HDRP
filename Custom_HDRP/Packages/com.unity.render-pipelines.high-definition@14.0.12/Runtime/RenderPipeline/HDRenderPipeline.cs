@@ -1,3 +1,4 @@
+using Glx.DLSSRR.Contracts;
 using System.Collections.Generic;
 using UnityEngine.VFX;
 using System;
@@ -1212,6 +1213,65 @@ namespace UnityEngine.Rendering.HighDefinition
             }
         }
 
+        internal static bool TryPinRRSize(Vector2Int output, Vector2Int target, ref GlobalDynamicResolutionSettings settings)
+        {
+            if (target.x <= 0 || target.y <= 0 || target.x > output.x || target.y > output.y)
+                return false;
+
+            // Core software DRS rounds up to even, then clamps to the viewport. Choose an
+            // interior point of the shared interval to avoid rounding across a pixel boundary.
+            float lower = Mathf.Max((target.x - 2f) / output.x, (target.y - 2f) / output.y);
+            float upper = Mathf.Min((float)target.x / output.x, (float)target.y / output.y);
+            float percentage = target == output ? 100f : Mathf.Max(10f, (lower + upper) * 50f);
+            float scale = percentage / 100f;
+            int Scaled(int size) => Mathf.Min(size, (Mathf.CeilToInt(size * scale) + 1) & ~1);
+            if (Scaled(output.x) != target.x || Scaled(output.y) != target.y)
+                return false;
+
+            settings.enabled = true;
+            settings.dynResType = DynamicResolutionType.Software;
+            settings.forceResolution = true;
+            settings.forcedPercentage = percentage;
+            return true;
+        }
+
+        internal static bool IsRRCameraEligible(CameraType type, bool main, bool xr, bool pathTracing)
+            => type == CameraType.Game && main && !xr && !pathTracing;
+
+        static Vector2Int SetupRRCandidate(Camera camera, XRPass xrPass, ref GlobalDynamicResolutionSettings settings)
+        {
+            var service = DlssRRServiceRegistry.Service;
+            if (service == null || service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
+                return default;
+
+            int id = camera.GetInstanceID();
+            if (!IsRRCameraEligible(camera.cameraType, camera == Camera.main, xrPass.enabled,
+                    HDCamera.GetOrCreate(camera, xrPass.multipassId).IsPathTracingEnabled()) ||
+                !CoreUtils.ArePostProcessesEnabled(camera) || UnityEngine.FrameDebugger.enabled)
+            {
+                service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Unsupported,
+                    DlssRRExecutionOutcome.NotSubmitted, -1, "RR requires a primary Game camera without XR, path tracing or frame debugging and with post-processing.");
+                return default;
+            }
+
+            // The service observes resolution revisions in TryGetOptimalSettings. Check the
+            // camera latch afterwards so a changed output can recover from a rejected pin.
+            var output = new Vector2Int(camera.pixelWidth, camera.pixelHeight);
+            if (output.x <= 0 || output.y <= 0 || !service.QuerySupport(out _, out _) ||
+                !service.TryGetOptimalSettings((uint)output.x, (uint)output.y, service.RequestedQuality,
+                    out var width, out var height, out _, out _) ||
+                service.GetCameraSnapshot(id).Availability != DlssRRAvailability.Ready)
+                return default;
+
+            var target = new Vector2Int((int)width, (int)height);
+            if (TryPinRRSize(output, target, ref settings))
+                return target;
+
+            service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Unsupported,
+                DlssRRExecutionOutcome.NotSubmitted, -1, "RR optimal dimensions cannot be pinned with software DRS.");
+            return default;
+        }
+
         void SetupDLSSForCameraDataAndDynamicResHandler(
             in HDAdditionalCameraData hdCam,
             Camera camera,
@@ -1311,7 +1371,7 @@ namespace UnityEngine.Rendering.HighDefinition
             List<RenderRequest> renderRequests,
             ScriptableRenderContext renderContext,
             out RenderRequest renderRequest,
-            CubemapFace cubemapFace = CubemapFace.Unknown)
+            CubemapFace cubemapFace = CubemapFace.Unknown, Vector2Int rrTarget = default)
         {
             renderRequest = default(RenderRequest);
 
@@ -1321,7 +1381,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 xrPass,
                 out var additionalCameraData,
                 out var hdCamera,
-                out var cullingParameters);
+                out var cullingParameters, rrTarget);
 
             var cullingResults = m_CullingResultsPool.Get();
 
@@ -2064,12 +2124,24 @@ namespace UnityEngine.Rendering.HighDefinition
                         cameraRequestedDynamicRes &= !HDCamera.GetOrCreate(camera).IsPathTracingEnabled();
                     }
 
-                    // We now setup DLSS if its enabled. DLSS can override the drsSettings (i.e. setting a System scaler slot, and providing quality settings).
-                    SetupDLSSForCameraDataAndDynamicResHandler(hdCam, camera, xrPass, cameraRequestedDynamicRes, ref drsSettings);
-
-                    // only select the current instance for this camera. We dont pass the settings set to prevent an update.
-                    // This will set a new instance in DynamicResolutionHandler.instance that is specific to this camera.
-                    DynamicResolutionHandler.UpdateAndUseCamera(camera);
+                    var rrTarget = hdCam != null ? SetupRRCandidate(camera, xrPass, ref drsSettings) : default;
+                    bool rrPinned = rrTarget != Vector2Int.zero;
+                    if (rrPinned)
+                    {
+                        hdCam.cameraCanRenderDLSS = false;
+                        cameraRequestedDynamicRes = true;
+                        // Select with forced settings immediately: cached settings could invoke a dynamic scaler.
+                        DynamicResolutionHandler.UpdateAndUseCamera(camera, drsSettings);
+                    }
+                    else
+                    {
+                        SetupDLSSForCameraDataAndDynamicResHandler(hdCam, camera, xrPass, cameraRequestedDynamicRes, ref drsSettings);
+                        // On unpin, do not reapply last frame's cached forced fraction before the user/SR scaler.
+                        if (hdCam != null && HDCamera.GetOrCreate(camera, xrPass.multipassId).RRRequestedCandidate)
+                            DynamicResolutionHandler.UpdateAndUseCamera(camera, drsSettings);
+                        else
+                            DynamicResolutionHandler.UpdateAndUseCamera(camera);
+                    }
 
                     //Warning!! do not read anything off the dynResHandler, until we have called Update(). Otherwise, the handler is in the process of getting constructed.
                     var dynResHandler = DynamicResolutionHandler.instance;
@@ -2087,13 +2159,13 @@ namespace UnityEngine.Rendering.HighDefinition
 
                     // Notify the hanlder if this camera requests DRS.
                     dynResHandler.SetCurrentCameraRequest(cameraRequestedDynamicRes);
-                    dynResHandler.runUpscalerFilterOnFullResolution = (hdCam != null && hdCam.cameraCanRenderDLSS) || DynamicResolutionHandler.instance.filter == DynamicResUpscaleFilter.TAAU;
+                    dynResHandler.runUpscalerFilterOnFullResolution = rrPinned || (hdCam != null && hdCam.cameraCanRenderDLSS) || DynamicResolutionHandler.instance.filter == DynamicResUpscaleFilter.TAAU;
 
                     // Finally, our configuration is prepared. Push it to the drs handler
                     dynResHandler.Update(drsSettings);
                     #endregion
                     // Start culling for all main cameras, setup RenderRequests for them and determine the list of visible realtime probes.
-                    if (PrepareAndCullCamera(camera, xrPass, cameraRequestedDynamicRes, renderRequests, renderContext, out var request))
+                    if (PrepareAndCullCamera(camera, xrPass, cameraRequestedDynamicRes, renderRequests, renderContext, out var request, rrTarget: rrTarget))
                     {
                         DetermineVisibleProbesForRequest(request, renderRequestIndicesWhereTheProbeIsVisible);
                     }
@@ -2337,6 +2409,19 @@ namespace UnityEngine.Rendering.HighDefinition
                 cmd.DisableScissorRect();
 
                 Resize(hdCamera);
+                var rrMode = FinalizeRRPreflight(hdCamera, cullingResults);
+                // Recheck the current volume stack: early setup runs before HDCamera.Update.
+                if (rrMode == DlssRRActiveMode.RayReconstruction)
+                {
+                    var reflections = hdCamera.volumeStack.GetComponent<ScreenSpaceReflection>();
+                    bool qualityRTR = hdCamera.frameSettings.IsEnabled(FrameSettingsField.RayTracing) &&
+                        (hdCamera.IsSSREnabled() || hdCamera.IsSSREnabled(true)) &&
+                        ScreenSpaceReflection.RayTracingActive(reflections) && UsesQualityRTR(reflections);
+                    if (qualityRTR || hdCamera.IsPathTracingEnabled() || hdCamera.xr.enabled ||
+                        !hdCamera.frameSettings.IsEnabled(FrameSettingsField.Postprocess))
+                        rrMode = DlssRRActiveMode.Off;
+                }
+                hdCamera.ApplyRRPreflight(rrMode);
                 BeginPostProcessFrame(cmd, hdCamera, this);
 
                 ApplyDebugDisplaySettings(hdCamera, cmd, aovRequest.isValid);
@@ -2446,7 +2531,8 @@ namespace UnityEngine.Rendering.HighDefinition
             XRPass xrPass,
             out HDAdditionalCameraData additionalCameraData,
             out HDCamera hdCamera,
-            out ScriptableCullingParameters cullingParams
+            out ScriptableCullingParameters cullingParams,
+            Vector2Int rrTarget = default
         )
         {
             // First, get aggregate of frame settings base on global settings, camera frame settings and debug settings
@@ -2511,10 +2597,11 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             hdCamera = HDCamera.GetOrCreate(camera, xrPass.multipassId);
+            hdCamera.BeginRRFrame(rrTarget);
 
             //Forcefully disable antialiasing if DLSS is enabled.
             if (additionalCameraData != null)
-                currentFrameSettings.SetEnabled(FrameSettingsField.Antialiasing, currentFrameSettings.IsEnabled(FrameSettingsField.Antialiasing) && !additionalCameraData.cameraCanRenderDLSS);
+                currentFrameSettings.SetEnabled(FrameSettingsField.Antialiasing, currentFrameSettings.IsEnabled(FrameSettingsField.Antialiasing) && !additionalCameraData.cameraCanRenderDLSS && !hdCamera.RRRequestedCandidate);
 
             // From this point, we should only use frame settings from the camera
             hdCamera.Update(currentFrameSettings, this, xrPass);

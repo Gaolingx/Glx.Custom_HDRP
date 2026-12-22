@@ -52,10 +52,11 @@ namespace UnityEngine.Rendering.HighDefinition
             var traceResult = TraceAO(renderGraph, hdCamera, depthBuffer, normalBuffer, rayCountTexture, shaderVariablesRaytracing);
 
             // Denoise if required
-            TextureHandle denoisedAO = DenoiseAO(renderGraph, hdCamera, traceResult, depthBuffer, normalBuffer, motionVectors, historyValidationBuffer);
+            TextureHandle ao = hdCamera.IsDLSSRREnabled() ? traceResult.signalBuffer
+                : DenoiseAO(renderGraph, hdCamera, traceResult, depthBuffer, normalBuffer, motionVectors, historyValidationBuffer);
 
             // Compose the result to be done
-            return ComposeAO(renderGraph, hdCamera, denoisedAO);
+            return ComposeAO(renderGraph, hdCamera, ao);
         }
 
         struct TraceAmbientOcclusionResult

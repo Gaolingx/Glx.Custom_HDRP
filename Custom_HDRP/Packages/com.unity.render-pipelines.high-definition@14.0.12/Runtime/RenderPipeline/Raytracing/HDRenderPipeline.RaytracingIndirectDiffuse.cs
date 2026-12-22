@@ -286,7 +286,8 @@ namespace UnityEngine.Rendering.HighDefinition
             GlobalIllumination settings = hdCamera.volumeStack.GetComponent<GlobalIllumination>();
 
             // Evaluate if the effect runs in full res
-            bool fullResolution = settings.fullResolution || !RayTracingHalfResAllowed();
+            bool rrActive = hdCamera.IsDLSSRREnabled();
+            bool fullResolution = rrActive || settings.fullResolution || !RayTracingHalfResAllowed();
 
             // Generate the directions for the effect
             TextureHandle directionBuffer = DirGenRTGI(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.normalBuffer, fullResolution);
@@ -294,6 +295,9 @@ namespace UnityEngine.Rendering.HighDefinition
             // Trace the rays and evaluate the lighting
             DeferredLightingRTParameters deferredParamters = PrepareIndirectDiffuseDeferredLightingRTParameters(hdCamera, fullResolution);
             TextureHandle lightingBuffer = DeferredLightingRT(renderGraph, in deferredParamters, directionBuffer, prepassOutput, skyTexture, rayCountTexture);
+
+            if (rrActive)
+                return lightingBuffer;
 
             rtgiResult = UpscaleRTGI(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.normalBuffer, lightingBuffer, directionBuffer, fullResolution);
 
@@ -457,7 +461,8 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle rtgiResult = QualityRTGI(renderGraph, hdCamera, depthStencilBuffer, normalBuffer, rayCountTexture);
 
             // Denoise if required
-            rtgiResult = DenoiseRTGI(renderGraph, hdCamera, rtgiResult, depthStencilBuffer, normalBuffer, motionVectors, historyValidationTexture, true);
+            if (!hdCamera.IsDLSSRREnabled())
+                rtgiResult = DenoiseRTGI(renderGraph, hdCamera, rtgiResult, depthStencilBuffer, normalBuffer, motionVectors, historyValidationTexture, true);
 
             return rtgiResult;
         }

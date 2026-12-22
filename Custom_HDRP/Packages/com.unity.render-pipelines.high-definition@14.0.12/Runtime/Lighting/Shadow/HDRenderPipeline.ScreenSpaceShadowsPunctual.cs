@@ -280,7 +280,7 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             // If required, denoise the shadow
-            if (additionalLightData.filterTracedShadow && props.softShadow)
+            if (additionalLightData.filterTracedShadow && props.softShadow && !hdCamera.IsDLSSRREnabled())
             {
                 pointShadowBuffer = DenoisePunctualScreenSpaceShadow(renderGraph, hdCamera,
                     additionalLightData, lightData, props,

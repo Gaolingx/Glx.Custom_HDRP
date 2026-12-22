@@ -1,3 +1,4 @@
+using Glx.DLSSRR.Contracts;
 using System;
 using System.Diagnostics;
 using System.Collections.Generic;
@@ -763,14 +764,33 @@ namespace UnityEngine.Rendering.HighDefinition
             Reset();
         }
 
+        internal Vector2Int RRTargetSize { get; private set; }
+        internal bool RRRequestedCandidate => RRTargetSize != Vector2Int.zero;
+        bool m_RRActive;
+
+        internal void BeginRRFrame(Vector2Int target)
+        {
+            m_RRActive = false;
+            RRTargetSize = target;
+        }
+
+        internal void ApplyRRPreflight(DlssRRActiveMode mode)
+        {
+            m_RRActive = mode == DlssRRActiveMode.RayReconstruction && RRRequestedCandidate &&
+                actualWidth == RRTargetSize.x && actualHeight == RRTargetSize.y;
+        }
+
+        internal bool IsDLSSRREnabled() => m_RRActive;
+        internal bool IsAnyDLSSEnabled() => IsDLSSEnabled() || IsDLSSRREnabled();
+
         internal bool IsDLSSEnabled()
         {
-            return m_AdditionalCameraData == null ? false : m_AdditionalCameraData.cameraCanRenderDLSS;
+            return !RRRequestedCandidate && m_AdditionalCameraData != null && m_AdditionalCameraData.cameraCanRenderDLSS;
         }
 
         internal bool IsTAAUEnabled()
         {
-            return DynamicResolutionHandler.instance.DynamicResolutionEnabled() && DynamicResolutionHandler.instance.filter == DynamicResUpscaleFilter.TAAU && !IsDLSSEnabled();
+            return !RRRequestedCandidate && DynamicResolutionHandler.instance.DynamicResolutionEnabled() && DynamicResolutionHandler.instance.filter == DynamicResUpscaleFilter.TAAU && !IsDLSSEnabled();
         }
 
         internal bool IsPathTracingEnabled()
@@ -781,6 +801,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         internal DynamicResolutionHandler.UpsamplerScheduleType UpsampleSyncPoint()
         {
+            if (RRRequestedCandidate)
+                return DynamicResolutionHandler.UpsamplerScheduleType.BeforePost;
+
             if (IsDLSSEnabled())
             {
                 return HDRenderPipeline.currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSInjectionPoint;
@@ -806,7 +829,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
         internal bool RequiresCameraJitter()
         {
-            return (antialiasing == AntialiasingMode.TemporalAntialiasing || IsDLSSEnabled() || IsTAAUEnabled()) && !IsPathTracingEnabled();
+            return (RRRequestedCandidate || antialiasing == AntialiasingMode.TemporalAntialiasing || IsDLSSEnabled() || IsTAAUEnabled()) && !IsPathTracingEnabled();
         }
 
         internal bool IsSSREnabled(bool transparent = false)
@@ -1062,8 +1085,8 @@ namespace UnityEngine.Rendering.HighDefinition
             SetPostProcessScreenSize(screenWidth, screenHeight);
             screenParams = new Vector4(screenSize.x, screenSize.y, 1 + screenSize.z, 1 + screenSize.w);
 
-            const int kMaxSampleCount = 8;
-            if (++taaFrameIndex >= kMaxSampleCount)
+            int maxSampleCount = RRRequestedCandidate ? 32 : 8;
+            if (++taaFrameIndex >= maxSampleCount)
                 taaFrameIndex = 0;
 
             UpdateAllViewConstants();
@@ -1551,7 +1574,7 @@ namespace UnityEngine.Rendering.HighDefinition
             //  - In scene view, only enable TAA if animated materials are enabled
             //  - Else just use the currently set AA mode on the camera
             {
-                if (!frameSettings.IsEnabled(FrameSettingsField.Postprocess) || !CoreUtils.ArePostProcessesEnabled(camera))
+                if (RRRequestedCandidate || !frameSettings.IsEnabled(FrameSettingsField.Postprocess) || !CoreUtils.ArePostProcessesEnabled(camera))
                     antialiasing = AntialiasingMode.None;
 #if UNITY_EDITOR
                 else if (camera.cameraType == CameraType.SceneView)
@@ -1890,7 +1913,7 @@ namespace UnityEngine.Rendering.HighDefinition
             float jitterX = HaltonSequence.Get((taaFrameIndex & 1023) + 1, 2) - 0.5f;
             float jitterY = HaltonSequence.Get((taaFrameIndex & 1023) + 1, 3) - 0.5f;
 
-            if (!(IsDLSSEnabled() || IsTAAUEnabled() || camera.cameraType == CameraType.SceneView))
+            if (!(RRRequestedCandidate || IsDLSSEnabled() || IsTAAUEnabled() || camera.cameraType == CameraType.SceneView))
             {
                 jitterX *= taaJitterScale;
                 jitterY *= taaJitterScale;

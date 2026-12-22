@@ -243,7 +243,7 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             // If required, denoise the shadow
-            if (m_CurrentSunLightAdditionalLightData.filterTracedShadow && softShadows)
+            if (m_CurrentSunLightAdditionalLightData.filterTracedShadow && softShadows && !hdCamera.IsDLSSRREnabled())
             {
                 directionalShadow = DenoiseDirectionalScreenSpaceShadow(renderGraph, hdCamera,
                     depthBuffer, normalBuffer, motionVetorsBuffer, historyValidityBuffer,
