@@ -1,6 +1,6 @@
 # 02 · DLSS-RR Integration：交接与状态入口
 
-**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5/N0 event-only preparation 已提交于 `b87578a`；D3D12 read-only inspection/copy/state-restore probe preparation 已提交于 `c021c05`；HDRP Editor camera-format fixture 与测量记录已提交于 `128e2b0`；本地 N0 probe DLL staging/忽略记录已提交于 `d8a17aa`。** N0 runtime 尚未执行，仍受 C-ENV-01 外部 SDK/许可/NGX 审批门阻塞。已创建 Contracts/Runtime/Native/测试骨架与环境记录，添加恒 Off preflight stub；尚未改变渲染行为。契约定义/状态/顺序/三模式矩阵/ABI/失败与验证判据以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文只报状态/阻塞/下一步，不复述设计。N0 preparation 仅允许 SDK-independent harness；**SDK/许可与 NGX App ID/审批状态是 N0 runtime execution 前置门槛，关闭前只可准备不含 Streamline header/link/API 的 harness，不得执行 `slInit`/support query**（owner 提供，集成者写入 `validation/B0/Environment.md`）；D9/D10 保持开放验证项（B2/R5a-R5b）。N0 runtime 由集成者执行并通过后才允许 N1；N3 Native synthetic-resource smoke evaluate 只验证 Native API/command stream，首次 production/HDRP RR evaluate 在 W2.5 R5b（任务 V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整 MVP RR 首验与 Hard Gates。
+**状态：rev5（2026-12-22）；B0 owner 已签收；W0.5/N0 event-only preparation 已提交于 `b87578a`；D3D12 read-only inspection/copy/state-restore probe preparation 已提交于 `c021c05`；HDRP Editor camera-format fixture 与测量记录已提交于 `128e2b0`；本地 N0 probe DLL staging/忽略记录已提交于 `d8a17aa`；Streamline SDK/头文件/许可证证据已记录于 `dcafa01`，NGX App ID 0 的开发限定范围已记录于 `9a291af`。** Streamline Production x64 构建现已成功：`sl.common.dll`、`sl.dlss_d.dll`、`sl.interposer.dll` 留在 SDK `_artifacts` 目录，构建日志与 SHA-256 见 `validation/B0/Environment.md`；未复制到 Unity 项目。`nvngx_dlssd.dll` 尚未取得，许可证接受/再分发确认与 canonical notices 路径仍待确认，因此 C-ENV-01 尚未关闭，N0 runtime 尚未执行。已创建 Contracts/Runtime/Native/测试骨架与环境记录，添加恒 Off preflight stub；尚未改变渲染行为。契约定义/状态/顺序/三模式矩阵/ABI/失败与验证判据以 [DESIGN.md](DESIGN.md) §0.1 的 `C-*` 索引为唯一权威；本文只报状态/阻塞/下一步，不复述设计。**N0 runtime 前置门未全部关闭时，不得执行 `slInit`/support query 或任何 Streamline API。** D9/D10 保持开放验证项（B2/R5a-R5b）。N0 runtime 由集成者执行并通过后才允许 N1；N3 Native synthetic-resource smoke evaluate 只验证 Native API/command stream，首次 production/HDRP RR evaluate 在 W2.5 R5b（任务 V4a/V4b 与 G8 guide gate 通过后）用于曝光验证；B2 做完整 MVP RR 首验与 Hard Gates。
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -30,7 +30,7 @@
 
 - **本轮已修改/创建**：
   - 四份计划文档：`DESIGN.md`、`research.md`、`todolist.md`、`HANDOFF.md`（状态同步到 B0 签收与 W0.5）。
-  - `validation/B0/Environment.md`：记录已测环境与阻塞项；Unity executable、MSVC/Windows SDK、CMake、RTX GPU/driver 与外部 raw evidence 根路径已核实；Streamline SDK/许可和 NGX App ID/审批仍未冻结。
+  - `validation/B0/Environment.md`：记录已测环境与阻塞项；Unity executable、MSVC/Windows SDK、CMake、RTX GPU/driver、Streamline v2.14.16 checkout/header/license hashes、外置 Production x64 build 产物 hashes 与构建日志已记录；`nvngx_dlssd.dll`、许可/再分发确认和 canonical notices 路径仍阻塞。
   - `Assets/Plugins/Glx.DLSSRR/`：Contracts DTO/接口/registry、Runtime/Contracts asmdef、Runtime asmdef、Native CMake skeleton、EditMode/PlayMode/TestFakes asmdef 与 fake backend/runtime service、Windows Development Player 菜单入口。
   - HDRP Runtime asmdef 与现有 Runtime.Tests asmdef 增加 Contracts reference；新增 `HDRenderPipeline.RRDispatch.cs` 恒 Off preflight stub，未接入调用点、不改变渲染行为。
   - `docs/chat/HDRP各信号降噪器为何独立运行.md` 为既有附件，本轮未修改。
@@ -38,7 +38,7 @@
 - **环境**：Unity `2022.3.62f1`（`ProjectSettings/ProjectVersion.txt` 提交 `4af31df58517`）；HDRP/Core `14.0.12` 内嵌包；Linear；uGUI 1.0.0 + TMP 3.0.7；Test Framework 通过开发包可用。
 - **现有 DLSS**：HDRP `DLSSPass.cs` 是 SR-only，依赖 `ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE`、`NVIDIA.NVUnityPlugin`、`NVIDIA.GraphicsDevice`、`NVIDIA.DLSSContext`；项目当前**没有** Streamline SDK/插件源码或 DLL（仅 `Library/ShaderCache` 有 DLSS 缓存文件），需要后续引入/锁定版本并在 Runtime/Player 配置插件目录。
 - **现有参考实现（不要破坏）**：`PLAN/01-GraphicsDebugConsole/docs/*` 与 `Assets/Plugins/Glx.GraphicsDebugConsole/**`（UGUI/TMP 调试台，仅作为可选 RR 调试 UI 参考/宿主）；`Assets/ThirdParty/UnityIngameDebugConsole/**` 与本任务无关，不修改。
-- **Git**：当前分支 `main`；W0.5/N0 event-only preparation 为 `b87578a`；D3D12 inspection/copy/state-restore probe preparation 为 `c021c05`；HDRP Editor camera-format fixture/measurement 为 `128e2b0`。这些提交均未包含 Streamline SDK/DLL 或产品渲染调用。N0 Editor/Player runtime 尚未运行；HDRP Editor 格式测量结果和原始 XML/log 记录在 `validation/B0/Environment.md` 与外置证据目录。
+- **Git**：当前分支 `main`；W0.5/N0 event-only preparation 为 `b87578a`；D3D12 inspection/copy/state-restore probe preparation 为 `c021c05`；HDRP Editor camera-format fixture/measurement 为 `128e2b0`；本地 N0 probe staging 状态为 `d8a17aa`；Streamline checkout/header/license 事实为 `dcafa01`；NGX App ID 0 的开发限定范围为 `9a291af`。最新环境证据仍在工作树待提交。Streamline SDK 构建 DLL 位于 `E:\GitHub\Streamline\_artifacts`，未复制进项目；`nvngx_dlssd.dll` 未提供，许可证接受/再分发与 notices path 仍未确认。N0 Editor/Player runtime 尚未运行；HDRP Editor 格式测量结果和原始 XML/log 记录在 `validation/B0/Environment.md` 与外置证据目录。
 
 ---
 
