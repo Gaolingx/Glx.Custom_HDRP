@@ -283,7 +283,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 // In case we don't have MSAA, we always run camera motion vectors when is safe to assume Object MV are rendered
                 if (!needCameraMVBeforeResolve)
                 {
-                    RenderCameraMotionVectors(renderGraph, hdCamera, result.depthBuffer, result.resolvedMotionVectorsBuffer);
+                    RenderCameraMotionVectors(renderGraph, hdCamera, result.depthBuffer, result.resolvedMotionVectorsBuffer, result.depthPyramidTexture);
                 }
 
                 // NOTE: Currently we profiled that generating the HTile for SSR and using it is not worth it the optimization.
@@ -1212,9 +1212,10 @@ namespace UnityEngine.Rendering.HighDefinition
             public Material cameraMotionVectorsMaterial;
             public TextureHandle motionVectorsBuffer;
             public TextureHandle depthBuffer;
+            public TextureHandle sampledDepth;
         }
 
-        void RenderCameraMotionVectors(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthBuffer, TextureHandle motionVectorsBuffer)
+        void RenderCameraMotionVectors(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthBuffer, TextureHandle motionVectorsBuffer, TextureHandle sampledDepth = default)
         {
             if (!hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors))
                 return;
@@ -1226,6 +1227,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 hdCamera.camera.depthTextureMode |= DepthTextureMode.MotionVectors | DepthTextureMode.Depth;
 
                 passData.cameraMotionVectorsMaterial = m_CameraMotionVectorsMaterial;
+                passData.sampledDepth = sampledDepth.IsValid() ? builder.ReadTexture(sampledDepth) : default;
                 passData.depthBuffer = builder.UseDepthBuffer(depthBuffer, DepthAccess.Read);
                 passData.motionVectorsBuffer = builder.WriteTexture(motionVectorsBuffer);
 
@@ -1234,7 +1236,14 @@ namespace UnityEngine.Rendering.HighDefinition
                     {
                         data.cameraMotionVectorsMaterial.SetInt(HDShaderIDs._StencilMask, (int)StencilUsage.ObjectMotionVector);
                         data.cameraMotionVectorsMaterial.SetInt(HDShaderIDs._StencilRef, (int)StencilUsage.ObjectMotionVector);
-                        HDUtils.DrawFullScreen(context.cmd, data.cameraMotionVectorsMaterial, data.motionVectorsBuffer, data.depthBuffer, null, 0);
+                        MaterialPropertyBlock properties = null;
+                        if (data.sampledDepth.IsValid())
+                        {
+                            // LoadCameraDepth samples mip zero, not the bound stencil attachment.
+                            properties = context.renderGraphPool.GetTempMaterialPropertyBlock();
+                            properties.SetTexture(HDShaderIDs._CameraDepthTexture, (Texture)data.sampledDepth);
+                        }
+                        HDUtils.DrawFullScreen(context.cmd, data.cameraMotionVectorsMaterial, data.motionVectorsBuffer, data.depthBuffer, properties, 0);
                     });
             }
         }

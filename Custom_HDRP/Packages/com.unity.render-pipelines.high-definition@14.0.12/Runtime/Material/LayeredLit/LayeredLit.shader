@@ -925,6 +925,26 @@ Shader "HDRP/LayeredLit"
 
         Pass
         {
+            Name "RRForwardGuide"
+            Tags { "LightMode" = "RRForwardGuide" }
+            ZTest Equal
+            ZWrite Off
+            Cull [_CullMode]
+            HLSLPROGRAM
+            #pragma only_renderers d3d11
+            #pragma multi_compile_instancing
+            #pragma instancing_options renderinglayer
+            #pragma multi_compile _ DOTS_INSTANCING_ON
+            #pragma multi_compile _ LOD_FADE_CROSSFADE
+            #pragma vertex Vert
+            #pragma fragment RRFrag
+            #define RR_LAYERED_LIT
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RR/RRForwardGuide.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
             Name "Forward"
             Tags{ "LightMode" = "Forward" } // This will be only for transparent object based on the RenderQueue index
 

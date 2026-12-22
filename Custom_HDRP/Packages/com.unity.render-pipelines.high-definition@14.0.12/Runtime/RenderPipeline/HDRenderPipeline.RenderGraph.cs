@@ -166,7 +166,12 @@ namespace UnityEngine.Rendering.HighDefinition
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                     if (!aovRequest.isValid && RRGuideCapture.Request != null)
+                    {
                         m_RRGuideCapture = RRGuideCapture.Begin(m_RenderGraph, hdCamera, GetColorBufferFormat());
+                        if (m_RRGuideCapture != null && hdCamera.frameSettings.litShaderMode == LitShaderMode.Deferred && prepassOutput.gbuffer.gBufferCount >= 3)
+                            m_RRGuideCapture.Deferred(m_RenderGraph, hdCamera.mainViewConstants.pixelCoordToViewDirWS,
+                                prepassOutput.depthBuffer, prepassOutput.gbuffer.mrt);
+                    }
 #endif
                     // Evaluate the history validation buffer that may be required by temporal accumulation based effects
                     TextureHandle historyValidationTexture = EvaluateHistoryValidationBuffer(m_RenderGraph, hdCamera, prepassOutput.depthBuffer, prepassOutput.resolvedNormalBuffer, prepassOutput.resolvedMotionVectorsBuffer);
@@ -204,6 +209,13 @@ namespace UnityEngine.Rendering.HighDefinition
                     ApplyCameraMipBias(hdCamera);
 
                     RenderForwardOpaque(m_RenderGraph, hdCamera, colorBuffer, lightingBuffers, gpuLightListOutput, prepassOutput, vtFeedbackBuffer, shadowResult, cullingResults);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    m_RRGuideCapture?.ResolveDeferred(m_RenderGraph, prepassOutput.depthBuffer);
+                    if (m_RRGuideCapture != null && hdCamera.frameSettings.litShaderMode == LitShaderMode.Forward &&
+                        hdCamera.frameSettings.IsEnabled(FrameSettingsField.OpaqueObjects))
+                        m_RRGuideCapture.Forward(m_RenderGraph, prepassOutput.depthBuffer,
+                            CreateOpaqueRendererListDesc(cullingResults, hdCamera.camera, new ShaderTagId("RRForwardGuide"), m_CurrentRendererConfigurationBakedLighting));
+#endif
 
                     ResetCameraMipBias(hdCamera);
 

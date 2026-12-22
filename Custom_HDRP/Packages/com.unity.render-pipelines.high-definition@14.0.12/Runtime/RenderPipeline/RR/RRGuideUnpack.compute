@@ -1,4 +1,7 @@
 #pragma kernel RRGuideUnpack
+#pragma kernel RRDeferredInit
+#pragma kernel RRDeferredUnpack
+#pragma kernel RRDeferredResolve
 #pragma only_renderers d3d11
 
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPass.cs.hlsl"
@@ -17,31 +20,35 @@ TEXTURE2D_X(_RRDeferredValid);
 float4x4 _RRPixelToViewDirWS;
 RWTexture2D<float4> _RRAlbedo, _RRSpecular, _RRNormalRoughness;
 
-// DLSS-RR Integration Guide 4.2.1, Ray Tracing Gems ch. 32 rational fit.
-float3 EnvBRDFApprox2(float3 f0, float alpha, float NoV)
+#include "RRGuideBRDF.hlsl"
+
+#include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/HDStencilUsage.cs.hlsl"
+TEXTURE2D_X_UINT2(_RRStencil);
+RWTexture2D<uint> _RRCoverage;
+
+bool InGuide(uint2 pixel)
 {
-    float v = abs(NoV);
-    float3 x = float3(1, v, v*v*v);
-    float3 y = float3(1, alpha, alpha*alpha*alpha);
-    const float2x2 b = float2x2(0.99044, -1.28514, 1.29678, -0.755907);
-    const float3x3 bd = float3x3(1, 2.92338, 59.4188, 20.3225, -27.0302, 222.592, 121.563, 626.13, 316.627);
-    const float2x2 s = float2x2(0.0365463, 3.32707, 9.0632, -9.04756);
-    const float3x3 sd = float3x3(1, 3.59685, -1.36772, 9.04401, -16.3174, 9.22949, 5.56589, 19.7886, -20.2123);
-    float bias = dot(mul(b, x.xy), y.xy) / dot(mul(bd, x), y);
-    float scale = dot(mul(s, x.xy), y.xy) / dot(mul(sd, float3(1, v*v, x.z)), y);
-    return f0 * max(0, scale) + max(0, bias * saturate(f0.g * 50));
+    uint width, height;
+    _RRAlbedo.GetDimensions(width, height);
+    return all(pixel < uint2(width, height));
 }
 
 [numthreads(8, 8, 1)]
-void RRGuideUnpack(uint3 id : SV_DispatchThreadID)
+void RRDeferredInit(uint3 id : SV_DispatchThreadID)
 {
     uint2 pixel = id.xy;
-    uint width, height;
-    _RRAlbedo.GetDimensions(width, height);
-    if (any(pixel >= uint2(width, height)))
-        return;
+    if (!InGuide(pixel)) return;
+    uint stencil = GetStencilValue(LOAD_TEXTURE2D_X(_RRStencil, pixel));
+    _RRCoverage[pixel] = (stencil & STENCILUSAGE_REQUIRES_DEFERRED_LIGHTING) != 0 ? 1u : 0u;
+    // Poison every channel so a skipped store cannot pass on a recycled texture.
+    _RRAlbedo[pixel] = -65504.0;
+    _RRSpecular[pixel] = -65504.0;
+    _RRNormalRoughness[pixel] = -65504.0;
+}
 
-    if (LOAD_TEXTURE2D_X(_RRDeferredValid, pixel).r <= 0)
+void WriteGuide(uint2 pixel, bool valid)
+{
+    if (!valid)
     {
         _RRAlbedo[pixel] = float4(0.5, 0.5, 0.5, 1);
         _RRSpecular[pixel] = float4(0, 0, 0, 1);
@@ -62,4 +69,30 @@ void RRGuideUnpack(uint3 id : SV_DispatchThreadID)
     _RRAlbedo[pixel] = float4(data.diffuseColor, 1);
     _RRSpecular[pixel] = float4(EnvBRDFApprox2(data.fresnel0, roughness * roughness, dot(n, v)), 1);
     _RRNormalRoughness[pixel] = float4(n, roughness);
+}
+
+[numthreads(8, 8, 1)]
+void RRGuideUnpack(uint3 id : SV_DispatchThreadID)
+{
+    if (!InGuide(id.xy)) return;
+    WriteGuide(id.xy, LOAD_TEXTURE2D_X(_RRDeferredValid, id.xy).r > 0);
+}
+
+[numthreads(8, 8, 1)]
+void RRDeferredUnpack(uint3 id : SV_DispatchThreadID)
+{
+    if (!InGuide(id.xy)) return;
+    uint flags = _RRCoverage[id.xy];
+    WriteGuide(id.xy, flags == 1u);
+    _RRCoverage[id.xy] = flags | 2u;
+}
+
+[numthreads(8, 8, 1)]
+void RRDeferredResolve(uint3 id : SV_DispatchThreadID)
+{
+    if (!InGuide(id.xy) || _RRCoverage[id.xy] != 3u) return;
+    uint stencil = GetStencilValue(LOAD_TEXTURE2D_X(_RRStencil, id.xy));
+    if ((stencil & STENCILUSAGE_REQUIRES_DEFERRED_LIGHTING) != 0) return;
+    WriteGuide(id.xy, false);
+    _RRCoverage[id.xy] = 2u;
 }

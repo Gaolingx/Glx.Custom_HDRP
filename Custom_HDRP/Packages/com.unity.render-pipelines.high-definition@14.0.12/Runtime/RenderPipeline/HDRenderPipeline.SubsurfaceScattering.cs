@@ -304,7 +304,7 @@ namespace UnityEngine.Rendering.HighDefinition
             {
                 RenderSubsurfaceScatteringScreenSpace(m_RenderGraph, hdCamera, colorBuffer, lightingBuffers, ref prepassOutput);
             }
-            m_RRGuideCapture?.AfterSss(renderGraph, colorBuffer, before, rayTraced);
+            m_RRGuideCapture?.AfterSss(renderGraph, colorBuffer, before, prepassOutput.depthBuffer, rayTraced);
         }
     }
 }

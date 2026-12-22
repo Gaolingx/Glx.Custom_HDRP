@@ -165,7 +165,33 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
         // Run in Editor PlayMode on the chosen scene with a tagged main camera. This is
         // a Classic diagnostic, not a coverage, exposure, noisy-input or RR acceptance test.
         [UnityEngine.TestTools.UnityTest, Explicit("Needs a configured HDRP main camera with full-resolution Performance RTR")]
-        public System.Collections.IEnumerator DumpMainCameraGuides()
+        public System.Collections.IEnumerator G8ClassicGuideCapture() => SceneGuides(false);
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires Sponza D3D12 Forward Lit")]
+        public System.Collections.IEnumerator G8ForwardGuideCapture() => SceneGuides(true);
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires Sponza D3D12 RTSSS")]
+        public System.Collections.IEnumerator G8RtSssGuideCapture() => SceneGuides(false, RRProducer.RtSss);
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires Sponza D3D12 object motion")]
+        public System.Collections.IEnumerator G8MovingObjectWithoutSss() => SceneGuides(false, 0, true);
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires Sponza D3D12 camera motion")]
+        public System.Collections.IEnumerator G8MovingCamera() => SceneGuides(false, moveCamera: true);
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires Sponza D3D12 TAA")]
+        public System.Collections.IEnumerator G8JitterStatic() => SceneGuides(false, jitter: true);
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires Sponza D3D12 TAA translation")]
+        public System.Collections.IEnumerator G8JitterCamera() => SceneGuides(false, moveCamera: true, jitter: true);
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires Sponza D3D12 previews")]
+        public System.Collections.IEnumerator G7PreviewChannels() => SceneGuides(false, jitter: true, debugViews: true);
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator G8MixedUnlitRejected() => SceneGuides(false, unlit: true);
+
+        static System.Collections.IEnumerator SceneGuides(bool forward, RRProducer scattering = RRProducer.Sss, bool moving = false, bool moveCamera = false, bool jitter = false, bool debugViews = false, bool unlit = false)
         {
             RequireDevice();
             Assert.IsTrue(Application.isPlaying);
@@ -176,9 +202,17 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("Sponza_2", UnityEngine.SceneManagement.LoadSceneMode.Additive);
             var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByName("Sponza_2");
             VolumeProfile profile = null;
+            Material unlitMaterial = null;
             try
             {
                 UnityEngine.SceneManagement.SceneManager.SetActiveScene(scene);
+                if (forward)
+                {
+                    asset = UnityEngine.Object.Instantiate(asset);
+                    var settings = asset.currentPlatformRenderPipelineSettings;
+                    settings.supportedLitShaderMode = RenderPipelineSettings.SupportedLitShaderMode.ForwardOnly;
+                    asset.currentPlatformRenderPipelineSettings = settings;
+                }
                 QualitySettings.renderPipeline = asset;
                 var camera = Camera.main;
                 Assert.NotNull(camera);
@@ -187,15 +221,59 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                 data.xrRendering = false;
                 data.allowDynamicResolution = false;
                 data.customRenderingSettings = true;
-                foreach (var field in new[] { FrameSettingsField.MotionVectors, FrameSettingsField.RayTracing, FrameSettingsField.SSR })
+                if (jitter)
+                {
+                    data.hasPersistentHistory = true;
+                    camera.enabled = false;
+                    data.antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
+                    data.taaJitterScale = 1f;
+                    data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.Postprocess, true);
+                    data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.Postprocess] = true;
+                }
+                foreach (var field in new[] { FrameSettingsField.MotionVectors, FrameSettingsField.ObjectMotionVectors, FrameSettingsField.RayTracing, FrameSettingsField.SSR })
                 {
                     data.renderingPathCustomFrameSettings.SetEnabled(field, true);
                     data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                }
+                data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.SubsurfaceScattering, scattering != 0);
+                data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.SubsurfaceScattering] = true;
+                var sentinel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                sentinel.name = "RR ForceNoMotion";
+                float distance = Mathf.Max(.5f, camera.nearClipPlane * 2);
+                sentinel.transform.position = camera.ViewportToWorldPoint(new Vector3(.25f, .25f, distance));
+                sentinel.transform.localScale = Vector3.one * (.08f * distance);
+                var renderer = sentinel.GetComponent<MeshRenderer>();
+                if (unlit)
+                {
+                    unlitMaterial = new Material(UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>(
+                        "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Unlit/Unlit.shader"));
+                    var snapshot = new DlssRRContentProfileSnapshot(7, 3, RRGuideCoverageBuilder.ProducerVersion,
+                        DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.Unlit | DlssRRRenderableClass.Sss,
+                        DlssRRTransparencyPolicy.ColorBeforeTransparency, true, true, false);
+                    var report = RRGuideCoverageBuilder.Evaluate(snapshot, (uint)Time.frameCount, true, true, false, (RRProducer)uint.MaxValue);
+                    Assert.AreNotEqual(0, report.FailureCode);
+                    Assert.AreEqual((ulong)DlssRRRenderableClass.Unlit, report.UnsupportedClasses);
+                    TestContext.WriteLine($"Mixed rejection: {report.FailureReason}");
+                }
+                renderer.sharedMaterial = unlit ? unlitMaterial : asset.defaultMaterial;
+                renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                Transform mover = null;
+                if (moving || moveCamera)
+                {
+                    mover = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+                    mover.SetPositionAndRotation(camera.ViewportToWorldPoint(new Vector3(.4375f, .53125f, distance)), camera.transform.rotation);
+                    mover.localScale = new Vector3(.08f, .08f, .001f) * distance;
+                    var movingRenderer = mover.GetComponent<MeshRenderer>();
+                    movingRenderer.sharedMaterial = asset.defaultMaterial;
+                    movingRenderer.motionVectorGenerationMode = moveCamera ? MotionVectorGenerationMode.Camera : MotionVectorGenerationMode.Object;
                 }
                 var volume = new GameObject("RR Classic capture").AddComponent<Volume>();
                 volume.isGlobal = true;
                 volume.priority = 10000;
                 profile = volume.profile;
+                var sss = profile.Add<SubSurfaceScattering>(true);
+                sss.rayTracing.Override(scattering == RRProducer.RtSss);
+                sss.sampleCount.Override(1);
                 var reflections = profile.Add<ScreenSpaceReflection>(true);
                 reflections.enabled.Override(true);
                 reflections.tracing.Override(RayCastingMode.RayTracing);
@@ -208,31 +286,124 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                 reflections.layerMask.Override(-1);
                 yield return null;
                 camera.Render();
+                var previousJitter = HDCamera.GetOrCreate(camera).taaJitter;
+                if (jitter) TestContext.WriteLine($"Warmup frame={Time.frameCount} jitter=({previousJitter.x:R},{previousJitter.y:R})");
                 yield return null;
                 var active = HDCamera.GetOrCreate(camera).volumeStack.GetComponent<ScreenSpaceReflection>();
                 TestContext.WriteLine($"RTR {active.tracing.value} {active.mode.value} full={active.fullResolution} min={active.minSmoothness} length={active.rayLength}");
                 Assert.IsTrue(active.fullResolution && active.mode.value == RayTracingMode.Performance);
                 Assert.AreEqual(0f, active.minSmoothness);
-                yield return CaptureCamera(camera);
+                Assert.AreEqual(forward ? LitShaderMode.Forward : LitShaderMode.Deferred, HDCamera.GetOrCreate(camera).frameSettings.litShaderMode);
+                if (debugViews)
+                {
+                    var debug = camera.gameObject.AddComponent<RRGuideDebug>();
+                    const string root = "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RR/";
+                    debug.captureShader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>(root + "RRGuideCapture.shader");
+                    debug.unpackShader = UnityEditor.AssetDatabase.LoadAssetAtPath<ComputeShader>(root + "RRGuideUnpack.compute");
+                    Assert.IsFalse(debug.Capture());
+                    foreach (RRGuideDebug.Channel channel in Enum.GetValues(typeof(RRGuideDebug.Channel)))
+                    {
+                        if (channel == RRGuideDebug.Channel.Off) continue;
+                        debug.channel = channel;
+                        Assert.IsNull(debug.Export());
+                        Assert.IsTrue(debug.Capture(), channel.ToString());
+                        Assert.IsNull(RRGuideCapture.Request);
+                        var path = debug.Export();
+                        var dir = Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR") ?? Application.temporaryCachePath;
+                        var copy = System.IO.Path.Combine(dir, System.IO.Path.GetFileName(path));
+                        System.IO.File.Move(path, copy);
+                        var image = new Texture2D(2, 2);
+                        try
+                        {
+                            Assert.IsTrue(image.LoadImage(System.IO.File.ReadAllBytes(copy)));
+                            Assert.AreEqual(camera.pixelWidth, image.width);
+                            Assert.AreEqual(camera.pixelHeight, image.height);
+                            var pixels = image.GetPixels32();
+                            if (channel == RRGuideDebug.Channel.Depth)
+                            {
+                                int lower = image.width * (image.height / 4) + image.width / 4;
+                                int upper = lower + image.width * (image.height / 2);
+                                Assert.Greater(pixels[lower].r, 160, "Expected the near ForceNoMotion cube at bottom left");
+                                Assert.Less(pixels[upper].r, 160);
+                            }
+                            var j = HDCamera.GetOrCreate(camera).taaJitter;
+                            TestContext.WriteLine($"G7 {channel} {copy} jitter=({j.x:R},{j.y:R})");
+                            if (channel == RRGuideDebug.Channel.Jitter || channel == RRGuideDebug.Channel.Motion)
+                            {
+                                var offset = channel == RRGuideDebug.Channel.Jitter ? (Vector2)j : Vector2.zero;
+                                Assert.IsTrue(Array.TrueForAll(pixels, p => Mathf.Abs(p.r - 255 * (.5f + offset.x)) <= 1 &&
+                                    Mathf.Abs(p.g - 255 * (.5f + offset.y)) <= 1 && p.b == 0 && p.a == 255));
+                            }
+                            else Assert.IsTrue(Array.Exists(pixels, p => !p.Equals(pixels[0])), channel.ToString());
+                        }
+                        finally { CoreUtils.Destroy(image); }
+                        yield return null;
+                    }
+                    data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.SubsurfaceScattering, false);
+                    debug.channel = RRGuideDebug.Channel.Scattering;
+                    Assert.IsFalse(debug.Capture());
+                    Assert.IsNull(debug.Export());
+                    Assert.IsNull(RRGuideCapture.Request);
+                    yield break;
+                }
+                Vector2? expectedMotion = null;
+                if (moving || moveCamera)
+                {
+                    var vp = GL.GetGPUProjectionMatrix(camera.nonJitteredProjectionMatrix, true) * camera.worldToCameraMatrix;
+                    var previousFace = vp.MultiplyPoint(mover.TransformPoint(Vector3.back * .5f));
+                    var center = camera.ViewportToWorldPoint(new Vector3(.5f, .5f, distance));
+                    if (moveCamera)
+                    {
+                        camera.transform.position += mover.position - center;
+                        vp = GL.GetGPUProjectionMatrix(camera.nonJitteredProjectionMatrix, true) * camera.worldToCameraMatrix;
+                    }
+                    else mover.position = center;
+                    var currentFace = vp.MultiplyPoint(mover.TransformPoint(Vector3.back * .5f));
+                    Vector2 delta = (currentFace - previousFace) * .5f;
+                    if (SystemInfo.graphicsUVStartsAtTop) delta.y = -delta.y;
+                    Assert.Greater(Mathf.Abs(delta.x), .05f);
+                    Assert.Greater(Mathf.Abs(delta.y), .02f);
+                    expectedMotion = delta;
+                }
+                if (unlit)
+                {
+                    var shader = unlitMaterial.shader;
+                    var modes = new System.Collections.Generic.List<string>();
+                    for (int i = 0; i < shader.passCount; i++)
+                        modes.Add(shader.FindPassTagValue(i, new ShaderTagId("LightMode")).name);
+                    TestContext.WriteLine("Unlit LightMode: " + string.Join(",", modes));
+                    CollectionAssert.Contains(modes, "ForwardOnly");
+                    CollectionAssert.DoesNotContain(modes, "GBuffer");
+                }
+                // Run nested assertions inside this iterator's finally boundary.
+                var capture = CaptureCamera(camera, forward, scattering, expectedMotion, moveCamera, jitter ? previousJitter : (Vector4?)null, unlit);
+                while (capture.MoveNext()) yield return capture.Current;
             }
             finally
             {
                 QualitySettings.renderPipeline = pipeline;
                 UnityEngine.SceneManagement.SceneManager.SetActiveScene(previous);
+                foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
                 UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+                CoreUtils.Destroy(unlitMaterial);
                 CoreUtils.Destroy(profile);
+                if (forward) CoreUtils.Destroy(asset);
             }
         }
 
-        static System.Collections.IEnumerator CaptureCamera(Camera camera)
+        static System.Collections.IEnumerator CaptureCamera(Camera camera, bool forward, RRProducer expectedSss, Vector2? expectedMotion, bool moveCamera, Vector4? previousJitter, bool unlit)
         {
             Assert.IsNull(RRGuideCapture.Request);
             using var resources = new RRGuideResources();
+            const string path = "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RR/RRGuideUnpack.compute";
+            var unpack = new RRGuideUnpackPass(UnityEditor.AssetDatabase.LoadAssetAtPath<ComputeShader>(path));
+            var masks = new System.Collections.Generic.Dictionary<Slot, byte[]>();
             var material = CaptureMaterial();
             ulong lease = 0;
             var data = new System.Collections.Generic.Dictionary<Slot, byte[]>();
             RRGuideCapture capture = null;
             RRInputCapture layout = default;
+            Vector4 sample = default;
             int frame = -1;
             string error = null;
             try
@@ -248,15 +419,21 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                         return null;
                     }
                     frame = Time.frameCount;
+                    var j = sample = hd.taaJitter;
+                    TestContext.WriteLine($"G8 frame={frame} jitter=({j.x:R},{j.y:R},{j.z:R},{j.w:R})");
                     capture = new RRGuideCapture(resources, lease, material, (slot, request) =>
                     {
                         if (request.hasError || data.ContainsKey(slot)) error = "Invalid readback: " + slot;
                         else data.Add(slot, request.GetData<byte>().ToArray());
+                    }, unpack, (slot, request) =>
+                    {
+                        if (request.hasError || masks.ContainsKey(slot)) error = "Invalid mask readback: " + slot;
+                        else masks.Add(slot, Array.ConvertAll(request.GetData<uint>().ToArray(), flags => checked((byte)flags)));
                     });
                     return capture;
                 };
                 camera.Render();
-                for (int i = 0; i < 120 && error == null && (capture == null || data.Count < (layout.sss ? 5 : 4)); ++i)
+                for (int i = 0; i < 120 && error == null && (masks.Count < (layout.sss ? 5 : 4) || data.Count < (layout.sss ? 8 : 7)); ++i)
                     yield return null;
                 Assert.IsNull(error);
                 Assert.IsNotNull(capture, "No eligible camera frame");
@@ -274,11 +451,135 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                 }
                 foreach (var slot in new[] { Slot.Depth, Slot.MotionVectors, Slot.ColorBeforeTransparency, Slot.SpecularHitDistance })
                     Assert.IsTrue(data.ContainsKey(slot), "Missing producer/readback: " + slot);
+                Assert.AreEqual(layout.sss ? 5 : 4, masks.Count);
+                foreach (var pair in masks)
+                {
+                    Assert.AreEqual(layout.input.x * layout.input.y, pair.Value.Length);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, pair.Key + ".mask"), pair.Value);
+                }
+                var motion = masks[Slot.MotionVectors];
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "Depth.mask"), Array.ConvertAll(motion, flags => (byte)(flags & 3)));
+                Assert.AreEqual(expectedSss, capture.scheduled & (RRProducer.Sss | RRProducer.RtSss));
+                Assert.AreEqual(expectedSss != 0, layout.sss);
+                Assert.AreEqual(layout.sss, masks.ContainsKey(Slot.SubsurfaceScattering));
+                if (previousJitter.HasValue)
+                {
+                    var before = (Vector2)previousJitter.Value;
+                    var after = (Vector2)sample;
+                    Assert.Greater(before.sqrMagnitude, 0f);
+                    Assert.Greater(after.sqrMagnitude, 0f);
+                    Assert.Greater((after - before).magnitude, .2f);
+                    Assert.AreEqual(sample.x, sample.z * layout.input.x, 1e-6f);
+                    Assert.AreEqual(sample.y, sample.w * layout.input.y, 1e-6f);
+                    var near = camera.nearClipPlane;
+                    var far = camera.farClipPlane;
+                    var offset = moveCamera ? new Vector2(.0625f, -.03125f) * Mathf.Max(.5f, near * 2) : Vector2.zero;
+                    float worst = 0;
+                    for (int i = 0; i < motion.Length; i++)
+                    {
+                        if (motion[i] == 7) continue;
+                        float z = BitConverter.ToSingle(data[Slot.Depth], 4 * i);
+                        // Pure lateral translation scales with reciprocal eye depth, including the far plane.
+                        var reference = offset * (z / near + (1f - z) / far);
+                        float x = Mathf.HalfToFloat(BitConverter.ToUInt16(data[Slot.MotionVectors], 4 * i));
+                        float y = Mathf.HalfToFloat(BitConverter.ToUInt16(data[Slot.MotionVectors], 4 * i + 2));
+                        if (float.IsNaN(x) || float.IsNaN(y) || float.IsNaN(z)) Assert.Fail($"Nonfinite sample at {i}");
+                        worst = Mathf.Max(worst, Mathf.Max(Mathf.Abs(x - reference.x), Mathf.Abs(y - reference.y)));
+                    }
+                    TestContext.WriteLine($"Jitter MV near={near:R} far={far:R} maxError={worst:R}");
+                    Assert.Less(worst, .0002f);
+                }
+                if (expectedMotion.HasValue)
+                {
+                    var expected = expectedMotion.Value;
+                    var mv = data[Slot.MotionVectors];
+                    float maxError = 0;
+                    for (int y = -4; y < 4; y++)
+                    for (int x = -4; x < 4; x++)
+                    {
+                        int i = (layout.input.y / 2 + y) * layout.input.x + layout.input.x / 2 + x;
+                        Assert.AreEqual(3, motion[i]);
+                        float dx = Mathf.HalfToFloat(BitConverter.ToUInt16(mv, 4 * i));
+                        float dy = Mathf.HalfToFloat(BitConverter.ToUInt16(mv, 4 * i + 2));
+                        if (!(Mathf.Abs(dx) <= 1 && Mathf.Abs(dy) <= 1)) Assert.Fail($"Invalid MV at {i}");
+                        maxError = Mathf.Max(maxError, Mathf.Abs(dx - expected.x), Mathf.Abs(dy - expected.y));
+                    }
+                    TestContext.WriteLine($"{(moveCamera ? "Camera" : "Object")} MV 8x8 expected=({expected.x:R},{expected.y:R}) maxError={maxError:R}");
+                    Assert.Less(maxError, .0002f);
+                }
+                int sentinels = 0, scattering = 0, nonzero = 0;
+                for (int i = 0; i < motion.Length; ++i)
+                {
+                    if (motion[i] == 7)
+                    {
+                        sentinels++;
+                        if (BitConverter.ToUInt32(data[Slot.MotionVectors], 4 * i) != 0) Assert.Fail($"Motion sentinel at {i}");
+                    }
+                    else if (motion[i] != 3) Assert.Fail($"Missing depth/motion write at {i}");
+                    if (masks[Slot.ColorBeforeTransparency][i] != 3) Assert.Fail($"Missing snapshot at {i}");
+                    if (!layout.sss) continue;
+                    byte sss = masks[Slot.SubsurfaceScattering][i];
+                    if (sss == 3)
+                    {
+                        scattering++;
+                        ushort bits = BitConverter.ToUInt16(data[Slot.SubsurfaceScattering], 2 * i);
+                        if ((bits & 0x7c00) == 0x7c00) Assert.Fail($"Nonfinite SSS at {i}");
+                        if ((bits & 0x7fff) != 0) nonzero++;
+                    }
+                    else if (sss != 2 || BitConverter.ToUInt16(data[Slot.SubsurfaceScattering], 2 * i) != 0)
+                        Assert.Fail($"Invalid SSS mask/default at {i}");
+                }
+                TestContext.WriteLine($"ForceNoMotion={sentinels}, SSS stencil={scattering}, nonzero={nonzero}, omitted={!layout.sss}");
+                if (layout.sss) Assert.Greater(nonzero, 0);
+                Assert.Greater(sentinels, 0);
+                if (layout.sss) Assert.That(scattering, Is.InRange(1, motion.Length - 1));
+                var mask = masks[Slot.Albedo];
+                var producer = forward ? RRProducer.Forward : RRProducer.Deferred;
+                Assert.AreEqual(producer, capture.scheduled & (RRProducer.Forward | RRProducer.Deferred));
+                int applicable = 0, mismatches = 0;
+                for (int i = 0; i < mask.Length; ++i)
+                {
+                    if (mask[i] == 3) applicable++;
+                    else if (mask[i] != 2) Assert.Fail($"Missing surface write or invalid mask {mask[i]} at {i}");
+                    float z = BitConverter.ToSingle(data[Slot.Depth], 4 * i);
+                    if (unlit && motion[i] == 7 && (mask[i] != 2 || !(z > .4f && z < .6f)))
+                        Assert.Fail($"Expected unsupported near Unlit pixel at {i}, depth={z}, mask={mask[i]}");
+                    if ((mask[i] == 3) != (z > 0)) mismatches++;
+                }
+                TestContext.WriteLine($"{producer} applicable={applicable}, defaults={mask.Length - applicable}, depth mismatches={mismatches}");
+                Assert.AreEqual(unlit ? sentinels : 0, mismatches, "Unexpected Sponza surface coverage gap");
+                Assert.Greater(applicable, 0);
+                foreach (var slot in new[] { Slot.Albedo, Slot.SpecularAlbedo, Slot.NormalRoughness })
+                {
+                    Assert.IsTrue(data.TryGetValue(slot, out var bytes), "Missing surface guide: " + slot);
+                    var clear = RRInputCapture.ClearValue(slot);
+                    for (int i = 0; i < mask.Length; ++i)
+                    {
+                        Color value = default;
+                        for (int c = 0; c < 4; ++c)
+                        {
+                            float v = Mathf.HalfToFloat(BitConverter.ToUInt16(bytes, i * 8 + c * 2));
+                            if (float.IsNaN(v) || float.IsInfinity(v) || v == -65504f || (mask[i] == 2 && v != clear[c]))
+                                Assert.Fail($"{slot}[{i},{c}] invalid value {v}, mask={mask[i]}");
+                            value[c] = v;
+                        }
+                        if (mask[i] != 3) continue;
+                        if (slot == Slot.NormalRoughness)
+                        {
+                            float length = new Vector3(value.r, value.g, value.b).magnitude;
+                            if (Mathf.Abs(length - 1) > .001f || value.a < 0 || value.a > 1)
+                                Assert.Fail($"Invalid normal/roughness at {i}: {value}");
+                        }
+                        else if (value.a != 1) Assert.Fail($"{slot}[{i}] invalid alpha {value.a}");
+                    }
+                }
                 var distances = data[Slot.SpecularHitDistance];
                 int hits = 0, misses = 0;
                 for (int offset = 0; offset < distances.Length; offset += sizeof(float))
                 {
                     float value = BitConverter.ToSingle(distances, offset);
+                    if (masks[Slot.SpecularHitDistance][offset / 4] != (value == float.MaxValue ? 2 : 3))
+                        Assert.Fail($"Invalid hit mask at {offset / 4}");
                     if (value == float.MaxValue) misses++;
                     else if (value > 0 && value < float.MaxValue) hits++;
                     else Assert.Fail($"Invalid hit distance {value} at {offset / sizeof(float)}");
