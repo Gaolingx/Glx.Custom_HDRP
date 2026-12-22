@@ -229,7 +229,7 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle directionBuffer,
             in PrepassOutput prepassOutput,
             Texture skyTexture,
-            TextureHandle rayCountTexture)
+            TextureHandle rayCountTexture, TextureHandle rrDistance = default)
         {
             using (var builder = renderGraph.AddRenderPass<DeferredLightingRTRPassData>("Deferred Lighting Ray Tracing", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingDeferredLighting)))
             {
@@ -268,7 +268,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 { colorFormat = GraphicsFormat.R8G8B8A8_UNorm, enableRandomWrite = true, name = "GBuffer2" });
                 passData.gbuffer3 = builder.CreateTransientTexture(new TextureDesc(Vector2.one, true, true)
                 { colorFormat = Builtin.GetLightingBufferFormat(), enableRandomWrite = true, name = "GBuffer3" });
-                passData.distanceBuffer = builder.CreateTransientTexture(new TextureDesc(Vector2.one, true, true)
+                passData.distanceBuffer = rrDistance.IsValid() ? builder.WriteTexture(rrDistance) : builder.CreateTransientTexture(new TextureDesc(Vector2.one, true, true)
                 { colorFormat = GraphicsFormat.R32_SFloat, enableRandomWrite = true, name = "Distance Buffer" });
 
                 // Output buffers

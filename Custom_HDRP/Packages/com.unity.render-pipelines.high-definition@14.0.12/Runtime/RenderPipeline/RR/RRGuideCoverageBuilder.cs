@@ -1,0 +1,66 @@
+using System;
+using Glx.DLSSRR.Contracts;
+using Class = Glx.DLSSRR.Contracts.DlssRRRenderableClass;
+
+namespace UnityEngine.Rendering.HighDefinition
+{
+    [Flags]
+    internal enum RRProducer : uint
+    {
+        DepthMotion = 1, Deferred = 2, HitDistance = 4, BeforeTransparency = 8,
+        Sss = 16, RtSss = 32, Input = 64, Forward = 128
+    }
+
+    internal static class RRGuideCoverageBuilder
+    {
+        internal const uint ProducerVersion = 1;
+        // Public CullingResults exposes lights/probes, not a complete renderer/material list.
+        // Use the certified superset, never an empty visible set inferred from culling.
+        // C0 carries no exact rejected counts: uint.MaxValue denotes unknown, not zero.
+        internal static DlssRRGuideCoverageReport Build(IDlssRRRuntimeService service, int cameraId,
+            uint frame, bool motionVectors, bool sss, bool rtSss, RRProducer ready)
+        {
+            string reason = "Missing RR service";
+            int code = -1;
+            if (service == null || !service.TryGetCoverageProfile(cameraId, out var p, out code, out reason))
+                return new DlssRRGuideCoverageReport(0, 0, frame, 0, 0, uint.MaxValue, uint.MaxValue,
+                    (uint)Required(sss, rtSss), 0, code == 0 ? -1 : code,
+                    string.IsNullOrEmpty(reason) ? "Uncertified RR content or dynamic registration" : reason);
+
+            // No certified deferred validity/coverage path or C5 input handoff yet.
+            // Diagnostic captures are not proof of production readiness.
+            return Evaluate(p, frame, motionVectors, sss, rtSss, ready & ~(RRProducer.Deferred | RRProducer.Input));
+        }
+
+        static RRProducer Required(bool sss, bool rtSss) => RRProducer.DepthMotion | RRProducer.Deferred |
+            RRProducer.HitDistance | RRProducer.BeforeTransparency | RRProducer.Input |
+            (sss ? (rtSss ? RRProducer.RtSss : RRProducer.Sss) : 0);
+
+        internal static DlssRRGuideCoverageReport Evaluate(in DlssRRContentProfileSnapshot p, uint frame,
+            bool motionVectors, bool sss, bool rtSss, RRProducer ready)
+        {
+            var required = Required(sss, rtSss);
+            if (!motionVectors) ready &= ~RRProducer.DepthMotion;
+            var classes = p.SupportedClasses;
+            var unsupported = classes & ~(Class.DeferredLit | Class.Sss | Class.RtSss | Class.Transparent | Class.Particle);
+            if ((classes & (Class.ForwardLit | Class.Unlit | Class.StackLit | Class.Custom)) != 0)
+                required |= RRProducer.Forward;
+            if (p.TransparencyPolicy != DlssRRTransparencyPolicy.ColorBeforeTransparency || (classes & Class.Transparent) == 0)
+                unsupported |= classes & (Class.Transparent | Class.Particle);
+            if (!sss) unsupported |= classes & Class.Sss;
+            if (!rtSss) unsupported |= classes & Class.RtSss;
+            string failure = null;
+            bool unknown = p.ProfileId == 0 || p.Version == 0 || classes == 0;
+            if (unknown) failure = "Missing RR content identity or classes";
+            else if (p.ProducerVersion != ProducerVersion) failure = "RR producer version mismatch";
+            else if (unsupported != 0) failure = "Unsupported RR renderable classes: " + unsupported;
+            else if (!motionVectors) failure = "Motion vectors disabled";
+            else if (!p.SpecularHitDistanceExpected || (sss && !p.SssGuideExpected) ||
+                (rtSss && (!sss || !p.RtSssGuideExpected))) failure = "Missing RR guide declaration";
+            else if ((ready & required) != required) failure = "Missing RR producers: " + (required & ~ready);
+            return new DlssRRGuideCoverageReport(p.ProfileId, p.Version, frame, (ulong)classes, (ulong)unsupported,
+                unknown ? uint.MaxValue : 0, unsupported != 0 || unknown ? uint.MaxValue : 0,
+                (uint)required, (uint)ready, failure == null ? 0 : -1, failure ?? string.Empty);
+        }
+    }
+}

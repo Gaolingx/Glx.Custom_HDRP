@@ -62,9 +62,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                 }
                 for (int i = 0; i < 3; i++)
                 {
-                    bool pin = candidate && i < 2;
+                    bool pin = candidate && i == 0;
                     if (candidate)
-                        service.RequestedMode = pin ? DlssRRRequestedMode.RayReconstruction : DlssRRRequestedMode.Off;
+                        service.RequestedMode = i < 2 ? DlssRRRequestedMode.RayReconstruction : DlssRRRequestedMode.Off;
                     CameraColorFormatProbePass.Reset();
                     camera.Render();
                     Assert.IsTrue(CameraColorFormatProbePass.Captured);

@@ -293,7 +293,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
             // If ray tracing is enabled for the camera, if the volume override is active and if the RAS is built, we want to do ray traced SSS
             var settings = hdCamera.volumeStack.GetComponent<SubSurfaceScattering>();
-            if (hdCamera.frameSettings.IsEnabled(FrameSettingsField.RayTracing) && settings.rayTracing.value && GetRayTracingState() && GetRayTracingClusterState())
+            bool rayTraced = hdCamera.frameSettings.IsEnabled(FrameSettingsField.RayTracing) && settings.rayTracing.value && GetRayTracingState() && GetRayTracingClusterState();
+            var before = m_RRGuideCapture?.BeforeSss(renderGraph, colorBuffer) ?? default;
+            if (rayTraced)
             {
                 RenderSubsurfaceScatteringRT(m_RenderGraph, hdCamera, prepassOutput.depthBuffer, prepassOutput.normalBuffer, colorBuffer,
                     lightingBuffers.sssBuffer, lightingBuffers.diffuseLightingBuffer, prepassOutput.motionVectorsBuffer, historyValidationTexture, lightingBuffers.ssgiLightingBuffer);
@@ -302,6 +304,7 @@ namespace UnityEngine.Rendering.HighDefinition
             {
                 RenderSubsurfaceScatteringScreenSpace(m_RenderGraph, hdCamera, colorBuffer, lightingBuffers, ref prepassOutput);
             }
+            m_RRGuideCapture?.AfterSss(renderGraph, colorBuffer, before, rayTraced);
         }
     }
 }

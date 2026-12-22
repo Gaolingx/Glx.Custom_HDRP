@@ -423,7 +423,17 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle directionBuffer = DirGenRTR(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.stencilBuffer, prepassOutput.normalBuffer, clearCoatTexture, fullResolution, transparent);
 
             DeferredLightingRTParameters deferredParamters = PrepareReflectionDeferredLightingRTParameters(hdCamera, fullResolution, transparent);
-            TextureHandle lightingBuffer = DeferredLightingRT(renderGraph, in deferredParamters, directionBuffer, prepassOutput, skyTexture, rayCountTexture);
+            // TraceGBuffer can return without writing sky/invalid pixels. Clear only the
+            // exported buffer; never change the transient GI/transparent/Classic path.
+            TextureHandle rrDistance = default;
+            if (m_RRGuideCapture != null && fullResolution && !transparent)
+                rrDistance = renderGraph.CreateTexture(new TextureDesc(Vector2.one, true, true)
+                {
+                    colorFormat = GraphicsFormat.R32_SFloat, enableRandomWrite = true,
+                    clearBuffer = true, clearColor = Color.clear, name = "RR Raw RTR Distance"
+                });
+            TextureHandle lightingBuffer = DeferredLightingRT(renderGraph, in deferredParamters, directionBuffer, prepassOutput, skyTexture, rayCountTexture, rrDistance);
+            if (rrDistance.IsValid()) m_RRGuideCapture.Distance(renderGraph, rrDistance, directionBuffer);
 
             rtrResult = AdjustWeightRTR(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.normalBuffer, clearCoatTexture, lightingBuffer, directionBuffer, fullResolution);
 

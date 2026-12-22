@@ -111,6 +111,12 @@ namespace UnityEngine.Rendering.HighDefinition
                 throw new InvalidOperationException("RR resources unavailable or stale");
         }
 
+        internal RRInputCapture Layout(ulong lease)
+        {
+            Check(lease);
+            return m_Layout;
+        }
+
         internal RTHandle Get(ulong lease, Slot slot)
         {
             Check(lease);

@@ -33,6 +33,7 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             using (new ProfilingScope(commandBuffer, ProfilingSampler.Get(HDProfileId.RecordRenderGraph)))
             {
+                m_RRGuideCapture = null;
                 var hdCamera = renderRequest.hdCamera;
                 var camera = hdCamera.camera;
                 var cullingResults = renderRequest.cullingResults.cullingResults;
@@ -163,6 +164,10 @@ namespace UnityEngine.Rendering.HighDefinition
                 {
                     gpuLightListOutput = BuildGPULightList(m_RenderGraph, hdCamera, m_TileAndClusterData, m_TotalLightCount, ref m_ShaderVariablesLightListCB, prepassOutput.depthBuffer, prepassOutput.stencilBuffer, prepassOutput.gbuffer);
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    if (!aovRequest.isValid && RRGuideCapture.Request != null)
+                        m_RRGuideCapture = RRGuideCapture.Begin(m_RenderGraph, hdCamera, GetColorBufferFormat());
+#endif
                     // Evaluate the history validation buffer that may be required by temporal accumulation based effects
                     TextureHandle historyValidationTexture = EvaluateHistoryValidationBuffer(m_RenderGraph, hdCamera, prepassOutput.depthBuffer, prepassOutput.resolvedNormalBuffer, prepassOutput.resolvedMotionVectorsBuffer);
 
@@ -223,6 +228,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
                     // No need for old stencil values here since from transparent on different features are tagged
                     ClearStencilBuffer(m_RenderGraph, hdCamera, prepassOutput.depthBuffer);
+                    m_RRGuideCapture?.BeforeTransparency(m_RenderGraph, colorBuffer);
 
                     colorBuffer = RenderTransparency(m_RenderGraph, hdCamera, colorBuffer, prepassOutput.resolvedNormalBuffer, vtFeedbackBuffer, currentColorPyramid, volumetricLighting, rayCountTexture, m_SkyManager.GetSkyReflection(hdCamera), gpuLightListOutput, ref prepassOutput,
                         shadowResult, cullingResults, customPassCullingResults, aovRequest, aovCustomPassBuffers);
@@ -308,6 +314,8 @@ namespace UnityEngine.Rendering.HighDefinition
                 var colorPickerTexture = PushColorPickerDebugTexture(m_RenderGraph, colorBuffer);
 
                 RenderCustomPass(m_RenderGraph, hdCamera, colorBuffer, prepassOutput, customPassCullingResults, cullingResults, CustomPassInjectionPoint.BeforePostProcess, aovRequest, aovCustomPassBuffers);
+                m_RRGuideCapture?.DepthMotion(m_RenderGraph, prepassOutput.resolvedDepthBuffer, prepassOutput.resolvedMotionVectorsBuffer);
+                m_RRGuideCapture = null;
 
                 if (aovRequest.isValid)
                 {
