@@ -944,7 +944,7 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 
 - `mode`：来自 UI 的 Perf Quality mode，MVP 支持 DLAA/Quality/Balanced/Performance/UltraPerformance；`outputWidth/Height` 为最终输出像素尺寸；输入尺寸由 `slDLSSDGetOptimalSettings` 计算并在 active 期间固定。
 - `colorBuffersHDR = eTrue`（强制）；`normalRoughnessMode = ePacked`（MVP packed）。
-- `preExposure` / `exposureScale`：必须描述 RR 注入边界处 noisy color 的实际亮度域。RR 输入定义为 `BeforePost` 的当前帧 HDR color；HDRP `DynamicExposurePass` 位于 RR 前，在 `resetPostProcessingHistory` 时可能通过 `ApplyExposure` 改写 source。因此 R5a 必须冻结“该边界颜色域 ↔ DLSSDOptions/Constants 参数”的映射，不能笼统称为未曝光颜色。若该帧的 exposure transform 无法确定，preflight 将该相机本帧设为 `ActiveMode=Off` 并保留经典路径，下一帧重新评估。**现有 HDRP SR 对 `preExposure` 有 `[0.35, 2.0]` clamp；RR 不得未经固定/自动曝光测试直接照搬。**
+- `preExposure` / `exposureScale`：必须描述 RR 注入边界处 noisy color 的实际亮度域。RR 输入定义为 `BeforePost` 的当前帧 HDR color；HDRP `DynamicExposurePass` 位于 RR 前，在 `resetPostProcessingHistory` 时可能通过 `ApplyExposure` 改写 source。R5a 冻结：以进入该 pass 前 source 实际包含的线性乘数为 `E_source`（非 EV100），`preExposure=E_source × E_apply`，`exposureScale=1`。固定曝光（含 reset）和自动曝光常规帧 `E_apply=1`，不使用为下一帧计算的 next；仅在实际执行 `ApplyExposure`（`!IsExposureFixed && exposureControlFS && resetPostProcessingHistory`）时 `E_apply` 取本帧立即应用的 next 线性乘数，此时 source 通常为中性曝光，不重复乘 next。无曝光变换且确认中性时两项均为 1。所需乘数及乘积必须为正有限值；若 preflight 无法确认该相机同帧变换（含陈旧 readback、尚未产生的 GPU 值），本帧 `ActiveMode=Off` 并保留经典路径，请求 reset，下一帧重新评估。**现有 HDRP SR 对 `preExposure` 有 `[0.35, 2.0]` clamp；RR 不得未经固定/自动曝光测试直接照搬。**
 - `worldToCameraView` / `cameraViewToWorld`：使用 row-major、不含 jitter 的世界/视图矩阵；仅在 hit-distance 路径必需，但要与 `Constants` 的 `cameraViewToClip/clipToCameraView` 一致。
 - `sharpness`：RR 忽略；UI 在 RR 模式下禁用/隐藏 sharpness 控件（按 RTX UI 指南）。
 - Presets：MVP 初值使用 `eDefault`，但最终 preset 必须按锁定的 SDK header、RR 集成指南与 dev overlay 在 B2 冻结。当前快照 header 标注 `ePresetF` 为 latest transformer；RR checklist 对 DOF guide 明确提 `Preset E`，而集成指南称 ColorBeforeTransparency 对 E 受益较大、F 对其依赖较低。MVP 把 DOF 放 RR 后且不传 DOF guide，因此不以 DOF guide 兼容性推断 preset；不宣称 F 已验证支持所有可选 guides。不要使用已删除的 A–C。
@@ -1159,7 +1159,7 @@ D1–D8、D11–D12 的技术取舍源自 rev4 基线，并由 rev5 B0 owner 于
 | D7 | 透明保留在 noisy color + `ColorBeforeTransparency`；不拆 `TransparencyLayer` | 冻结（rev5 B0，MVP） |
 | D8 | Guide 覆盖顺序：Deferred 解包优先，Forward 用 MRT/guide pass；特殊材质诚实列缺口 | 冻结（rev5 B0，MVP） |
 | D9 | RR preset 初值使用 `eDefault`，最终值按 §8.1 在 B2 以锁定 SDK header/dev overlay 确认；不引入 A–C；不据 F latest 断言支持所有 optional guides | **开放验证项（B2）** |
-| D10 | 曝光域映射按 §8.1/§5.5：R5a 冻结注入边界颜色域与 `preExposure/exposureScale` 映射，C5 消费；V4a/V4b 与 G8 guide gate 通过后由 R5b 在 W2.5 做最小真实 RR evaluate 曝光验证；不确定帧走经典 fallback | **开放验证项（R5a/R5b）** |
+| D10 | 曝光域映射按 §8.1/§5.5：R5a 冻结注入边界颜色域与 `preExposure/exposureScale` 映射，C5 消费；V4a/V4b 与 G8 guide gate 通过后由 R5b 在 W2.5 做最小真实 RR evaluate 曝光验证；不确定帧走经典 fallback | **R5a 映射已冻结；GPU 同帧可用性及 R5b 亮度实测仍开放** |
 | D11 | XR/Android/Vulkan/Path Tracing/次级相机不支持 RR（回退） | 冻结（rev5 B0，MVP） |
 | D12 | 子代理不跑 Unity；集成者跑 Barrier；Dev DLL 不入发布 | 冻结（rev5 B0） |
 

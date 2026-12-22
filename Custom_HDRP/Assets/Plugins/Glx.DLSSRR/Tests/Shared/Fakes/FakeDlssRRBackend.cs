@@ -15,6 +15,12 @@ namespace Glx.DLSSRR.Tests.Fakes
         public int FailureCode { get; set; }
         public string FailureReason { get; set; } = string.Empty;
 
+        public int ViewportAttempts { get; private set; }
+        public int FrameAttempts { get; private set; }
+        public uint LastCameraId { get; private set; }
+        public DlssRRViewportCommand LastCommand { get; private set; }
+        public DlssRRViewportDesc LastViewport { get; private set; }
+
         public bool TryInitialize(out int failureCode, out string reason)
         {
             return Complete(InitializeSucceeds, out failureCode, out reason);
@@ -40,13 +46,18 @@ namespace Glx.DLSSRR.Tests.Fakes
 
         public bool TryQueueViewportCommand(DlssRRViewportCommand command, uint cameraId, DlssRRViewportDesc viewport, out DlssRRRenderEventTicket ticket, out int failureCode, out string reason)
         {
-            ticket = Ticket;
+            ViewportAttempts++;
+            LastCameraId = cameraId;
+            LastCommand = command;
+            LastViewport = viewport;
+            ticket = QueueSucceeds ? Ticket : default;
             return Complete(QueueSucceeds, out failureCode, out reason);
         }
 
         public bool TryQueueFrame(DlssRRFrameSubmission submission, out DlssRRRenderEventTicket ticket, out int failureCode, out string reason)
         {
-            ticket = Ticket;
+            FrameAttempts++;
+            ticket = QueueSucceeds ? Ticket : default;
             return Complete(QueueSucceeds, out failureCode, out reason);
         }
 

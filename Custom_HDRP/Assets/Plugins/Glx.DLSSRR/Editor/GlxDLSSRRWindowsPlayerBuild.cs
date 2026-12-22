@@ -14,15 +14,41 @@ namespace Glx.DLSSRR.Editor
             if (string.IsNullOrEmpty(outputDirectory))
                 return;
 
+            Build(outputDirectory, BuildOptions.Development);
+        }
+
+        public static void BuildBatch()
+        {
+            var output = System.Environment.GetEnvironmentVariable("DLSSRR_BUILD_DIR");
+            if (string.IsNullOrWhiteSpace(output) || !System.IO.Path.IsPathRooted(output))
+                throw new UnityEditor.Build.BuildFailedException("Set DLSSRR_BUILD_DIR to a new absolute directory outside the repository.");
+            output = System.IO.Path.GetFullPath(output);
+            var repo = System.IO.Directory.GetParent(Application.dataPath).Parent.FullName;
+            if ((output + "\\").StartsWith(repo + "\\", System.StringComparison.OrdinalIgnoreCase) || System.IO.Directory.Exists(output))
+                throw new UnityEditor.Build.BuildFailedException("Expected a new external build directory: " + output);
+            var configuration = System.Environment.GetEnvironmentVariable("DLSSRR_BUILD_CONFIG");
+            if (configuration != "Development")
+                throw new UnityEditor.Build.BuildFailedException("DLSSRR_BUILD_CONFIG must be Development.");
+            System.IO.Directory.CreateDirectory(output);
+            Build(output, BuildOptions.Development);
+        }
+
+        private static void Build(string outputDirectory, BuildOptions flags)
+        {
             var options = new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(),
                 locationPathName = System.IO.Path.Combine(outputDirectory, "GlxDLSSRR.exe"),
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.Development
+                options = flags
             };
+            if (options.scenes.Length == 0)
+                throw new UnityEditor.Build.BuildFailedException("No enabled build scenes.");
+            Debug.Log($"DLSS-RR Windows Player: {flags}, {options.locationPathName}, scenes={string.Join(",", options.scenes)}");
             BuildReport report = BuildPipeline.BuildPlayer(options);
             Debug.Log($"DLSS-RR Windows Player build result: {report.summary.result}");
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new UnityEditor.Build.BuildFailedException(report.summary.result.ToString());
         }
     }
 }

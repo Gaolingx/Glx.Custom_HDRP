@@ -5,14 +5,14 @@ namespace Glx.DLSSRR.Tests.Fakes
     public sealed class FakeDlssRRRuntimeService : IDlssRRRuntimeService
     {
         private readonly IDlssRRBackend backend;
-        private DlssRRServiceSnapshot snapshot;
+        private readonly System.Collections.Generic.Dictionary<int, DlssRRServiceSnapshot> snapshots =
+            new System.Collections.Generic.Dictionary<int, DlssRRServiceSnapshot>();
         private DlssRRContentProfileSnapshot profile;
         private bool hasProfile;
 
         public FakeDlssRRRuntimeService(IDlssRRBackend backend)
         {
             this.backend = backend;
-            snapshot = new DlssRRServiceSnapshot(DlssRRRequestedMode.Off, DlssRRActiveMode.Off, DlssRRAvailability.Ready, DlssRRExecutionOutcome.NotSubmitted, 0, 0, string.Empty, 0, 0);
         }
 
         public DlssRRRequestedMode RequestedMode { get; set; }
@@ -65,22 +65,28 @@ namespace Glx.DLSSRR.Tests.Fakes
 
         public DlssRRServiceSnapshot GetCameraSnapshot(int cameraId)
         {
-            return snapshot;
+            snapshots.TryGetValue(cameraId, out var snapshot);
+            return new DlssRRServiceSnapshot(RequestedMode, snapshot.ActiveMode, snapshot.Availability,
+                snapshot.LastExecutionOutcome, snapshot.LastCompletedFrame, snapshot.FailureCode,
+                snapshot.FailureReason ?? string.Empty, snapshot.Revision, snapshot.EstimatedVramBytes);
         }
 
         public void RequestResetHistory(int cameraId)
         {
-            snapshot = new DlssRRServiceSnapshot(RequestedMode, snapshot.ActiveMode, snapshot.Availability, snapshot.LastExecutionOutcome, snapshot.LastCompletedFrame, snapshot.FailureCode, snapshot.FailureReason, snapshot.Revision + 1, snapshot.EstimatedVramBytes);
+            var snapshot = GetCameraSnapshot(cameraId);
+            snapshots[cameraId] = new DlssRRServiceSnapshot(RequestedMode, snapshot.ActiveMode, snapshot.Availability, snapshot.LastExecutionOutcome, snapshot.LastCompletedFrame, snapshot.FailureCode, snapshot.FailureReason, snapshot.Revision + 1, snapshot.EstimatedVramBytes);
         }
 
         public void RequestRetry(int cameraId)
         {
-            snapshot = new DlssRRServiceSnapshot(RequestedMode, DlssRRActiveMode.Off, DlssRRAvailability.Ready, DlssRRExecutionOutcome.NotSubmitted, snapshot.LastCompletedFrame, 0, string.Empty, snapshot.Revision + 1, snapshot.EstimatedVramBytes);
+            var snapshot = GetCameraSnapshot(cameraId);
+            snapshots[cameraId] = new DlssRRServiceSnapshot(RequestedMode, DlssRRActiveMode.Off, DlssRRAvailability.Ready, DlssRRExecutionOutcome.NotSubmitted, snapshot.LastCompletedFrame, 0, string.Empty, snapshot.Revision + 1, snapshot.EstimatedVramBytes);
         }
 
         public void ReportCameraState(int cameraId, DlssRRActiveMode activeMode, DlssRRAvailability availability, DlssRRExecutionOutcome outcome, int failureCode, string reason)
         {
-            snapshot = new DlssRRServiceSnapshot(RequestedMode, activeMode, availability, outcome, snapshot.LastCompletedFrame, failureCode, reason, snapshot.Revision, snapshot.EstimatedVramBytes);
+            var snapshot = GetCameraSnapshot(cameraId);
+            snapshots[cameraId] = new DlssRRServiceSnapshot(RequestedMode, activeMode, availability, outcome, snapshot.LastCompletedFrame, failureCode, reason, snapshot.Revision, snapshot.EstimatedVramBytes);
         }
     }
 }

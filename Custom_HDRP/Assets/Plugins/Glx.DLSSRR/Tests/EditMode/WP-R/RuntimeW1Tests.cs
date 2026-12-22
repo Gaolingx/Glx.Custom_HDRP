@@ -1,0 +1,347 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using Glx.DLSSRR.Contracts;
+using Glx.DLSSRR.Runtime;
+using Glx.DLSSRR.Tests.Fakes;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Glx.DLSSRR.Tests.EditMode.WPR
+{
+    public sealed class RuntimeW1Tests
+    {
+        FakeDlssRRBackend fake;
+        DLSSRRRuntimeService service;
+        int errors;
+
+        [SetUp]
+        public void Setup()
+        {
+            errors = 0;
+            fake = new FakeDlssRRBackend { RenderWidth = 1280, RenderHeight = 720 };
+            service = new DLSSRRRuntimeService(fake, new DlssRRRequirements(640, 360, 3840, 2160, 3), _ => errors++);
+        }
+
+        [Test]
+        public void RegistrationIsIdempotentAndDoesNotUnregisterReplacement()
+        {
+            var saved = DlssRRServiceRegistry.Service;
+            try
+            {
+                DlssRRServiceRegistry.Unregister(saved);
+                service.Register();
+                service.Register();
+                Assert.AreSame(service, DlssRRServiceRegistry.Service);
+                var other = new DLSSRRRuntimeService();
+                DlssRRServiceRegistry.Register(other);
+                service.Dispose();
+                service.Dispose();
+                Assert.AreSame(other, DlssRRServiceRegistry.Service);
+                Assert.False(service.QuerySupport(out _, out _));
+            }
+            finally { DlssRRServiceRegistry.Register(saved); }
+        }
+
+        [Test]
+        public void NoBackendDoesNotProbeNative()
+        {
+            var missing = new DLSSRRRuntimeService(log: _ => errors++);
+            Assert.False(missing.QuerySupport(out int code, out string reason));
+            Assert.AreEqual(1, code);
+            Assert.IsNotEmpty(reason);
+            Assert.AreEqual(DlssRRAvailability.Unsupported, missing.GetCameraSnapshot(1).Availability);
+            Assert.False(missing.QuerySupport(out _, out _));
+            Assert.AreEqual(1, errors);
+        }
+
+        [TestCase(false, 2, DlssRRAvailability.Faulted)]
+        [TestCase(true, 3, DlssRRAvailability.Unsupported)]
+        [TestCase(true, 5, DlssRRAvailability.Faulted)]
+        public void CapabilityFailureCachedUntilRetry(bool initialized, int failure, DlssRRAvailability status)
+        {
+            fake.InitializeSucceeds = initialized;
+            fake.SupportQuerySucceeds = false;
+            fake.FailureCode = failure;
+            fake.FailureReason = "driver or adapter";
+            service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+            Assert.False(service.QuerySupport(out int code, out string reason));
+            Assert.AreEqual(failure, code);
+            Assert.AreEqual(fake.FailureReason, reason);
+            var snapshot = service.GetCameraSnapshot(4);
+            Assert.AreEqual(status, snapshot.Availability);
+            Assert.AreEqual(failure, snapshot.FailureCode);
+            Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, snapshot.RequestedMode);
+            Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode);
+            fake.InitializeSucceeds = fake.SupportQuerySucceeds = true;
+            Assert.False(service.QuerySupport(out _, out _));
+            service.RequestRetry(4);
+            Assert.True(service.QuerySupport(out _, out _));
+            Assert.AreEqual(1, errors);
+        }
+
+        [Test]
+        public void ConfigurationAndCliOverrideOnlySpecifiedFields()
+        {
+            var config = ScriptableObject.CreateInstance<DlssRRConfiguration>();
+            try
+            {
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+                config.mode = DlssRRRequestedMode.SuperResolution;
+                config.preset = DlssRRPreset.D;
+                Assert.True(service.Configure(config, new[] { "-glxRRMode=RayReconstruction", "-glxRRQuality=Balanced" }));
+                Assert.AreEqual(DlssRRPreset.D, service.RequestedPreset);
+                service.RequestedMode = DlssRRRequestedMode.Off;
+                service.RequestedQuality = DlssRRQualityMode.Performance;
+                service.RequestedPreset = DlssRRPreset.Default;
+                Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
+                Assert.AreEqual(DlssRRQualityMode.Balanced, service.RequestedQuality);
+                Assert.AreEqual(DlssRRPreset.Default, service.RequestedPreset);
+                Assert.False(service.Configure(config, new[] { "-glxRRPreset=99" }));
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(config); }
+        }
+
+        [Test]
+        public void ExactSizePinnedUntilRevisionAndNoUnverifiedPresets()
+        {
+            bool Size(uint w, uint expected)
+            {
+                bool ok = service.TryGetOptimalSettings(w, 1080, service.RequestedQuality, out uint width, out uint height, out _, out _);
+                Assert.AreEqual(expected, width);
+                Assert.AreEqual(ok ? 720 : 0, height);
+                return ok;
+            }
+            Assert.True(Size(1920, 1280));
+            uint revision = service.GetCameraSnapshot(1).Revision;
+            fake.RenderWidth = 1234;
+            Assert.True(Size(1920, 1280));
+            Assert.AreEqual(revision, service.GetCameraSnapshot(1).Revision);
+            Assert.True(Size(2048, 1234));
+            Assert.Greater(service.GetCameraSnapshot(1).Revision, revision);
+            fake.RenderWidth = 1101;
+            service.RequestedQuality = DlssRRQualityMode.Balanced;
+            Assert.True(Size(2048, 1101));
+            fake.RenderWidth = 1103;
+            service.RequestedPreset = DlssRRPreset.D;
+            Assert.True(Size(2048, 1103));
+            service.RequestedPreset = DlssRRPreset.F;
+            Assert.False(Size(2048, 0));
+            service.RequestedPreset = DlssRRPreset.Default;
+            Assert.False(Size(0, 0));
+            Assert.False(Size(uint.MaxValue, 0));
+            fake.RenderWidth = 639;
+            Assert.False(Size(1920, 0));
+            Assert.AreEqual(4, service.GetCameraSnapshot(1).FailureCode);
+            fake.RenderWidth = 1280;
+            Assert.False(Size(1920, 0));
+            service.RequestRetry(1);
+            Assert.True(Size(1920, 1280));
+        }
+
+        [Test]
+        public void ProfileAndDynamicDeclarationsFailClosed()
+        {
+            bool Available() => service.TryGetCoverageProfile(1, out _, out _, out _);
+            var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            try
+            {
+                Assert.False(Available());
+                asset.profileId = asset.version = asset.producerVersion = 1;
+                asset.supportedClasses = DlssRRRenderableClass.DeferredLit;
+                asset.specularHitDistanceExpected = true;
+                service.BindProfile(1, asset);
+                Assert.False(Available());
+                asset.certified = true;
+                service.BindProfile(1, asset);
+                Assert.True(Available());
+                service.DeclareDynamic(1, 10);
+                Assert.False(Available());
+                service.RegisterDynamic(1, 10, DlssRRRenderableClass.Unlit, true);
+                Assert.False(Available());
+                service.RegisterDynamic(1, 10, asset.supportedClasses, false);
+                Assert.False(Available());
+                service.RegisterDynamic(1, 10, asset.supportedClasses, true);
+                Assert.True(Available());
+                asset.version++;
+                Assert.False(Available());
+                service.UnbindProfile(1);
+                Assert.False(Available());
+            }
+            finally { UnityEngine.Object.DestroyImmediate(asset); }
+        }
+
+        [Test]
+        public void VramAndReportsArePerCamera()
+        {
+            fake.EstimatedVramBytes = 1UL << 35;
+            Assert.True(service.TryGetVram(1, out ulong bytes, out _, out _));
+            Assert.AreEqual(bytes, service.GetCameraSnapshot(1).EstimatedVramBytes);
+            Assert.AreEqual(0, service.GetCameraSnapshot(2).EstimatedVramBytes);
+            service.ReportCameraState(2, DlssRRActiveMode.Off, DlssRRAvailability.Unsupported,
+                DlssRRExecutionOutcome.NotSubmitted, 42, "coverage");
+            Assert.AreEqual(42, service.GetCameraSnapshot(2).FailureCode);
+            Assert.AreEqual(0, service.GetCameraSnapshot(1).FailureCode);
+        }
+
+        bool Create()
+        {
+            service.ReportCameraState(1, DlssRRActiveMode.RayReconstruction, DlssRRAvailability.Ready,
+                DlssRRExecutionOutcome.NotSubmitted, 0, null);
+            fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), 1, 11, 9);
+            return service.TryQueueViewportCommand(DlssRRViewportCommand.Create, 1, default, out _, out _, out _);
+        }
+
+        [Test]
+        public void QueueFaultSurvivesReportsAndResetButRevisionRechecksSupport()
+        {
+            fake.QueueSucceeds = false;
+            fake.FailureCode = 6;
+            Assert.False(Create());
+            Assert.AreEqual(DlssRRActiveMode.RayReconstruction, service.GetCameraSnapshot(1).ActiveMode);
+            service.ReportCameraState(1, DlssRRActiveMode.Off, DlssRRAvailability.Ready, DlssRRExecutionOutcome.NotSubmitted, 0, null);
+            service.RequestResetHistory(1);
+            var snapshot = service.GetCameraSnapshot(1);
+            Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode);
+            Assert.AreEqual(DlssRRExecutionOutcome.QueueFailed, snapshot.LastExecutionOutcome);
+            Assert.AreEqual(6, snapshot.FailureCode);
+            Assert.AreEqual(DlssRRAvailability.Faulted, snapshot.Availability);
+            fake.QueueSucceeds = true;
+            Assert.False(Create());
+            fake.SupportQuerySucceeds = false;
+            service.RequestedPreset = DlssRRPreset.D;
+            Assert.False(service.QuerySupport(out _, out _));
+            fake.SupportQuerySucceeds = true;
+            service.RequestRetry(1);
+            Assert.True(Create());
+        }
+
+        [Test]
+        public void PendingCodeRetainsTicketAndStaleFaultCannotPoisonRetry()
+        {
+            Assert.True(Create());
+            var ticket = fake.Ticket;
+            fake.Ticket = default;
+            fake.FailureCode = 8;
+            Assert.False(service.TryGetSubmissionResult(11, out var outcome, out int code, out _));
+            Assert.AreEqual(DlssRRExecutionOutcome.Queued, outcome);
+            Assert.AreEqual(0, code);
+            Assert.AreEqual(0, errors);
+            service.RequestRetry(1);
+            fake.Ticket = ticket;
+            fake.SubmissionOutcome = DlssRRExecutionOutcome.SpatialFallback;
+            Assert.True(service.TryGetSubmissionResult(11, out _, out _, out _));
+            Assert.True(service.QuerySupport(out _, out _));
+            Assert.AreEqual(DlssRRAvailability.Ready, service.GetCameraSnapshot(1).Availability);
+        }
+
+        [Test]
+        public void WrongEventAndDuplicateTicketFailClosed()
+        {
+            Assert.True(Create());
+            Assert.False(Create());
+            Assert.AreEqual(DlssRRExecutionOutcome.QueueFailed, service.GetCameraSnapshot(1).LastExecutionOutcome);
+            service.RequestRetry(1);
+            fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), 2, 12, 9);
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Allocate, 1, default, out var ticket, out int code, out _));
+            Assert.AreEqual(0, ticket.SubmissionId);
+            Assert.AreEqual(4, code);
+        }
+
+        [TestCase(DlssRRExecutionOutcome.Success)]
+        [TestCase(DlssRRExecutionOutcome.SpatialFallback)]
+        public void PendingDoesNotFaultAndTerminalResultUsesFrameTicket(DlssRRExecutionOutcome result)
+        {
+            Assert.True(Create());
+            fake.SubmissionOutcome = DlssRRExecutionOutcome.Success;
+            Assert.True(service.TryGetSubmissionResult(11, out _, out _, out _));
+            Assert.AreEqual(0, service.GetCameraSnapshot(1).LastCompletedFrame);
+            fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), 5, 12, 9);
+            var frame = new DlssRRFrameSubmission(0, 9, 1, 1, default, null, default, default);
+            Assert.True(service.TryQueueFrame(frame, out _, out _, out _));
+            fake.SubmissionOutcome = DlssRRExecutionOutcome.Queued;
+            Assert.False(service.TryGetSubmissionResult(12, out var outcome, out int code, out _));
+            Assert.AreEqual(0, code);
+            Assert.AreEqual(DlssRRExecutionOutcome.Queued, outcome);
+            Assert.AreEqual(DlssRRAvailability.Ready, service.GetCameraSnapshot(1).Availability);
+            fake.SubmissionOutcome = result;
+            Assert.True(service.TryGetSubmissionResult(12, out _, out _, out _));
+            var snapshot = service.GetCameraSnapshot(1);
+            Assert.AreEqual(9, snapshot.LastCompletedFrame);
+            Assert.AreEqual(result, snapshot.LastExecutionOutcome);
+            Assert.AreEqual(result == DlssRRExecutionOutcome.Success ? DlssRRAvailability.Ready : DlssRRAvailability.Faulted, snapshot.Availability);
+        }
+
+        [TestCase(true, false, 0.1f, 8f, 0.1f)]
+        [TestCase(true, true, 4f, 8f, 4f)]
+        [TestCase(false, false, 4f, 8f, 4f)]
+        [TestCase(false, true, 1f, 8f, 8f)]
+        public void ExposureMatchesBeforePost(bool fixedMode, bool reset, float source, float next, float expected)
+        {
+            Assert.True(DlssRRExposure.TryResolve(true, fixedMode, reset, source, next, out float pre, out float scale, out bool history));
+            Assert.AreEqual(expected, pre);
+            Assert.AreEqual(1, scale);
+            Assert.AreEqual(reset, history);
+        }
+
+        [Test]
+        public void UnprovenExposureRejectsWithoutGuessing()
+        {
+            Assert.False(DlssRRExposure.TryResolve(true, false, true, 1, null, out _, out _, out bool reset));
+            Assert.True(reset);
+            foreach (float? invalid in new float?[] { null, 0, -1, float.NaN, float.PositiveInfinity })
+            {
+                Assert.False(DlssRRExposure.TryResolve(true, false, false, invalid, 1, out _, out _, out reset));
+                Assert.True(reset);
+            }
+            Assert.False(DlssRRExposure.TryResolve(true, false, true, 1, 2, out _, out _, out reset, transformKnown: false));
+            Assert.True(reset);
+            Assert.True(DlssRRExposure.TryResolve(false, false, true, 1, null, out _, out _, out _));
+        }
+
+        [Test]
+        public void X64LayoutAndImportMetadataWithoutLoadingLibrary()
+        {
+            Assert.AreEqual(8, IntPtr.Size);
+            Assert.AreEqual(48, Marshal.SizeOf<NativeRRInitDesc>());
+            Assert.AreEqual(16, Marshal.SizeOf<NativeRRAdapterInfo>());
+            Assert.AreEqual(280, Marshal.SizeOf<NativeRRSupport>());
+            Assert.AreEqual(172, Marshal.SizeOf<NativeRRViewportDesc>());
+            Assert.AreEqual(412, Marshal.SizeOf<NativeRRConstants>());
+            Assert.AreEqual(48, Marshal.SizeOf<NativeRRResourceDesc>());
+            Assert.AreEqual(544, Marshal.SizeOf<NativeRRFrameDesc>());
+            Assert.AreEqual(432, Marshal.OffsetOf<NativeRRFrameDesc>("resources").ToInt32());
+            Assert.AreEqual(448, Marshal.OffsetOf<NativeRRFrameDesc>("fallbackColor").ToInt32());
+            Assert.AreEqual(280, NativeRRConvert.Support().structSize);
+            var imports = typeof(NativeRR).GetMethods(BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.AreEqual(14, imports.Length);
+            foreach (var method in imports)
+                Assert.AreEqual(CallingConvention.StdCall, method.GetCustomAttribute<DllImportAttribute>().CallingConvention);
+            var callback = imports.Single(m => m.Name == "glx_rr_get_render_event_func");
+            Assert.AreEqual(UnmanagedType.FunctionPtr, callback.ReturnParameter.GetCustomAttribute<MarshalAsAttribute>().Value);
+            Assert.AreEqual(CallingConvention.StdCall, callback.ReturnType.GetCustomAttribute<UnmanagedFunctionPointerAttribute>().CallingConvention);
+        }
+
+        [Test]
+        public void InteropRejectsInvalidEnumsAndMalformedBuffers()
+        {
+            var m = new float[16];
+            var v = new float[3];
+            Assert.False(NativeRRConvert.Viewport(default, out _));
+            Assert.False(NativeRRConvert.Resource(default, out _));
+            Assert.False(NativeRRConvert.Constants(default, out _));
+            Assert.False(NativeRRConvert.OptionsValid((DlssRRQualityMode)0, DlssRRPreset.Default));
+            var viewport = new DlssRRViewportDesc(1, 1280, 720, 1920, 1080, DlssRRQualityMode.Quality, DlssRRPreset.D, true, true, false, m, m);
+            Assert.True(NativeRRConvert.Viewport(viewport, out var desc));
+            Assert.AreEqual(172, desc.structSize);
+            Assert.AreEqual(1, desc.preset);
+            var c = new DlssRRConstants(m, m, m, m, m, 0, 0, 1, 1, v, v, v, v, 1, 2, 3, 4, true, false, true);
+            Assert.True(NativeRRConvert.Constants(c, out var constants));
+            Assert.AreEqual(1, constants.reset);
+            m[15] = 1;
+            Assert.False(NativeRRConvert.Constants(c, out _));
+        }
+    }
+}
