@@ -6,10 +6,14 @@ Texture2D<float>  _ScramblingTileXSPP;
 Texture2D<float>  _RankingTileXSPP;
 Texture2D<float2> _ScramblingTexture;
 
-// PCG3D, with disjoint frame domains for GI and reflections and pixel high bits for retries.
-float2 RRDirectionSample(uint2 pixel, uint frame, uint effect, uint attempt)
+// Reserve high stream ranges beyond the shadow light-index lanes.
+static const uint RR_SAMPLE_STREAM_AO = 0x4000u;
+static const uint RR_SAMPLE_STREAM_SSS = 0x8000u;
+
+// PCG3D keeps retries and extra effect streams separate from the viewport coordinates.
+float2 RRDirectionSample(uint2 pixel, uint frame, uint effect, uint attempt, uint stream = 0u)
 {
-    uint3 v = uint3(pixel.x | (attempt << 16u), pixel.y, frame ^ effect) * 1664525u + 1013904223u;
+    uint3 v = uint3(pixel.x | (attempt << 16u), pixel.y | (stream << 16u), frame ^ effect) * 1664525u + 1013904223u;
     v.x += v.y * v.z;
     v.y += v.z * v.x;
     v.z += v.x * v.y;

@@ -204,6 +204,12 @@ namespace UnityEngine.Rendering.HighDefinition
             }
             else
             {
+#if UNITY_EDITOR
+                if (data.probe?.areaIntegration != null)
+                    cmd.RequestAsyncReadback(data.outputShadowTexture, 0, data.probe.areaIntegration);
+                if (data.probe?.areaAnalytic != null)
+                    cmd.RequestAsyncReadback(data.intermediateBufferRG0, 0, data.probe.areaAnalytic);
+#endif
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaShadowNoDenoiseKernel, HDShaderIDs._AnalyticProbBuffer, data.intermediateBufferRG0);
                 cmd.SetComputeTextureParam(data.screenSpaceShadowsFilterCS, data.areaShadowNoDenoiseKernel, HDShaderIDs._DenoiseOutputTextureRW, data.outputShadowTexture);
                 using (new ProfilingScope(cmd, s_AreaRTShadowResolve))
@@ -280,14 +286,17 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle outputShadowTexture;
         }
 
+        internal static float EvaluateAreaShadowHistoryValidity(HDCamera hdCamera, HDAdditionalLightData light, int slot)
+        {
+            return hdCamera.ValidShadowHistory(light, slot, GPULightType.Rectangle) ? EvaluateHistoryValidity(hdCamera) : 0f;
+        }
+
         void RenderAreaScreenSpaceShadow(RenderGraph renderGraph, HDCamera hdCamera
             , in LightData lightData, HDAdditionalLightData additionalLightData, int lightIndex,
             PrepassOutput prepassOutput, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle motionVectorsBuffer, TextureHandle rayCountTexture, TextureHandle screenSpaceShadowArray)
         {
-            // Grab the history buffers for shadows
-            RTHandle shadowHistoryArray = RequestShadowHistoryBuffer(hdCamera);
-            RTHandle analyticHistoryArray = RequestShadowHistoryValidityBuffer(hdCamera);
-
+            bool filterTracedShadow = additionalLightData.filterTracedShadow;
+            int areaShadowSlot = m_GpuLightsBuilder.lights[lightIndex].screenSpaceShadowIndex;
             TextureHandle areaShadow;
             using (var builder = renderGraph.AddRenderPass<RTShadowAreaPassData>("Screen Space Shadows Debug", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingAreaLightShadow)))
             {
@@ -308,12 +317,20 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.worldToLocalMatrix.SetColumn(3, lightPositionWS);
                 passData.worldToLocalMatrix.m33 = 1.0f;
                 passData.worldToLocalMatrix = passData.worldToLocalMatrix.inverse;
-                passData.historyValidity = EvaluateHistoryValidity(hdCamera);
-                passData.filterTracedShadow = additionalLightData.filterTracedShadow;
+                passData.historyValidity = filterTracedShadow ? EvaluateAreaShadowHistoryValidity(hdCamera, additionalLightData, areaShadowSlot) : 0f;
+                passData.filterTracedShadow = filterTracedShadow;
 #if UNITY_EDITOR
                 passData.probe = RRBranchProbe.For(hdCamera, "AreaShadow");
 #endif
-                passData.areaShadowSlot = m_GpuLightsBuilder.lights[lightIndex].screenSpaceShadowIndex;
+                passData.areaShadowSlot = areaShadowSlot;
+#if UNITY_EDITOR
+                if (passData.probe != null)
+                {
+                    passData.probe.areaSlot = passData.areaShadowSlot;
+                    passData.probe.areaPreviousSlotValid = hdCamera.ValidShadowHistory(additionalLightData, passData.areaShadowSlot, GPULightType.Rectangle);
+                    passData.probe.areaTemporalValidity = passData.historyValidity;
+                }
+#endif
                 passData.filterSize = additionalLightData.filterSizeTraced;
 
                 // Kernels
@@ -340,7 +357,16 @@ namespace UnityEngine.Rendering.HighDefinition
                 // Input Buffers
                 passData.depthStencilBuffer = builder.UseDepthBuffer(depthBuffer, DepthAccess.Read);
                 passData.normalBuffer = builder.ReadTexture(normalBuffer);
-                passData.motionVectorsBuffer = builder.ReadTexture(motionVectorsBuffer);
+                if (filterTracedShadow)
+                {
+                    passData.motionVectorsBuffer = builder.ReadTexture(motionVectorsBuffer);
+                    passData.shadowHistoryArray = builder.ReadWriteTexture(renderGraph.ImportTexture(RequestShadowHistoryBuffer(hdCamera)));
+                    passData.analyticHistoryArray = builder.ReadWriteTexture(renderGraph.ImportTexture(RequestShadowHistoryValidityBuffer(hdCamera)));
+#if UNITY_EDITOR
+                    if (passData.probe != null)
+                        passData.probe.areaHistoryImports = 2;
+#endif
+                }
 
                 if (hdCamera.frameSettings.litShaderMode == LitShaderMode.Deferred)
                 {
@@ -356,9 +382,6 @@ namespace UnityEngine.Rendering.HighDefinition
                     passData.gbuffer2 = builder.ReadTexture(renderGraph.defaultResources.blackTextureXR);
                     passData.gbuffer3 = builder.ReadTexture(renderGraph.defaultResources.blackTextureXR);
                 }
-
-                passData.shadowHistoryArray = builder.ReadWriteTexture(renderGraph.ImportTexture(shadowHistoryArray));
-                passData.analyticHistoryArray = builder.ReadWriteTexture(renderGraph.ImportTexture(analyticHistoryArray));
 
                 // Intermediate buffers
                 passData.directionBuffer = builder.CreateTransientTexture(new TextureDesc(Vector2.one, true, true) { colorFormat = GraphicsFormat.R16G16B16A16_SFloat, enableRandomWrite = true, name = "Direction Buffer" });
@@ -379,14 +402,10 @@ namespace UnityEngine.Rendering.HighDefinition
                 areaShadow = passData.outputShadowTexture;
             }
 
-            int areaShadowSlot = m_GpuLightsBuilder.lights[lightIndex].screenSpaceShadowIndex;
             WriteScreenSpaceShadow(renderGraph, hdCamera, areaShadow, screenSpaceShadowArray, areaShadowSlot, ScreenSpaceShadowType.Area);
 
-            if (additionalLightData.filterTracedShadow)
-            {
-                // Do not forget to update the identification of shadow history usage
+            if (filterTracedShadow)
                 hdCamera.PropagateShadowHistory(additionalLightData, areaShadowSlot, GPULightType.Rectangle);
-            }
         }
     }
 }

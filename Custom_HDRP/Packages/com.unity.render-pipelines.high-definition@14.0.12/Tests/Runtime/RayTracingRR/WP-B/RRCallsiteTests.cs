@@ -83,17 +83,82 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
         }
 
         [Test]
+        public void AreaHistoryRejectsSkippedFrameAndDifferentLight()
+        {
+            var cameraObject = new GameObject("Area history camera");
+            var lightObject = new GameObject("Area history light", typeof(Light));
+            var otherObject = new GameObject("Area history other light", typeof(Light));
+            try
+            {
+                var camera = cameraObject.AddComponent<Camera>();
+                camera.enabled = false;
+                var hd = HDCamera.GetOrCreate(camera);
+                var light = lightObject.AddComponent<HDAdditionalLightData>();
+                var other = otherObject.AddComponent<HDAdditionalLightData>();
+                hd.shadowHistoryUsage = new HDCamera.ShadowHistoryUsage[4];
+                const int slot = 1;
+                hd.cameraFrameCount = 20;
+                Assert.AreEqual(0f, HDRenderPipeline.EvaluateAreaShadowHistoryValidity(hd, light, slot));
+                hd.PropagateShadowHistory(light, slot, GPULightType.Rectangle);
+                hd.cameraFrameCount++;
+                Assert.AreEqual(1f, HDRenderPipeline.EvaluateAreaShadowHistoryValidity(hd, light, slot));
+                Assert.AreEqual(0f, HDRenderPipeline.EvaluateAreaShadowHistoryValidity(hd, other, slot));
+                Assert.AreEqual(0f, HDRenderPipeline.EvaluateAreaShadowHistoryValidity(hd, light, slot + 1));
+                hd.cameraFrameCount++;
+                Assert.AreEqual(0f, HDRenderPipeline.EvaluateAreaShadowHistoryValidity(hd, light, slot));
+                hd.PropagateShadowHistory(light, slot, GPULightType.Rectangle);
+                hd.cameraFrameCount++;
+                Assert.AreEqual(1f, HDRenderPipeline.EvaluateAreaShadowHistoryValidity(hd, light, slot));
+                hd.PropagateShadowHistory(light, slot, GPULightType.Point);
+                hd.cameraFrameCount++;
+                Assert.AreEqual(0f, HDRenderPipeline.EvaluateAreaShadowHistoryValidity(hd, light, slot));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+                UnityEngine.Object.DestroyImmediate(lightObject);
+                UnityEngine.Object.DestroyImmediate(otherObject);
+                HDCamera.CleanUnused();
+            }
+        }
+
+        [Test]
+        public void AreaHistoryIsOnlyImportedForFiltering()
+        {
+            var area = Source("Lighting/Shadow/HDRenderPIpeline.ScreenSpaceShadowsArea");
+            var begin = area.IndexOf("void RenderAreaScreenSpaceShadow(", StringComparison.Ordinal);
+            Assert.GreaterOrEqual(begin, 0);
+            var pass = area.Substring(begin);
+            Ordered(pass, "if (filterTracedShadow)", "builder.ReadTexture(motionVectorsBuffer)",
+                "renderGraph.ImportTexture(RequestShadowHistoryBuffer(hdCamera))",
+                "renderGraph.ImportTexture(RequestShadowHistoryValidityBuffer(hdCamera))",
+                "builder.SetRenderFunc(", "WriteScreenSpaceShadow(", "if (filterTracedShadow)", "hdCamera.PropagateShadowHistory(");
+            StringAssert.DoesNotContain("IsDLSSRREnabled", pass);
+            Assert.That(pass.IndexOf("RequestShadowHistoryBuffer(", StringComparison.Ordinal),
+                Is.EqualTo(pass.LastIndexOf("RequestShadowHistoryBuffer(", StringComparison.Ordinal)));
+            Assert.That(pass.IndexOf("RequestShadowHistoryValidityBuffer(", StringComparison.Ordinal),
+                Is.EqualTo(pass.LastIndexOf("RequestShadowHistoryValidityBuffer(", StringComparison.Ordinal)));
+        }
+
+        [Test]
         public void RawSignalsKeepCompositionAndQualityRTRKeepsClassicFilter()
         {
             const string rt = "RenderPipeline/Raytracing/HDRenderPipeline.Raytracing";
-            Ordered(Source(rt + "AmbientOcclusion"), "= TraceAO(", "bool rrActive = hdCamera.IsDLSSRREnabled();", "rrActive ? traceResult.signalBuffer", ": DenoiseAO(", "return ComposeAO(renderGraph, hdCamera, ao)");
+            Ordered(Source(rt + "AmbientOcclusion"), "bool rrActive = hdCamera.IsDLSSRREnabled();",
+                "int rrSampleFrame = rrActive ?", "= TraceAO(", "shaderVariablesRaytracing, rrSampleFrame);",
+                "rrActive ? traceResult.signalBuffer", ": DenoiseAO(", "return ComposeAO(renderGraph, hdCamera, ao)");
             Ordered(Source(rt + "IndirectDiffuse"), "= hdCamera.IsDLSSRREnabled();", "fullResolution = rrActive ||", "= DirGenRTGI(",
                 "lightingBuffer = DeferredLightingRT(", "if (rrActive)", "return lightingBuffer;", "= UpscaleRTGI(", "= DenoiseRTGI(",
                 "= QualityRTGI(", "if (!hdCamera.IsDLSSRREnabled())", "= DenoiseRTGI(");
             Ordered(Source(rt + "Reflection"), "= hdCamera.IsDLSSRREnabled();", "fullResolution = rrActive ||", "= DirGenRTR(",
                 "= AdjustWeightRTR(", "if (!rrActive && settings.denoise && !transparent)", "= DenoiseReflection(",
                 "if (!fullResolution)", "= UpscaleRTR(", "TextureHandle RenderReflectionsQuality(", "if (settings.denoise && !transparent)", "= DenoiseReflection(");
-            Ordered(Source(rt + "SubsurfaceScattering"), "= TraceRTSSS(", "bool rrActive = hdCamera.IsDLSSRREnabled();", "if (!rrActive)", "= DenoiseRTSSS(", "= CombineRTSSS(");
+            Ordered(Source(rt + "SubsurfaceScattering"), "bool rrActive = hdCamera.IsDLSSRREnabled();",
+                "int rrSampleFrame = rrActive ?", "= TraceRTSSS(", "colorBuffer, rrSampleFrame);", "if (!rrActive)", "= DenoiseRTSSS(", "= CombineRTSSS(");
+            Ordered(Source(rt + "AmbientOcclusion"), "passData.rrSampleFrame = rrSampleFrame;",
+                "SetRayTracingIntParam(data.aoShaderRT, s_RRAmbientOcclusionSampleFrame, data.rrSampleFrame);", "DispatchRays(");
+            Ordered(Source(rt + "SubsurfaceScattering"), "passData.rrSampleFrame = rrSampleFrame;",
+                "SetRayTracingIntParam(data.rayTracingSubSurfaceRT, s_RRSubSurfaceSampleFrame, data.rrSampleFrame);", "DispatchRays(");
             foreach (var kind in new[] { "Directional", "Punctual" })
                 Ordered(Source("Lighting/Shadow/HDRenderPipeline.ScreenSpaceShadows" + kind), "bool rrActive = hdCamera.IsDLSSRREnabled();", "filterTracedShadow &&", "&& !rrActive)",
                     "= Denoise" + kind + "ScreenSpaceShadow(", "WriteScreenSpaceShadow(");

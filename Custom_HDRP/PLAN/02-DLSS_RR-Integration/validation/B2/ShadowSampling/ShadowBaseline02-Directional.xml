@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.4052514">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="130" result="Passed" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.405251" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1182" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.396515" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="37168" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1183" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="70" result="Passed" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.395343" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1184" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="70" result="Passed" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.394431" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1185" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="70" result="Passed" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.393405" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1186" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="70" result="Passed" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.392453" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1187" name="RayTracingRR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.391232" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestSuite" id="1188" name="WPB" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.390645" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="TestFixture" id="1141" name="RRBranchTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.388921" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1152" name="DirectionalShadowPeriodProbe" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.DirectionalShadowPeriodProbe" methodname="DirectionalShadowPeriodProbe" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="248137644" result="Passed" start-time="2026-12-22 20:05:56Z" end-time="2026-12-22 20:05:59Z" duration="3.376610" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup Shadow frame=7314
+RRProbe warmup readback passed Shadow frame=7322
+RRProbe submit Shadow frame=7323 noisy=True
+RRProbe rendered Shadow frame=7323 dispatches=1
+RRProbe drained Shadow frame=7323 readbacks=1
+V3 Shadow frame=7323 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7323 cameraFrame=2 sequenceFrame=2 valid=65536
+RRProbe submit Shadow frame=7324 noisy=True
+RRProbe rendered Shadow frame=7324 dispatches=1
+RRProbe drained Shadow frame=7324 readbacks=1
+V3 Shadow frame=7324 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7324 cameraFrame=3 sequenceFrame=3 valid=65536
+RRProbe submit Shadow frame=7325 noisy=True
+RRProbe rendered Shadow frame=7325 dispatches=1
+RRProbe drained Shadow frame=7325 readbacks=1
+V3 Shadow frame=7325 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7325 cameraFrame=4 sequenceFrame=4 valid=65536
+RRProbe submit Shadow frame=7326 noisy=True
+RRProbe rendered Shadow frame=7326 dispatches=1
+RRProbe drained Shadow frame=7326 readbacks=1
+V3 Shadow frame=7326 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7326 cameraFrame=5 sequenceFrame=5 valid=65536
+RRProbe submit Shadow frame=7327 noisy=True
+RRProbe rendered Shadow frame=7327 dispatches=1
+RRProbe drained Shadow frame=7327 readbacks=1
+V3 Shadow frame=7327 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7327 cameraFrame=6 sequenceFrame=6 valid=65536
+RRProbe submit Shadow frame=7328 noisy=True
+RRProbe rendered Shadow frame=7328 dispatches=1
+RRProbe drained Shadow frame=7328 readbacks=1
+V3 Shadow frame=7328 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7328 cameraFrame=7 sequenceFrame=7 valid=65536
+RRProbe submit Shadow frame=7329 noisy=True
+RRProbe rendered Shadow frame=7329 dispatches=1
+RRProbe drained Shadow frame=7329 readbacks=1
+V3 Shadow frame=7329 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7329 cameraFrame=8 sequenceFrame=0 valid=65536
+RRProbe submit Shadow frame=7330 noisy=True
+RRProbe rendered Shadow frame=7330 dispatches=1
+RRProbe drained Shadow frame=7330 readbacks=1
+V3 Shadow frame=7330 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7330 cameraFrame=9 sequenceFrame=1 valid=65536
+RRProbe submit Shadow frame=7331 noisy=True
+RRProbe rendered Shadow frame=7331 dispatches=1
+RRProbe drained Shadow frame=7331 readbacks=1
+V3 Shadow frame=7331 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7331 cameraFrame=10 sequenceFrame=2 valid=65536
+RRProbe submit Shadow frame=7332 noisy=True
+RRProbe rendered Shadow frame=7332 dispatches=1
+RRProbe drained Shadow frame=7332 readbacks=1
+V3 Shadow frame=7332 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7332 cameraFrame=11 sequenceFrame=3 valid=65536
+RRProbe submit Shadow frame=7333 noisy=True
+RRProbe rendered Shadow frame=7333 dispatches=1
+RRProbe drained Shadow frame=7333 readbacks=1
+V3 Shadow frame=7333 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7333 cameraFrame=12 sequenceFrame=4 valid=65536
+RRProbe submit Shadow frame=7334 noisy=True
+RRProbe rendered Shadow frame=7334 dispatches=1
+RRProbe drained Shadow frame=7334 readbacks=1
+V3 Shadow frame=7334 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7334 cameraFrame=13 sequenceFrame=5 valid=65536
+RRProbe submit Shadow frame=7335 noisy=True
+RRProbe rendered Shadow frame=7335 dispatches=1
+RRProbe drained Shadow frame=7335 readbacks=1
+V3 Shadow frame=7335 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7335 cameraFrame=14 sequenceFrame=6 valid=65536
+RRProbe submit Shadow frame=7336 noisy=True
+RRProbe rendered Shadow frame=7336 dispatches=1
+RRProbe drained Shadow frame=7336 readbacks=1
+V3 Shadow frame=7336 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7336 cameraFrame=15 sequenceFrame=7 valid=65536
+RRProbe submit Shadow frame=7337 noisy=True
+RRProbe rendered Shadow frame=7337 dispatches=1
+RRProbe drained Shadow frame=7337 readbacks=1
+V3 Shadow frame=7337 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7337 cameraFrame=16 sequenceFrame=0 valid=65536
+RRProbe submit Shadow frame=7338 noisy=True
+RRProbe rendered Shadow frame=7338 dispatches=1
+RRProbe drained Shadow frame=7338 readbacks=1
+V3 Shadow frame=7338 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7338 cameraFrame=17 sequenceFrame=1 valid=65536
+RRProbe submit Shadow frame=7339 noisy=True
+RRProbe rendered Shadow frame=7339 dispatches=1
+RRProbe drained Shadow frame=7339 readbacks=1
+V3 Shadow frame=7339 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7339 cameraFrame=18 sequenceFrame=2 valid=65536
+RRProbe submit Shadow frame=7340 noisy=True
+RRProbe rendered Shadow frame=7340 dispatches=1
+RRProbe drained Shadow frame=7340 readbacks=1
+V3 Shadow frame=7340 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7340 cameraFrame=19 sequenceFrame=3 valid=65536
+RRProbe submit Shadow frame=7341 noisy=True
+RRProbe rendered Shadow frame=7341 dispatches=1
+RRProbe drained Shadow frame=7341 readbacks=1
+V3 Shadow frame=7341 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7341 cameraFrame=20 sequenceFrame=4 valid=65536
+RRProbe submit Shadow frame=7342 noisy=True
+RRProbe rendered Shadow frame=7342 dispatches=1
+RRProbe drained Shadow frame=7342 readbacks=1
+V3 Shadow frame=7342 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7342 cameraFrame=21 sequenceFrame=5 valid=65536
+RRProbe submit Shadow frame=7343 noisy=True
+RRProbe rendered Shadow frame=7343 dispatches=1
+RRProbe drained Shadow frame=7343 readbacks=1
+V3 Shadow frame=7343 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7343 cameraFrame=22 sequenceFrame=6 valid=65536
+RRProbe submit Shadow frame=7344 noisy=True
+RRProbe rendered Shadow frame=7344 dispatches=1
+RRProbe drained Shadow frame=7344 readbacks=1
+V3 Shadow frame=7344 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7344 cameraFrame=23 sequenceFrame=7 valid=65536
+RRProbe submit Shadow frame=7345 noisy=True
+RRProbe rendered Shadow frame=7345 dispatches=1
+RRProbe drained Shadow frame=7345 readbacks=1
+V3 Shadow frame=7345 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7345 cameraFrame=24 sequenceFrame=0 valid=65536
+RRProbe submit Shadow frame=7346 noisy=True
+RRProbe rendered Shadow frame=7346 dispatches=1
+RRProbe drained Shadow frame=7346 readbacks=1
+V3 Shadow frame=7346 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7346 cameraFrame=25 sequenceFrame=1 valid=65536
+RRProbe submit Shadow frame=7347 noisy=True
+RRProbe rendered Shadow frame=7347 dispatches=1
+RRProbe drained Shadow frame=7347 readbacks=1
+V3 Shadow frame=7347 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7347 cameraFrame=26 sequenceFrame=2 valid=65536
+RRProbe submit Shadow frame=7348 noisy=True
+RRProbe rendered Shadow frame=7348 dispatches=1
+RRProbe drained Shadow frame=7348 readbacks=1
+V3 Shadow frame=7348 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7348 cameraFrame=27 sequenceFrame=3 valid=65536
+RRProbe submit Shadow frame=7349 noisy=True
+RRProbe rendered Shadow frame=7349 dispatches=1
+RRProbe drained Shadow frame=7349 readbacks=1
+V3 Shadow frame=7349 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7349 cameraFrame=28 sequenceFrame=4 valid=65536
+RRProbe submit Shadow frame=7350 noisy=True
+RRProbe rendered Shadow frame=7350 dispatches=1
+RRProbe drained Shadow frame=7350 readbacks=1
+V3 Shadow frame=7350 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7350 cameraFrame=29 sequenceFrame=5 valid=65536
+RRProbe submit Shadow frame=7351 noisy=True
+RRProbe rendered Shadow frame=7351 dispatches=1
+RRProbe drained Shadow frame=7351 readbacks=1
+V3 Shadow frame=7351 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7351 cameraFrame=30 sequenceFrame=6 valid=65536
+RRProbe submit Shadow frame=7352 noisy=True
+RRProbe rendered Shadow frame=7352 dispatches=1
+RRProbe drained Shadow frame=7352 readbacks=1
+V3 Shadow frame=7352 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7352 cameraFrame=31 sequenceFrame=7 valid=65536
+RRProbe submit Shadow frame=7353 noisy=True
+RRProbe rendered Shadow frame=7353 dispatches=1
+RRProbe drained Shadow frame=7353 readbacks=1
+V3 Shadow frame=7353 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7353 cameraFrame=32 sequenceFrame=0 valid=65536
+RRProbe submit Shadow frame=7354 noisy=True
+RRProbe rendered Shadow frame=7354 dispatches=1
+RRProbe drained Shadow frame=7354 readbacks=1
+V3 Shadow frame=7354 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7354 cameraFrame=33 sequenceFrame=1 valid=65536
+RRProbe submit Shadow frame=7355 noisy=True
+RRProbe rendered Shadow frame=7355 dispatches=1
+RRProbe drained Shadow frame=7355 readbacks=1
+V3 Shadow frame=7355 noisy=True groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=0 upscale=0
+B7 Shadow frame=7355 cameraFrame=34 sequenceFrame=2 valid=65536
+]]></output>
+                    </test-case>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

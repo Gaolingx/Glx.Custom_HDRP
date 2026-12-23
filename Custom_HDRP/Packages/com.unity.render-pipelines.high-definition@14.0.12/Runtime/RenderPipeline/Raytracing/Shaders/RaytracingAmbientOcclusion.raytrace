@@ -25,6 +25,7 @@ TEXTURE2D_X_UINT2(_StencilTexture);
 // Output structure of the reflection raytrace shader
 RW_TEXTURE2D_X(float, _AmbientOcclusionTextureRW);
 RW_TEXTURE2D_X(float, _VelocityBuffer);
+int _RRAmbientOcclusionSampleFrame;
 
 [shader("miss")]
 void MissShaderAmbientOcclusion(inout RayIntersectionVisibility rayIntersection : SV_RayPayload)
@@ -82,13 +83,15 @@ void RayGenAmbientOcclusion()
 	// Let's loop through th e samples
 	for (int i = 0; i < numSamples; ++i)
 	{
-        // Compute the current sample index
-        int globalSampleIndex = _RaytracingFrameIndex * _RaytracingNumSamples + i;
-
-    	// Generate the new sample (follwing values of the sequence)
         float2 noiseValue;
-        noiseValue.x = GetBNDSequenceSample(currentPixelCoord, globalSampleIndex, 0);
-        noiseValue.y = GetBNDSequenceSample(currentPixelCoord, globalSampleIndex, 1);
+        [branch] if (_RRAmbientOcclusionSampleFrame >= 0)
+            noiseValue = RRDirectionSample(currentPixelCoord, (uint)_RRAmbientOcclusionSampleFrame, 0u, (uint)i, RR_SAMPLE_STREAM_AO);
+        else
+        {
+            int globalSampleIndex = _RaytracingFrameIndex * _RaytracingNumSamples + i;
+            noiseValue.x = GetBNDSequenceSample(currentPixelCoord, globalSampleIndex, 0);
+            noiseValue.y = GetBNDSequenceSample(currentPixelCoord, globalSampleIndex, 1);
+        }
 
     	// Importance sample the direction
 	    float3 sampleDir = SampleHemisphereCosine(noiseValue.x, noiseValue.y, normalData.normalWS);

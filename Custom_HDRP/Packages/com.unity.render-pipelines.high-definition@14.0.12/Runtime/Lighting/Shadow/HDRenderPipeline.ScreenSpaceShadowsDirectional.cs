@@ -86,6 +86,7 @@ namespace UnityEngine.Rendering.HighDefinition
             // Evaluation parameters
             public bool softShadow;
             public int numShadowSamples;
+            public int rrSampleFrame;
             public bool colorShadow;
             public float maxShadowLength;
 
@@ -109,6 +110,8 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle outputShadowBuffer;
         }
 
+        static readonly int s_RRShadowSampleFrame = Shader.PropertyToID("_RRShadowSampleFrame");
+
         void RenderRayTracedDirectionalScreenSpaceShadow(RenderGraph renderGraph, HDCamera hdCamera,
             TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle motionVetorsBuffer, TextureHandle historyValidityBuffer,
             TextureHandle rayCountTexture, TextureHandle screenSpaceShadowArray)
@@ -118,6 +121,11 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle distanceBuffer;
 
             bool softShadows = m_CurrentSunLightAdditionalLightData.angularDiameter > 0.0 ? true : false;
+            bool rrActive = hdCamera.IsDLSSRREnabled();
+#if UNITY_EDITOR
+            var branchProbe = RRBranchProbe.For(hdCamera, "Shadow");
+            rrActive |= branchProbe?.noisy == true;
+#endif
 
             using (var builder = renderGraph.AddRenderPass<RTSDirectionalTracePassData>("Directional RT Shadow", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingDirectionalLightShadow)))
             {
@@ -130,8 +138,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 // Evaluation parameters
                 passData.softShadow = softShadows;
+                passData.rrSampleFrame = rrActive ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : -1;
 #if UNITY_EDITOR
-                passData.probe = RRBranchProbe.For(hdCamera, "Shadow");
+                passData.probe = branchProbe;
 #endif
                 // If the surface is infinitively small, we force it to one sample.
                 passData.numShadowSamples = passData.softShadow ? m_CurrentSunLightAdditionalLightData.numRayTracingSamples : 1;
@@ -198,6 +207,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Define which ray generation shaders we shall be using
                         string directionaLightShadowShader = data.colorShadow ? m_RayGenDirectionalColorShadowSingleName : m_RayGenDirectionalShadowSingleName;
 
+                        ctx.cmd.SetComputeIntParam(data.screenSpaceShadowCS, s_RRShadowSampleFrame, data.rrSampleFrame);
+
                         // Loop through the samples of this frame
                         for (int sampleIdx = 0; sampleIdx < data.numShadowSamples; ++sampleIdx)
                         {
@@ -241,7 +252,14 @@ namespace UnityEngine.Rendering.HighDefinition
                             using (new ProfilingScope(ctx.cmd, s_DirectionalRTShadowTrace))
                                 ctx.cmd.DispatchRays(data.screenSpaceShadowRT, directionaLightShadowShader, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
 #if UNITY_EDITOR
-                            data.probe?.Dispatch(ctx.cmd, data.outputShadowBuffer, data.texWidth, data.texHeight, 1);
+                            if (data.probe is RRBranchProbe probe)
+                            {
+                                probe.shadowFrameIndex = RayTracingFrameIndex(HDCamera.GetOrCreate(probe.camera));
+                                probe.shadowSamples = data.numShadowSamples;
+                                probe.rrShadowSampleFrame = data.rrSampleFrame;
+                                probe.Dispatch(ctx.cmd, probe.sample == null ? data.outputShadowBuffer : data.directionBuffer,
+                                    data.texWidth, data.texHeight, 1);
+                            }
 #endif
                         }
 
@@ -255,10 +273,6 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             // If required, denoise the shadow
-            bool rrActive = hdCamera.IsDLSSRREnabled();
-#if UNITY_EDITOR
-            rrActive |= RRBranchProbe.For(hdCamera, "Shadow")?.noisy == true;
-#endif
             if (m_CurrentSunLightAdditionalLightData.filterTracedShadow && softShadows && !rrActive)
             {
                 directionalShadow = DenoiseDirectionalScreenSpaceShadow(renderGraph, hdCamera,

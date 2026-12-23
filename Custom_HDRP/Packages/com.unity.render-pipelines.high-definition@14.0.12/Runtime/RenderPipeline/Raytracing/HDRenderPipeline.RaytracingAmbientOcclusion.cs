@@ -48,14 +48,12 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle motionVectors, TextureHandle historyValidationBuffer,
             TextureHandle rayCountTexture, in ShaderVariablesRaytracing shaderVariablesRaytracing)
         {
-            // Trace the signal
-            var traceResult = TraceAO(renderGraph, hdCamera, depthBuffer, normalBuffer, rayCountTexture, shaderVariablesRaytracing);
-
-            // Denoise if required
             bool rrActive = hdCamera.IsDLSSRREnabled();
 #if UNITY_EDITOR
             rrActive |= RRBranchProbe.For(hdCamera, "RTAO")?.noisy == true;
 #endif
+            int rrSampleFrame = rrActive ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : -1;
+            var traceResult = TraceAO(renderGraph, hdCamera, depthBuffer, normalBuffer, rayCountTexture, shaderVariablesRaytracing, rrSampleFrame);
             TextureHandle ao = rrActive ? traceResult.signalBuffer
                 : DenoiseAO(renderGraph, hdCamera, traceResult, depthBuffer, normalBuffer, motionVectors, historyValidationBuffer);
 
@@ -82,6 +80,7 @@ namespace UnityEngine.Rendering.HighDefinition
             // Evaluation parameters
             public float rayLength;
             public int sampleCount;
+            public int rrSampleFrame;
             public bool denoise;
             public bool occluderMotionRejection;
             public bool receiverMotionRejection;
@@ -99,7 +98,9 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle velocityBuffer;
         }
 
-        TraceAmbientOcclusionResult TraceAO(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle rayCountTexture, in ShaderVariablesRaytracing shaderVariablesRaytracing)
+        static readonly int s_RRAmbientOcclusionSampleFrame = Shader.PropertyToID("_RRAmbientOcclusionSampleFrame");
+
+        TraceAmbientOcclusionResult TraceAO(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle rayCountTexture, in ShaderVariablesRaytracing shaderVariablesRaytracing, int rrSampleFrame)
         {
             using (var builder = renderGraph.AddRenderPass<TraceRTAOPassData>("Tracing the rays for RTAO", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingAmbientOcclusion)))
             {
@@ -120,6 +121,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 // Evaluation parameters
                 passData.rayLength = aoSettings.rayLength;
                 passData.sampleCount = aoSettings.sampleCount;
+                passData.rrSampleFrame = rrSampleFrame;
                 passData.denoise = aoSettings.denoise;
                 passData.occluderMotionRejection = aoSettings.occluderMotionRejection.value;
                 passData.receiverMotionRejection = aoSettings.receiverMotionRejection.value;
@@ -165,6 +167,7 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetRayTracingTextureParam(data.aoShaderRT, HDShaderIDs._RayCountTexture, data.rayCountTexture);
                         ctx.cmd.SetRayTracingTextureParam(data.aoShaderRT, HDShaderIDs._AmbientOcclusionTextureRW, data.outputTexture);
                         ctx.cmd.SetRayTracingTextureParam(data.aoShaderRT, HDShaderIDs._VelocityBuffer, data.velocityBuffer);
+                        ctx.cmd.SetRayTracingIntParam(data.aoShaderRT, s_RRAmbientOcclusionSampleFrame, data.rrSampleFrame);
 
                         // Run the computation
                         using (new ProfilingScope(ctx.cmd, s_RTAOTrace))

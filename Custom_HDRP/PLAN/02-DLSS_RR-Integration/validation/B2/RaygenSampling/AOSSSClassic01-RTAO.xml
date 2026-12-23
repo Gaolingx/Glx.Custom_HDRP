@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 20:31:48Z" end-time="2026-12-22 20:31:50Z" duration="1.9095546">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="132" result="Passed" start-time="2026-12-22 20:31:48Z" end-time="2026-12-22 20:31:50Z" duration="1.909555" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1184" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-22 20:31:48Z" end-time="2026-12-22 20:31:50Z" duration="1.900948" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="13236" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1185" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-22 20:31:48Z" end-time="2026-12-22 20:31:50Z" duration="1.899703" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1186" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-22 20:31:48Z" end-time="2026-12-22 20:31:50Z" duration="1.898725" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1187" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-22 20:31:48Z" end-time="2026-12-22 20:31:50Z" duration="1.897632" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1188" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-22 20:31:48Z" end-time="2026-12-22 20:31:50Z" duration="1.896625" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1189" name="RayTracingRR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-22 20:31:48Z" end-time="2026-12-22 20:31:50Z" duration="1.895357" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestSuite" id="1190" name="WPB" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-22 20:31:48Z" end-time="2026-12-22 20:31:50Z" duration="1.894727" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="TestFixture" id="1141" name="RRBranchTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-22 20:31:49Z" end-time="2026-12-22 20:31:50Z" duration="1.892977" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1155" name="RTAORandomProbe" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.RTAORandomProbe" methodname="RTAORandomProbe" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1316674845" result="Passed" start-time="2026-12-22 20:31:49Z" end-time="2026-12-22 20:31:50Z" duration="1.880244" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires isolated B7 instrumentation" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup RTAO frame=1475
+RRProbe warmup readback passed RTAO frame=1483
+RRProbe submit RTAO frame=1484 noisy=False
+RRProbe rendered RTAO frame=1484 dispatches=1
+RRProbe drained RTAO frame=1484 readbacks=1
+V3 RTAO frame=1484 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=2 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=2 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1485 noisy=False
+RRProbe rendered RTAO frame=1485 dispatches=1
+RRProbe drained RTAO frame=1485 readbacks=1
+V3 RTAO frame=1485 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=3 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=3 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1486 noisy=False
+RRProbe rendered RTAO frame=1486 dispatches=1
+RRProbe drained RTAO frame=1486 readbacks=1
+V3 RTAO frame=1486 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=4 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=4 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1487 noisy=False
+RRProbe rendered RTAO frame=1487 dispatches=1
+RRProbe drained RTAO frame=1487 readbacks=1
+V3 RTAO frame=1487 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=5 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=5 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1488 noisy=False
+RRProbe rendered RTAO frame=1488 dispatches=1
+RRProbe drained RTAO frame=1488 readbacks=1
+V3 RTAO frame=1488 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=6 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=6 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1489 noisy=False
+RRProbe rendered RTAO frame=1489 dispatches=1
+RRProbe drained RTAO frame=1489 readbacks=1
+V3 RTAO frame=1489 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=7 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=7 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1490 noisy=False
+RRProbe rendered RTAO frame=1490 dispatches=1
+RRProbe drained RTAO frame=1490 readbacks=1
+V3 RTAO frame=1490 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=8 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=8 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1491 noisy=False
+RRProbe rendered RTAO frame=1491 dispatches=1
+RRProbe drained RTAO frame=1491 readbacks=1
+V3 RTAO frame=1491 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=9 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=9 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1492 noisy=False
+RRProbe rendered RTAO frame=1492 dispatches=1
+RRProbe drained RTAO frame=1492 readbacks=1
+V3 RTAO frame=1492 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=10 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=10 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1493 noisy=False
+RRProbe rendered RTAO frame=1493 dispatches=1
+RRProbe drained RTAO frame=1493 readbacks=1
+V3 RTAO frame=1493 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=11 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=11 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1494 noisy=False
+RRProbe rendered RTAO frame=1494 dispatches=1
+RRProbe drained RTAO frame=1494 readbacks=1
+V3 RTAO frame=1494 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=12 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=12 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1495 noisy=False
+RRProbe rendered RTAO frame=1495 dispatches=1
+RRProbe drained RTAO frame=1495 readbacks=1
+V3 RTAO frame=1495 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=13 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=13 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1496 noisy=False
+RRProbe rendered RTAO frame=1496 dispatches=1
+RRProbe drained RTAO frame=1496 readbacks=1
+V3 RTAO frame=1496 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=14 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=14 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1497 noisy=False
+RRProbe rendered RTAO frame=1497 dispatches=1
+RRProbe drained RTAO frame=1497 readbacks=1
+V3 RTAO frame=1497 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=15 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=15 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1498 noisy=False
+RRProbe rendered RTAO frame=1498 dispatches=1
+RRProbe drained RTAO frame=1498 readbacks=1
+V3 RTAO frame=1498 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=16 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=16 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1499 noisy=False
+RRProbe rendered RTAO frame=1499 dispatches=1
+RRProbe drained RTAO frame=1499 readbacks=1
+V3 RTAO frame=1499 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=17 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=17 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1500 noisy=False
+RRProbe rendered RTAO frame=1500 dispatches=1
+RRProbe drained RTAO frame=1500 readbacks=1
+V3 RTAO frame=1500 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=18 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=18 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1501 noisy=False
+RRProbe rendered RTAO frame=1501 dispatches=1
+RRProbe drained RTAO frame=1501 readbacks=1
+V3 RTAO frame=1501 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=19 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=19 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1502 noisy=False
+RRProbe rendered RTAO frame=1502 dispatches=1
+RRProbe drained RTAO frame=1502 readbacks=1
+V3 RTAO frame=1502 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=20 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=20 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1503 noisy=False
+RRProbe rendered RTAO frame=1503 dispatches=1
+RRProbe drained RTAO frame=1503 readbacks=1
+V3 RTAO frame=1503 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=21 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=21 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1504 noisy=False
+RRProbe rendered RTAO frame=1504 dispatches=1
+RRProbe drained RTAO frame=1504 readbacks=1
+V3 RTAO frame=1504 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=22 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=22 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1505 noisy=False
+RRProbe rendered RTAO frame=1505 dispatches=1
+RRProbe drained RTAO frame=1505 readbacks=1
+V3 RTAO frame=1505 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=23 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=23 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1506 noisy=False
+RRProbe rendered RTAO frame=1506 dispatches=1
+RRProbe drained RTAO frame=1506 readbacks=1
+V3 RTAO frame=1506 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=24 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=24 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1507 noisy=False
+RRProbe rendered RTAO frame=1507 dispatches=1
+RRProbe drained RTAO frame=1507 readbacks=1
+V3 RTAO frame=1507 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=25 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=25 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1508 noisy=False
+RRProbe rendered RTAO frame=1508 dispatches=1
+RRProbe drained RTAO frame=1508 readbacks=1
+V3 RTAO frame=1508 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=26 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=26 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1509 noisy=False
+RRProbe rendered RTAO frame=1509 dispatches=1
+RRProbe drained RTAO frame=1509 readbacks=1
+V3 RTAO frame=1509 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=27 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=27 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1510 noisy=False
+RRProbe rendered RTAO frame=1510 dispatches=1
+RRProbe drained RTAO frame=1510 readbacks=1
+V3 RTAO frame=1510 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=28 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=28 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1511 noisy=False
+RRProbe rendered RTAO frame=1511 dispatches=1
+RRProbe drained RTAO frame=1511 readbacks=1
+V3 RTAO frame=1511 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=29 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=29 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1512 noisy=False
+RRProbe rendered RTAO frame=1512 dispatches=1
+RRProbe drained RTAO frame=1512 readbacks=1
+V3 RTAO frame=1512 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=30 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=30 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1513 noisy=False
+RRProbe rendered RTAO frame=1513 dispatches=1
+RRProbe drained RTAO frame=1513 readbacks=1
+V3 RTAO frame=1513 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=31 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=31 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1514 noisy=False
+RRProbe rendered RTAO frame=1514 dispatches=1
+RRProbe drained RTAO frame=1514 readbacks=1
+V3 RTAO frame=1514 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=32 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=32 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1515 noisy=False
+RRProbe rendered RTAO frame=1515 dispatches=1
+RRProbe drained RTAO frame=1515 readbacks=1
+V3 RTAO frame=1515 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=33 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=33 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+RRProbe submit RTAO frame=1516 noisy=False
+RRProbe rendered RTAO frame=1516 dispatches=1
+RRProbe drained RTAO frame=1516 readbacks=1
+V3 RTAO frame=1516 noisy=False groups=(640, 480) full=(640, 480) dispatches=1 readbacks=1 denoise=1 upscale=0
+B7RAW RTAO cameraFrame=34 sample=0 walk=0 x=192 y=112 valid=65536 noisy=False
+B7RAW RTAO cameraFrame=34 sample=1 walk=0 x=192 y=112 valid=65536 noisy=False
+]]></output>
+                    </test-case>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -106,6 +106,7 @@ namespace UnityEngine.Rendering.HighDefinition
             // Evaluation parameters
             public bool distanceBasedFiltering;
             public int numShadowSamples;
+            public int rrSampleFrame;
             public bool semiTransparentShadow;
             public GPULightType lightType;
             public PunctualShadowProperties properties;
@@ -155,13 +156,19 @@ namespace UnityEngine.Rendering.HighDefinition
             props.kernelSize = additionalLightData.filterSizeTraced;
             props.lightConeAngle = additionalLightData.legacyLight.spotAngle * (float)Math.PI / 180.0f;
             props.distanceBasedDenoiser = additionalLightData.distanceBasedFiltering;
+            bool rrActive = hdCamera.IsDLSSRREnabled();
+#if UNITY_EDITOR
+            var branchProbe = RRBranchProbe.For(hdCamera, "PunctualShadow");
+            rrActive |= branchProbe?.noisy == true;
+#endif
 
             using (var builder = renderGraph.AddRenderPass<RTSPunctualTracePassData>("Punctual RT Shadow", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingLightShadow)))
             {
                 // Set the camera parameters
 #if UNITY_EDITOR
-                passData.probe = RRBranchProbe.For(hdCamera, "PunctualShadow");
+                passData.probe = branchProbe;
 #endif
+                passData.rrSampleFrame = rrActive ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : -1;
                 passData.texWidth = hdCamera.actualWidth;
                 passData.texHeight = hdCamera.actualHeight;
                 passData.viewCount = hdCamera.viewCount;
@@ -235,6 +242,7 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetRayTracingShaderPass(data.screenSpaceShadowRT, "VisibilityDXR");
 
                         // Bind the light & sampling data
+                        ctx.cmd.SetComputeIntParam(data.screenSpaceShadowCS, s_RRShadowSampleFrame, data.rrSampleFrame);
                         ctx.cmd.SetComputeIntParam(data.screenSpaceShadowCS, HDShaderIDs._RaytracingTargetLight, data.properties.lightIndex);
                         ctx.cmd.SetComputeFloatParam(data.screenSpaceShadowCS, HDShaderIDs._RaytracingLightRadius, data.properties.lightRadius);
                         ctx.cmd.SetComputeFloatParam(data.screenSpaceShadowCS, HDShaderIDs._RaytracingLightAngle, data.properties.lightConeAngle);
@@ -281,7 +289,14 @@ namespace UnityEngine.Rendering.HighDefinition
                             using (new ProfilingScope(ctx.cmd, s_PunctualRTShadowTrace))
                                 ctx.cmd.DispatchRays(data.screenSpaceShadowRT, data.semiTransparentShadow ? m_RayGenSemiTransparentShadowSegmentSingleName : m_RayGenShadowSegmentSingleName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
 #if UNITY_EDITOR
-                            data.probe?.Dispatch(ctx.cmd, data.outputShadowBuffer, data.texWidth, data.texHeight, 1);
+                            if (data.probe is RRBranchProbe probe)
+                            {
+                                probe.shadowFrameIndex = RayTracingFrameIndex(HDCamera.GetOrCreate(probe.camera));
+                                probe.shadowSamples = data.numShadowSamples;
+                                probe.rrShadowSampleFrame = data.rrSampleFrame;
+                                probe.Dispatch(ctx.cmd, probe.sample == null ? data.outputShadowBuffer : data.directionBuffer,
+                                    data.texWidth, data.texHeight, 1);
+                            }
 #endif
                             CoreUtils.SetKeyword(ctx.cmd, "TRANSPARENT_COLOR_SHADOW", false);
                         }
@@ -292,10 +307,6 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             // If required, denoise the shadow
-            bool rrActive = hdCamera.IsDLSSRREnabled();
-#if UNITY_EDITOR
-            rrActive |= RRBranchProbe.For(hdCamera, "PunctualShadow")?.noisy == true;
-#endif
             if (additionalLightData.filterTracedShadow && props.softShadow && !rrActive)
             {
                 pointShadowBuffer = DenoisePunctualScreenSpaceShadow(renderGraph, hdCamera,

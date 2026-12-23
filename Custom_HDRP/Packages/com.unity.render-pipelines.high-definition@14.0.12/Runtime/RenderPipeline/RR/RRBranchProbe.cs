@@ -8,8 +8,11 @@ namespace UnityEngine.Rendering.HighDefinition
         internal string branch;
         internal bool noisy;
         internal int dispatches, readbacks, denoiseCalls, upscaleCalls, areaResolves, areaHistoryWrites;
-        internal bool areaInvalid;
-        internal System.Action<AsyncGPUReadbackRequest> sample;
+        internal bool areaInvalid, areaPreviousSlotValid;
+        internal int areaSlot, areaHistoryImports;
+        internal float areaTemporalValidity;
+        internal int shadowFrameIndex, shadowSamples, rrShadowSampleFrame;
+        internal System.Action<AsyncGPUReadbackRequest> sample, areaIntegration, areaAnalytic;
         internal Vector2Int groups, expected;
 
         internal RRBranchProbe paired;

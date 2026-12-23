@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.3798697">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="134" result="Passed" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.379870" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1186" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.369631" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="49268" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1187" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.368165" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1188" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.367036" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1189" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.365815" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1190" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.364667" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1191" name="RayTracingRR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.362544" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestSuite" id="1192" name="WPB" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.361772" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="TestFixture" id="1144" name="RRBranchTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.359191" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1147" name="SSGI" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.SSGI" methodname="SSGI" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1415057955" result="Passed" start-time="2026-12-22 21:48:55Z" end-time="2026-12-22 21:48:56Z" duration="1.172976" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup SSGI frame=1452
+RRProbe submit SSGI frame=1453 noisy=False
+RRProbe rendered SSGI frame=1453 dispatches=1
+RRProbe drained SSGI frame=1453 readbacks=1
+V3 SSGI frame=1453 noisy=False groups=(40, 30) full=(80, 60) dispatches=1 readbacks=1 denoise=1 upscale=1
+RRProbe submit SSGI frame=1454 noisy=True
+RRProbe rendered SSGI frame=1454 dispatches=1
+RRProbe drained SSGI frame=1454 readbacks=1
+V3 SSGI frame=1454 noisy=True groups=(80, 60) full=(80, 60) dispatches=1 readbacks=1 denoise=0 upscale=0
+RRProbe submit SSGI frame=1455 noisy=False
+RRProbe rendered SSGI frame=1455 dispatches=1
+RRProbe drained SSGI frame=1455 readbacks=1
+V3 SSGI frame=1455 noisy=False groups=(40, 30) full=(80, 60) dispatches=1 readbacks=1 denoise=1 upscale=1
+]]></output>
+                    </test-case>
+                    <test-case id="1148" name="SSGIReadsPreviousFrameColor" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.SSGIReadsPreviousFrameColor" methodname="SSGIReadsPreviousFrameColor" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" seed="1132198924" result="Passed" start-time="2026-12-22 21:48:56Z" end-time="2026-12-22 21:48:56Z" duration="0.171261" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup SSGI frame=1464
+RRProbe submit SSGI frame=1465 noisy=True
+RRProbe rendered SSGI frame=1465 dispatches=1
+RRProbe drained SSGI frame=1465 readbacks=1
+B6 SSGI step=0 frame=1465 640x480 red=53577 green=0 other=0
+RRProbe submit SSGI frame=1466 noisy=True
+RRProbe rendered SSGI frame=1466 dispatches=1
+RRProbe drained SSGI frame=1466 readbacks=1
+B6 SSGI step=1 frame=1466 640x480 red=0 green=53067 other=0
+RRProbe submit SSGI frame=1467 noisy=True
+RRProbe rendered SSGI frame=1467 dispatches=1
+RRProbe drained SSGI frame=1467 readbacks=1
+B6 SSGI step=2 frame=1467 640x480 red=0 green=0 other=0
+]]></output>
+                    </test-case>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

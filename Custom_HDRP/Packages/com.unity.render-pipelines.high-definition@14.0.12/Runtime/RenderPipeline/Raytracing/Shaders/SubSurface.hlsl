@@ -44,7 +44,7 @@ float3 SafeDivide(float3 val0, float3 val1)
     return result;
 }
 
-void ScatteringWalk(float3 normalWS, float3 diffuseColor, float3 subSurfaceColor, uint2 pixelCoord, int rayCount, float3 positionWS, inout ScatteringResult scatteringResult)
+void ScatteringWalk(float3 normalWS, float3 diffuseColor, float3 subSurfaceColor, uint2 pixelCoord, int rayCount, int rrSampleFrame, uint sampleOrdinal, float3 positionWS, inout ScatteringResult scatteringResult)
 {
     // Initialize our variable
     scatteringResult.outputThroughput = float3(1.0, 1.0, 1.0);
@@ -70,15 +70,24 @@ void ScatteringWalk(float3 normalWS, float3 diffuseColor, float3 subSurfaceColor
 
     while (!scatteringResult.hit && walkIdx < maxWalkSteps)
     {
-        // Samples the random numbers for the direction
-        float dir0Rnd = GetBNDSequenceSample(pixelCoord, rayCount,  4 * walkIdx + 0);
-        float dir1Rnd = GetBNDSequenceSample(pixelCoord, rayCount,  4 * walkIdx + 1);
-
-        // Samples the random numbers for the distance
-        float dstRndSample = GetBNDSequenceSample(pixelCoord, rayCount, 4 * walkIdx + 2);
-
-        // Random number used to do channel selection
-        float channelSelection = GetBNDSequenceSample(pixelCoord, rayCount, 4 * walkIdx + 3);
+        float dir0Rnd, dir1Rnd, dstRndSample, channelSelection;
+        [branch] if (rrSampleFrame >= 0)
+        {
+            uint stream = RR_SAMPLE_STREAM_SSS + 2u * (uint)walkIdx;
+            float2 direction = RRDirectionSample(pixelCoord, (uint)rrSampleFrame, 0u, sampleOrdinal, stream);
+            float2 distanceAndChannel = RRDirectionSample(pixelCoord, (uint)rrSampleFrame, 0u, sampleOrdinal, stream + 1u);
+            dir0Rnd = direction.x;
+            dir1Rnd = direction.y;
+            dstRndSample = distanceAndChannel.x;
+            channelSelection = distanceAndChannel.y;
+        }
+        else
+        {
+            dir0Rnd = GetBNDSequenceSample(pixelCoord, rayCount, 4 * walkIdx + 0);
+            dir1Rnd = GetBNDSequenceSample(pixelCoord, rayCount, 4 * walkIdx + 1);
+            dstRndSample = GetBNDSequenceSample(pixelCoord, rayCount, 4 * walkIdx + 2);
+            channelSelection = GetBNDSequenceSample(pixelCoord, rayCount, 4 * walkIdx + 3);
+        }
 
         // Compute the per-channel weight
         float3 weights = scatteringResult.outputThroughput * SafeDivide(sigmaS, sigmaT);

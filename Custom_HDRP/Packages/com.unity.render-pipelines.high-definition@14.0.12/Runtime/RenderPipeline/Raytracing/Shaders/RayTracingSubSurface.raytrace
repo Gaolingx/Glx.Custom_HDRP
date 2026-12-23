@@ -32,6 +32,7 @@ RW_TEXTURE2D_X(float4, _PositionTextureRW);
 RW_TEXTURE2D_X(float4, _NormalTextureRW);
 RW_TEXTURE2D_X(float4, _DirectionTextureRW);
 RW_TEXTURE2D_X(float4, _DiffuseLightingTextureRW);
+int _RRSubSurfaceSampleFrame;
 
 [shader("miss")]
 void MissShaderSubSurface(inout RayIntersectionSubSurface rayIntersection : SV_RayPayload)
@@ -83,7 +84,8 @@ void RayGenSubSurface()
 
     // Do our walk
     ScatteringResult scatteringResult;
-    ScatteringWalk(normalData.normalWS, sssData.diffuseColor, scatteringDistance, currentPixelCoord, globalSampleIndex, posInput.positionWS, scatteringResult);
+    ScatteringWalk(normalData.normalWS, sssData.diffuseColor, scatteringDistance, currentPixelCoord, globalSampleIndex,
+        _RRSubSurfaceSampleFrame, (uint)_RaytracingSampleIndex, posInput.positionWS, scatteringResult);
 
     // Normalize the throughput
     scatteringResult.outputThroughput /= (float)_RaytracingNumSamples;

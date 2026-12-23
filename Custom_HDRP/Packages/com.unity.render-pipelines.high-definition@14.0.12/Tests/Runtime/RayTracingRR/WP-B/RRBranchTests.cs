@@ -17,6 +17,9 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
         [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")]
         public IEnumerator SSGI() => Measure("SSGI");
 
+        [UnityTest]
+        public IEnumerator SSGIReadsPreviousFrameColor() => Measure("SSGI", historySampling: true);
+
         [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")]
         public IEnumerator RTAO() => Measure("RTAO");
 
@@ -35,8 +38,139 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
         [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")]
         public IEnumerator AreaShadowFilterToggle() => Measure("AreaShadow");
 
+        [UnityTest, Explicit("Requires D3D12 DXR PlayMode and an external evidence directory")]
+        public IEnumerator AreaShadowHistoryAcrossFilterGap() => Measure("AreaShadow", areaHistorySampling: true);
+
         [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")]
         public IEnumerator RTGIDirectionPeriodProbe() => Measure("RTGI", true);
+
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")]
+        public IEnumerator DirectionalShadowPeriodProbe() => Measure("Shadow", shadowSampling: true);
+
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")]
+        public IEnumerator PointShadowPeriodProbe() => Measure("PunctualShadow", shadowSampling: true);
+
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")]
+        public IEnumerator SpotShadowPeriodProbe() => Measure("SpotShadow", shadowSampling: true);
+
+        [UnityTest, Explicit("Requires D3D12 compute and an external evidence directory")]
+        public IEnumerator AreaTemporalKernelRejectsInvalidHistory()
+        {
+            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            var root = System.Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR");
+            Assert.IsNotEmpty(root);
+            const int size = 32;
+            const string shaderPath = "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/Raytracing/Shaders/Shadows/RaytracingShadowFilter.compute";
+            var shaderAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<ComputeShader>(shaderPath);
+            Assert.NotNull(shaderAsset);
+            var shader = Object.Instantiate(shaderAsset);
+            var depth = new Texture2DArray(size, size, 1, TextureFormat.RGBAFloat, false, true);
+            var velocity = new Texture2DArray(size, size, 1, TextureFormat.RGBAFloat, false, true);
+            var current = new Texture2DArray(size, size, 1, TextureFormat.RGBAFloat, false, true);
+            var analytic = new Texture2DArray(size, size, 1, TextureFormat.RGBAFloat, false, true);
+            var history = new Texture2DArray(size, size, 1, TextureFormat.RGBAFloat, false, true);
+            var analyticHistory = new Texture2DArray(size, size, 1, TextureFormat.RGBAFloat, false, true);
+            var output = new RenderTexture(size, size, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear)
+            {
+                dimension = TextureDimension.Tex2DArray, volumeDepth = 1, enableRandomWrite = true
+            };
+            var cmd = CommandBufferPool.Get("Area temporal compute probe");
+            try
+            {
+                var pixels = new Color[size * size];
+                void Fill(Texture2DArray texture, Color value)
+                {
+                    for (int i = 0; i < pixels.Length; ++i) pixels[i] = value;
+                    texture.SetPixels(pixels, 0);
+                    texture.Apply();
+                }
+                Fill(depth, new Color(.5f, 0, 0, 0));
+                Fill(velocity, Color.clear);
+                Fill(analytic, new Color(.5f, 0, 0, 0));
+                for (int y = 0; y < size; ++y)
+                for (int x = 0; x < size; ++x)
+                    pixels[y * size + x] = new Color(.25f + x / 64f, .5f + y / 64f, 0, 0);
+                current.SetPixels(pixels, 0);
+                current.Apply();
+                for (int i = 0; i < pixels.Length; ++i) pixels[i] = new Color(.5f, 0, .75f, 1);
+                analyticHistory.SetPixels(pixels, 0);
+                analyticHistory.Apply();
+                Assert.IsTrue(output.Create());
+
+                var globals = new ShaderVariablesGlobal
+                {
+                    _ScreenSize = new Vector4(size, size, 1f / size, 1f / size),
+                    _RTHandleScale = Vector4.one, _RTHandleScaleHistory = Vector4.one,
+                    _InvViewProjMatrix = Matrix4x4.identity, _ViewMatrix = Matrix4x4.identity
+                };
+                int kernel = shader.FindKernel("AreaShadowApplyTAA");
+                var captures = new float[4][];
+                for (int phase = 0; phase < captures.Length; ++phase)
+                {
+                    bool high = (phase & 1) != 0;
+                    bool valid = phase >= 2;
+                    for (int i = 0; i < pixels.Length; ++i)
+                        pixels[i] = high ? new Color(.875f, 1, .75f, 1) : new Color(.125f, .25f, .75f, 1);
+                    history.SetPixels(pixels, 0);
+                    history.Apply();
+                    cmd.Clear();
+                    ConstantBuffer.Push(cmd, globals, shader, HDShaderIDs._ShaderVariablesGlobal);
+                    cmd.SetComputeTextureParam(shader, kernel, "_DepthTexture", depth);
+                    cmd.SetComputeTextureParam(shader, kernel, "_CameraMotionVectorsTexture", velocity);
+                    cmd.SetComputeTextureParam(shader, kernel, "_DenoiseInputTexture", current);
+                    cmd.SetComputeTextureParam(shader, kernel, "_AnalyticProbBuffer", analytic);
+                    cmd.SetComputeTextureParam(shader, kernel, "_AreaShadowHistory", history);
+                    cmd.SetComputeTextureParam(shader, kernel, "_AnalyticHistoryBuffer", analyticHistory);
+                    cmd.SetComputeTextureParam(shader, kernel, "_DenoiseOutputTextureRW", output);
+                    cmd.SetComputeIntParam(shader, "_DenoisingHistorySlice", 0);
+                    cmd.SetComputeVectorParam(shader, "_DenoisingHistoryMaskSn", new Vector4(1, 0, 0, 0));
+                    cmd.SetComputeVectorParam(shader, "_DenoisingHistoryMaskUn", new Vector4(0, 1, 0, 0));
+                    cmd.SetComputeFloatParam(shader, "_HistoryValidity", valid ? 1f : 0f);
+                    cmd.DispatchCompute(shader, kernel, size / 8, size / 8, 1);
+                    Graphics.ExecuteCommandBuffer(cmd);
+                    var request = AsyncGPUReadback.Request(output);
+                    double deadline = Time.realtimeSinceStartupAsDouble + 15;
+                    while (!request.done && Time.realtimeSinceStartupAsDouble < deadline)
+                        yield return null;
+                    Assert.IsTrue(request.done && !request.hasError, "Area temporal compute readback");
+                    var values = request.GetData<float>().ToArray();
+                    Assert.AreEqual(size * size * 4, values.Length);
+                    captures[phase] = values;
+                    var raw = new byte[values.Length * sizeof(float)];
+                    System.Buffer.BlockCopy(values, 0, raw, 0, raw.Length);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(root, $"B6_AreaTemporal_{phase}.raw"), raw);
+                }
+
+                int different = 0;
+                for (int i = 0; i < size * size; ++i)
+                {
+                    int k = i * 4;
+                    for (int phase = 0; phase < captures.Length; ++phase)
+                    {
+                        var values = captures[phase];
+                        Assert.That(values[k], Is.InRange(0f, 2f));
+                        Assert.That(values[k + 1], Is.InRange(0f, 2f));
+                        Assert.AreEqual(.5f, values[k + 2]);
+                        Assert.AreEqual(1f, values[k + 3]);
+                        if (phase >= 2) continue;
+                        Assert.AreEqual(.25f + (i % size) / 64f, values[k]);
+                        Assert.AreEqual(.5f + (i / size) / 64f, values[k + 1]);
+                    }
+                    if (captures[3][k] > captures[2][k] + .001f && captures[3][k + 1] > captures[2][k + 1] + .001f)
+                        ++different;
+                }
+                TestContext.WriteLine($"B6 AreaTemporal {size}x{size} invalidExact={size * size * 2} validRespondsToHistory={different}");
+                Assert.Greater(different, size * size / 2, "The valid-history control must change both channels");
+            }
+            finally
+            {
+                CommandBufferPool.Release(cmd);
+                output.Release();
+                foreach (var texture in new Texture[] { depth, velocity, current, analytic, history, analyticHistory, output })
+                    Object.DestroyImmediate(texture);
+                Object.DestroyImmediate(shader);
+            }
+        }
 
         static int EqualDirections(ulong[] a, ulong[] b, int dx, int dy)
         {
@@ -47,7 +181,29 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
             return count;
         }
 
-        static IEnumerator Measure(string branch, bool sampling = false)
+        static IEnumerator ReadAreaHistories(HDCamera camera, int slot, byte[][] captured)
+        {
+            int slice = slot / 4;
+            var shadow = camera.GetCurrentFrameRT((int)HDCameraFrameHistoryType.RaytracedShadowHistory);
+            var analytic = camera.GetCurrentFrameRT((int)HDCameraFrameHistoryType.RaytracedShadowHistoryValidity);
+            Assert.NotNull(shadow?.rt);
+            Assert.NotNull(analytic?.rt);
+            var shadowRequest = AsyncGPUReadback.Request(shadow.rt, 0, 0, camera.actualWidth, 0, camera.actualHeight, slice, 1);
+            var analyticRequest = AsyncGPUReadback.Request(analytic.rt, 0, 0, camera.actualWidth, 0, camera.actualHeight, slice, 1);
+            double deadline = Time.realtimeSinceStartupAsDouble + 20;
+            while ((!shadowRequest.done || !analyticRequest.done) && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            Assert.IsTrue(shadowRequest.done && !shadowRequest.hasError, "Shadow history readback");
+            Assert.IsTrue(analyticRequest.done && !analyticRequest.hasError, "Analytic history readback");
+            captured[0] = shadowRequest.GetData<byte>().ToArray();
+            captured[1] = analyticRequest.GetData<byte>().ToArray();
+            int expected = camera.actualWidth * camera.actualHeight * 8;
+            Assert.AreEqual(expected, captured[0].Length);
+            Assert.AreEqual(expected, captured[1].Length);
+        }
+
+        static IEnumerator Measure(string branch, bool sampling = false, bool shadowSampling = false, bool historySampling = false,
+            bool areaHistorySampling = false)
         {
             Assert.IsTrue(Application.isPlaying && SystemInfo.supportsRayTracing);
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
@@ -56,17 +212,45 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
             var pipeline = QualitySettings.renderPipeline;
             var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>("Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset");
             Assert.NotNull(asset);
-            yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
-            var scene = SceneManager.GetSceneByName("Sponza_2");
+            Scene scene;
+            if (areaHistorySampling)
+                scene = SceneManager.CreateScene("AreaHistoryMinimal");
+            else
+            {
+                yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
+                scene = SceneManager.GetSceneByName("Sponza_2");
+            }
+            RenderTexture target = null;
             VolumeProfile profile = null;
             AsyncOperation unload;
             try
             {
                 SceneManager.SetActiveScene(scene);
                 QualitySettings.renderPipeline = asset;
-                var camera = Camera.main;
+                var camera = areaHistorySampling ? new GameObject("Area history camera").AddComponent<Camera>() : Camera.main;
                 Assert.AreEqual(scene, camera.gameObject.scene);
-                var data = camera.GetComponent<HDAdditionalCameraData>();
+                var data = areaHistorySampling ? camera.gameObject.AddComponent<HDAdditionalCameraData>() : camera.GetComponent<HDAdditionalCameraData>();
+                if (areaHistorySampling)
+                {
+                    camera.enabled = false;
+                    camera.cullingMask = 1 << 30;
+                    camera.farClipPlane = 30;
+                    target = new RenderTexture(256, 192, 24);
+                    camera.targetTexture = target;
+                    foreach (var (name, position, scale) in new[]
+                    {
+                        ("Receiver", new Vector3(0, 0, 7), new Vector3(12, 8, .1f)),
+                        ("Occluder", new Vector3(0, 0, 4), new Vector3(1.2f, 1.2f, .5f))
+                    })
+                    {
+                        var mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        mesh.name = name;
+                        mesh.layer = 30;
+                        mesh.transform.position = position;
+                        mesh.transform.localScale = scale;
+                        mesh.GetComponent<MeshRenderer>().sharedMaterial = asset.defaultMaterial;
+                    }
+                }
                 data.xrRendering = false;
                 data.allowDynamicResolution = false;
                 data.customRenderingSettings = true;
@@ -76,6 +260,11 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                 {
                     data.renderingPathCustomFrameSettings.SetEnabled(field, true);
                     data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                }
+                if (shadowSampling || areaHistorySampling)
+                {
+                    foreach (var field in new[] { FrameSettingsField.SSR, FrameSettingsField.SSGI, FrameSettingsField.SSAO, FrameSettingsField.SubsurfaceScattering })
+                        data.renderingPathCustomFrameSettings.SetEnabled(field, false);
                 }
                 var volume = new GameObject("V3 " + branch).AddComponent<Volume>();
                 volume.isGlobal = true;
@@ -118,14 +307,25 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                         area.SetAreaLightSize(Vector2.one);
                         source.transform.rotation = camera.transform.rotation;
                         source.shadows = LightShadows.Soft;
+                        if (areaHistorySampling)
+                        {
+                            source.gameObject.layer = 30;
+                            source.transform.position = new Vector3(-1.25f, 1, 2);
+                            source.cullingMask = camera.cullingMask;
+                        }
                     }
                     extra.intensity = 1000;
                     extra.useScreenSpaceShadows = true;
                     extra.useRayTracedShadows = true;
                     extra.filterTracedShadow = true;
                     extra.numRayTracingSamples = 1;
-                    if (directional) extra.angularDiameter = 1;
+                    if (directional) extra.angularDiameter = shadowSampling ? 8 : 1;
                     else extra.shapeRadius = .2f;
+                    if (shadowSampling && !directional)
+                    {
+                        source.transform.SetPositionAndRotation(camera.transform.position + camera.transform.forward * .25f, camera.transform.rotation);
+                        source.spotAngle = 120;
+                    }
                 }
                 if (branch == "RTR" || sampling)
                 {
@@ -150,7 +350,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                     gi.denoise = true;
                     gi.denoiseSS = true;
                 }
-                if (sampling)
+                if (sampling || shadowSampling)
                 {
                     data.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
                     var plane = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -158,11 +358,25 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                     plane.transform.localScale = new Vector3(4, 4, .01f);
                     plane.GetComponent<MeshRenderer>().sharedMaterial = asset.defaultMaterial;
                 }
+                if (historySampling)
+                {
+                    profile.TryGet<GlobalIllumination>(out var gi);
+                    gi.rayMiss.Override(RayMarchingFallbackHierarchy.None);
+                    data.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
+                    foreach (var field in new[] { FrameSettingsField.RayTracing, FrameSettingsField.SSR, FrameSettingsField.SSAO,
+                        FrameSettingsField.SubsurfaceScattering, FrameSettingsField.ExposureControl, FrameSettingsField.NormalizeReflectionProbeWithProbeVolume,
+                        FrameSettingsField.ProbeVolume })
+                    {
+                        data.renderingPathCustomFrameSettings.SetEnabled(field, false);
+                        data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                    }
+                }
                 data.hasPersistentHistory = true;
                 camera.enabled = false;
                 yield return null;
                 Debug.Log($"RRProbe warmup {branch} frame={Time.frameCount}");
-                var warmup = area == null ? null : new RRBranchProbe { camera = camera, branch = branch };
+                var effect = branch == "SpotShadow" ? "PunctualShadow" : branch;
+                var warmup = area == null && !shadowSampling ? null : new RRBranchProbe { camera = camera, branch = effect };
                 RRBranchProbe.current = warmup;
                 camera.Render();
                 RRBranchProbe.current = null;
@@ -172,23 +386,47 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                     double deadline = Time.realtimeSinceStartupAsDouble + 30;
                     while (warmup.readbacks == 0 && Time.realtimeSinceStartupAsDouble < deadline)
                         yield return null;
-                    Assert.AreEqual(1, warmup.readbacks, "Area shadow warmup readback");
-                    Assert.IsFalse(warmup.areaInvalid);
-                    Assert.AreEqual(1, warmup.areaHistoryWrites);
+                    Assert.AreEqual(1, warmup.readbacks, "Shadow warmup readback");
+                    if (area != null)
+                    {
+                        Assert.IsFalse(warmup.areaInvalid);
+                        Assert.AreEqual(1, warmup.areaHistoryWrites);
+                    }
                     Debug.Log($"RRProbe warmup readback passed {branch} frame={Time.frameCount}");
                 }
                 yield return null;
                 ulong[] first = null, firstReflection = null;
                 int repeats = 0;
                 int start = Time.frameCount;
-                for (int step = 0; step < (sampling ? 33 : 3); step++)
+                uint firstShadowCameraFrame = 0, priorAreaFrame = 0;
+                int priorAreaSlot = -1;
+                var filteredAreaHistory = areaHistorySampling ? new byte[2][] : null;
+                bool classicShadow = shadowSampling && System.Environment.GetEnvironmentVariable("GLX_RR_TEST_CLASSIC_SHADOW") == "1";
+                for (int step = 0; step < (sampling || shadowSampling ? 33 : 3); step++)
                 {
-                    bool noisy = sampling || step == 1;
+                    bool noisy = sampling || historySampling || (shadowSampling ? !classicShadow : step == 1);
                     if (area != null) area.filterTracedShadow = !noisy;
-                    var probe = new RRBranchProbe { camera = camera, branch = branch == "SpotShadow" ? "PunctualShadow" : branch, noisy = noisy };
+                    var probe = new RRBranchProbe { camera = camera, branch = effect, noisy = noisy };
+                    ushort[] areaIntegration = null, areaAnalytic = null, areaResolved = null;
+                    if (area != null && noisy)
+                    {
+                        ushort[] CropArea(AsyncGPUReadbackRequest r)
+                        {
+                            if (r.hasError) return null;
+                            var hd = HDCamera.GetOrCreate(camera);
+                            var crop = new ushort[hd.actualWidth * hd.actualHeight * 4];
+                            var source = r.GetData<ushort>();
+                            for (int y = 0; y < hd.actualHeight; y++)
+                                Unity.Collections.NativeArray<ushort>.Copy(source, y * r.width * 4, crop, y * hd.actualWidth * 4, hd.actualWidth * 4);
+                            return crop;
+                        }
+                        probe.areaIntegration = r => areaIntegration = CropArea(r);
+                        probe.areaAnalytic = r => areaAnalytic = CropArea(r);
+                        probe.sample = r => areaResolved = CropArea(r);
+                    }
                     Debug.Log($"RRProbe submit {branch} frame={Time.frameCount} noisy={noisy}");
                     ulong[] directions = null, reflections = null;
-                    if (sampling)
+                    if (sampling || shadowSampling)
                     {
                         Assert.AreEqual(start + step, Time.frameCount);
                         int left = (camera.pixelWidth - 256) / 2, top = (camera.pixelHeight - 256) / 2;
@@ -202,8 +440,9 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                             return crop;
                         }
                         probe.sample = request => directions = Crop(request);
-                        probe.paired = new RRBranchProbe { camera = camera, branch = "RTR", noisy = true, sample = request => reflections = Crop(request) };
-                        if (step == 0)
+                        if (sampling)
+                            probe.paired = new RRBranchProbe { camera = camera, branch = "RTR", noisy = true, sample = request => reflections = Crop(request) };
+                        if (sampling && step == 0)
                         {
                             var views = new Vector3[256 * 256];
                             for (int i = 0; i < views.Length; i++)
@@ -215,13 +454,68 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                                     foreach (var v in views) { writer.Write(v.x); writer.Write(v.y); writer.Write(v.z); }
                         }
                     }
+                    var hdCamera = HDCamera.GetOrCreate(camera);
+                    const int colorHistory = (int)HDCameraFrameHistoryType.ColorBufferMipChain;
+                    RTHandle stamped = null;
+                    uint[] irradiance = null;
+                    int stride = 0;
+                    if (historySampling)
+                    {
+                        AsyncGPUReadback.WaitAllRequests();
+                        stamped = hdCamera.GetCurrentFrameRT(colorHistory);
+                        Assert.NotNull(stamped?.rt);
+                        Assert.GreaterOrEqual(stamped.rt.mipmapCount, 2);
+                        var cmd = CommandBufferPool.Get("SSGI history marker");
+                        try
+                        {
+                            Color marker = step == 0 ? Color.red : step == 1 ? Color.green : Color.black;
+                            CoreUtils.SetRenderTarget(cmd, stamped, ClearFlag.Color, marker, miplevel: 1, depthSlice: 0);
+                            Graphics.ExecuteCommandBuffer(cmd);
+                        }
+                        finally { CommandBufferPool.Release(cmd); }
+                        probe.sample = request => { irradiance = request.GetData<uint>().ToArray(); stride = request.width; };
+                    }
                     RRBranchProbe.current = probe;
                     camera.Render();
                     RRBranchProbe.current = null;
                     Debug.Log($"RRProbe rendered {branch} frame={Time.frameCount} dispatches={probe.dispatches}");
                     AsyncGPUReadback.WaitAllRequests();
                     Debug.Log($"RRProbe drained {branch} frame={Time.frameCount} readbacks={probe.readbacks}");
-                    TestContext.WriteLine($"V3 {branch} frame={Time.frameCount} noisy={noisy} groups={probe.groups} full={probe.expected} dispatches={probe.dispatches} readbacks={probe.readbacks} denoise={probe.denoiseCalls} upscale={probe.upscaleCalls}");
+                    if (historySampling)
+                    {
+                        Assert.AreSame(stamped, hdCamera.GetPreviousFrameRT(colorHistory));
+                        Assert.AreNotSame(stamped, hdCamera.GetCurrentFrameRT(colorHistory));
+                        Assert.NotNull(irradiance);
+                        int width = hdCamera.actualWidth, height = hdCamera.actualHeight;
+                        var pixels = new uint[width * height];
+                        for (int row = 0; row < height; row++)
+                            System.Array.Copy(irradiance, row * stride, pixels, row * width, width);
+                        int red = 0, green = 0, other = 0;
+                        foreach (uint value in pixels)
+                        {
+                            if (value == 0) continue;
+                            float r = Mathf.HalfToFloat((ushort)((value & 2047) << 4));
+                            float g = Mathf.HalfToFloat((ushort)(((value >> 11) & 2047) << 4));
+                            float b = Mathf.HalfToFloat((ushort)((value >> 22) << 5));
+                            // HDRP's RGB-to-HSV epsilon leaves about 1e-4 in non-dominant channels.
+                            if (r == 1 && g <= .00011f && b <= .00011f) red++;
+                            else if (g == 1 && r <= .00011f && b <= .00011f) green++;
+                            else other++;
+                        }
+                        var root = System.Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR");
+                        Assert.IsNotEmpty(root);
+                        var bytes = new byte[pixels.Length * sizeof(uint)];
+                        System.Buffer.BlockCopy(pixels, 0, bytes, 0, bytes.Length);
+                        System.IO.File.WriteAllBytes(System.IO.Path.Combine(root, $"B6_SSGI_{step}_{Time.frameCount}.raw"), bytes);
+                        TestContext.WriteLine($"B6 SSGI step={step} frame={Time.frameCount} {width}x{height} red={red} green={green} other={other}");
+                        Assert.AreEqual(0, other);
+                        Assert.AreEqual(step == 1, green > 100);
+                        Assert.AreEqual(step == 0, red > 100);
+                        if (step != 0) Assert.AreEqual(0, red);
+                        if (step != 1) Assert.AreEqual(0, green);
+                    }
+                    else
+                        TestContext.WriteLine($"V3 {branch} frame={Time.frameCount} noisy={noisy} groups={probe.groups} full={probe.expected} dispatches={probe.dispatches} readbacks={probe.readbacks} denoise={probe.denoiseCalls} upscale={probe.upscaleCalls}");
                     Assert.IsFalse(HDCamera.GetOrCreate(camera).IsDLSSRREnabled());
                     Assert.AreEqual(1, probe.dispatches);
                     Assert.AreEqual(1, probe.readbacks);
@@ -278,12 +572,104 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                         }
                         if (step == 32) Assert.Zero(repeats, "Repeated RTR direction frames");
                     }
+                    if (shadowSampling)
+                    {
+                        Assert.NotNull(directions);
+                        Assert.AreEqual(1, probe.shadowSamples);
+                        uint cameraFrame = HDCamera.GetOrCreate(camera).GetCameraFrameCount();
+                        if (step == 0) firstShadowCameraFrame = cameraFrame;
+                        Assert.AreEqual(firstShadowCameraFrame + (uint)step, cameraFrame);
+                        int valid = 0;
+                        foreach (ulong pixel in directions)
+                        {
+                            float w = Mathf.HalfToFloat((ushort)(pixel >> 48));
+                            if (w <= 0) continue;
+                            var direction = new Vector3(Mathf.HalfToFloat((ushort)pixel), Mathf.HalfToFloat((ushort)(pixel >> 16)),
+                                Mathf.HalfToFloat((ushort)(pixel >> 32)));
+                            if (!(w <= 65504 && Mathf.Abs(direction.sqrMagnitude - 1) < .003f))
+                                Assert.Fail($"Invalid {branch} direction {direction}, w={w}");
+                            ++valid;
+                        }
+                        Assert.Greater(valid, directions.Length * 3 / 4);
+                        Assert.AreEqual(noisy ? (int)(cameraFrame & 0x7fffffff) : -1, probe.rrShadowSampleFrame);
+                        TestContext.WriteLine($"B7 {branch} frame={Time.frameCount} cameraFrame={cameraFrame} sequenceFrame={probe.shadowFrameIndex} valid={valid}");
+                        TestContext.WriteLine($"B7 {branch} sampleFrame={probe.rrShadowSampleFrame}");
+                        var root = System.Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR");
+                        Assert.IsNotEmpty(root, "Shadow direction probe requires an external evidence directory");
+                        var bytes = new byte[directions.Length * sizeof(ulong)];
+                        System.Buffer.BlockCopy(directions, 0, bytes, 0, bytes.Length);
+                        System.IO.File.WriteAllBytes(System.IO.Path.Combine(root, $"B7_{branch}_{Time.frameCount}.raw"), bytes);
+                    }
                     if (area != null)
                     {
                         TestContext.WriteLine($"Area filter={area.filterTracedShadow} historyWrites={probe.areaHistoryWrites} resolves={probe.areaResolves} invalidRG={probe.areaInvalid}");
                         Assert.AreEqual(noisy ? 1 : 0, probe.areaResolves);
                         Assert.AreEqual(noisy ? 0 : 1, probe.areaHistoryWrites);
                         Assert.IsFalse(probe.areaInvalid);
+                        if (areaHistorySampling)
+                        {
+                            uint frame = hdCamera.GetCameraFrameCount();
+                            if (step > 0)
+                            {
+                                Assert.AreEqual(priorAreaFrame + 1, frame);
+                                Assert.AreEqual(priorAreaSlot, probe.areaSlot);
+                            }
+                            priorAreaFrame = frame;
+                            priorAreaSlot = probe.areaSlot;
+                            var histories = step == 0 ? filteredAreaHistory : new byte[2][];
+                            yield return ReadAreaHistories(hdCamera, probe.areaSlot, histories);
+                            var root = System.Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR");
+                            Assert.IsNotEmpty(root, "Area history probe requires an external evidence directory");
+                            for (int i = 0; i < histories.Length; i++)
+                            {
+                                var kind = i == 0 ? "Shadow" : "Analytic";
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(root, $"B6_AreaHistory_{step}_{kind}.raw"), histories[i]);
+                                if (noisy) CollectionAssert.AreEqual(filteredAreaHistory[i], histories[i], kind + " changed in the no-filter frame");
+                            }
+                            TestContext.WriteLine($"B6 AreaHistory step={step} cameraFrame={frame} slot={probe.areaSlot} previousSlotValid={probe.areaPreviousSlotValid} imports={probe.areaHistoryImports} temporalValidity={probe.areaTemporalValidity:R} {hdCamera.actualWidth}x{hdCamera.actualHeight}");
+                            Assert.AreEqual(step != 2, probe.areaPreviousSlotValid);
+                            Assert.AreEqual(noisy ? 0 : 2, probe.areaHistoryImports);
+                            Assert.AreEqual(!noisy && probe.areaPreviousSlotValid ? 1f : 0f, probe.areaTemporalValidity,
+                                "Area temporal validity must reject a skipped history frame");
+                        }
+                        if (noisy)
+                        {
+                            int width = hdCamera.actualWidth, height = hdCamera.actualHeight;
+                            var root = System.Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR");
+                            void Save(string name, ushort[] data)
+                            {
+                                Assert.NotNull(data, name);
+                                Assert.AreEqual(width * height * 4, data.Length);
+                                if (string.IsNullOrEmpty(root)) return;
+                                var bytes = new byte[data.Length * sizeof(ushort)];
+                                System.Buffer.BlockCopy(data, 0, bytes, 0, bytes.Length);
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(root, $"B6_Area_{Time.frameCount}_{name}.raw"), bytes);
+                            }
+                            Save("Integration", areaIntegration);
+                            Save("Analytic", areaAnalytic);
+                            Save("Resolved", areaResolved);
+                            int valid = 0, nonTrivial = 0;
+                            float maxError = 0;
+                            for (int i = 0; i < areaResolved.Length; i += 4)
+                            {
+                                float x = Mathf.HalfToFloat(areaIntegration[i]);
+                                float y = Mathf.HalfToFloat(areaIntegration[i + 1]);
+                                float analytic = Mathf.HalfToFloat(areaAnalytic[i]);
+                                float value = Mathf.HalfToFloat(areaResolved[i]);
+                                float reference = y > 0 ? x / y : 0;
+                                float error = Mathf.Abs(value - reference);
+                                if (float.IsNaN(error) || error > Mathf.Max(.000001f, Mathf.Abs(reference) * .0005f) ||
+                                    float.IsNaN(analytic) || float.IsInfinity(analytic) || areaResolved[i + 1] != areaAnalytic[i] ||
+                                    areaResolved[i + 2] != 0 || areaResolved[i + 3] != 0x3c00)
+                                    Assert.Fail($"Area resolve pixel {i / 4}: {x:R}/{y:R} -> {value:R}, analytic={analytic:R}");
+                                if (y > 0) valid++;
+                                if (y > 0 && x != 0 && Mathf.Abs(x - reference) > .001f) nonTrivial++;
+                                maxError = Mathf.Max(maxError, error);
+                            }
+                            Assert.Greater(valid, 0);
+                            Assert.Greater(nonTrivial, 0, "The fixture must distinguish normalization from an unmodified integration buffer");
+                            TestContext.WriteLine($"B6 Area frame={Time.frameCount} {width}x{height} valid={valid} nonTrivial={nonTrivial} maxError={maxError:R}");
+                        }
                     }
                     yield return null;
                 }
@@ -297,6 +683,11 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                 CoreUtils.Destroy(profile);
             }
             yield return unload;
+            if (target != null)
+            {
+                target.Release();
+                CoreUtils.Destroy(target);
+            }
         }
     }
 }

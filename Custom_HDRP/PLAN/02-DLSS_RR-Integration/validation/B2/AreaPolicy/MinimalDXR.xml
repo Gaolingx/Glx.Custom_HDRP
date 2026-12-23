@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.7031029">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="141" result="Passed" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.703103" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1193" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="83" result="Passed" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.694232" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="60760" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1194" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="81" result="Passed" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.692942" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1195" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="81" result="Passed" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.691907" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1196" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="81" result="Passed" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.690777" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1197" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="81" result="Passed" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.689713" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1198" name="RayTracingRR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.688372" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestSuite" id="1199" name="WPB" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.687754" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="TestFixture" id="1147" name="RRBranchTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.685965" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1158" name="AreaShadowHistoryAcrossFilterGap" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.AreaShadowHistoryAcrossFilterGap" methodname="AreaShadowHistoryAcrossFilterGap" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1577472546" result="Passed" start-time="2026-12-22 23:10:46Z" end-time="2026-12-22 23:10:48Z" duration="1.673194" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires D3D12 DXR PlayMode and an external evidence directory" />
+                      </properties>
+                      <output><![CDATA[RRProbe warmup AreaShadow frame=15
+RRProbe warmup readback passed AreaShadow frame=23
+RRProbe submit AreaShadow frame=24 noisy=False
+RRProbe rendered AreaShadow frame=24 dispatches=1
+RRProbe drained AreaShadow frame=24 readbacks=1
+V3 AreaShadow frame=24 noisy=False groups=(256, 192) full=(256, 192) dispatches=1 readbacks=1 denoise=1 upscale=0
+Area filter=True historyWrites=1 resolves=0 invalidRG=False
+B6 AreaHistory step=0 cameraFrame=2 slot=0 previousSlotValid=True imports=2 temporalValidity=1 256x192
+RRProbe submit AreaShadow frame=27 noisy=True
+RRProbe rendered AreaShadow frame=27 dispatches=1
+RRProbe drained AreaShadow frame=27 readbacks=1
+V3 AreaShadow frame=27 noisy=True groups=(256, 192) full=(256, 192) dispatches=1 readbacks=1 denoise=0 upscale=0
+Area filter=False historyWrites=0 resolves=1 invalidRG=False
+B6 AreaHistory step=1 cameraFrame=3 slot=0 previousSlotValid=True imports=0 temporalValidity=0 256x192
+B6 Area frame=29 256x192 valid=48759 nonTrivial=41938 maxError=0.00048828125
+RRProbe submit AreaShadow frame=30 noisy=False
+RRProbe rendered AreaShadow frame=30 dispatches=1
+RRProbe drained AreaShadow frame=30 readbacks=1
+V3 AreaShadow frame=30 noisy=False groups=(256, 192) full=(256, 192) dispatches=1 readbacks=1 denoise=1 upscale=0
+Area filter=True historyWrites=1 resolves=0 invalidRG=False
+B6 AreaHistory step=2 cameraFrame=4 slot=0 previousSlotValid=False imports=2 temporalValidity=0 256x192
+]]></output>
+                    </test-case>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

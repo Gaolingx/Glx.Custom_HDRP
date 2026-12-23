@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.652195">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="132" result="Passed" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.652195" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1184" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.643221" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="49004" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1185" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.641883" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1186" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.640834" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1187" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.639671" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1188" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.638570" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1189" name="RayTracingRR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.637207" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestSuite" id="1190" name="WPB" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.636511" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="TestFixture" id="1141" name="RRBranchTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.634681" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1156" name="RTSSSRandomProbe" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.RTSSSRandomProbe" methodname="RTSSSRandomProbe" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="2104486623" result="Passed" start-time="2026-12-22 20:31:22Z" end-time="2026-12-22 20:31:29Z" duration="6.622031" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires isolated B7 instrumentation" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+RRProbe warmup RTSSS frame=1453
+RRProbe warmup readback passed RTSSS frame=1461
+RRProbe submit RTSSS frame=1462 noisy=True
+RRProbe rendered RTSSS frame=1462 dispatches=2
+RRProbe drained RTSSS frame=1462 readbacks=2
+V3 RTSSS frame=1462 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=2 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=2 sample=0 walk=1 x=192 y=112 valid=65230 noisy=True
+B7RAW RTSSS cameraFrame=2 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=2 sample=1 walk=1 x=192 y=112 valid=65236 noisy=True
+RRProbe submit RTSSS frame=1463 noisy=True
+RRProbe rendered RTSSS frame=1463 dispatches=2
+RRProbe drained RTSSS frame=1463 readbacks=2
+V3 RTSSS frame=1463 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=3 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=3 sample=0 walk=1 x=192 y=112 valid=65216 noisy=True
+B7RAW RTSSS cameraFrame=3 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=3 sample=1 walk=1 x=192 y=112 valid=65214 noisy=True
+RRProbe submit RTSSS frame=1464 noisy=True
+RRProbe rendered RTSSS frame=1464 dispatches=2
+RRProbe drained RTSSS frame=1464 readbacks=2
+V3 RTSSS frame=1464 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=4 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=4 sample=0 walk=1 x=192 y=112 valid=65234 noisy=True
+B7RAW RTSSS cameraFrame=4 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=4 sample=1 walk=1 x=192 y=112 valid=65213 noisy=True
+RRProbe submit RTSSS frame=1465 noisy=True
+RRProbe rendered RTSSS frame=1465 dispatches=2
+RRProbe drained RTSSS frame=1465 readbacks=2
+V3 RTSSS frame=1465 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=5 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=5 sample=0 walk=1 x=192 y=112 valid=65200 noisy=True
+B7RAW RTSSS cameraFrame=5 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=5 sample=1 walk=1 x=192 y=112 valid=65214 noisy=True
+RRProbe submit RTSSS frame=1466 noisy=True
+RRProbe rendered RTSSS frame=1466 dispatches=2
+RRProbe drained RTSSS frame=1466 readbacks=2
+V3 RTSSS frame=1466 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=6 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=6 sample=0 walk=1 x=192 y=112 valid=65233 noisy=True
+B7RAW RTSSS cameraFrame=6 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=6 sample=1 walk=1 x=192 y=112 valid=65162 noisy=True
+RRProbe submit RTSSS frame=1467 noisy=True
+RRProbe rendered RTSSS frame=1467 dispatches=2
+RRProbe drained RTSSS frame=1467 readbacks=2
+V3 RTSSS frame=1467 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=7 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=7 sample=0 walk=1 x=192 y=112 valid=65203 noisy=True
+B7RAW RTSSS cameraFrame=7 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=7 sample=1 walk=1 x=192 y=112 valid=65207 noisy=True
+RRProbe submit RTSSS frame=1468 noisy=True
+RRProbe rendered RTSSS frame=1468 dispatches=2
+RRProbe drained RTSSS frame=1468 readbacks=2
+V3 RTSSS frame=1468 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=8 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=8 sample=0 walk=1 x=192 y=112 valid=65206 noisy=True
+B7RAW RTSSS cameraFrame=8 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=8 sample=1 walk=1 x=192 y=112 valid=65238 noisy=True
+RRProbe submit RTSSS frame=1469 noisy=True
+RRProbe rendered RTSSS frame=1469 dispatches=2
+RRProbe drained RTSSS frame=1469 readbacks=2
+V3 RTSSS frame=1469 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=9 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=9 sample=0 walk=1 x=192 y=112 valid=65225 noisy=True
+B7RAW RTSSS cameraFrame=9 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=9 sample=1 walk=1 x=192 y=112 valid=65229 noisy=True
+RRProbe submit RTSSS frame=1470 noisy=True
+RRProbe rendered RTSSS frame=1470 dispatches=2
+RRProbe drained RTSSS frame=1470 readbacks=2
+V3 RTSSS frame=1470 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=10 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=10 sample=0 walk=1 x=192 y=112 valid=65199 noisy=True
+B7RAW RTSSS cameraFrame=10 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=10 sample=1 walk=1 x=192 y=112 valid=65219 noisy=True
+RRProbe submit RTSSS frame=1471 noisy=True
+RRProbe rendered RTSSS frame=1471 dispatches=2
+RRProbe drained RTSSS frame=1471 readbacks=2
+V3 RTSSS frame=1471 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=11 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=11 sample=0 walk=1 x=192 y=112 valid=65209 noisy=True
+B7RAW RTSSS cameraFrame=11 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=11 sample=1 walk=1 x=192 y=112 valid=65222 noisy=True
+RRProbe submit RTSSS frame=1472 noisy=True
+RRProbe rendered RTSSS frame=1472 dispatches=2
+RRProbe drained RTSSS frame=1472 readbacks=2
+V3 RTSSS frame=1472 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=12 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=12 sample=0 walk=1 x=192 y=112 valid=65171 noisy=True
+B7RAW RTSSS cameraFrame=12 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=12 sample=1 walk=1 x=192 y=112 valid=65245 noisy=True
+RRProbe submit RTSSS frame=1473 noisy=True
+RRProbe rendered RTSSS frame=1473 dispatches=2
+RRProbe drained RTSSS frame=1473 readbacks=2
+V3 RTSSS frame=1473 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=13 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=13 sample=0 walk=1 x=192 y=112 valid=65225 noisy=True
+B7RAW RTSSS cameraFrame=13 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=13 sample=1 walk=1 x=192 y=112 valid=65242 noisy=True
+RRProbe submit RTSSS frame=1474 noisy=True
+RRProbe rendered RTSSS frame=1474 dispatches=2
+RRProbe drained RTSSS frame=1474 readbacks=2
+V3 RTSSS frame=1474 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=14 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=14 sample=0 walk=1 x=192 y=112 valid=65192 noisy=True
+B7RAW RTSSS cameraFrame=14 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=14 sample=1 walk=1 x=192 y=112 valid=65223 noisy=True
+RRProbe submit RTSSS frame=1475 noisy=True
+RRProbe rendered RTSSS frame=1475 dispatches=2
+RRProbe drained RTSSS frame=1475 readbacks=2
+V3 RTSSS frame=1475 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=15 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=15 sample=0 walk=1 x=192 y=112 valid=65221 noisy=True
+B7RAW RTSSS cameraFrame=15 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=15 sample=1 walk=1 x=192 y=112 valid=65210 noisy=True
+RRProbe submit RTSSS frame=1476 noisy=True
+RRProbe rendered RTSSS frame=1476 dispatches=2
+RRProbe drained RTSSS frame=1476 readbacks=2
+V3 RTSSS frame=1476 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=16 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=16 sample=0 walk=1 x=192 y=112 valid=65189 noisy=True
+B7RAW RTSSS cameraFrame=16 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=16 sample=1 walk=1 x=192 y=112 valid=65226 noisy=True
+RRProbe submit RTSSS frame=1477 noisy=True
+RRProbe rendered RTSSS frame=1477 dispatches=2
+RRProbe drained RTSSS frame=1477 readbacks=2
+V3 RTSSS frame=1477 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=17 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=17 sample=0 walk=1 x=192 y=112 valid=65247 noisy=True
+B7RAW RTSSS cameraFrame=17 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=17 sample=1 walk=1 x=192 y=112 valid=65211 noisy=True
+RRProbe submit RTSSS frame=1478 noisy=True
+RRProbe rendered RTSSS frame=1478 dispatches=2
+RRProbe drained RTSSS frame=1478 readbacks=2
+V3 RTSSS frame=1478 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=18 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=18 sample=0 walk=1 x=192 y=112 valid=65218 noisy=True
+B7RAW RTSSS cameraFrame=18 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=18 sample=1 walk=1 x=192 y=112 valid=65229 noisy=True
+RRProbe submit RTSSS frame=1479 noisy=True
+RRProbe rendered RTSSS frame=1479 dispatches=2
+RRProbe drained RTSSS frame=1479 readbacks=2
+V3 RTSSS frame=1479 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=19 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=19 sample=0 walk=1 x=192 y=112 valid=65224 noisy=True
+B7RAW RTSSS cameraFrame=19 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=19 sample=1 walk=1 x=192 y=112 valid=65189 noisy=True
+RRProbe submit RTSSS frame=1480 noisy=True
+RRProbe rendered RTSSS frame=1480 dispatches=2
+RRProbe drained RTSSS frame=1480 readbacks=2
+V3 RTSSS frame=1480 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=20 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=20 sample=0 walk=1 x=192 y=112 valid=65218 noisy=True
+B7RAW RTSSS cameraFrame=20 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=20 sample=1 walk=1 x=192 y=112 valid=65239 noisy=True
+RRProbe submit RTSSS frame=1481 noisy=True
+RRProbe rendered RTSSS frame=1481 dispatches=2
+RRProbe drained RTSSS frame=1481 readbacks=2
+V3 RTSSS frame=1481 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=21 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=21 sample=0 walk=1 x=192 y=112 valid=65257 noisy=True
+B7RAW RTSSS cameraFrame=21 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=21 sample=1 walk=1 x=192 y=112 valid=65201 noisy=True
+RRProbe submit RTSSS frame=1482 noisy=True
+RRProbe rendered RTSSS frame=1482 dispatches=2
+RRProbe drained RTSSS frame=1482 readbacks=2
+V3 RTSSS frame=1482 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=22 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=22 sample=0 walk=1 x=192 y=112 valid=65173 noisy=True
+B7RAW RTSSS cameraFrame=22 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=22 sample=1 walk=1 x=192 y=112 valid=65206 noisy=True
+RRProbe submit RTSSS frame=1483 noisy=True
+RRProbe rendered RTSSS frame=1483 dispatches=2
+RRProbe drained RTSSS frame=1483 readbacks=2
+V3 RTSSS frame=1483 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=23 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=23 sample=0 walk=1 x=192 y=112 valid=65202 noisy=True
+B7RAW RTSSS cameraFrame=23 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=23 sample=1 walk=1 x=192 y=112 valid=65205 noisy=True
+RRProbe submit RTSSS frame=1484 noisy=True
+RRProbe rendered RTSSS frame=1484 dispatches=2
+RRProbe drained RTSSS frame=1484 readbacks=2
+V3 RTSSS frame=1484 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=24 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=24 sample=0 walk=1 x=192 y=112 valid=65184 noisy=True
+B7RAW RTSSS cameraFrame=24 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=24 sample=1 walk=1 x=192 y=112 valid=65228 noisy=True
+RRProbe submit RTSSS frame=1485 noisy=True
+RRProbe rendered RTSSS frame=1485 dispatches=2
+RRProbe drained RTSSS frame=1485 readbacks=2
+V3 RTSSS frame=1485 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=25 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=25 sample=0 walk=1 x=192 y=112 valid=65241 noisy=True
+B7RAW RTSSS cameraFrame=25 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=25 sample=1 walk=1 x=192 y=112 valid=65225 noisy=True
+RRProbe submit RTSSS frame=1486 noisy=True
+RRProbe rendered RTSSS frame=1486 dispatches=2
+RRProbe drained RTSSS frame=1486 readbacks=2
+V3 RTSSS frame=1486 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=26 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=26 sample=0 walk=1 x=192 y=112 valid=65218 noisy=True
+B7RAW RTSSS cameraFrame=26 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=26 sample=1 walk=1 x=192 y=112 valid=65206 noisy=True
+RRProbe submit RTSSS frame=1487 noisy=True
+RRProbe rendered RTSSS frame=1487 dispatches=2
+RRProbe drained RTSSS frame=1487 readbacks=2
+V3 RTSSS frame=1487 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=27 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=27 sample=0 walk=1 x=192 y=112 valid=65202 noisy=True
+B7RAW RTSSS cameraFrame=27 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=27 sample=1 walk=1 x=192 y=112 valid=65219 noisy=True
+RRProbe submit RTSSS frame=1488 noisy=True
+RRProbe rendered RTSSS frame=1488 dispatches=2
+RRProbe drained RTSSS frame=1488 readbacks=2
+V3 RTSSS frame=1488 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=28 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=28 sample=0 walk=1 x=192 y=112 valid=65228 noisy=True
+B7RAW RTSSS cameraFrame=28 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=28 sample=1 walk=1 x=192 y=112 valid=65240 noisy=True
+RRProbe submit RTSSS frame=1489 noisy=True
+RRProbe rendered RTSSS frame=1489 dispatches=2
+RRProbe drained RTSSS frame=1489 readbacks=2
+V3 RTSSS frame=1489 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=29 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=29 sample=0 walk=1 x=192 y=112 valid=65226 noisy=True
+B7RAW RTSSS cameraFrame=29 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=29 sample=1 walk=1 x=192 y=112 valid=65232 noisy=True
+RRProbe submit RTSSS frame=1490 noisy=True
+RRProbe rendered RTSSS frame=1490 dispatches=2
+RRProbe drained RTSSS frame=1490 readbacks=2
+V3 RTSSS frame=1490 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=30 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=30 sample=0 walk=1 x=192 y=112 valid=65224 noisy=True
+B7RAW RTSSS cameraFrame=30 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=30 sample=1 walk=1 x=192 y=112 valid=65189 noisy=True
+RRProbe submit RTSSS frame=1491 noisy=True
+RRProbe rendered RTSSS frame=1491 dispatches=2
+RRProbe drained RTSSS frame=1491 readbacks=2
+V3 RTSSS frame=1491 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=31 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=31 sample=0 walk=1 x=192 y=112 valid=65211 noisy=True
+B7RAW RTSSS cameraFrame=31 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=31 sample=1 walk=1 x=192 y=112 valid=65175 noisy=True
+RRProbe submit RTSSS frame=1492 noisy=True
+RRProbe rendered RTSSS frame=1492 dispatches=2
+RRProbe drained RTSSS frame=1492 readbacks=2
+V3 RTSSS frame=1492 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=32 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=32 sample=0 walk=1 x=192 y=112 valid=65185 noisy=True
+B7RAW RTSSS cameraFrame=32 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=32 sample=1 walk=1 x=192 y=112 valid=65192 noisy=True
+RRProbe submit RTSSS frame=1493 noisy=True
+RRProbe rendered RTSSS frame=1493 dispatches=2
+RRProbe drained RTSSS frame=1493 readbacks=2
+V3 RTSSS frame=1493 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=33 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=33 sample=0 walk=1 x=192 y=112 valid=65230 noisy=True
+B7RAW RTSSS cameraFrame=33 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=33 sample=1 walk=1 x=192 y=112 valid=65204 noisy=True
+RRProbe submit RTSSS frame=1494 noisy=True
+RRProbe rendered RTSSS frame=1494 dispatches=2
+RRProbe drained RTSSS frame=1494 readbacks=2
+V3 RTSSS frame=1494 noisy=True groups=(640, 480) full=(640, 480) dispatches=2 readbacks=2 denoise=0 upscale=0
+B7RAW RTSSS cameraFrame=34 sample=0 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=34 sample=0 walk=1 x=192 y=112 valid=65197 noisy=True
+B7RAW RTSSS cameraFrame=34 sample=1 walk=0 x=192 y=112 valid=65536 noisy=True
+B7RAW RTSSS cameraFrame=34 sample=1 walk=1 x=192 y=112 valid=65218 noisy=True
+]]></output>
+                    </test-case>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
