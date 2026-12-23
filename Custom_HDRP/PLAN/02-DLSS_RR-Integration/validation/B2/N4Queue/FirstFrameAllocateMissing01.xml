@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 07:50:44Z" end-time="2026-12-23 07:50:45Z" duration="1.7408127">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 07:50:44Z" end-time="2026-12-23 07:50:45Z" duration="1.740813" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1013" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/Build/N3UnityPreflight01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 07:50:44Z" end-time="2026-12-23 07:50:45Z" duration="1.729770" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="66492" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1014" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 07:50:44Z" end-time="2026-12-23 07:50:45Z" duration="1.729330" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1015" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 07:50:44Z" end-time="2026-12-23 07:50:45Z" duration="1.729092" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1016" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 07:50:44Z" end-time="2026-12-23 07:50:45Z" duration="1.728841" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1017" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 07:50:44Z" end-time="2026-12-23 07:50:45Z" duration="1.728591" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 07:50:44Z" end-time="2026-12-23 07:50:45Z" duration="1.727578" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1009" name="FirstFrameAllocationControlsEvaluationAndFenceRetirement" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.FirstFrameAllocationControlsEvaluationAndFenceRetirement" methodname="FirstFrameAllocationControlsEvaluationAndFenceRetirement" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="986992213" result="Passed" start-time="2026-12-23 07:50:44Z" end-time="2026-12-23 07:50:45Z" duration="1.717882" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Run both controls in separate authorized isolated Editor processes" />
+                    <property name="Category" value="N4UnityFirstFrameAllocate" />
+                  </properties>
+                  <output><![CDATA[[N4 first allocation] allocateTicket=1; evaluateCallbackTicket=2; token0=0; tokenResult=0; constants=0; options=0; tags=-1; allocate=25; SDK calls(token,constants,options,tags,allocate,evaluate)=1,1,1,0,1,0; earlyReleaseBlocked=1; allocateReplayRejected=1
+[N4 frame] id=2; frame=1; generation=1; list=0x1935b715ef0; target=37; completedAtRecord=36; completedAtMap=38; submitThread=53076; renderThread=31288; bootstrapList=0x1935b715ef0; bootstrapTarget=37; output=1920x1080; mismatch=0/2073600
+[N4 SDK frame] viewport=42; tokenIndex=-1; token=-1; constants=-1; options=-1; tags=-1; evaluate=-1; fallback=1; outcome=3; failure=6; sentinel=0; nonFinite=0; nonBlack=2073600
+[N4 first retire] target=37; completedAtFree=38; free=0; receipt=4294967298; outputDestroyed=True; shutdown=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

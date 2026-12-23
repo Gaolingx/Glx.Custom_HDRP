@@ -2,17 +2,13 @@
 
 **当前：2026-12-23 W1 已完成，B1 PASS（本机开发范围；HDRP EditMode 使用临时 Editor-only 测试导入，SR 使用隔离副本）。W2a 已从 `d8291e5` 启动，[B2 未通过](../validation/B2/Summary.md)。** 595.97 本机 development N0 已通过，判断以 [N0 报告](../validation/B1/N0/Report.md) 和 [B1 汇总](../validation/B1/Summary.md) 为准。本机隔离 N3 首次真实 evaluate 已通过；未批准或执行生产/HDRP RR evaluate。
 
-**停靠点（基线 `212f9db`，尚未提交）：**隔离 N3 实机通过，N4 仅隔离切片通过；工作区保留 Native／夹具源代码及证据，暂存区为空。复核了 N3Unity 9 份 XML（4 通过、5 失败）和 N4Queue 34 份 XML（28 通过、6 失败）及 4 份退出轨迹，均与外置原件逐字节一致；仓库的 `N4Queue/Measured.xml` 对应外置 `W2b-N4-Queue01/Measured02.xml`，不是外置同名文件。原有两份 ProjectSettings 保持原状，SDK DLL、原始读回、Unity/SDK 日志仍外置。报表数量不是用例总数，预期失败未计为通过。
+**停靠点（基线 `e80b8a6`）：**隔离 N3 已通过，N4 首帧分配失败的独立缺口已关闭，完整 N4 未验收。[正对照](../validation/B2/N4Queue/FirstFrameAllocatePresent01.xml#L27)与[缺 frame-0 tags 对照](../validation/B2/N4Queue/FirstFrameAllocateMissing01.xml#L27)各 1/1；负例真实分配返回 25，同批 EVALUATE 回调到达但全部逐帧 SDK 调用为零、分配仍仅一次，2,073,600 个回退像素逐位一致，Unity fence 完成并收到 RELEASE 回执后才退役 RTHandle。[运行与原件索引](../validation/B2/RunSummary.md#n4-isolated-first-frame-allocation-controls)区分了回调录制、实际 GPU 完成和宿主退役。未改变生产路径或冻结 DESIGN。
 
-**恢复后的第一项工作：**依据 [C-LIFE-01](DESIGN.md#L526) 与 [C-ORD-01](DESIGN.md#L914)，审查生产首帧 capture/fallback 在 frame-0 bootstrap/ALLOCATE 前的顺序，以及 HDRP 缓冲交接结果未知时由谁持有票据与 RTHandle、什么证据允许取消或退役。先在单一提交边界验证明确未交接／确认交接／无法确认三种情况，并定义域卸载或设备丢失时的终止路径；在冻结契约审查和 N4 通过前不接 C3 real/C4。当前没有生产/HDRP 或 Player RR evaluate、生产 App ID、再分发的授权；后续依赖见 [任务表](todolist.md#L206)。
+**待审契约（证据支持的建议，未签收）：**
 
-**待审契约与第一个缺失对照（未修改 DESIGN）：**
-
-- **首帧顺序：**现版 C-ORD-01 先发 ALLOCATE 再录 capture/fallback；[带 frame-0 tags](../validation/B2/N4Queue/BootstrapPresent.xml#L27) 分配返回 0，[缺 tags](../validation/B2/N4Queue/BootstrapMissing.xml#L57) 返回 25。建议同批预留 `CREATE/ALLOCATE/EVALUATE`，同一 DIRECT list 按 `CREATE → capture/fallback → frame-0 tags/ALLOCATE → EVALUATE` 录制。重建先完成旧世代排空和 `RELEASE`；新帧只引用新快照。保留全票据就绪才交接、分配成功后才跑逐帧 SDK API 的约束，同时区分 [ABI 的录制结果](DESIGN.md#L516)与 fence 后资源退役。
-- **第一个可独立完成的实机缺口：**现有缺 tags 对照没有发出后续 EVALUATE，现有完整回退则是分配成功后的 evaluate 错误 20；两份不能拼成 [C-FAIL-01 的分配失败整帧回退](DESIGN.md#L1003)证据。恢复后在同一隔离夹具只注入 bootstrap tags 缺失：需要看到真实 allocate=25、同批 EVALUATE 回调确实到达但逐帧全部 SDK stage 未调用、不重试分配、独立 fallback 全像素匹配、实际 fence 后退役；同时留正对照及失败 XML、SDK 日志和 readback。不要借此跑生产路径。
-- **宿主边界：**RenderGraph 异步切换可先交接图形缓冲，HDRP 捕获 graph 异常后也可交接当前缓冲。`Clear`、异常、owner 退出和未调用 `Submit` 均不足以确认未交接；只有宿主能证明缓冲从未交给 Unity 时才允许截止取消。已交接或无法确认时保留票据与 lease，等待对应 fence 和精确 `RELEASE` 回执；设备故障不代表排空，未验证设备终止/域卸载下的最终弃置，也不能把未执行的回退报为 `SpatialFallback` 成功。
-
-**复现入口（仅隔离环境）：**外置 `N3UnityPreflight01/LiveBuild` 保留 `GLX_RR_BUILD_N1=ON`、`GLX_RR_N3_UNITY_LIVE=ON`，目标为 `GlxDLSSRRN3Live`。最近的实机正对照命令行在 `W2b-N4-Queue01/DeviceGuardUnity01.log` 的 `COMMAND LINE ARGUMENTS` 段；项目用 `N3UnityPreflight01/Unity`，限定 `SignedFive`，筛选 `N4UnityGuideLease` 与 `Glx.DLSSRR.N3PreflightTests`，必须保留 `-force-d3d12 -force-gfx-mt`。新增分配失败对照使用独立输出前缀和 SDK 日志目录，不叠加现有 `-glxN4ControlledFailure`（它注入的是第 4 帧 evaluate 失败），也不覆盖已归档的 XML 或原始读回。
+- **首帧顺序：**[C-LIFE-01](DESIGN.md#L526) 与 [C-ORD-01](DESIGN.md#L914) 仍要求先发 ALLOCATE 再录 capture/fallback，且 ALLOCATE 本身没有首帧资源快照。建议完整批次预留和承诺，在同一 DIRECT list 录 `CREATE → capture/fallback → frame-0 tags/ALLOCATE → EVALUATE`，按 viewport、generation、首帧将 ALLOCATE 绑定到该 EVALUATE 的不可变快照；不得任取待消费票据或使用上一帧资源。分配失败仍让本批 EVALUATE 录回退，不调用逐帧 SDK、不重试分配；复用帧无需 bootstrap，重建先确保旧世代排空、fence 达标并收到旧 RELEASE 回执后才可退役或复用。此次夹具预先上传资源，在同一 list 验证的是 capture/fallback 准备、bootstrap 和 EVALUATE；没有验证生产 CREATE 与该三段同批录制。
+- **交接与持有：**在一个可审计的 Unity 图形缓冲交接点明确区分未交接、已交接、未知。仅在宿主可证实从未交给 Unity 时才允许终止该批；现有 ring 的 cutoff 只撤销 `Reserved`，不能撤销已承诺的票据，若承诺后尚未进入交接调用也需独立的整批未交接证明及取消协议。一旦已交接或不明，由独立于相机/管线的宿主停止新提交并持有 Native 票据、各世代的 RTHandle lease 和待确认 RELEASE 标识；不重发，不把异常、`Clear`、owner 销毁或未调用 `Submit` 当作未交接。回调录制结果可先查询，资源需等待实际 fence 及同世代同票据的成功 RELEASE 回执；其后才退役，最终再 shutdown。[现有宿主对照](../validation/B2/N4Queue/HostHandoff01.xml#L27)不是生产异常证据。
+- **仍开放：**在单一生产交接边界验证三种结果，设计并验证活跃票据随域卸载或设备丢失的最终持有/弃置条件。`UINT64_MAX`、超时或设备销毁通知不等于 fence 完成或 RELEASE 成功，不得据此释放，也不能把未执行的 copy 报为 `SpatialFallback`。冻结契约和完整 N4 签收前不接 C3 real/C4、不放行生产 Guide，不运行生产 HDRP/Player RR；W2.5、B2–B4、内容认证、设备稳定性和发布仍开放。后续依赖见 [任务表](todolist.md#L206)。
 
 **此前 W2a 提交检查点（非验收）**：本轮 W2a 增量以 `e5f0edb` 为起点，分切片提交；Checkpoint02 是提交前的外置备份，不是发布包。先核对 `git status`；不要恢复或提交原有两份 ProjectSettings，也不要纳入 Inventory01、Period04 中断遗留的两组 `Assets/InitTestScene*.unity` 及其 meta。新增 50 份 B2 XML 与 `E:/DLSSRR-Evidence/B2-W2a-02` 原件逐字节一致（SR03、SR04 在对应 Results 目录），含 37 份 Unity 通过、12 份 Unity 失败、1 份 CTest 离线报告，不能按文件数合计为通过用例。无 XML 的设备移除另见运行摘要。
 

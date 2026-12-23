@@ -460,8 +460,9 @@ struct QueueFixture {
     std::array<QueueWitness, 2> frames;
     HRESULT createResult{E_PENDING};
     uint32_t blocked{}, released{}, rejected{};
-    bool stopping{}, live{}, controlledFailure{}, reuseViewport{}, hostOutput{};
-    uint32_t hostReleaseThread{}, hostBindResult{};
+    bool stopping{}, live{}, controlledFailure{}, reuseViewport{}, hostOutput{}, omitBootstrapTags{};
+    uint32_t generationCount{2}, hostReleaseThread{}, hostBindResult{};
+    std::array<uint32_t, 6> sdkCalls{};
     uint64_t hostDesc{};
     OptimalReport init;
     EvaluationReport bootstrapSdk;
@@ -481,31 +482,41 @@ void queueSdkFrame(const n4::FrameWork& work, ID3D12GraphicsCommandList& list, u
     auto* setTags = sdkExport<PFun_slSetTagForFrame>("slSetTagForFrame");
     PFun_slDLSSDSetOptions* setOptions{};
     if (!getToken || !setConstants || !setTags || lookup("slDLSSDSetOptions", setOptions).code != GLX_RR_OK) return;
+    auto& calls = queueFixture.sdkCalls;
     sl::FrameToken* token{};
+    ++calls[0];
     report.token = static_cast<int32_t>(getToken(token, &index));
     if (report.token || !token) return;
     observedToken = static_cast<uint32_t>(*token);
     if (observedToken != index) return;
+    ++calls[1];
     report.constants = static_cast<int32_t>(setConstants(frame.constants, *token, viewport));
     if (report.constants) return;
+    ++calls[2];
     report.options = static_cast<int32_t>(setOptions(viewport, frameOptions));
     if (report.options) return;
     std::array<sl::Resource, n3::fallback - 1> resources{};
     std::array<sl::ResourceTag, n3::fallback - 1> tags{};
-    for (unsigned i = 0; i < frame.tagCount; ++i) {
-        const auto& binding = frame.slots[i + 1];
-        auto& resource = resources[i];
-        resource.native = work.textures.slots[i + 1].Get();
-        resource.state = binding.resourceState;
-        resource.width = binding.width; resource.height = binding.height; resource.nativeFormat = binding.dxgiFormat;
-        tags[i] = sl::ResourceTag(&resource, n3::types[i + 1], sl::ResourceLifecycle::eValidUntilPresent);
+    if (index || !queueFixture.omitBootstrapTags) {
+        for (unsigned i = 0; i < frame.tagCount; ++i) {
+            const auto& binding = frame.slots[i + 1];
+            auto& resource = resources[i];
+            resource.native = work.textures.slots[i + 1].Get();
+            resource.state = binding.resourceState;
+            resource.width = binding.width; resource.height = binding.height; resource.nativeFormat = binding.dxgiFormat;
+            tags[i] = sl::ResourceTag(&resource, n3::types[i + 1], sl::ResourceLifecycle::eValidUntilPresent);
+        }
+        ++calls[3];
+        report.tags = static_cast<int32_t>(setTags(*token, viewport, tags.data(), frame.tagCount, &list));
+        if (report.tags) return;
     }
-    report.tags = static_cast<int32_t>(setTags(*token, viewport, tags.data(), frame.tagCount, &list));
-    if (report.tags) return;
     if (!index) {
-        if (auto* allocate = sdkExport<PFun_slAllocateResources>("slAllocateResources"))
+        if (auto* allocate = sdkExport<PFun_slAllocateResources>("slAllocateResources")) {
+            ++calls[4];
             report.evaluate = static_cast<int32_t>(allocate(&list, sl::kFeatureDLSS_RR, viewport));
+        }
     } else if (auto* evaluate = sdkExport<PFun_slEvaluateFeature>("slEvaluateFeature")) {
+        ++calls[5];
         const sl::BaseStructure* inputs[]{&viewport};
         report.evaluate = static_cast<int32_t>(evaluate(sl::kFeatureDLSS_RR, *token,
             omitViewport ? nullptr : inputs, omitViewport ? 0u : 1u, &list));
@@ -535,7 +546,7 @@ bool uploaded(const QueueFixture& q) noexcept
 void queueCreate(uintptr_t generation) noexcept
 {
     auto& q = queueFixture;
-    if (q.registry.generation || generation != q.released + 1 || generation > 2 || !q.ring.resume()) return;
+    if (q.registry.generation || generation != q.released + 1 || generation > q.generationCount || !q.ring.resume()) return;
     q.createResult = E_UNEXPECTED;
     q.frames = {};
     q.upload = current();
@@ -735,7 +746,8 @@ void queueRelease(uintptr_t receipt) noexcept
     }
     if (queueDeviceState(q) != GLX_RR_OK || !q.stopping || !uploaded(q) || !q.ring.drained()) { ++q.blocked; return; }
     if (q.live) {
-        q.releaseCompleted = completedValue(q.upload);
+        const auto& lastFrame = q.frames[q.frames[1].sample.list ? 1 : 0].sample;
+        q.releaseCompleted = completedValue(lastFrame.list ? lastFrame : q.upload);
         if (q.bootstrapSdk.evaluate >= 0 && q.freeResult != 0) {
             auto* freeResources = sdkExport<PFun_slFreeResources>("slFreeResources");
             if (!freeResources) return;
@@ -782,7 +794,7 @@ void queueExitWitness(const char* event) noexcept
 void queueShutdown(uintptr_t receipt) noexcept
 {
     auto& q = queueFixture;
-    if (!q.live || q.released != 2 || q.registry.generation || !q.ring.drained() || !receipt ||
+    if (!q.live || q.released != q.generationCount || q.registry.generation || !q.ring.drained() || !receipt ||
         receipt != q.hostRetiredReceipt || q.shutdownThread || !graphics || !graphics->GetDevice() ||
         queueDeviceState(q) != GLX_RR_OK) {
         ++q.shutdownBlocked;
@@ -1012,16 +1024,25 @@ extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API
 }
 
 extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_live_queue_events(
-    const char* runtimePath, const char* logPath, int32_t failure, int32_t reuseViewport, int32_t* ids)
+    const char* runtimePath, const char* logPath, int32_t failure, int32_t reuseViewport, int32_t firstFrameMode, int32_t* ids)
 {
     if (!claimLive(runtimePath, logPath)) return nullptr;
     QueueGuard lock;
     queueFixture.live = true;
     queueFixture.controlledFailure = failure != 0;
     queueFixture.reuseViewport = reuseViewport != 0;
+    queueFixture.omitBootstrapTags = firstFrameMode == 2;
+    queueFixture.generationCount = firstFrameMode ? 1 : 2;
     ids[0] = queueCreateId; ids[1] = queueFrameId; ids[2] = queueReleaseId;
     ids[3] = queueBootstrapId; ids[4] = queueBindOutputId; ids[5] = queueShutdownId;
     return record;
+}
+
+extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_sdk_calls(uint32_t* calls)
+{
+    QueueGuard lock;
+    const auto& counts = queueFixture.sdkCalls;
+    std::memcpy(calls, counts.data(), counts.size() * sizeof(uint32_t));
 }
 
 extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_lifecycle(int32_t* stages, uint64_t* completed)
@@ -1045,7 +1066,7 @@ extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_ack_host
 {
     QueueGuard lock;
     auto& q = queueFixture;
-    if (!key || q.releaseReceipt != key || q.released != 2 || q.hostRetiredReceipt) return false;
+    if (!key || q.releaseReceipt != key || q.released != q.generationCount || q.hostRetiredReceipt) return false;
     q.hostRetiredReceipt = key;
     return true;
 }

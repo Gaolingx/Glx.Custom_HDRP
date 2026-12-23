@@ -75,7 +75,10 @@ namespace Glx.DLSSRR.Tests.PlayMode
 
         [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
         private static extern IntPtr glx_n4_live_queue_events([MarshalAs(UnmanagedType.LPUTF8Str)] string runtimePath,
-            [MarshalAs(UnmanagedType.LPUTF8Str)] string logPath, int failure, int reuseViewport, [Out] int[] ids);
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string logPath, int failure, int reuseViewport, int firstFrameMode, [Out] int[] ids);
+
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern void glx_n4_queue_sdk_calls([Out] uint[] calls);
 
         [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
         private static extern void glx_n4_queue_lifecycle([Out] int[] stages, out ulong completed);
@@ -270,6 +273,105 @@ namespace Glx.DLSSRR.Tests.PlayMode
         [Category("N4UnityGuideLease")]
         public IEnumerator RetiresGuideLeaseOnlyAfterMatchingReleaseReceipt() => RunQueue(true, true, true, true);
 
+        [UnityTest, Explicit("Run both controls in separate authorized isolated Editor processes")]
+        [Category("N4UnityFirstFrameAllocate")]
+        public IEnumerator FirstFrameAllocationControlsEvaluationAndFenceRetirement()
+        {
+            const int width = 1920, height = 1080, pending = 8;
+            var args = Environment.GetCommandLineArgs();
+            Assert.That(Array.IndexOf(args, "-glxN4ExecuteEvaluate"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(Array.IndexOf(args, "-glxN4ControlledFailure"), Is.EqualTo(-1));
+            Assert.That(GraphicsSettings.currentRenderPipeline, Is.Null);
+            var prefixIndex = Array.IndexOf(args, "-glxN3ReadbackPrefix");
+            Assert.That(prefixIndex >= 0 && prefixIndex + 1 < args.Length, Is.True);
+            var omitTags = Array.IndexOf(args, "-glxN4SkipBootstrapTags") >= 0;
+            var (runtime, logs) = AuthorizedLivePaths();
+            var ids = new int[6];
+            var callback = glx_n4_live_queue_events(runtime, logs, 0, 0, omitTags ? 2 : 1, ids);
+            Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+            var queue = new ulong[16];
+            var stages = new int[12];
+            IssueLiveEvent(callback, ids[0], "N4 upload first generation", new IntPtr(1));
+            yield return WaitForQueue(true, queue, s => s[1] != 0x8000000a &&
+                (s[1] != 0 || (s[2] != 0 && s[3] >= s[2])), "generation upload");
+            Assert.That(queue[1], Is.Zero);
+            Assert.That(queue[9], Is.EqualTo(1));
+            glx_n4_queue_lifecycle(stages, out _);
+            for (var i = 0; i < 4; i++) Assert.That(stages[i], Is.Zero, $"SDK init stage {i}");
+
+            var guides = new RRGuideResources();
+            var layout = new RRInputCapture(new Vector2Int(1280, 720), new Vector2Int(width, height),
+                GraphicsFormat.R16G16B16A16_SFloat, false);
+            Assert.That(guides.TryAcquire(layout, out var lease), Is.True);
+            var handle = guides.Get(lease, GuideSlot.OutputColor);
+            var output = handle.rt;
+            IssueLiveEvent(callback, ids[4], "N4 bind leased first-frame output", output.GetNativeTexturePtr());
+            yield return WaitForQueue(true, queue, s => s[12] != 0, "Unity-owned output registration");
+            Assert.That(queue[10], Is.EqualTo(1));
+
+            var image = new uint[width * height * 2];
+            var report = new ulong[22];
+            Assert.That(glx_n4_queue_submit(1, 1, out var evaluate, out var allocate), Is.Zero);
+            Assert.That(allocate, Is.Positive);
+            Assert.That(evaluate, Is.EqualTo(allocate + 1));
+            Assert.That(glx_n4_queue_commit(allocate, evaluate), Is.True);
+            Assert.That(glx_n4_queue_read(evaluate, image, (uint)image.Length, report), Is.EqualTo(pending));
+            glx_n4_queue_stop();
+            guides.Dispose();
+            Assert.Throws<InvalidOperationException>(() => guides.Get(lease, GuideSlot.OutputColor));
+            Assert.That(output.IsCreated(), Is.True);
+            var earlyRelease = ReleaseKey(1, 1);
+            using (var cmd = new CommandBuffer { name = "N4 first-frame allocate, evaluate, early release and replay" })
+            {
+                cmd.IssuePluginEventAndData(callback, ids[3], new IntPtr(allocate));
+                cmd.IssuePluginEventAndData(callback, ids[1], new IntPtr(evaluate));
+                cmd.IssuePluginEventAndData(callback, ids[2], EventData(earlyRelease));
+                cmd.IssuePluginEventAndData(callback, ids[3], new IntPtr(allocate));
+                Graphics.ExecuteCommandBuffer(cmd);
+            }
+            yield return WaitForQueue(true, queue, s => s[4] == 1 && s[6] == 1, "early RELEASE and ALLOCATE replay rejection");
+            Assert.That(glx_n4_queue_has_release_receipt(earlyRelease), Is.False);
+            Assert.That(queue[5], Is.Zero);
+            Assert.That(output.IsCreated(), Is.True);
+            yield return ReadQueueFrame(evaluate, pending, image, report);
+            var calls = new uint[6];
+            glx_n4_queue_sdk_calls(calls);
+            glx_n4_queue_lifecycle(stages, out _);
+            Debug.Log($"[N4 first allocation] allocateTicket={allocate}; evaluateCallbackTicket={evaluate}; token0={stages[9]}; " +
+                $"tokenResult={stages[4]}; constants={stages[5]}; options={stages[6]}; tags={stages[7]}; allocate={stages[8]}; " +
+                $"SDK calls(token,constants,options,tags,allocate,evaluate)={string.Join(",", calls)}; " +
+                $"earlyReleaseBlocked={queue[4]}; allocateReplayRejected={queue[6]}");
+            VerifyQueueFrame(1, 1, evaluate, width, height, image, report, 0, args[prefixIndex + 1], true, false, 42, omitTags);
+            for (var i = 4; i <= 6; i++) Assert.That(stages[i], Is.Zero, $"SDK bootstrap stage {i}");
+            Assert.That(stages[7], Is.EqualTo(omitTags ? -1 : 0));
+            Assert.That(stages[8], Is.EqualTo(omitTags ? 25 : 0));
+            Assert.That(stages[9], Is.Zero);
+            Assert.That(calls, Is.EqualTo(omitTags ? new uint[] { 1, 1, 1, 0, 1, 0 } : new uint[] { 2, 2, 2, 2, 1, 1 }));
+
+            var receipt = ReleaseKey(1, 2);
+            IssueLiveEvent(callback, ids[2], "N4 release first frame after its Unity fence", EventData(receipt));
+            yield return WaitForQueue(true, queue, s => glx_n4_queue_has_release_receipt(receipt), "fence-ordered RELEASE receipt");
+            glx_n4_queue_lifecycle(stages, out var completedAtFree);
+            Assert.That(completedAtFree, Is.GreaterThanOrEqualTo(report[3]).And.Not.EqualTo(ulong.MaxValue));
+            Assert.That(stages[10], Is.Zero);
+            Assert.That(queue[0], Is.Zero);
+            Assert.That(queue[7], Is.EqualTo(1));
+            Assert.That(queue[11], Is.EqualTo(report[9]));
+            Assert.That(output.IsCreated(), Is.True);
+            guides.Retire(lease);
+            Assert.That(handle.rt, Is.Null);
+            yield return null;
+            Assert.That(output == null, Is.True);
+            Assert.That(glx_n4_queue_ack_host_retired(receipt), Is.True);
+            IssueLiveEvent(callback, ids[5], "N4 shutdown after Guide retirement", EventData(receipt));
+            yield return WaitForQueue(true, queue, s => s[15] != 0, "SDK shutdown after host retirement");
+            glx_n4_queue_lifecycle(stages, out _);
+            Assert.That(stages[11], Is.Zero);
+            Assert.That(queue[8], Is.Zero);
+            Debug.Log($"[N4 first retire] target={report[3]}; completedAtFree={completedAtFree}; free={stages[10]}; " +
+                $"receipt={receipt}; outputDestroyed={output == null}; shutdown={stages[11]}");
+        }
+
         [UnityTest, Explicit("Requires the isolated fixture in an Editor-only test assembly")]
         [Category("N4UnityDomainReload")]
         public IEnumerator PreservesRetiredStateAcrossActualEditorDomainReload()
@@ -315,7 +417,7 @@ namespace Glx.DLSSRR.Tests.PlayMode
             {
                 Assert.That(Array.IndexOf(args, "-glxN4ExecuteEvaluate"), Is.GreaterThanOrEqualTo(0));
                 var (runtime, logs) = AuthorizedLivePaths();
-                callback = glx_n4_live_queue_events(runtime, logs, controlledFailure ? 1 : 0, reuseViewport ? 1 : 0, ids);
+                callback = glx_n4_live_queue_events(runtime, logs, controlledFailure ? 1 : 0, reuseViewport ? 1 : 0, 0, ids);
             }
             else
                 callback = glx_n4_queue_events(ids);
@@ -735,7 +837,8 @@ namespace Glx.DLSSRR.Tests.PlayMode
         }
 
         private static void VerifyQueueFrame(uint generation, uint frame, int id, int width, int height,
-            uint[] image, ulong[] report, ulong previousTarget, string prefix, bool live, bool controlledFailure, uint viewport)
+            uint[] image, ulong[] report, ulong previousTarget, string prefix, bool live, bool controlledFailure, uint viewport,
+            bool allocationFailure = false)
         {
             if (prefix != null)
             {
@@ -782,20 +885,23 @@ namespace Glx.DLSSRR.Tests.PlayMode
             Assert.That(report[9], Is.Not.Zero);
             if (live)
             {
-                Debug.Log($"[N4 SDK frame] viewport={report[21]}; tokenIndex={report[12]}; token={report[13]}; constants={report[14]}; " +
-                    $"options={report[15]}; tags={report[16]}; evaluate={unchecked((int)report[17])}; fallback={report[18]}; " +
+                var fallbackExpected = controlledFailure || allocationFailure;
+                Debug.Log($"[N4 SDK frame] viewport={report[21]}; tokenIndex={unchecked((int)report[12])}; " +
+                    $"token={unchecked((int)report[13])}; constants={unchecked((int)report[14])}; options={unchecked((int)report[15])}; " +
+                    $"tags={unchecked((int)report[16])}; evaluate={unchecked((int)report[17])}; fallback={report[18]}; " +
                     $"outcome={report[19]}; failure={report[20]}; sentinel={sentinel}; nonFinite={nonFinite}; nonBlack={nonBlack}");
                 Assert.That(report[21], Is.EqualTo(viewport));
-                Assert.That(report[12], Is.EqualTo(frame));
-                for (var i = 13; i <= 16; i++) Assert.That(report[i], Is.Zero, $"SDK frame stage {i}");
-                Assert.That(report[17], Is.EqualTo(controlledFailure ? 20 : 0));
-                Assert.That(report[18], Is.EqualTo(controlledFailure ? 1 : 0));
-                Assert.That(report[19], Is.EqualTo(controlledFailure ? 3 : 2));
-                Assert.That(report[20], Is.EqualTo(controlledFailure ? 6 : 0));
+                Assert.That(report[12], Is.EqualTo(allocationFailure ? uint.MaxValue : frame));
+                for (var i = 13; i <= 16; i++)
+                    Assert.That(unchecked((int)report[i]), Is.EqualTo(allocationFailure ? -1 : 0), $"SDK frame stage {i}");
+                Assert.That(unchecked((int)report[17]), Is.EqualTo(allocationFailure ? -1 : controlledFailure ? 20 : 0));
+                Assert.That(report[18], Is.EqualTo(fallbackExpected ? 1 : 0));
+                Assert.That(report[19], Is.EqualTo(fallbackExpected ? 3 : 2));
+                Assert.That(report[20], Is.EqualTo(fallbackExpected ? 6 : 0));
                 Assert.That(sentinel, Is.Zero);
                 Assert.That(nonFinite, Is.Zero);
             }
-            if (!live || controlledFailure)
+            if (!live || controlledFailure || allocationFailure)
                 Assert.That(mismatches, Is.Zero);
             else
             {
