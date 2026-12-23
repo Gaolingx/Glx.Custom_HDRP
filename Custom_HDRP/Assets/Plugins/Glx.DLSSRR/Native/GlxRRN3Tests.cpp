@@ -410,7 +410,45 @@ void bootstrapPair()
     CHECK(ring.finish(ids.allocate, {GLX_RR_E_STREAMLINE, GLX_RR_OUTCOME_NOT_SUBMITTED}));
     CHECK(ring.claim(GLX_RR_EVENT_EVALUATE, ids.evaluate));
     CHECK(ring.finish(ids.evaluate, {GLX_RR_E_DEVICE, GLX_RR_OUTCOME_NOT_SUBMITTED}) && ring.drained());
-    std::puts("N4 bootstrap: immutable pairing, atomic whole-frame commitment, ordered recording and selective expiry passed (offline)");
+    CHECK(ring.resume());
+    for (unsigned i = 0; i < n4::SubmissionRing::capacity - 2; ++i)
+        CHECK(ring.enqueue(6, x.plan.commands[0], id) == GLX_RR_OK);
+    CHECK(ring.enqueueBootstrap(6, allocate, frame, ids, &x.plan.commands[0]) == GLX_RR_E_UNAVAILABLE &&
+        !ids.create && !ids.allocate && !ids.evaluate);
+    ring.discardUnemittedThrough(6);
+    CHECK(ring.enqueueBootstrap(7, allocate, frame, ids, &x.plan.commands[0]) == GLX_RR_OK &&
+        ids.create == id + 1 && ids.allocate == id + 2 && ids.evaluate == id + 3);
+    const int32_t unhanded[]{ids.create, ids.allocate, ids.evaluate};
+    CHECK(!ring.commitEmission(ids.create));
+    CHECK(!ring.commitEmission(ids.allocate, ids.evaluate));
+    CHECK(ring.commitEmissionBatch(unhanded, _countof(unhanded)));
+    CHECK(!ring.cancelProvenUnhandedBatch(unhanded, 2));
+    const int32_t duplicate[]{ids.create, ids.allocate, ids.allocate};
+    CHECK(!ring.cancelProvenUnhandedBatch(duplicate, _countof(duplicate)));
+    CHECK(ring.cancelProvenUnhandedBatch(unhanded, _countof(unhanded)) && ring.drained());
+    CHECK(!ring.cancelProvenUnhandedBatch(unhanded, _countof(unhanded)));
+    GlxRRExecutionOutcome outcome{};
+    int32_t failure{};
+    for (const auto ticket : unhanded) {
+        CHECK(ring.query(ticket, outcome, failure) == GLX_RR_OK);
+        CHECK(outcome == GLX_RR_OUTCOME_QUEUE_FAILED && failure == GLX_RR_E_UNAVAILABLE);
+    }
+    CHECK(!ring.claim(GLX_RR_EVENT_VIEWPORT_CREATE, ids.create));
+    CHECK(!ring.claim(GLX_RR_EVENT_VIEWPORT_ALLOCATE, ids.allocate));
+    CHECK(!ring.claim(GLX_RR_EVENT_EVALUATE, ids.evaluate));
+    CHECK(ring.enqueueBootstrap(8, allocate, frame, ids, &x.plan.commands[0]) == GLX_RR_OK);
+    const int32_t recording[]{ids.create, ids.allocate, ids.evaluate};
+    CHECK(ring.commitEmissionBatch(recording, _countof(recording)));
+    CHECK(!ring.claim(GLX_RR_EVENT_VIEWPORT_ALLOCATE, ids.allocate));
+    CHECK(ring.claim(GLX_RR_EVENT_VIEWPORT_CREATE, ids.create));
+    CHECK(!ring.cancelProvenUnhandedBatch(recording, _countof(recording)));
+    CHECK(ring.finish(ids.create, {GLX_RR_OK, GLX_RR_OUTCOME_SUCCESS}));
+    CHECK(!ring.cancelProvenUnhandedBatch(recording, _countof(recording)));
+    CHECK(ring.claim(GLX_RR_EVENT_VIEWPORT_ALLOCATE, ids.allocate));
+    CHECK(ring.finish(ids.allocate, {GLX_RR_E_STREAMLINE, GLX_RR_OUTCOME_NOT_SUBMITTED}));
+    CHECK(ring.claim(GLX_RR_EVENT_EVALUATE, ids.evaluate));
+    CHECK(ring.finish(ids.evaluate, {GLX_RR_E_DEVICE, GLX_RR_OUTCOME_NOT_SUBMITTED}) && ring.drained());
+    std::puts("N4 bootstrap: immutable pairing, atomic whole-frame reservation/commit, exact unhanded cancellation and ordered recording passed (offline)");
 }
 
 #ifdef GLX_RR_N3_WARP_TESTS

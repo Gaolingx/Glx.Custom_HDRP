@@ -437,6 +437,7 @@ void recordRelease() noexcept
 }
 
 int queueCreateId = -1, queueFrameId = -1, queueReleaseId = -1, queueBootstrapId = -1, queueBindOutputId = -1, queueShutdownId = -1;
+int queueBatchCreateId = -1;
 IUnityGraphicsD3D12v8* queueGraphics{};
 SRWLOCK queueGate = SRWLOCK_INIT;
 struct QueueGuard {
@@ -456,7 +457,9 @@ struct QueueFixture {
     n4::SubmissionRing ring;
     n4::TextureSet registry{};
     Viewport viewport{};
-    Sample upload, bootstrap;
+    Sample upload, bootstrap, batchCreate;
+    uint64_t expectedRelease{};
+    uint32_t batchCreateCalls{};
     std::array<QueueWitness, 2> frames;
     HRESULT createResult{E_PENDING};
     uint32_t blocked{}, released{}, rejected{};
@@ -589,7 +592,7 @@ void queueCreate(uintptr_t generation) noexcept
     }
 }
 
-GlxRRResult queueSubmit(uint64_t generation, uint32_t frameIndex, n4::BootstrapIds& ids, bool expiryProbe = false)
+GlxRRResult queueSubmit(uint64_t generation, uint32_t frameIndex, n4::BootstrapIds& ids, bool expiryProbe = false, bool wholeBatch = false)
 {
     auto& q = queueFixture;
     ids = {};
@@ -615,7 +618,13 @@ GlxRRResult queueSubmit(uint64_t generation, uint32_t frameIndex, n4::BootstrapI
         ViewportCommand allocate{};
         const auto prepared = prepare(q.viewport, GLX_RR_EVENT_VIEWPORT_ALLOCATE, q.viewport.handle, nullptr, allocate);
         if (prepared.code != GLX_RR_OK) return prepared.code;
-        result = q.ring.enqueueBootstrap(frameIndex, allocate, work, ids);
+        ViewportCommand create{};
+        if (wholeBatch) {
+            const auto created = prepare({}, GLX_RR_EVENT_VIEWPORT_CREATE, 0, &q.viewport.desc, create);
+            if (created.code != GLX_RR_OK) return created.code;
+            create.viewport.handle = q.viewport.handle;
+        }
+        result = q.ring.enqueueBootstrap(frameIndex, allocate, work, ids, wholeBatch ? &create : nullptr);
     } else {
         result = q.ring.enqueue(frameIndex, work, ids.evaluate);
     }
@@ -645,6 +654,23 @@ void queueBindOutput(void* buffer) noexcept
     q.hostOutput = true;
 }
 
+void queueBatchCreate(int32_t id) noexcept
+{
+    auto& q = queueFixture;
+    const auto* work = queueDeviceState(q) == GLX_RR_OK ? q.ring.claim(GLX_RR_EVENT_VIEWPORT_CREATE, id) : nullptr;
+    if (!work) { ++q.rejected; return; }
+    const auto& create = std::get<ViewportCommand>(*work);
+    auto sample = current();
+    if (q.batchCreateCalls || create.viewport.handle != q.viewport.handle || !sample.list || !sample.fence ||
+        !sample.target || completedValue(sample) >= sample.target) {
+        q.ring.finish(id, {GLX_RR_E_DEVICE, GLX_RR_OUTCOME_NOT_SUBMITTED});
+        return;
+    }
+    q.batchCreate = std::move(sample);
+    ++q.batchCreateCalls;
+    q.ring.finish(id, {GLX_RR_OK, GLX_RR_OUTCOME_SUCCESS}, {q.batchCreate.fence, q.batchCreate.target});
+}
+
 void queueBootstrap(int32_t id) noexcept
 {
     auto& q = queueFixture;
@@ -653,7 +679,9 @@ void queueBootstrap(int32_t id) noexcept
     const auto& batch = std::get<n4::BootstrapWork>(*work);
     const auto& frame = batch.firstFrame;
     auto sample = current();
-    if (q.bootstrap.list || frame.textures.generation != q.registry.generation ||
+    if ((q.expectedRelease && (!q.batchCreate.list || q.batchCreate.list != sample.list ||
+        q.batchCreate.fence.Get() != sample.fence.Get() || q.batchCreate.target != sample.target)) ||
+        q.bootstrap.list || frame.textures.generation != q.registry.generation ||
         batch.allocate.viewport.handle != q.viewport.handle || !sample.list || !sample.fence ||
         !sample.target || completedValue(sample) >= sample.target) {
         q.ring.finish(id, {GLX_RR_E_DEVICE, GLX_RR_OUTCOME_NOT_SUBMITTED});
@@ -740,7 +768,8 @@ void queueRecord(int32_t id) noexcept
 void queueRelease(uintptr_t receipt) noexcept
 {
     auto& q = queueFixture;
-    if (!static_cast<uint32_t>(receipt) || (static_cast<uint64_t>(receipt) >> 32) != q.registry.generation) {
+    if ((q.expectedRelease && receipt != q.expectedRelease) || !static_cast<uint32_t>(receipt) ||
+        (static_cast<uint64_t>(receipt) >> 32) != q.registry.generation) {
         ++q.blocked;
         return;
     }
@@ -813,7 +842,7 @@ void UNITY_INTERFACE_API record(int id, void* data) noexcept
     if (id == allocateId) { recordAllocate(data != nullptr); return; }
     if (id == releaseId) { recordRelease(); return; }
     if (id == queueCreateId || id == queueFrameId || id == queueReleaseId || id == queueBootstrapId ||
-        id == queueBindOutputId || id == queueShutdownId) {
+        id == queueBindOutputId || id == queueShutdownId || id == queueBatchCreateId) {
         QueueGuard lock;
         const auto value = reinterpret_cast<uintptr_t>(data);
         if (id == queueCreateId) queueCreate(value);
@@ -821,6 +850,7 @@ void UNITY_INTERFACE_API record(int id, void* data) noexcept
         else if (id == queueShutdownId) queueShutdown(value);
         else if (id == queueBindOutputId) queueBindOutput(data);
         else if (!value || value > INT32_MAX) ++queueFixture.rejected;
+        else if (id == queueBatchCreateId) queueBatchCreate(static_cast<int32_t>(value));
         else if (id == queueBootstrapId) queueBootstrap(static_cast<int32_t>(value));
         else queueRecord(static_cast<int32_t>(value));
         return;
@@ -905,6 +935,7 @@ void UNITY_INTERFACE_API graphicsEvent(UnityGfxDeviceEventType event) noexcept
     graphics->ConfigureEvent(queueBootstrapId, &modifying);
     graphics->ConfigureEvent(queueBindOutputId, &observing);
     graphics->ConfigureEvent(queueShutdownId, &observing);
+    graphics->ConfigureEvent(queueBatchCreateId, &observing);
     queueGraphics = interfaces->Get<IUnityGraphicsD3D12v8>();
 #endif
 }
@@ -916,7 +947,7 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnit
     unity = interfaces->Get<IUnityGraphics>();
     if (!unity) return;
 #ifdef GLX_RR_N3_UNITY_LIVE
-    beginId = unity->ReserveEventIDRange(11);
+    beginId = unity->ReserveEventIDRange(12);
 #else
     beginId = unity->ReserveEventIDRange(2);
 #endif
@@ -932,6 +963,7 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnit
     queueBootstrapId = beginId + 8;
     queueBindOutputId = beginId + 9;
     queueShutdownId = beginId + 10;
+    queueBatchCreateId = beginId + 11;
 #endif
     unity->RegisterDeviceEventCallback(graphicsEvent);
     graphicsEvent(kUnityGfxDeviceEventInitialize);
@@ -1112,6 +1144,52 @@ extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_commit(i
 {
     QueueGuard lock;
     return queueDeviceState(queueFixture) == GLX_RR_OK && queueFixture.ring.commitEmission(first, paired);
+}
+
+extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_whole_batch(
+    uint64_t expectedRelease, int32_t* tickets, int32_t* createEvent)
+{
+    QueueGuard lock;
+    auto& q = queueFixture;
+    if (!q.live || q.generationCount != 1 || q.expectedRelease || !static_cast<uint32_t>(expectedRelease) ||
+        (expectedRelease >> 32) != q.registry.generation) return false;
+    n4::BootstrapIds ids{};
+    if (queueSubmit(1, 1, ids, false, true) != GLX_RR_OK) return false;
+    q.expectedRelease = expectedRelease;
+    tickets[0] = ids.create; tickets[1] = ids.allocate; tickets[2] = ids.evaluate;
+    *createEvent = queueBatchCreateId;
+    return true;
+}
+
+extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_whole_batch_commit(const int32_t* ids)
+{
+    QueueGuard lock;
+    return queueDeviceState(queueFixture) == GLX_RR_OK && queueFixture.ring.commitEmissionBatch(ids, 3);
+}
+
+extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_whole_batch_cancel_unhanded(const int32_t* ids)
+{
+    QueueGuard lock;
+    return queueFixture.ring.cancelProvenUnhandedBatch(ids, 3);
+}
+
+extern "C" GlxRRResult UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_whole_batch_query(int32_t id, int32_t* outcome)
+{
+    QueueGuard lock;
+    GlxRRExecutionOutcome execution{};
+    int32_t failure{};
+    const auto result = queueFixture.ring.query(id, execution, failure);
+    *outcome = execution;
+    return result == GLX_RR_OK ? static_cast<GlxRRResult>(failure) : result;
+}
+
+extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_whole_batch_create_witness(uint64_t* values)
+{
+    QueueGuard lock;
+    const auto& q = queueFixture;
+    values[0] = q.batchCreateCalls;
+    values[1] = q.batchCreate.list;
+    values[2] = q.batchCreate.target;
 }
 
 extern "C" GlxRRResult UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_reserve_expiry(

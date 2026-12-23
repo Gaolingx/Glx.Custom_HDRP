@@ -697,7 +697,7 @@ struct BootstrapWork {
     FrameWork firstFrame;
 };
 
-struct BootstrapIds { int32_t allocate{}, evaluate{}; };
+struct BootstrapIds { int32_t allocate{}, evaluate{}, create{}; };
 
 using Work = std::variant<ViewportCommand, FrameWork, BootstrapWork>;
 
@@ -739,7 +739,8 @@ public:
         return GLX_RR_E_UNAVAILABLE;
     }
 
-    GlxRRResult enqueueBootstrap(uint64_t frameEpoch, const ViewportCommand& allocate, const FrameWork& first, BootstrapIds& ids)
+    GlxRRResult enqueueBootstrap(uint64_t frameEpoch, const ViewportCommand& allocate, const FrameWork& first,
+        BootstrapIds& ids, const ViewportCommand* create = nullptr)
     {
         ids = {};
         const auto& v = allocate.viewport;
@@ -754,15 +755,24 @@ public:
             input.width != v.desc.inputWidth || input.height != v.desc.inputHeight ||
             output.width != v.desc.outputWidth || output.height != v.desc.outputHeight)
             return GLX_RR_E_INVALID_ARG;
-        if (!accepting || lastIssued > INT32_MAX - 2) return GLX_RR_E_UNAVAILABLE;
-        Slot* firstFree{};
+        if (create && (create->event != GLX_RR_EVENT_VIEWPORT_CREATE || create->viewport.handle != v.handle ||
+            create->viewport.desc.viewportId != v.desc.viewportId)) return GLX_RR_E_INVALID_ARG;
+        const int count = create ? 3 : 2;
+        if (!accepting || lastIssued > INT32_MAX - count) return GLX_RR_E_UNAVAILABLE;
+        std::array<Slot*, 3> free{};
+        int found = 0;
         for (auto& slot : slots) {
             if (slot.ticket) continue;
-            if (!firstFree) { firstFree = &slot; continue; }
-            ids = {lastIssued + 1, lastIssued + 2};
-            firstFree->ticket.emplace(Ticket{ids.allocate, frameEpoch, BootstrapWork{allocate, first}});
-            slot.ticket.emplace(Ticket{ids.evaluate, frameEpoch, first, ids.allocate});
-            lastIssued = ids.evaluate;
+            free[found++] = &slot;
+            if (found != count) continue;
+            if (create) {
+                ids.create = ++lastIssued;
+                free[0]->ticket.emplace(Ticket{ids.create, frameEpoch, *create});
+            }
+            ids.allocate = ++lastIssued;
+            ids.evaluate = ++lastIssued;
+            free[count - 2]->ticket.emplace(Ticket{ids.allocate, frameEpoch, BootstrapWork{allocate, first}, ids.create});
+            free[count - 1]->ticket.emplace(Ticket{ids.evaluate, frameEpoch, first, ids.allocate});
             return GLX_RR_OK;
         }
         return GLX_RR_E_UNAVAILABLE;
@@ -778,13 +788,35 @@ public:
             if (!slot || slot->state != State::Reserved ||
                 (i && (slot->ticket->frameEpoch != batch[0]->ticket->frameEpoch || ids[i] <= ids[i - 1]))) return false;
             if (slot->ticket->blockedBy && (!i || slot->ticket->blockedBy != ids[i - 1])) return false;
-            if (std::holds_alternative<BootstrapWork>(slot->ticket->work)) {
-                auto* next = i + 1 < count ? find(ids[i + 1]) : nullptr;
-                if (!next || next->ticket->blockedBy != ids[i]) return false;
+            for (const auto& dependent : slots) {
+                if (dependent.ticket && dependent.ticket->blockedBy == ids[i] &&
+                    (i + 1 == count || dependent.ticket->id != ids[i + 1])) return false;
             }
             batch[i] = slot;
         }
-        for (unsigned i = 0; i < count; ++i) batch[i]->state = State::Emitted;
+        for (unsigned i = 0; i < count; ++i) {
+            batch[i]->state = State::Emitted;
+            batch[i]->batch = ids[0];
+            batch[i]->batchSize = count;
+        }
+        return true;
+    }
+
+    // The private command buffer owner must prove the Unity handoff was never entered.
+    bool cancelProvenUnhandedBatch(const int32_t* ids, unsigned count)
+    {
+        if (!count || count > capacity) return false;
+        std::array<Slot*, capacity> batch{};
+        for (unsigned i = 0; i < count; ++i) {
+            auto* slot = find(ids[i]);
+            if (!slot || slot->state != State::Emitted || slot->batch != ids[0] || slot->batchSize != count ||
+                (i && ids[i] <= ids[i - 1])) return false;
+            batch[i] = slot;
+        }
+        for (unsigned i = 0; i < count; ++i) {
+            publish(ids[i], {GLX_RR_E_UNAVAILABLE, GLX_RR_OUTCOME_QUEUE_FAILED});
+            *batch[i] = {};
+        }
         return true;
     }
 
@@ -813,7 +845,7 @@ public:
         if (!recorded.fence && (event == GLX_RR_EVENT_VIEWPORT_ALLOCATE || event == GLX_RR_EVENT_EVALUATE) &&
             (result.outcome == GLX_RR_OUTCOME_SUCCESS || result.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK)) return false;
         publish(id, result);
-        if (event == GLX_RR_EVENT_VIEWPORT_ALLOCATE) {
+        if (event == GLX_RR_EVENT_VIEWPORT_CREATE || event == GLX_RR_EVENT_VIEWPORT_ALLOCATE) {
             for (auto& next : slots)
                 if (next.ticket && next.ticket->blockedBy == id) next.ticket->blockedBy = 0;
         }
@@ -905,7 +937,14 @@ public:
 private:
     enum class State { Reserved, Emitted, Recording, Retired };
     struct Ticket { int32_t id; uint64_t frameEpoch; Work work; int32_t blockedBy{}; };
-    struct Slot { std::optional<Ticket> ticket; State state{}; FencePoint recorded; n3::Result result{}; };
+    struct Slot {
+        std::optional<Ticket> ticket;
+        State state{};
+        FencePoint recorded;
+        n3::Result result{};
+        int32_t batch{};
+        unsigned batchSize{};
+    };
     struct Completed { int32_t id{}; n3::Result value{}; };
     std::array<Slot, capacity> slots;
     std::array<Completed, resultCapacity> results;

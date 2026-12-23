@@ -249,17 +249,24 @@ namespace Glx.DLSSRR.Tests.PlayMode
         public sealed class LifetimePipelineAsset : RenderPipelineAsset
         {
             internal Action Stop;
-            protected override RenderPipeline CreatePipeline() => new LifetimePipeline(() => Stop?.Invoke());
+            internal Action<ScriptableRenderContext> BeforeSubmit;
+            protected override RenderPipeline CreatePipeline() => new LifetimePipeline(this);
         }
 
         private sealed class LifetimePipeline : RenderPipeline
         {
-            private readonly Action stop;
-            internal LifetimePipeline(Action stop) => this.stop = stop;
-            protected override void Render(ScriptableRenderContext context, Camera[] cameras) => context.Submit();
+            private readonly LifetimePipelineAsset asset;
+            internal LifetimePipeline(LifetimePipelineAsset asset) => this.asset = asset;
+            protected override void Render(ScriptableRenderContext context, Camera[] cameras)
+            {
+                var beforeSubmit = asset.BeforeSubmit;
+                asset.BeforeSubmit = null;
+                beforeSubmit?.Invoke(context);
+                context.Submit();
+            }
             protected override void Dispose(bool disposing)
             {
-                if (disposing) stop();
+                if (disposing) asset.Stop?.Invoke();
                 base.Dispose(disposing);
             }
         }
@@ -269,6 +276,245 @@ namespace Glx.DLSSRR.Tests.PlayMode
         public IEnumerator DestroysOwnersAfterNativeRecordingBeforeFrameFence() => RunQueue(true, true, true);
 
 #if GLX_RR_ISOLATED_GUIDE
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool glx_n4_whole_batch(ulong release, [Out] int[] tickets, out int createEvent);
+
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool glx_n4_whole_batch_commit(int[] tickets);
+
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool glx_n4_whole_batch_cancel_unhanded(int[] tickets);
+
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_whole_batch_query(int ticket, out int outcome);
+
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern void glx_n4_whole_batch_create_witness([Out] ulong[] values);
+
+        private enum Handoff { Prepared, NeverHanded, Accepted, Unknown }
+        private sealed class LostHandoffAcknowledgment : Exception { }
+
+        private sealed class WholeBatchHost
+        {
+            internal readonly int[] Tickets = new int[3];
+            internal readonly ulong Release = ReleaseKey(1, 9);
+            internal readonly RTHandle Handle;
+            private readonly RRGuideResources guides = new RRGuideResources();
+            private readonly ulong lease;
+            private bool stopped, retired;
+            internal Handoff State { get; private set; }
+            internal int Calls { get; private set; }
+
+            internal WholeBatchHost()
+            {
+                var layout = new RRInputCapture(new Vector2Int(1280, 720), new Vector2Int(1920, 1080),
+                    GraphicsFormat.R16G16B16A16_SFloat, false);
+                Assert.That(guides.TryAcquire(layout, out var acquired), Is.True);
+                lease = acquired;
+                Handle = guides.Get(lease, GuideSlot.OutputColor);
+            }
+
+            internal void Stop()
+            {
+                if (stopped) return;
+                stopped = true;
+                glx_n4_queue_stop();
+                guides.Dispose();
+            }
+
+            internal bool TryHandoff(ScriptableRenderContext context, IntPtr callback, int[] ids, int createEvent, Handoff control)
+            {
+                if (State != Handoff.Prepared || stopped) return false;
+                using var cmd = new CommandBuffer { name = "N4 whole first-frame handoff" };
+                cmd.IssuePluginEventAndData(callback, createEvent, new IntPtr(Tickets[0]));
+                cmd.IssuePluginEventAndData(callback, ids[3], new IntPtr(Tickets[1]));
+                cmd.IssuePluginEventAndData(callback, ids[1], new IntPtr(Tickets[2]));
+                cmd.IssuePluginEventAndData(callback, ids[2], EventData(Release));
+                if (control == Handoff.NeverHanded)
+                {
+                    cmd.Clear();
+                    State = Handoff.NeverHanded;
+                    Stop();
+                    Assert.That(TryCancel(), Is.True);
+                    return true;
+                }
+                State = Handoff.Unknown;
+                ++Calls;
+                try
+                {
+                    context.ExecuteCommandBuffer(cmd);
+                    if (control == Handoff.Unknown) throw new LostHandoffAcknowledgment();
+                    State = Handoff.Accepted;
+                }
+                catch (LostHandoffAcknowledgment) { }
+                finally { Stop(); }
+                return true;
+            }
+
+            internal bool TryCancel() => State == Handoff.NeverHanded && Calls == 0 &&
+                glx_n4_whole_batch_cancel_unhanded(Tickets);
+
+            internal bool TryRetire(ulong completed, ulong target, ulong receipt)
+            {
+                if (!stopped || retired || target == 0 || completed == ulong.MaxValue || completed < target || receipt != Release ||
+                    !glx_n4_queue_has_release_receipt(receipt)) return false;
+                guides.Retire(lease);
+                retired = true;
+                return true;
+            }
+        }
+
+        [UnityTest, Explicit("Run each boundary control in a separate authorized isolated D3D12 Editor")]
+        [Category("N4UnityWholeBatchHandoff")]
+        public IEnumerator WholeFrameBatchUsesOneUnityHandoff()
+        {
+            const int pending = 8, unavailable = 1;
+            var args = Environment.GetCommandLineArgs();
+            var mode = Array.IndexOf(args, "-glxN4Handoff");
+            var prefix = Array.IndexOf(args, "-glxN3ReadbackPrefix");
+            Assert.That(mode >= 0 && mode + 1 < args.Length && prefix >= 0 && prefix + 1 < args.Length, Is.True);
+            var control = (Handoff)Enum.Parse(typeof(Handoff), args[mode + 1]);
+            Assert.That(control == Handoff.NeverHanded || control == Handoff.Accepted || control == Handoff.Unknown, Is.True);
+            Assert.That(Array.IndexOf(args, "-glxN4ExecuteEvaluate"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(GraphicsSettings.currentRenderPipeline, Is.Null);
+            var (runtime, logs) = AuthorizedLivePaths();
+            var ids = new int[6];
+            var callback = glx_n4_live_queue_events(runtime, logs, 0, 0, 1, ids);
+            Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+            var queue = new ulong[16];
+            var stages = new int[12];
+            IssueLiveEvent(callback, ids[0], "N4 prepare synthetic inputs", new IntPtr(1));
+            yield return WaitForQueue(true, queue, s => s[1] != 0x8000000a &&
+                (s[1] != 0 || (s[2] != 0 && s[3] >= s[2])), "synthetic input upload");
+            Assert.That(queue[1], Is.Zero);
+            var uploadTarget = queue[2];
+            glx_n4_queue_lifecycle(stages, out _);
+            for (var i = 0; i < 4; i++) Assert.That(stages[i], Is.Zero, $"SDK init stage {i}");
+
+            var host = new WholeBatchHost();
+            var output = host.Handle.rt;
+            IssueLiveEvent(callback, ids[4], "N4 bind leased FP16 output", output.GetNativeTexturePtr());
+            yield return WaitForQueue(true, queue, s => s[12] != 0, "leased output registration");
+            Assert.That(queue[10], Is.EqualTo(1));
+            Assert.That(glx_n4_whole_batch(host.Release, host.Tickets, out var createEvent), Is.True);
+            Assert.That(glx_n4_queue_commit(host.Tickets[0], 0), Is.False, "CREATE must not commit alone.");
+            Assert.That(glx_n4_whole_batch_commit(host.Tickets), Is.True);
+
+            var driver = new GameObject("N4 test SRP driver", typeof(Camera));
+            var camera = driver.GetComponent<Camera>();
+            camera.enabled = false;
+            var producer = new GameObject("N4 owner", typeof(Camera));
+            producer.GetComponent<Camera>().enabled = false;
+            var ownerDestroyed = false;
+            producer.AddComponent<CameraLifetime>().Stop = () => { ownerDestroyed = true; host.Stop(); };
+            var pipeline = ScriptableObject.CreateInstance<LifetimePipelineAsset>();
+            var pipelineDisposed = false;
+            pipeline.Stop = () => { pipelineDisposed = true; host.Stop(); };
+            var beforeSubmit = new int[3];
+            var repeatRejected = false;
+            pipeline.BeforeSubmit = context =>
+            {
+                host.TryHandoff(context, callback, ids, createEvent, control);
+                repeatRejected = !host.TryHandoff(context, callback, ids, createEvent, control);
+                for (var i = 0; i < beforeSubmit.Length; i++)
+                    beforeSubmit[i] = glx_n4_whole_batch_query(host.Tickets[i], out _);
+            };
+            GraphicsSettings.defaultRenderPipeline = pipeline;
+            camera.Render();
+            Assert.That(host.State, Is.EqualTo(control));
+            UnityEngine.Object.DestroyImmediate(producer);
+            GraphicsSettings.defaultRenderPipeline = null;
+            camera.Render();
+            UnityEngine.Object.DestroyImmediate(driver);
+            UnityEngine.Object.DestroyImmediate(pipeline);
+            Assert.That(ownerDestroyed && pipelineDisposed && repeatRejected, Is.True);
+            Assert.That(host.TryCancel(), Is.False);
+            Assert.That(output.IsCreated(), Is.True);
+            Assert.That(glx_n4_queue_submit(1, 2, out _, out _), Is.EqualTo(unavailable));
+            var neverHanded = control == Handoff.NeverHanded;
+            Assert.That(host.Calls, Is.EqualTo(neverHanded ? 0 : 1));
+            Assert.That(beforeSubmit, Is.All.EqualTo(neverHanded ? unavailable : pending));
+            Debug.Log($"[N4 handoff] state={host.State}; UnityExecuteCalls={host.Calls}; tickets={string.Join(",", host.Tickets)}; " +
+                $"beforeSubmit={string.Join(",", beforeSubmit)}; cameraDestroyed={ownerDestroyed}; pipelineDisposed={pipelineDisposed}; retryRejected={repeatRejected}");
+
+            var calls = new uint[6];
+            var createWitness = new ulong[3];
+            var target = uploadTarget;
+            var completed = queue[3];
+            if (neverHanded)
+            {
+                foreach (var ticket in host.Tickets)
+                {
+                    Assert.That(glx_n4_whole_batch_query(ticket, out var outcome), Is.EqualTo(unavailable));
+                    Assert.That(outcome, Is.EqualTo(4), "Cancelled work did not record a fallback copy.");
+                }
+                glx_n4_queue_status(queue);
+                Assert.That(queue[7], Is.EqualTo(1));
+            }
+            else
+            {
+                const int width = 1920, height = 1080;
+                var report = new ulong[22];
+                var image = new uint[width * height * 2];
+                yield return WaitForQueue(true, queue, s => s[4] == 1, "early matching RELEASE rejected");
+                Assert.That(glx_n4_queue_has_release_receipt(host.Release), Is.False);
+                yield return ReadQueueFrame(host.Tickets[2], pending, image, report);
+                VerifyQueueFrame(1, 1, host.Tickets[2], width, height, image, report, uploadTarget, args[prefix + 1], true, false, 42);
+                target = report[3];
+                completed = report[5];
+                glx_n4_whole_batch_create_witness(createWitness);
+                Assert.That(createWitness, Is.EqualTo(new ulong[] { 1, report[2], target }));
+            }
+            glx_n4_whole_batch_create_witness(createWitness);
+            glx_n4_queue_sdk_calls(calls);
+            Assert.That(calls, Is.EqualTo(neverHanded ? new uint[6] : new uint[] { 2, 2, 2, 2, 1, 1 }));
+            Assert.That(createWitness[0], Is.EqualTo(neverHanded ? 0 : 1));
+            Debug.Log($"[N4 batch order] createCalls={createWitness[0]}; createList=0x{createWitness[1]:x}; createTarget={createWitness[2]}; " +
+                $"token/constants/options/tags/allocate/evaluate={string.Join(",", calls)}");
+
+            if (control == Handoff.Unknown)
+            {
+                var wrongGeneration = ReleaseKey(2, 9);
+                var wrongTicket = ReleaseKey(1, 10);
+                IssueLiveEvent(callback, ids[2], "N4 wrong generation RELEASE", EventData(wrongGeneration));
+                IssueLiveEvent(callback, ids[2], "N4 wrong attempt RELEASE", EventData(wrongTicket));
+                yield return WaitForQueue(true, queue, s => s[4] == 3, "wrong RELEASEs rejected after actual fence");
+                Assert.That(glx_n4_queue_has_release_receipt(wrongGeneration) || glx_n4_queue_has_release_receipt(wrongTicket), Is.False);
+                Assert.That(host.TryRetire(completed, target, wrongGeneration) || host.TryRetire(completed, target, wrongTicket), Is.False);
+                for (var observation = 0; observation < 3; observation++)
+                {
+                    Assert.That(host.TryRetire(completed, target, host.Release), Is.False);
+                    Assert.That(output.IsCreated(), Is.True);
+                    yield return null;
+                }
+                Debug.Log($"[N4 hold] fence={completed}/{target}; late batch recorded once; wrongGeneration={wrongGeneration}; " +
+                    $"wrongTicket={wrongTicket}; blockedReleases={queue[4]}; leaseAlive={output.IsCreated()} after three observations without receipt");
+            }
+            Assert.That(host.TryRetire(completed, target, host.Release), Is.False);
+            IssueLiveEvent(callback, ids[2], "N4 release after proven drain", EventData(host.Release));
+            yield return WaitForQueue(true, queue, s => glx_n4_queue_has_release_receipt(host.Release), "matching RELEASE receipt");
+            glx_n4_queue_lifecycle(stages, out var completedAtRelease);
+            Assert.That(completedAtRelease, Is.GreaterThanOrEqualTo(target).And.Not.EqualTo(ulong.MaxValue));
+            Assert.That(stages[10], Is.EqualTo(neverHanded ? -1 : 0));
+            Assert.That(host.TryRetire(ulong.MaxValue, target, host.Release), Is.False);
+            Assert.That(host.TryRetire(target - 1, target, host.Release), Is.False);
+            Assert.That(output.IsCreated(), Is.True);
+            Assert.That(host.TryRetire(completedAtRelease, target, host.Release), Is.True);
+            yield return null;
+            Assert.That(output == null, Is.True);
+            Assert.That(glx_n4_queue_ack_host_retired(host.Release), Is.True);
+            IssueLiveEvent(callback, ids[5], "N4 shutdown after lease retirement", EventData(host.Release));
+            yield return WaitForQueue(true, queue, s => s[15] != 0, "SDK shutdown after retirement");
+            glx_n4_queue_lifecycle(stages, out _);
+            Assert.That(stages[11], Is.Zero);
+            Assert.That(queue[8], Is.Zero);
+            Debug.Log($"[N4 retirement] state={host.State}; target={target}; completedAtRelease={completedAtRelease}; " +
+                $"receipt={host.Release}; sdkFree={stages[10]}; outputDestroyed={output == null}; shutdown={stages[11]}");
+        }
+
         [UnityTest, Explicit("Requires the isolated Core and Guide source fixture")]
         [Category("N4UnityGuideLease")]
         public IEnumerator RetiresGuideLeaseOnlyAfterMatchingReleaseReceipt() => RunQueue(true, true, true, true);
