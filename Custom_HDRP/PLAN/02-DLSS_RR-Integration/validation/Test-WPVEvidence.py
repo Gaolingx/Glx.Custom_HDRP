@@ -48,10 +48,18 @@ def suite(run, name):
           cases == assemblies[0].findall('.//test-case'), f'{path}: wrong assembly')
     check(root.tag == 'test-run' and cases and len(names) == len(cases) and all(names),
           f'{path}: empty/duplicate/unnamed cases')
-    for key, expected in dict(total=len(cases), passed=len(cases), failed=0,
-                              skipped=0, inconclusive=0).items():
+    external_names = ({HD + 'RRGuideTests.G8StackLit' + suffix for suffix in ('Positive', 'MissingProducer')} |
+                      {WPB + 'RRBranchTests.' + light + 'ShadowPeriodProbe' for light in ('Directional', 'Point', 'Spot')} |
+                      {WPB + 'RRBranchTests.' + leaf for leaf in ('AreaShadowHistoryAcrossFilterGap',
+                                                                  'AreaTemporalKernelRejectsInvalidHistory')})
+    external = [c for c in cases if name == 'HDRPRuntime' and c.get('fullname') in external_names and
+                c.get('result') == 'Skipped' and c.get('runstate') == c.get('label') == 'Explicit']
+    passed = [c for c in cases if c.get('result') == 'Passed']
+    check(passed and len(passed) + len(external) == len(cases), f'{path}: unexecuted or failed cases')
+    for key, expected in dict(total=len(cases), passed=len(passed), failed=0,
+                              skipped=len(external), inconclusive=0).items():
         check(root.get(key) == str(expected), f'{path}: inconsistent {key}')
-    for item in [root, *root.iter('test-suite'), *cases]:
+    for item in [root, *root.iter('test-suite')]:
         check(item.get('result') == 'Passed', f'{path}: not passed: {item.get("name")}')
     # Canonical B1 archives retain XML only. If runner metadata exists, it must agree.
     counts = prefix.with_suffix('.counts.json')
@@ -60,8 +68,8 @@ def suite(run, name):
         check(meta['suite'] == name and meta['exitCode'] == 0 and
               all(meta[k] == int(root.get(k)) for k in ('total', 'passed', 'failed', 'skipped')),
               f'{counts}: runner mismatch')
-    print(f'{path}: {len(cases)} passed')
-    return names
+    print(f'{path}: {len(passed)} passed, {len(external)} external opt-in not run')
+    return {c.get('fullname') for c in passed}
 
 
 def require(names, *required):

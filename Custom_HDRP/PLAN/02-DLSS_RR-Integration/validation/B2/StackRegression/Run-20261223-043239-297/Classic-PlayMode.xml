@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 20:34:42Z" end-time="2026-12-22 20:34:43Z" duration="0.9497577">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="130" result="Passed" start-time="2026-12-22 20:34:42Z" end-time="2026-12-22 20:34:43Z" duration="0.949758" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1015" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 20:34:42Z" end-time="2026-12-22 20:34:43Z" duration="0.941938" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="5392" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1016" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 20:34:42Z" end-time="2026-12-22 20:34:43Z" duration="0.941396" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1017" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 20:34:42Z" end-time="2026-12-22 20:34:43Z" duration="0.941052" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1018" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 20:34:42Z" end-time="2026-12-22 20:34:43Z" duration="0.940585" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1019" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-22 20:34:42Z" end-time="2026-12-22 20:34:43Z" duration="0.940187" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1020" name="WPV" fullname="Glx.DLSSRR.Tests.PlayMode.WPV" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-22 20:34:42Z" end-time="2026-12-22 20:34:43Z" duration="0.939834" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1006" name="CameraRegressionTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-22 20:34:42Z" end-time="2026-12-22 20:34:43Z" duration="0.938761" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1007" name="ClassicWithRROff" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests.ClassicWithRROff" methodname="ClassicWithRROff" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" seed="1822009081" result="Passed" start-time="2026-12-22 20:34:42Z" end-time="2026-12-22 20:34:43Z" duration="0.928194" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="B1Classic" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[B1] SR=False frame=0 camera=Camera_1 input=640x480 output=640x480 color=B10G11R11_UFloatPack32 jitter=(0.00, 0.00, 0.00, 0.00) RR submissions=0
+[B1] SR=False frame=1 camera=Camera_1 input=640x480 output=640x480 color=B10G11R11_UFloatPack32 jitter=(0.00, 0.00, 0.00, 0.00) RR submissions=0
+[B1] SR=False frame=2 camera=Camera_1 input=640x480 output=640x480 color=B10G11R11_UFloatPack32 jitter=(0.00, 0.00, 0.00, 0.00) RR submissions=0
+[WPV] Sponza unloaded frame=1432
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

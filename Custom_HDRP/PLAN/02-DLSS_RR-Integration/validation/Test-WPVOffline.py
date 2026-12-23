@@ -1,4 +1,5 @@
 """In-memory regression cases for the offline reviewer. No evidence is written."""
+import json
 import runpy
 import struct
 import unittest
@@ -49,6 +50,48 @@ class BranchEvidenceTests(unittest.TestCase):
 run = Path(__file__).resolve().parent
 
 
+class ContentTextureTests(unittest.TestCase):
+    def test_serialized_null_is_not_a_missing_asset(self):
+        checker = runpy.run_path(str(run / 'Measure-ContentTextures.py'))
+        source = b'''%YAML 1.1
+--- !u!21 &2100000
+Material:
+  m_SavedProperties:
+    m_TexEnvs:
+    - _HeightMap:
+        m_Texture: {fileID: 0}
+    - _DetailMap:
+        m_Texture: {fileID: 2800000, guid: 0123456789abcdef0123456789abcdef, type: 3}
+    m_Floats: []
+'''
+        empty = {'name': '_HeightMap', 'importedStatus': 'null-reference'}
+        missing = dict(name='_DetailMap', importedStatus='null-reference', shaderTextureProperty=True,
+                       effectiveTextureBound=False, effectiveAssetPath='')
+        bindings = [empty, missing]
+        slot = dict(materialPath='Assets/Example.mat', materialLocalFileId='2100000', shaderGuid=checker['LIT'],
+                    enabledKeywords=[], textureBindingsStatus='imported-saved-properties', textureBindings=bindings)
+        inventory = dict(schemaVersion=3, evidenceStatus='static-evidence-candidate-only',
+                         certificationStatus='independent-owner-certification-required',
+                         dynamicKeysStatus='not-inventoried-unknown',
+                         scenes=[{'components': [{'materialSlots': [slot]}]}])
+
+        def measure():
+            return checker['measure'](run, json.dumps(inventory).encode())
+
+        with patch.object(Path, 'read_bytes', return_value=source):
+            result = measure()
+            self.assertEqual({'serializedEmpty': 1, 'unresolved': 1}, result['counts'])
+            row, = result['unresolved'][0]['references']
+            self.assertEqual('_DetailMap', row['property'])
+            self.assertEqual({'name': '_DETAIL_MAP', 'enabledInImportedMaterial': False}, row['keywordHint'])
+            missing.update(importedStatus='resolved', assetLocalFileId='7', assetPath='Assets/Wrong.tif', assetGuid='')
+            with self.assertRaisesRegex(ValueError, 'identity disagrees with source'):
+                measure()
+            bindings.pop()
+            with self.assertRaisesRegex(ValueError, 'entries differ from source'):
+                measure()
+
+
 class OfflineTests(unittest.TestCase):
     def test_false_green(self):
         for leaf in ('', '<test-case result="Skipped" fullname="Example"/>',
@@ -57,6 +100,20 @@ class OfflineTests(unittest.TestCase):
                 skipped="0" inconclusive="0"><test-suite type="Assembly" result="Passed"
                 name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll">{leaf}</test-suite></test-run>''')
             with patch.object(ET, 'parse', return_value=ET.ElementTree(xml)), self.assertRaises(ValueError):
+                review['suite'](run, 'HDRPRuntime')
+
+    def test_only_named_external_cases_may_be_skipped(self):
+        stack = review['HD'] + 'RRGuideTests.G8StackLitPositive'
+        text = f'''<test-run result="Passed" total="2" passed="1" failed="0" skipped="1" inconclusive="0">
+            <test-suite type="Assembly" result="Passed" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll">
+            <test-case result="Passed" fullname="Existing"/>
+            <test-case result="Skipped" label="Explicit" runstate="Explicit" fullname="{stack}"/>
+            </test-suite></test-run>'''
+        with patch.object(ET, 'parse', return_value=ET.ElementTree(ET.fromstring(text))), patch('builtins.print'):
+            self.assertEqual({'Existing'}, review['suite'](run, 'HDRPRuntime'))
+        for bad in (text.replace(stack, 'Unrelated'), text.replace('label="Explicit"', 'label="Ignored"'),
+                    text.replace('result="Skipped"', 'result="Failed"')):
+            with patch.object(ET, 'parse', return_value=ET.ElementTree(ET.fromstring(bad))), self.assertRaises(ValueError):
                 review['suite'](run, 'HDRPRuntime')
 
     def test_jitter_motion(self):

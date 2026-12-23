@@ -80,7 +80,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                     if (candidate)
                         service.RequestedMode = i < 2 ? DlssRRRequestedMode.RayReconstruction : DlssRRRequestedMode.Off;
                     CameraColorFormatProbePass.Reset();
+                    if (candidate) Debug.Log($"[WPV] Candidate manual render begin phase={i} frame={Time.frameCount} camera={camera.GetInstanceID()}");
                     camera.Render();
+                    if (candidate) Debug.Log($"[WPV] Candidate manual render returned phase={i} frame={Time.frameCount}");
                     Assert.IsTrue(CameraColorFormatProbePass.Captured);
                     Assert.AreEqual(camera.GetInstanceID(), CameraColorFormatProbePass.CameraId);
                     var hd = HDCamera.GetOrCreate(camera);

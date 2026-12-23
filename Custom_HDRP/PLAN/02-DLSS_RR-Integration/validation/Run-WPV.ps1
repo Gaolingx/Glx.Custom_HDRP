@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Contracts','FakeBackend','ContractsRuntime','HDRPEdit','HDRPRuntime','Classic','SR','SRFallback')]
+    [ValidateSet('Contracts','FakeBackend','ContractsRuntime','HDRPEdit','HDRPRuntime','StackLit','Classic','SR','SRFallback')]
     [string[]]$Suite = @('Contracts','FakeBackend'),
     [string]$UnityExe = 'D:\Program Files\Unity\Hub\Editor\2022.3.62f1\Editor\Unity.exe',
     [string]$EvidenceRoot = 'E:\DLSSRR-Evidence\V0',
@@ -22,13 +22,14 @@ $plans = @{
     SRFallback = @('PlayMode', 'Glx.DLSSRR.PlayModeTests', 'W2SRFallback')
     HDRPEdit = @('EditMode', 'Unity.RenderPipelines.HighDefinition.Runtime.Tests', '')
     HDRPRuntime = @('PlayMode', 'Unity.RenderPipelines.HighDefinition.Runtime.Tests', '')
+    StackLit = @('PlayMode', 'Unity.RenderPipelines.HighDefinition.Runtime.Tests', '')
 }
 if ($Execute) {
     if (!(Test-Path -LiteralPath $UnityExe -PathType Leaf)) { throw "Missing editor: $UnityExe" }
     New-Item -ItemType Directory -Path $run | Out-Null
 }
 function Assert-DeviceHealthy([string]$log, [int]$editorId) {
-    $pattern = 'D3D12Fence::Wait.*Device removal|Device removed reason \(|DXGI_ERROR_DEVICE_(HUNG|REMOVED|RESET)|failed \(887a000[567]\)'
+    $pattern = 'D3D12Fence::Wait.*Device removal|Device removed reason \(|DXGI_ERROR_DEVICE_(HUNG|REMOVED|RESET)|failed \(887a000[567]\)|Device Remove Reason:\s*0x887a000[567]\b'
     $loss = Select-String -LiteralPath $log -Pattern $pattern | Select-Object -First 1
     if ($loss) { throw "GPU device failure (Unity PID $editorId) at ${log}:$($loss.LineNumber): $($loss.Line)" }
 }
@@ -37,6 +38,16 @@ foreach ($name in ($Suite | Select-Object -Unique)) {
     $prefix = Join-Path $run "$name-$mode"
     $arguments = @('-batchmode','-force-d3d12','-projectPath', $project, '-runTests','-testPlatform', $mode, '-assemblyNames', $assembly)
     if ($category) { $arguments += @('-testCategory', $category) }
+    $fixture = 'UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests'
+    $stackLitCases = @("$fixture.G8StackLitPositive", "$fixture.G8StackLitMissingProducer")
+    $shadowFixture = 'UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests'
+    $externalCases = $stackLitCases + @('Directional', 'Point', 'Spot' | ForEach-Object { "$shadowFixture.${_}ShadowPeriodProbe" })
+    if ($name -eq 'StackLit') {
+        $arguments += @('-testFilter', ($stackLitCases -join ';'))
+    } elseif ($name -in @('HDRPRuntime','HDRPEdit')) {
+        $excluded = ($externalCases | ForEach-Object { [regex]::Escape($_) }) -join '|'
+        $arguments += @('-testFilter', "^(?!(?:$excluded)`$).+`$")
+    }
     $arguments += @('-testResults', "$prefix.xml", '-logFile', "$prefix.log")
     $line = ($arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
     $command = '"' + $UnityExe + '" ' + $line
@@ -56,6 +67,9 @@ foreach ($name in ($Suite | Select-Object -Unique)) {
     } finally {
         $env:GLX_RR_TEST_DUMP_DIR = $previousDumpRoot
     }
+    if (!(Test-Path -LiteralPath "$prefix.xml" -PathType Leaf)) {
+        throw "Unity did not write test XML for $name (exit $($process.ExitCode)); see $prefix.log"
+    }
     [xml]$xml = Get-Content -LiteralPath "$prefix.xml" -Raw -Encoding UTF8
     $result = $xml.'test-run'
     $counts = [ordered]@{ suite = $name; exitCode = $process.ExitCode }
@@ -68,8 +82,17 @@ foreach ($name in ($Suite | Select-Object -Unique)) {
     # per-suite check only; Test-WPVEvidence.py reviews cross-suite coverage.
     $cases = $xml.SelectNodes('/test-run//test-case')
     $passed = $xml.SelectNodes("/test-run//test-suite[@type='Assembly' and @name='$assembly.dll']//test-case[@result='Passed' and normalize-space(@fullname)]")
-    if ($cases.Count -ne $counts.total -or $passed.Count -ne $cases.Count -or
+    $external = @()
+    if ($name -in @('HDRPRuntime','HDRPEdit')) {
+        $external = @($cases | Where-Object {
+            $_.result -eq 'Skipped' -and $_.label -eq 'Explicit' -and $_.runstate -eq 'Explicit' -and $_.fullname -in $externalCases
+        })
+    }
+    if ($cases.Count -ne $counts.total -or $passed.Count -ne $counts.passed -or
         $process.ExitCode -ne 0 -or !(Test-Path -LiteralPath "$prefix.log" -PathType Leaf) -or
-        $result.result -ne 'Passed' -or $counts.total -lt 1 -or $counts.passed -ne $counts.total -or
-        $counts.failed -ne 0 -or $counts.skipped -ne 0) { throw "Validation incomplete: $prefix" }
+        $result.result -ne 'Passed' -or $counts.passed -lt 1 -or $counts.passed -ne ($counts.total - $external.Count) -or
+        $counts.failed -ne 0 -or $counts.skipped -ne $external.Count -or
+        ($name -eq 'StackLit' -and (Compare-Object $stackLitCases @($passed | ForEach-Object { $_.fullname })))) {
+        throw "Validation incomplete: $prefix"
+    }
 }

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 22:17:20Z" end-time="2026-12-22 22:17:21Z" duration="1.5264933">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="136" result="Passed" start-time="2026-12-22 22:17:20Z" end-time="2026-12-22 22:17:21Z" duration="1.526493" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1188" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="78" result="Passed" start-time="2026-12-22 22:17:20Z" end-time="2026-12-22 22:17:21Z" duration="1.516308" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="17652" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1189" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-22 22:17:20Z" end-time="2026-12-22 22:17:21Z" duration="1.514527" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1190" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-22 22:17:20Z" end-time="2026-12-22 22:17:21Z" duration="1.513033" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1191" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-22 22:17:20Z" end-time="2026-12-22 22:17:21Z" duration="1.511423" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1192" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-22 22:17:20Z" end-time="2026-12-22 22:17:21Z" duration="1.509868" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1121" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-22 22:17:20Z" end-time="2026-12-22 22:17:21Z" duration="1.506675" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <test-case id="1137" name="G8StackLitMissingProducer" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8StackLitMissingProducer" methodname="G8StackLitMissingProducer" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1555816862" result="Passed" start-time="2026-12-22 22:17:20Z" end-time="2026-12-22 22:17:21Z" duration="0.740775" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="Category" value="StackLitExternal" />
+                    <property name="_SKIPREASON" value="Needs the external StackLit ShaderGraph and D3D12" />
+                  </properties>
+                  <output><![CDATA[StackLit Control frame=13 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-Regression14\Run-20261223-061702-665\WPG_StackLit_Control_13_d2a257bf11864d358245772bf967f881
+StackLit Rejected frame=22 320x240 DepthMotion, Deferred, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-Regression14\Run-20261223-061702-665\WPG_StackLit_Rejected_22_6e232eb575e5407fa8ca24b49cd14df9
+StackLit production rejection: Unsupported RR renderable classes: StackLit
+StackLit geometry=4320, retained Deferred=38880, Forward surface writes=0
+]]></output>
+                </test-case>
+                <test-case id="1138" name="G8StackLitPositive" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8StackLitPositive" methodname="G8StackLitPositive" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1846562198" result="Passed" start-time="2026-12-22 22:17:21Z" end-time="2026-12-22 22:17:21Z" duration="0.750522" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="Category" value="StackLitExternal" />
+                    <property name="_SKIPREASON" value="Needs the external StackLit ShaderGraph and D3D12" />
+                  </properties>
+                  <output><![CDATA[StackLit Control frame=33 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-Regression14\Run-20261223-061702-665\WPG_StackLit_Control_33_7866d004ffc14b5f8f90f156edd7cb5f
+StackLit Positive frame=42 320x240 DepthMotion, Deferred, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-Regression14\Run-20261223-061702-665\WPG_StackLit_Positive_42_77933931687542fa9db4dcf68c0f4e3c
+StackLit production rejection: Unsupported RR renderable classes: StackLit
+StackLit geometry=4320, retained Deferred=38880, Forward surface writes=4320
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
