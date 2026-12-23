@@ -34,7 +34,7 @@
 | 10 · CoverageReport 与两条回退 | [G8 覆盖缺口](WP-G/G8-GuideContract.md)及 Classic/隔离回退不是生产消费对照。 | bypass 前真实报告与拒绝路径，后续读到完整 `rrOutput`，两条回退的 D3D12 状态/顺序。 |
 | 11 · V4a/V4b/G8 → R5b | [Guide 契约报告](WP-G/G8-GuideContract.md)及 [Classic GPU 曝光](WP-G/AutoResetExposureColorDomain.xml)。 | C-RT-01..10 全部通过、独立 owner 授权、W2.5 最小真实 evaluate 与 R5b/D10 结果。 |
 
-**恢复首步：** 先按 [HANDOFF 厂商问题](../../docs/HANDOFF.md#L7)取得锁定版本支持依据并核对其适用范围，随后验证实际 Present/common（含 resize）或官方无交换链契约的帧推进与回收。门未解前保持关闭；门确认后才实施已签收范围内的非 evaluate C ABI，将 G3b、R1b、整帧交接及退役接成同一条生产证据链，再按原顺序推进 C5/Guide/R5b/B2。
+**恢复首步：** [已签收开发偏离的非 evaluate 观测](RunSummary.md#present-dev-only-repeated-no-evaluate-allocation-and-resize-negative-common-reclamation-evidence)已验证无交换链配置在会话内未回收所观测的 common 延迟资源。[独立 D3D12 代理正对照](RunSummary.md#present-dev-only-standalone-d3d12-proxy-positive-control)已实测真实 Present、resize 与会话内回收；两项结果均不关闭生产 Present 门，也不作为上述 11 项硬门的通过证据。生产接线仍须有受支持的实际 Present/common（含 resize）或无交换链契约及对应实测；随后才在已签收 ABI 范围内将 G3b、R1b、整帧交接及退役接成同一条生产证据链，再按原顺序推进 C5/Guide/R5b/B2。
 
 ## 分项证据索引
 
