@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 11:32:17Z" end-time="2026-12-23 11:32:18Z" duration="0.5182682">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="142" result="Passed" start-time="2026-12-23 11:32:17Z" end-time="2026-12-23 11:32:18Z" duration="0.518268" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1016" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 11:32:17Z" end-time="2026-12-23 11:32:18Z" duration="0.510014" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="19908" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1017" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 11:32:17Z" end-time="2026-12-23 11:32:18Z" duration="0.509438" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1018" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 11:32:17Z" end-time="2026-12-23 11:32:18Z" duration="0.509033" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1019" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 11:32:17Z" end-time="2026-12-23 11:32:18Z" duration="0.508515" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1020" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-23 11:32:17Z" end-time="2026-12-23 11:32:18Z" duration="0.508090" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1021" name="WPV" fullname="Glx.DLSSRR.Tests.PlayMode.WPV" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-23 11:32:17Z" end-time="2026-12-23 11:32:18Z" duration="0.507715" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1006" name="CameraRegressionTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-23 11:32:17Z" end-time="2026-12-23 11:32:18Z" duration="0.506598" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1010" name="FixedRRSizeSwitchRestoresClassicSoftwareDRS" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests.FixedRRSizeSwitchRestoresClassicSoftwareDRS" methodname="FixedRRSizeSwitchRestoresClassicSoftwareDRS" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" seed="907238712" result="Passed" start-time="2026-12-23 11:32:17Z" end-time="2026-12-23 11:32:18Z" duration="0.495714" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="W2bSizeSwitch" />
+                    </properties>
+                    <output><![CDATA[[W2b size] classic baseline: Off/Quality; input=1440x810; output=1920x1080; candidate=False; active=False; viewport attempts=0; frame attempts=0; reason=
+[Glx.DLSSRR] camera=-2636 3: Missing RR content profile
+[W2b size] measured Quality size replay: RayReconstruction/Quality; input=1280x720; output=1920x1080; candidate=True; active=False; viewport attempts=0; frame attempts=0; reason=Missing RR content profile
+[Glx.DLSSRR] camera=-2636 3: Missing RR content profile
+[W2b size] DLAA size replay: RayReconstruction/DLAA; input=1920x1080; output=1920x1080; candidate=True; active=False; viewport attempts=0; frame attempts=0; reason=Missing RR content profile
+[Glx.DLSSRR] camera=-2636 -1: RR optimal dimensions cannot be pinned with software DRS.
+[W2b size] unrepresentable size: RayReconstruction/Quality; input=1440x810; output=1920x1080; candidate=False; active=False; viewport attempts=0; frame attempts=0; reason=RR optimal dimensions cannot be pinned with software DRS.
+[Glx.DLSSRR] camera=-2636 3: Missing RR content profile
+[W2b size] RR retry: RayReconstruction/DLAA; input=1920x1080; output=1920x1080; candidate=True; active=False; viewport attempts=0; frame attempts=0; reason=Missing RR content profile
+[W2b size] Off restored: Off/DLAA; input=1440x810; output=1920x1080; candidate=False; active=False; viewport attempts=0; frame attempts=0; reason=
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

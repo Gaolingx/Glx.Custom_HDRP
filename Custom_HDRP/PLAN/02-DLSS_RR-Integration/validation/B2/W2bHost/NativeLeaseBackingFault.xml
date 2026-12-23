@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 12:53:38Z" end-time="2026-12-23 12:53:38Z" duration="0.0761803">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-12-23 12:53:38Z" end-time="2026-12-23 12:53:38Z" duration="0.076180" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1029" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2b-UnityHost01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-12-23 12:53:38Z" end-time="2026-12-23 12:53:38Z" duration="0.065187" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="13664" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1030" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-12-23 12:53:38Z" end-time="2026-12-23 12:53:38Z" duration="0.064570" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1031" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-12-23 12:53:38Z" end-time="2026-12-23 12:53:38Z" duration="0.064165" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1032" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-12-23 12:53:38Z" end-time="2026-12-23 12:53:38Z" duration="0.063778" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1033" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-12-23 12:53:38Z" end-time="2026-12-23 12:53:38Z" duration="0.063369" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-12-23 12:53:38Z" end-time="2026-12-23 12:53:38Z" duration="0.062185" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1013" name="ForeignReleaseFenceKeepsNativeOwnedGuideLeaseIsolated" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.ForeignReleaseFenceKeepsNativeOwnedGuideLeaseIsolated" methodname="ForeignReleaseFenceKeepsNativeOwnedGuideLeaseIsolated" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="1656560009" result="Passed" start-time="2026-12-23 12:53:38Z" end-time="2026-12-23 12:53:38Z" duration="0.045893" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Isolated process; intentionally retains the faulted lease until Editor exit" />
+                    <property name="Category" value="W2bUnityNativeLeaseFault" />
+                  </properties>
+                  <output><![CDATA[[W2b Native lease fault] generation=1; release=1; realUnityFence=29/29; foreignCompleted=18446744073709551614; receipt=5; releases=1; retry=0; ack=0; reuse=0; textureKept=1; SDK=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

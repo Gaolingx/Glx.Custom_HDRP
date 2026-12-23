@@ -1,0 +1,22 @@
+SDK-free production-name Unity host witness, Unity 2022.3.62f1, external B2-W2b-UnityHost01.
+Selected lines from actual Editor logs; result paths and thread IDs redacted.
+
+Unity03.log:99,115,430,432,452–453,729 (D3D12, exit 0)
+[GlxRR Unity host] deviceEvent=0 generation=0 stopped=1 SDK=0
+[GlxRR Unity host] deviceEvent=0 generation=1 stopped=0 SDK=0
+Saving results to: [external]/Unity03.xml
+[GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0
+Cleanup mono
+abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+[GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0
+
+Unsupported.log:101,114,466,468,488–489,765 (D3D11, exit 0)
+[GlxRR Unity host] deviceEvent=0 generation=0 stopped=1 SDK=0
+[GlxRR Unity host] deviceEvent=0 generation=0 stopped=1 SDK=0
+Saving results to: [external]/Unsupported.xml
+[GlxRR Unity host] deviceEvent=1 generation=0 stopped=1 SDK=0
+Cleanup mono
+abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+[GlxRR Unity host] deviceEvent=1 generation=0 stopped=1 SDK=0
+
+No SDK session or RR tickets existed in either run; these are device notification observations, not proof of active-work retirement or process-wide graphics stability.

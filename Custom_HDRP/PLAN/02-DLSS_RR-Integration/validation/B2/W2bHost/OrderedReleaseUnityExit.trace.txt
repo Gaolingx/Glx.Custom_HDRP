@@ -1,0 +1,8 @@
+3481:[W2b ordered release] handoffs=2 create=1 fence=1435/1433 release=2 fence=1435/1434 generation=1 ownerDestroyed=True pipelineDisposed=True retired=True shutdownEligible=1 SDK-free
+3503:Saving results to: <external>/Unity.xml
+3511:Cleanup mono
+3512:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+3514:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+3516:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+3518:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+3770:[Performance] Application.Shutdown.CleanupRenderPipeline                                                                                           :        1 samples, Peak.  10.5 us (1.0x), Avg.  10.5 us, Total. 10.50 us (0.0%)

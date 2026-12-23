@@ -1189,3 +1189,31 @@ D1–D8、D11–D12 的技术取舍源自 rev4 基线，并由 rev5 B0 owner 于
 | Preset/Streamline 版本漂移 | 行为不同/构建失败 | 锁定 SDK/头版本，记录版本与许可；B2 核对实际 header/overlay |
 | 性能/VRAM（额外 guide/副本/全res RT） | 帧率下降 | 记录 `slDLSSDGetState` 与 guide 显存；优化 copy/pass 仅在验证后做 |
 | HDRP 包局部改动升级维护 | 未来合并成本 | 改动集中 partial/helper，不做全管线重构；记录文件清单 |
+
+## C-ABI-01 宿主扩展审查稿（W2b，未签收、未导出）
+
+rev7 的逐票入口不足以表达 C-LIFE-01 的原子首帧、取消和宿主退役。本节是接口审查稿，不修改 rev7 生效 ABI、Contracts C0 或 SDK 授权；测试 `glx_n4_*` 不作为生产入口。
+
+| 拟议入口 | 输入、结果及约束 |
+|---|---|
+| `glx_rr_register_resource_generation` | 接收 viewport ID、正 `uint64_t` generation 与有界资源描述列表。输入来自宿主持有的 RTHandle lease；Native 校验所有 `ID3D12Resource*` 属于当前 device、格式/尺寸/用途匹配，并持有独立引用；不从后续 frame 自报内容推定注册。注册不启用 RR、不发事件。 |
+| `glx_rr_prepare_first_frame` | 接收完整 `GlxRRViewportDesc`、首帧 `GlxRRFrameDesc`（正 `frameIndex`）和已注册 generation。一次返回 logical handle 与 CREATE/ALLOCATE/EVALUATE 三个正 `int32_t` ID，或返回失败且所有输出为零、无部分票据/逻辑 handle 发布。首帧成功时为完整 `Emitted` 批次；不得用旧逐票入口拼装。复用帧的单张 EVALUATE 由 `glx_rr_submit_frame` 承诺，不重发 ALLOCATE。 |
+| `glx_rr_cancel_unhanded_batch` | 输入该批次原有顺序的 ID 数组与 `uint32_t` 数量。只接受仍为 Emitted 的完全匹配首帧/复用帧批次，任一原票据已被取走、部分/外来 ID、RELEASE/Shutdown 或重放均拒绝。不接收 command buffer 或托管地址；证明从未进入 Unity 交接调用是独占缓冲宿主责任。取消成功不等于退役。 |
+| `glx_rr_begin_retirement` + 现有 `glx_rr_destroy_viewport` | 绑定 handle 和旧 generation 并停止接收这代新帧；`destroy` 轮询旧票据排空/真实 fence，在完成后至多承诺一张正 ID 的 RELEASE。Pending、失败或重复调用不得发新票据；不以记录结果或已进入 `ExecuteCommandBuffer` 代替 fence。没有实际创建或分配的世代仍按同一协议退役，不调用未分配 feature 的 `slFreeResources`。 |
+| `glx_rr_get_release_receipt` / `glx_rr_ack_host_retired` | 输入旧 handle、generation 和预期的 RELEASE ID。前者只有 Native RELEASE 成功且实际 Unity fence 完成才返回 OK；后者只接受同一成功身份，由宿主实际退役 RTHandle 后调用，收到 ack 前阻止复用/关闭。现有 `glx_rr_get_submission_result` 继续表示录制结果，不充当回执。错配、迟到重放、设备丢失、`UINT64_MAX` 和超时不构成成功。 |
+| `glx_rr_prepare_shutdown` | 全部世代确认退役后才承诺唯一 Shutdown 事件；预留独立 `GlxRRRenderEventId`，回调在 Unity render thread 调用 `slShutdown`，按提交结果接口回读。诊断冷会话的现有同步 shutdown 不能关闭已开启宿主的渲染会话。 |
+
+定稿须确定固定宽度参数、各入口失败输出、设备世代/事件 ID 隔离及 Native 资源注册的 Unity 所有权证明，并同步 C++/C# 布局测试。生产宿主只保存实际 Native 票据/lease 和状态，由一个私有 `CommandBuffer` 交给 `ExecuteCommandBuffer`；异常后停收，不取消或重发。真实排空、RELEASE/free、重建、关闭和故障隔离须分别留存目标 fence、完成值及同世代回执，不能以此审查稿或 SDK-free Unity/WARP 结果签收生产。
+
+### 底层格式、视图与录制状态（拟议，非生产白名单）
+
+| 字段/阶段 | 唯一来源与校验 |
+|---|---|
+| ABI `uint32_t dxgiFormat` | 保持现有布局及 §7.2 数值，表示 C-RT 声明的逻辑格式，不是 `GetDesc().Format`。D32 声明是深度用途，不是 SRV 格式；`R32_TYPELESS` 对应 D32 DSV、取样使用 `R32_FLOAT` 深度视图。线性 R32 guide 是另一个语义，不因同底层格式而互换。 |
+| Native 注册 | 从 lease 对应的实际 COM 对象读取 `GetDesc().Format`、flags、尺寸、采样及 device identity，随注册世代保存；不由 managed 填写另一份可伪造的 backing format。独立校验语义与视图用途。观测到 FP16 color `9→10`、depth `39→40`（SRV `41`）、MV `33→34`；R32 hit distance 仅观测到存储 `39`，本次未验证其 shader view。未观测的 SSS/R11G11B10 组合不得随这些值认证。 |
+| ABI `int32_t resourceState` | 表示该 Native 操作所要求的 D3D12 状态，不代表资源目前已处于该状态。须在同一 Unity DIRECT list 上用 `RequestResourceState` 建立状态，再提交相应 tag；输入 guide 为 `NON_PIXEL_SHADER_RESOURCE`，fallback copy 用源 `COPY_SOURCE`、目标 `COPY_DEST`，SDK 输出用 `UNORDERED_ACCESS`。实测覆盖 SRV 与 COPY，不覆盖真实 SDK 输出 UAV；操作完成后按实际最终状态 `NotifyResourceState`，再让 Unity 继续消费。不能从上一帧、fence 值或 ABI 声明推断当前状态。 |
+| `sl::Resource.nativeFormat` / `.state` | 若经签收允许该资源进入 SDK，`nativeFormat` 使用真实底层格式，`.state` 使用这一 list 已建立的状态。不得把 typeless 背板伪报为 typed，也不得把 diagnostic-only registration 升为生产 ready。先用受控完整 tag 集验证 frame-0 tags/ALLOCATE、匹配 fence 后 free 和 shutdown，不调用 evaluate；之后仍需 Guide gate 与 evaluate 授权。 |
+
+### Streamline 手动挂钩 Present（未接通）
+
+当前 Native 使用 `eUseManualHooking`。锁定 SDK 的 Manual Hooking Guide 要求实际呈现路径每个渲染帧恰好执行一次 `presentCommon()`（含 resize 前后），`Present/Present1` 是 D3D12 common hook 的证据点。Unity 2022.3.62f1 PluginAPI 的 D3D12v8 `GetSwapChain()` 在 Editor 返回空；Player 只暴露 getter 与 Present 参数，未在这套公开接口中找到让 Unity 将现有 swap chain 换为 Streamline 代理或回调其实际 Present 的能力。升级一个局部指针不能证明 Unity 使用代理。`endFrameRendering`、`Submit`、已完成 fence 或插件事件均不等同于 Present；不额外调用 `Present`，也不调用 SDK 未公开的内部 hook。生产宿主保持关闭，直到有 Unity/SDK 支持的呈现集成及带 resize 的逐帧证据，或有该 SDK 版本明确支持的无 swap-chain 会话契约及相应证明；短时隔离分配/评估成功不能关闭此门。

@@ -138,6 +138,23 @@ namespace Glx.DLSSRR.Runtime
             mode >= DlssRRQualityMode.Quality && mode <= DlssRRQualityMode.DLAA &&
             preset >= DlssRRPreset.Default && preset <= DlssRRPreset.F;
 
+        internal static bool OptimalSettings(uint width, uint height, DlssRRQualityMode mode, DlssRRPreset preset,
+            out NativeRRViewportDesc result)
+        {
+            result = default;
+            if (width == 0 || height == 0 || width > 16384 || height > 16384 || !OptionsValid(mode, preset)) return false;
+            NativeRRViewportDesc desc = default;
+            desc.structSize = (uint)sizeof(NativeRRViewportDesc);
+            desc.outputWidth = width;
+            desc.outputHeight = height;
+            desc.dlssMode = (int)mode;
+            desc.preset = (int)preset;
+            desc.normalRoughnessMode = desc.colorBuffersHDR = 1;
+            for (int i = 0; i < 16; i += 5) desc.worldToCameraView[i] = desc.cameraViewToWorld[i] = 1;
+            result = desc;
+            return true;
+        }
+
         internal static bool Viewport(in DlssRRViewportDesc v, out NativeRRViewportDesc result)
         {
             result = default;

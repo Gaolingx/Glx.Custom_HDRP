@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Failed(Child)" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.0706225">
+  <test-suite type="TestSuite" id="1059" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="42" result="Failed" site="Child" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.070623" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1110" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2b-Managed01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="42" result="Failed" site="Child" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.057699" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45028" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1111" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="42" result="Failed" site="Child" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.057252" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1112" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="42" result="Failed" site="Child" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.054239" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1113" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="42" result="Failed" site="Child" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.051327" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1114" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="42" result="Failed" site="Child" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.048302" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestSuite" id="1116" name="WPR" fullname="Glx.DLSSRR.Tests.EditMode.WPR" runstate="Runnable" testcasecount="39" result="Failed" site="Child" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.045263" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="TestFixture" id="1064" name="RuntimeW1Tests" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="32" result="Failed" site="Child" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.041594" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-suite type="ParameterizedMethod" id="1085" name="DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.025423" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <failure>
+                      <message><![CDATA[One or more child tests had errors]]></message>
+                    </failure>
+                    <test-case id="1083" name="DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket(False)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket(False)" methodname="DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1438363129" result="Failed" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.015253" asserts="0">
+                      <properties />
+                      <failure>
+                        <message><![CDATA[  Expected: False
+  But was:  True
+]]></message>
+                        <stack-trace><![CDATA[at Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket (System.Boolean dispose) [0x00032] in E:\DLSSRR-Evidence\B2-W2b-Managed01\Unity\Assets\Tests\EditMode\WP-R\RuntimeW1Tests.cs:509
+]]></stack-trace>
+                      </failure>
+                    </test-case>
+                    <test-case id="1084" name="DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket(True)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket(True)" methodname="DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="484938577" result="Failed" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.006632" asserts="0">
+                      <properties />
+                      <failure>
+                        <message><![CDATA[  Expected: Queued
+  But was:  NotSubmitted
+]]></message>
+                        <stack-trace><![CDATA[at Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket (System.Boolean dispose) [0x000b2] in E:\DLSSRR-Evidence\B2-W2b-Managed01\Unity\Assets\Tests\EditMode\WP-R\RuntimeW1Tests.cs:514
+]]></stack-trace>
+                      </failure>
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1081" name="StopKeepsViewportReservedThroughReleaseRecording" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.StopKeepsViewportReservedThroughReleaseRecording" methodname="StopKeepsViewportReservedThroughReleaseRecording" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="60286178" result="Failed" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.001215" asserts="0">
+                    <properties />
+                    <failure>
+                      <message><![CDATA[  Expected: False
+  But was:  True
+]]></message>
+                      <stack-trace><![CDATA[at Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.StopKeepsViewportReservedThroughReleaseRecording () [0x00089] in E:\DLSSRR-Evidence\B2-W2b-Managed01\Unity\Assets\Tests\EditMode\WP-R\RuntimeW1Tests.cs:463
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1082" name="UnbindingProfileStopsOnlyItsViewportIntake" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.UnbindingProfileStopsOnlyItsViewportIntake" methodname="UnbindingProfileStopsOnlyItsViewportIntake" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="232315712" result="Failed" start-time="2026-12-23 12:40:00Z" end-time="2026-12-23 12:40:00Z" duration="0.001918" asserts="0">
+                    <properties />
+                    <failure>
+                      <message><![CDATA[  Expected: False
+  But was:  True
+]]></message>
+                      <stack-trace><![CDATA[at Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.UnbindingProfileStopsOnlyItsViewportIntake () [0x0009c] in E:\DLSSRR-Evidence\B2-W2b-Managed01\Unity\Assets\Tests\EditMode\WP-R\RuntimeW1Tests.cs:494
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

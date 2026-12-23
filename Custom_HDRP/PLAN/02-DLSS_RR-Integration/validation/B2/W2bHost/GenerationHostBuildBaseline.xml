@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="10"
+	failures="0"
+	disabled="0"
+	skipped="9"
+	hostname=""
+	time="0"
+	timestamp="2026-12-23T19:48:31"
+	>
+	<testcase name="N2Offline" classname="N2Offline" time="0.0268906" status="run">
+		<properties/>
+		<system-out>PASS: N2 mapping, mock queries, dry-run rebuilds and disconnected events
+</system-out>
+	</testcase>
+	<testcase name="N3Offline" classname="N3Offline" time="0" status="notrun">
+		<skipped message="Unable to find executable"/>
+		<properties/>
+		<system-out>Unable to find executable: E:/DLSSRR-Evidence/B2-W2b-GenerationHost01/Build/Release/GlxRRN3Tests.exe</system-out>
+	</testcase>
+	<testcase name="N4SubmissionRing" classname="N4SubmissionRing" time="0" status="notrun">
+		<skipped message="Unable to find executable"/>
+		<properties/>
+		<system-out>Unable to find executable: E:/DLSSRR-Evidence/B2-W2b-GenerationHost01/Build/Release/GlxRRN3Tests.exe</system-out>
+	</testcase>
+	<testcase name="N3WarpResources" classname="N3WarpResources" time="0" status="notrun">
+		<skipped message="Unable to find executable"/>
+		<properties/>
+		<system-out>Unable to find executable: E:/DLSSRR-Evidence/B2-W2b-GenerationHost01/Build/Release/GlxRRN3Tests.exe</system-out>
+	</testcase>
+	<testcase name="N3WarpFallback" classname="N3WarpFallback" time="0" status="notrun">
+		<skipped message="Unable to find executable"/>
+		<properties/>
+		<system-out>Unable to find executable: E:/DLSSRR-Evidence/B2-W2b-GenerationHost01/Build/Release/GlxRRN3Tests.exe</system-out>
+	</testcase>
+	<testcase name="N4WarpQueueLifetimes" classname="N4WarpQueueLifetimes" time="0" status="notrun">
+		<skipped message="Unable to find executable"/>
+		<properties/>
+		<system-out>Unable to find executable: E:/DLSSRR-Evidence/B2-W2b-GenerationHost01/Build/Release/GlxRRN3Tests.exe</system-out>
+	</testcase>
+	<testcase name="W2bWarpOrderedRelease" classname="W2bWarpOrderedRelease" time="0" status="notrun">
+		<skipped message="Unable to find executable"/>
+		<properties/>
+		<system-out>Unable to find executable: E:/DLSSRR-Evidence/B2-W2b-GenerationHost01/Build/Release/GlxRRN3Tests.exe</system-out>
+	</testcase>
+	<testcase name="W2bWarpRegisteredGeneration" classname="W2bWarpRegisteredGeneration" time="0" status="notrun">
+		<skipped message="Unable to find executable"/>
+		<properties/>
+		<system-out>Unable to find executable: E:/DLSSRR-Evidence/B2-W2b-GenerationHost01/Build/Release/GlxRRN3Tests.exe</system-out>
+	</testcase>
+	<testcase name="W2bWarpGenerationHost" classname="W2bWarpGenerationHost" time="0" status="notrun">
+		<skipped message="Unable to find executable"/>
+		<properties/>
+		<system-out>Unable to find executable: E:/DLSSRR-Evidence/B2-W2b-GenerationHost01/Build/Release/GlxRRN3Tests.exe</system-out>
+	</testcase>
+	<testcase name="N4WarpDeviceRemoval" classname="N4WarpDeviceRemoval" time="0" status="notrun">
+		<skipped message="Unable to find executable"/>
+		<properties/>
+		<system-out>Unable to find executable: E:/DLSSRR-Evidence/B2-W2b-GenerationHost01/Build/Release/GlxRRN3Tests.exe</system-out>
+	</testcase>
+</testsuite>

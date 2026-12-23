@@ -441,18 +441,152 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
         [Test]
         public void WrongEventAndDuplicateTicketFailClosed()
         {
-            Assert.True(Create());
-            Assert.False(Create());
-            Assert.AreEqual(DlssRRExecutionOutcome.QueueFailed, service.GetCameraSnapshot(1).LastExecutionOutcome);
-            service.RequestRetry(1);
-            fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), 2, 12, 9);
-            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Allocate, 1, default, out var ticket, out int code, out _));
+            fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)RREvent.Update, 12, 9);
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Create, 1, default, out var ticket, out int code, out _));
             Assert.AreEqual(0, ticket.SubmissionId);
             Assert.AreEqual(4, code);
+            service.RequestRetry(1);
+            Assert.True(Create());
+            fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)RREvent.Allocate, 11, 9);
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Allocate, 1, default, out ticket, out code, out _));
+            Assert.AreEqual(0, ticket.SubmissionId);
+            Assert.AreEqual(4, code);
+            Assert.AreEqual(DlssRRExecutionOutcome.QueueFailed, service.GetCameraSnapshot(1).LastExecutionOutcome);
+        }
+
+        [Test]
+        public void StopKeepsViewportReservedThroughReleaseRecording()
+        {
+            Assert.True(Create());
+            fake.SubmissionOutcome = DlssRRExecutionOutcome.Success;
+            Assert.True(service.TryGetSubmissionResult(11, out _, out _, out _));
+            service.RequestedMode = DlssRRRequestedMode.SuperResolution;
+            fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)RREvent.Evaluate, 12, 10);
+            var frame = new DlssRRFrameSubmission(0, 10, 1, 1, default, null, default, default);
+            Assert.False(service.TryQueueFrame(frame, out _, out _, out _));
+            Assert.AreEqual(0, fake.FrameAttempts);
+
+            fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)RREvent.Release, 13, 10);
+            Assert.True(service.TryQueueViewportCommand(DlssRRViewportCommand.Release, 1, default, out _, out _, out _));
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Release, 1, default, out _, out _, out _));
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Release, 2, default, out _, out _, out _));
+            Assert.True(service.TryGetSubmissionResult(13, out var outcome, out _, out _));
+            Assert.AreEqual(DlssRRExecutionOutcome.Success, outcome);
+
+            service.RequestRetry(1);
+            fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)RREvent.Create, 14, 11);
+            var replacement = new DlssRRViewportDesc(1, 1280, 720, 1920, 1080, default, default, false, true, false, null, null);
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Create, 1, replacement, out _, out _, out _));
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Create, 2, default, out _, out _, out _));
+            Assert.AreEqual(2, fake.ViewportAttempts);
+        }
+
+        [Test]
+        public void ReleaseWaitsForOldObservationsAndDoesNotReplayFailedAttempt()
+        {
+            Assert.True(Create());
+            service.RequestedQuality = DlssRRQualityMode.DLAA;
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Release, 1, default, out _, out var code, out _));
+            Assert.AreEqual((int)RRResult.Pending, code);
+            Assert.AreEqual(1, fake.ViewportAttempts);
+            fake.SubmissionOutcome = DlssRRExecutionOutcome.Success;
+            Assert.True(service.TryGetSubmissionResult(11, out _, out _, out _));
+
+            fake.QueueSucceeds = false;
+            fake.FailureCode = (int)RRResult.Device;
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Release, 1, default, out _, out code, out _));
+            Assert.AreEqual((int)RRResult.Device, code);
+            service.RequestRetry(1);
+            fake.QueueSucceeds = true;
+            fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)RREvent.Release, 12, 10);
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Release, 1, default, out _, out code, out _));
+            Assert.AreEqual((int)RRResult.Pending, code);
+            Assert.AreEqual(2, fake.ViewportAttempts);
+        }
+
+        [Test]
+        public void UnbindingProfileStopsOnlyItsViewportIntake()
+        {
+            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            try
+            {
+                service.BindProfile(1, profile);
+                Assert.True(Create());
+                var other = new DlssRRViewportDesc(1, 1280, 720, 1920, 1080, default, default, false, true, false, null, null);
+                fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)RREvent.Create, 12, 9);
+                Assert.True(service.TryQueueViewportCommand(DlssRRViewportCommand.Create, 2, other, out _, out _, out _));
+                service.UnbindProfile(1);
+                fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)RREvent.Evaluate, 13, 10);
+                Assert.False(service.TryQueueFrame(new DlssRRFrameSubmission(0, 10, 1, 1, default, null, default, default), out _, out _, out _));
+                Assert.True(service.TryQueueFrame(new DlssRRFrameSubmission(1, 10, 1, 1, default, null, default, default), out _, out _, out _));
+                Assert.AreEqual(1, fake.FrameAttempts);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(profile); }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket(bool dispose)
+        {
+            Assert.True(Create());
+            if (dispose) service.Dispose();
+            else service.DeviceChanged();
+            service.RequestRetry(1);
+            Assert.False(service.QuerySupport(out var code, out _));
+            Assert.AreEqual((int)(dispose ? RRResult.Unavailable : RRResult.Device), code);
+            Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Release, 1, default, out _, out _, out _));
+            Assert.AreEqual(1, fake.ViewportAttempts);
+            Assert.False(service.TryGetSubmissionResult(11, out var outcome, out _, out _));
+            Assert.AreEqual(DlssRRExecutionOutcome.Queued, outcome);
+            fake.SubmissionOutcome = DlssRRExecutionOutcome.Success;
+            Assert.True(service.TryGetSubmissionResult(11, out outcome, out _, out _));
+            Assert.AreEqual(DlssRRExecutionOutcome.Success, outcome);
+            Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, service.GetCameraSnapshot(1).LastExecutionOutcome);
+            Assert.False(service.QuerySupport(out _, out _));
+        }
+
+        [TestCase(false, 5)]
+        [TestCase(false, 6)]
+        [TestCase(true, 5)]
+        public void QueryFailureRetainsTicketAndDoesNotClaimFallback(bool evaluate, int failure)
+        {
+            Assert.True(Create());
+            fake.SubmissionOutcome = DlssRRExecutionOutcome.Success;
+            Assert.True(service.TryGetSubmissionResult(11, out _, out _, out _));
+            var ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)(evaluate ? RREvent.Evaluate : RREvent.Release), 12, 9);
+            fake.Ticket = ticket;
+            if (evaluate)
+            {
+                var frame = new DlssRRFrameSubmission(0, 9, 1, 1, default, null, default, default);
+                Assert.True(service.TryQueueFrame(frame, out _, out _, out _));
+            }
+            else Assert.True(service.TryQueueViewportCommand(DlssRRViewportCommand.Release, 1, default, out _, out _, out _));
+
+            fake.Ticket = default;
+            fake.FailureCode = failure;
+            fake.FailureReason = "Native query failed";
+            Assert.False(service.TryGetSubmissionResult(12, out var outcome, out var code, out var reason));
+            Assert.AreEqual(failure, code);
+            Assert.AreEqual("Native query failed", reason);
+            Assert.AreEqual(DlssRRExecutionOutcome.Queued, outcome);
+            var snapshot = service.GetCameraSnapshot(1);
+            Assert.AreEqual(DlssRRExecutionOutcome.Queued, snapshot.LastExecutionOutcome);
+            Assert.AreEqual(0, snapshot.LastCompletedFrame);
+            Assert.AreEqual(DlssRRAvailability.Faulted, snapshot.Availability);
+            Assert.False(service.TryGetSubmissionResult(12, out _, out code, out _));
+            Assert.AreEqual(failure, code);
+            Assert.AreEqual(1, errors);
+
+            fake.Ticket = ticket;
+            Assert.True(service.TryGetSubmissionResult(12, out outcome, out code, out _));
+            Assert.AreEqual(0, code);
+            Assert.AreEqual(DlssRRExecutionOutcome.Success, outcome);
+            Assert.AreEqual(DlssRRAvailability.Faulted, service.GetCameraSnapshot(1).Availability);
         }
 
         [TestCase(DlssRRExecutionOutcome.Success)]
         [TestCase(DlssRRExecutionOutcome.SpatialFallback)]
+        [TestCase(DlssRRExecutionOutcome.QueueFailed)]
         public void PendingDoesNotFaultAndTerminalResultUsesFrameTicket(DlssRRExecutionOutcome result)
         {
             Assert.True(Create());
@@ -470,7 +604,7 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             fake.SubmissionOutcome = result;
             Assert.True(service.TryGetSubmissionResult(12, out _, out _, out _));
             var snapshot = service.GetCameraSnapshot(1);
-            Assert.AreEqual(9, snapshot.LastCompletedFrame);
+            Assert.AreEqual(result == DlssRRExecutionOutcome.QueueFailed ? 0u : 9u, snapshot.LastCompletedFrame);
             Assert.AreEqual(result, snapshot.LastExecutionOutcome);
             Assert.AreEqual(result == DlssRRExecutionOutcome.Success ? DlssRRAvailability.Ready : DlssRRAvailability.Faulted, snapshot.Availability);
         }

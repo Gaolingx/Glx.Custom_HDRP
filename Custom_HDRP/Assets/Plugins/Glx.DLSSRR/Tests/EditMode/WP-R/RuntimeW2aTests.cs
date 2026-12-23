@@ -17,6 +17,19 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             public string Calls = "", Detail = "", AppId, Version;
             public bool Malformed;
             public uint LuidSize;
+            public uint OptimalWidth = 1280, OptimalHeight = 720;
+            public RRResult OptimalResult;
+            public NativeRRViewportDesc OptimalViewport;
+
+            public RRResult Optimal(in NativeRRViewportDesc viewport, out uint width, out uint height, out string detail)
+            {
+                Calls += "O";
+                OptimalViewport = viewport;
+                width = OptimalWidth;
+                height = OptimalHeight;
+                detail = Detail;
+                return OptimalResult;
+            }
 
             public RRResult Init(in NativeRRInitDesc d)
             {
@@ -137,6 +150,101 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.AreEqual((int)RRResult.Internal, probe.Probe(Config()).Code);
             Assert.AreEqual("IBQSSIBQS", fake.Calls);
         }
+
+        [Test]
+        public void OptimalSettingsForwardsExactOptionsAndRejectsInvalidSizesOrShutdown()
+        {
+            var fake = new FakeN1();
+            var probe = new DlssRRDevelopmentProbe(fake);
+            var config = Config();
+            DlssRRSupport Read(uint w, DlssRRQualityMode mode, out uint width, out uint height) =>
+                probe.ProbeOptimalSettings(config, w, 1080, mode, DlssRRPreset.F, out width, out height);
+            Assert.AreEqual((int)RRResult.InvalidArg, Read(0, DlssRRQualityMode.Quality, out _, out _).Code);
+            config.OwnerApprovedLocalDevelopment = false;
+            Assert.AreEqual((int)RRResult.InvalidArg, Read(1920, DlssRRQualityMode.Quality, out _, out _).Code);
+            Assert.IsEmpty(fake.Calls);
+            config = Config();
+            Assert.AreEqual(0, Read(1920, DlssRRQualityMode.Quality, out var width, out var height).Code);
+            Assert.AreEqual("IBQOS", fake.Calls);
+            Assert.AreEqual(1280, width);
+            Assert.AreEqual(720, height);
+            Assert.AreEqual(1920, fake.OptimalViewport.outputWidth);
+            Assert.AreEqual(1080, fake.OptimalViewport.outputHeight);
+            Assert.AreEqual(0, fake.OptimalViewport.inputWidth);
+            Assert.AreEqual((int)DlssRRPreset.F, fake.OptimalViewport.preset);
+            Assert.AreEqual((int)DlssRRQualityMode.Quality, fake.OptimalViewport.dlssMode);
+            Assert.AreEqual((int)RRResult.Internal, Read(1920, DlssRRQualityMode.DLAA, out width, out height).Code);
+            Assert.AreEqual(0, width | height);
+            fake.OptimalResult = RRResult.Streamline;
+            fake.Detail = "SDK rejected optimal settings";
+            var rejected = Read(1920, DlssRRQualityMode.Quality, out width, out height);
+            Assert.AreEqual((int)RRResult.Streamline, rejected.Code);
+            StringAssert.Contains(fake.Detail, rejected.Reason);
+            Assert.AreEqual(0, width | height);
+            fake.OptimalResult = RRResult.Ok;
+            fake.ShutdownResult = RRResult.Streamline;
+            var failedShutdown = Read(1920, DlssRRQualityMode.Quality, out width, out height);
+            Assert.AreEqual((int)RRResult.Streamline, failedShutdown.Code);
+            StringAssert.Contains("shutdown", failedShutdown.Reason);
+            Assert.AreEqual(0, width | height);
+            Assert.AreEqual("IBQOSIBQOSIBQOSIBQOS", fake.Calls);
+        }
+
+#if UNITY_EDITOR_WIN
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall, ExactSpelling = true)]
+        static extern IntPtr glx_n3_optimal_test_device(out ulong luid);
+
+        [Test, Explicit("Requires the owner-authorized local isolated RTX D3D12 Editor and locked development DLLs")]
+        [Category("W2bNativeOptimal")]
+        public void ReadsFixedSizeThroughActualBridgeWithoutProductionHandoff()
+        {
+            Assert.AreEqual("2022.3.62f1", Application.unityVersion);
+            Assert.AreEqual(UnityEngine.Rendering.GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            Assert.IsNull(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline);
+            var args = Environment.GetCommandLineArgs();
+            var plugins = Array.IndexOf(args, "-glxN3Runtime");
+            var logs = Array.IndexOf(args, "-glxN3SdkLogs");
+            Assert.That(plugins >= 0 && plugins + 1 < args.Length && logs >= 0 && logs + 1 < args.Length, Is.True);
+            Assert.AreNotEqual(args[plugins + 1], args[logs + 1]);
+            var device = glx_n3_optimal_test_device(out var luid);
+            Assert.AreNotEqual(IntPtr.Zero, device);
+            var config = new DlssRRDevelopmentConfig
+            {
+                OwnerApprovedLocalDevelopment = true, AppId = "0", EngineVersion = Application.unityVersion,
+                PluginDirectory = args[plugins + 1], LogDirectory = args[logs + 1],
+                D3D12Device = device, AdapterLuid = BitConverter.GetBytes(luid)
+            };
+            var result = new DlssRRDevelopmentProbe().ProbeOptimalSettings(config, 1920, 1080, DlssRRQualityMode.Quality,
+                DlssRRPreset.F, out var width, out var height);
+            Assert.AreEqual(0, result.Code, result.Reason);
+            Assert.AreEqual(1280, width);
+            Assert.AreEqual(720, height);
+            Assert.IsNull(NativeRR.glx_rr_get_render_event_func());
+            Assert.IsTrue(NativeRRConvert.OptimalSettings(1920, 1080, DlssRRQualityMode.Quality, DlssRRPreset.F, out var viewport));
+            Assert.AreEqual(RRResult.NotInitialized, NativeRR.glx_rr_get_optimal_settings(viewport, out _, out _));
+            Debug.Log($"[W2b R1b probe] Quality/Preset F: {width}x{height} -> 1920x1080; shutdown verified; callback null");
+        }
+
+        [Test, Explicit("Run with only the local GlxDLSSRR bridge in an isolated SDK-free EditMode project")]
+        [Category("W2bNativeColdAbi")]
+        public void ColdNativeAbiIssuesNoViewportTicketOrCallback()
+        {
+            Assert.That(IntPtr.Size, Is.EqualTo(8));
+            Assert.That(NativeRR.glx_rr_get_render_event_func(), Is.Null);
+            var matrix = new float[16];
+            for (int i = 0; i < matrix.Length; i += 5) matrix[i] = 1;
+            var desc = new DlssRRViewportDesc(42, 1280, 720, 1920, 1080, DlssRRQualityMode.Quality,
+                DlssRRPreset.Default, true, true, false, matrix, matrix);
+            Assert.That(NativeRRConvert.Viewport(desc, out var viewport), Is.True);
+            Assert.That(NativeRR.glx_rr_create_viewport(viewport, out var handle, out var ticket), Is.EqualTo(RRResult.NotInitialized));
+            Assert.That(handle, Is.Zero);
+            Assert.That(ticket, Is.Zero);
+            Assert.That(NativeRR.glx_rr_get_optimal_settings(viewport, out _, out _), Is.EqualTo(RRResult.NotInitialized));
+            Assert.That(NativeRR.glx_rr_get_submission_result(1, out var outcome, out _), Is.EqualTo(RRResult.Unavailable));
+            Assert.That(outcome, Is.EqualTo(DlssRRExecutionOutcome.NotSubmitted));
+            Assert.That(NativeRR.glx_rr_get_render_event_func(), Is.Null);
+        }
+#endif
 
         [Test]
         public void ResetChangesFireOnceAndStayCameraLocal()

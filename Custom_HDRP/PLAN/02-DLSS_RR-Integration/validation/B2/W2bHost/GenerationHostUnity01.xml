@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 11:56:06Z" end-time="2026-12-23 11:56:06Z" duration="0.0705579">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-23 11:56:06Z" end-time="2026-12-23 11:56:06Z" duration="0.070558" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1026" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2b-UnityHost01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-23 11:56:06Z" end-time="2026-12-23 11:56:06Z" duration="0.059843" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="35088" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1027" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-23 11:56:06Z" end-time="2026-12-23 11:56:06Z" duration="0.059375" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1028" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-23 11:56:06Z" end-time="2026-12-23 11:56:06Z" duration="0.059001" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1029" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-23 11:56:06Z" end-time="2026-12-23 11:56:06Z" duration="0.058731" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1030" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-23 11:56:06Z" end-time="2026-12-23 11:56:06Z" duration="0.058415" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-23 11:56:06Z" end-time="2026-12-23 11:56:06Z" duration="0.057399" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1010" name="NativeGenerationHostRetiresWholeBatchesAcrossUnityOwners" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.NativeGenerationHostRetiresWholeBatchesAcrossUnityOwners" methodname="NativeGenerationHostRetiresWholeBatchesAcrossUnityOwners" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="286867483" result="Passed" start-time="2026-12-23 11:56:06Z" end-time="2026-12-23 11:56:06Z" duration="0.047630" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="SDK-free production-name host witness and isolated test SRP only" />
+                    <property name="Category" value="W2bUnityGenerationHost" />
+                  </properties>
+                  <output><![CDATA[[W2b generation host] g=1 handle=1 handoff=Accepted; tickets=1,2,3; frameFence=32 release=4 target=33 completed=33; callbacks=1,1,1,1; camera/SRP stopped; native owners retired before ack; SDK=0
+[W2b generation host] g=2 handle=2 handoff=Unknown; tickets=5,6,7; frameFence=34 release=8 target=35 completed=35; callbacks=1,1,1,1; camera/SRP stopped; native owners retired before ack; SDK=0
+[W2b generation host] g=3 handle=3 handoff=NeverHanded; tickets=9,10,11; frameFence=0 release=12 target=36 completed=36; callbacks=0,0,0,1; camera/SRP stopped; native owners retired before ack; SDK=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

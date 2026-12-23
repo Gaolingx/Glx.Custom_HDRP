@@ -9,6 +9,7 @@ using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 #if GLX_RR_ISOLATED_GUIDE
+using Glx.DLSSRR.Contracts;
 using UnityEngine.Rendering.HighDefinition;
 using GuideSlot = Glx.DLSSRR.Contracts.DlssRRResourceSemantic;
 #endif
@@ -26,6 +27,106 @@ namespace Glx.DLSSRR.Tests.PlayMode
         private static readonly int GlobalId = Shader.PropertyToID("_N3ProbeGlobal");
         private static readonly int ResultId = Shader.PropertyToID("_N3ProbeResult");
         private static readonly int MarkerId = Shader.PropertyToID("_N3ProbeMarker");
+
+        [StructLayout(LayoutKind.Sequential, Pack = 8)]
+        private struct HostInit
+        {
+            public uint Size;
+            public IntPtr PluginDirectory, LogDirectory, AppId, Engine;
+            public uint LogLevel, Flags;
+        }
+
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_rr_init(in HostInit init);
+
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern IntPtr glx_rr_get_render_event_func();
+
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_rr_get_last_error([Out] byte[] text, uint count);
+
+        [DllImport("kernel32", ExactSpelling = true)]
+        private static extern uint GetCurrentThreadId();
+
+        private static string HostError()
+        {
+            var text = new byte[256];
+            Assert.That(glx_rr_get_last_error(text, (uint)text.Length), Is.Zero);
+            return System.Text.Encoding.UTF8.GetString(text, 0, Array.IndexOf(text, (byte)0));
+        }
+
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern IntPtr glx_rr_test_host_event(out int id, out ulong generation);
+
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_rr_test_host_snapshot([Out] ulong[] values, uint count);
+
+        [UnityTest, Explicit("Requires the SDK-free production-name Unity host witness build")]
+        [Category("W2bNativeUnityHost")]
+        public IEnumerator ProductionNameHostObservesUnityDeviceWithoutActivatingRR()
+        {
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D12));
+            var init = new HostInit { Size = (uint)Marshal.SizeOf<HostInit>() };
+            Assert.That(init.Size, Is.EqualTo(48));
+            Assert.That(glx_rr_init(init), Is.EqualTo(1));
+            Assert.That(HostError(), Is.EqualTo("Unity host ABI and Present gates not approved"));
+            Assert.That(glx_rr_get_render_event_func(), Is.EqualTo(IntPtr.Zero));
+            var mainThread = GetCurrentThreadId();
+            var callback = glx_rr_test_host_event(out int id, out ulong generation);
+            Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+            Assert.That(id, Is.GreaterThanOrEqualTo(0));
+            Assert.That(generation, Is.GreaterThan(0ul));
+            var values = new ulong[9];
+            Assert.That(glx_rr_test_host_snapshot(values, 9), Is.EqualTo(8));
+            using (var cmd = new CommandBuffer { name = "W2b native host device observation" })
+            {
+                var identity = new IntPtr(checked((long)generation));
+                cmd.IssuePluginEventAndData(callback, id, IntPtr.Zero);
+                cmd.IssuePluginEventAndData(callback, id, identity);
+                cmd.IssuePluginEventAndData(callback, id, identity);
+                Graphics.ExecuteCommandBuffer(cmd);
+            }
+            var deadline = Time.realtimeSinceStartupAsDouble + 15;
+            for (;;)
+            {
+                var result = glx_rr_test_host_snapshot(values, 9);
+                if (result == 0 && values[2] == 2) break;
+                Assert.That(result, Is.EqualTo(8).Or.EqualTo(0));
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), string.Join(",", values));
+                yield return null;
+            }
+            Assert.That(values[0], Is.EqualTo(generation));
+            Assert.That(values[1], Is.EqualTo(1ul));
+            Assert.That(values[3], Is.GreaterThan(0ul));
+            Assert.That(values[4], Is.GreaterThanOrEqualTo(values[3]).And.LessThan(ulong.MaxValue));
+            Assert.That(values[5], Is.Not.Zero);
+            Assert.That(values[6], Is.Not.Zero.And.Not.EqualTo((ulong)mainThread));
+            Assert.That(values[7] | values[8], Is.Zero);
+            Assert.That(glx_rr_init(init), Is.EqualTo(1));
+            Assert.That(HostError(), Is.EqualTo("Unity host ABI and Present gates not approved"));
+            Assert.That(glx_rr_get_render_event_func(), Is.EqualTo(IntPtr.Zero));
+            Debug.Log($"[W2b native host] generation={generation}; event={id}; accepted={values[1]}; rejected={values[2]}; " +
+                $"fence={values[3]}/{values[4]}; device LUID verified; renderThread != mainThread; SDK={values[8]}; callback=null");
+        }
+
+        [Test, Explicit("Run the SDK-free host witness in an isolated D3D11 Editor")]
+        [Category("W2bNativeUnityHostUnsupported")]
+        public void ProductionNameHostRejectsD3D11BeforeSDKInitialization()
+        {
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D11));
+            var init = new HostInit { Size = (uint)Marshal.SizeOf<HostInit>() };
+            Assert.That(glx_rr_init(init), Is.EqualTo(3));
+            Assert.That(HostError(), Is.EqualTo("Unity host requires D3D12"));
+            Assert.That(glx_rr_get_render_event_func(), Is.EqualTo(IntPtr.Zero));
+            Assert.That(glx_rr_test_host_event(out var id, out var generation), Is.EqualTo(IntPtr.Zero));
+            Assert.That(id, Is.EqualTo(-1));
+            Assert.That(generation, Is.Zero);
+            var values = new ulong[9];
+            Assert.That(glx_rr_test_host_snapshot(values, 9), Is.EqualTo(5));
+            Assert.That(values[7], Is.EqualTo(1ul));
+            Assert.That(values[1] | values[3] | values[4] | values[8], Is.Zero);
+            Debug.Log("[W2b native host] D3D11 rejected; generation=0; SDK=0; callback=null; no fence");
+        }
 
         [DllImport("GlxDLSSRRN3Preflight", CallingConvention = CallingConvention.StdCall)]
         private static extern IntPtr glx_n3_preflight_event(out int begin, out int end);
@@ -192,6 +293,86 @@ namespace Glx.DLSSRR.Tests.PlayMode
             return (args[runtime + 1], args[logs + 1]);
         }
 
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern IntPtr glx_n4_allocation_host_events([MarshalAs(UnmanagedType.LPUTF8Str)] string runtime,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string logs, int omitTags, [Out] int[] events);
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_allocation_host_prepare([Out] int[] tickets);
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_allocation_host_retire(out int release, int frame);
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_allocation_host_receipt(int release, out int shutdown);
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_allocation_host_result(int shutdown, [Out] int[] stages, [Out] ulong[] values);
+
+        [UnityTest, Explicit("Authorized isolated synthetic allocation only; no evaluate")]
+        [Category("W2bLiveAllocationHost")]
+        public IEnumerator RealAllocationDispositionAndOrderedShutdownWithoutEvaluate()
+        {
+            var (runtime, logs) = AuthorizedLivePaths();
+            var omit = Array.IndexOf(Environment.GetCommandLineArgs(), "-glxN4SkipBootstrapTags") >= 0;
+            var events = new int[6];
+            var callback = glx_n4_allocation_host_events(runtime, logs, omit ? 1 : 0, events);
+            Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+            IssueLiveEvent(callback, events[0], "Allocation host stage resources");
+            var ids = new int[3];
+            int code;
+            var deadline = Time.realtimeSinceStartupAsDouble + 45;
+            while ((code = glx_n4_allocation_host_prepare(ids)) == 8)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                yield return null;
+            }
+            Assert.That(code, Is.Zero);
+            using (var cmd = new CommandBuffer { name = "Allocation host atomic batch, fallback only" })
+            {
+                for (int i = 0; i < 3; ++i) cmd.IssuePluginEventAndData(callback, events[i + 1], new IntPtr(ids[i]));
+                Graphics.ExecuteCommandBuffer(cmd);
+            }
+            deadline = Time.realtimeSinceStartupAsDouble + 30;
+            int release;
+            while ((code = glx_n4_allocation_host_retire(out release, ids[2])) == 8)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                yield return null;
+            }
+            Assert.That(code, Is.Zero);
+            Assert.That(glx_n4_allocation_host_receipt(release, out _), Is.EqualTo(8));
+            IssueLiveEvent(callback, events[4], "Allocation host free", new IntPtr(release));
+            deadline = Time.realtimeSinceStartupAsDouble + 15;
+            int shutdown;
+            while ((code = glx_n4_allocation_host_receipt(release, out shutdown)) == 8)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                yield return null;
+            }
+            Assert.That(code, Is.Zero);
+            Assert.That(shutdown, Is.GreaterThan(release));
+            IssueLiveEvent(callback, events[5], "Allocation host ordered shutdown", new IntPtr(shutdown));
+            var stages = new int[11]; var values = new ulong[11];
+            deadline = Time.realtimeSinceStartupAsDouble + 15;
+            while ((code = glx_n4_allocation_host_result(shutdown, stages, values)) == 8)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                yield return null;
+            }
+            Debug.Log($"[W2b allocation host] omitTags={omit}; stages={string.Join(",", stages)}; values={string.Join(",", values)}; " +
+                $"tickets={string.Join(",", ids)} release={release} shutdown={shutdown}");
+            Assert.That(code, Is.Zero);
+            for (int i = 0; i < 7; ++i) Assert.That(stages[i], Is.Zero);
+            Assert.That(stages[7], Is.EqualTo(omit ? -1 : 0));
+            Assert.That(stages[8], Is.EqualTo(omit ? 25 : 0));
+            Assert.That(stages[9] | stages[10], Is.Zero);
+            Assert.That(values[0], Is.Positive);
+            Assert.That(values[1], Is.GreaterThan(values[0]));
+            Assert.That(values[2], Is.GreaterThan(values[1]));
+            Assert.That(values[3], Is.GreaterThanOrEqualTo(values[2]).And.LessThan(ulong.MaxValue));
+            Assert.That(values[4], Is.EqualTo(1ul)); Assert.That(values[5], Is.EqualTo(1ul));
+            Assert.That(values[6], Is.Zero);
+            Assert.That(values[7], Is.EqualTo(1ul)); Assert.That(values[8], Is.EqualTo(1ul));
+            Assert.That(values[9] | values[10], Is.Zero);
+        }
+
         [UnityTest, Explicit("Requires separate authorization for OptimalSettings in the isolated Editor project")]
         [Category("N3UnityOptimalSettings")]
         public IEnumerator ReadsOptimalSettingsWithoutAllocatingOrEvaluating()
@@ -314,6 +495,758 @@ namespace Glx.DLSSRR.Tests.PlayMode
         public IEnumerator DestroysOwnersAfterNativeRecordingBeforeFrameFence() => RunQueue(true, true, true);
 
 #if GLX_RR_ISOLATED_GUIDE
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern IntPtr glx_n4_fallback_host_events(int control, [Out] int[] ids);
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_fallback_host_witness([Out] ulong[] values, uint count);
+
+        [UnityTest, Explicit("Isolated Unity process and synthetic GPU fallback only; never loads the SDK")]
+        public IEnumerator PrivateHandoffPreservesGpuFallbackAcrossFrameFenceFault()
+        {
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D12));
+            Assert.That(GraphicsSettings.currentRenderPipeline, Is.Null);
+            var args = Environment.GetCommandLineArgs();
+            var selector = Array.IndexOf(args, "-glxW2bFallbackCase");
+            Assert.That(selector, Is.GreaterThanOrEqualTo(0).And.LessThan(args.Length - 1));
+            int mode = args[selector + 1] switch { "copy" => 1, "fault" => 2, "no-copy" => 3, _ => 0 };
+            var events = new int[6];
+            var callback = glx_n4_fallback_host_events(mode, events);
+            Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+            IssueLiveEvent(callback, events[0], "Stage synthetic GPU fallback textures");
+            var ids = new int[3];
+            int code;
+            var deadline = Time.realtimeSinceStartupAsDouble + 30;
+            while ((code = glx_n4_allocation_host_prepare(ids)) == 8)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                yield return null;
+            }
+            Assert.That(code, Is.Zero);
+            Assert.That(ids, Is.EqualTo(new[] { 1, 2, 3 }));
+            var driver = new GameObject("Fallback SRP driver", typeof(Camera));
+            var camera = driver.GetComponent<Camera>();
+            camera.enabled = false;
+            var owner = ScriptableObject.CreateInstance<LifetimePipelineAsset>();
+            var survivor = ScriptableObject.CreateInstance<LifetimePipelineAsset>();
+            bool disposed = false;
+            owner.Stop = () => disposed = true;
+            try
+            {
+                owner.BeforeSubmit = context =>
+                {
+                    using var batch = new RRCommandBufferHandoff("SDK-free committed fallback");
+                    for (int i = 0; i < 3; ++i)
+                        batch.Record(new DlssRRRenderEventTicket(callback, events[i + 1], ids[i], 0));
+                    Assert.That(batch.TryExecute(context, () => Assert.Fail("Unexpected handoff failure")), Is.True);
+                    Assert.That(batch.TryExecute(context, () => { }), Is.False);
+                };
+                GraphicsSettings.defaultRenderPipeline = owner;
+                camera.Render();
+                GraphicsSettings.defaultRenderPipeline = survivor;
+                camera.Render();
+                Assert.That(disposed, Is.True);
+                var values = new ulong[15];
+                deadline = Time.realtimeSinceStartupAsDouble + 20;
+                while ((code = glx_n4_fallback_host_witness(values, 15)) == 8)
+                {
+                    Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                    yield return null;
+                }
+                Assert.That(code, Is.Zero);
+                Debug.Log($"[W2b active fallback] mode={mode}; tickets={string.Join(",", ids)}; mismatches={values[0]}/{values[1]}; " +
+                    $"upload={values[2]}; actualFrameFence={values[3]}/{values[4]}; result={values[5]}; outcome={values[6]}; finish={values[7]}; " +
+                    $"foreignCompleted={values[8]}; cancel={values[9]}; release={values[10]}/{values[11]}; shutdown={values[12]}/{values[13]}; SDK={values[14]}");
+                Assert.That(values[1], Is.EqualTo(2073600ul));
+                Assert.That(values[0], Is.Zero);
+                Assert.That(values[3], Is.GreaterThan(values[2]));
+                Assert.That(values[4], Is.GreaterThanOrEqualTo(values[3]).And.LessThan(ulong.MaxValue));
+                Assert.That(values[14], Is.Zero);
+                if (mode == 2)
+                {
+                    Assert.That(values[5], Is.EqualTo(5ul));
+                    Assert.That(values[6] | values[7] | values[9] | values[11] | values[13], Is.Zero);
+                    Assert.That(values[8], Is.GreaterThan(values[3]).And.LessThan(ulong.MaxValue));
+                    Assert.That(values[10], Is.EqualTo(5ul));
+                    Assert.That(values[12], Is.EqualTo(5ul));
+                    yield break;
+                }
+                Assert.That(values[5], Is.Zero);
+                Assert.That(values[6], Is.EqualTo(3ul));
+                Assert.That(values[7], Is.EqualTo(1ul));
+                Assert.That(glx_n4_allocation_host_retire(out var release, ids[2]), Is.Zero);
+                Assert.That(release, Is.EqualTo(4));
+                survivor.BeforeSubmit = context =>
+                {
+                    using var buffer = new RRCommandBufferHandoff("SDK-free fallback RELEASE");
+                    buffer.Record(new DlssRRRenderEventTicket(callback, events[4], release, 0));
+                    Assert.That(buffer.TryExecute(context, () => Assert.Fail("Unexpected RELEASE handoff failure")), Is.True);
+                };
+                camera.Render();
+                int shutdown;
+                deadline = Time.realtimeSinceStartupAsDouble + 15;
+                while ((code = glx_n4_allocation_host_receipt(release, out shutdown)) == 8)
+                {
+                    Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                    yield return null;
+                }
+                Assert.That(code, Is.Zero);
+                Assert.That(shutdown, Is.EqualTo(5));
+                IssueLiveEvent(callback, events[5], "Close SDK-free fallback host", new IntPtr(shutdown));
+                var stages = new int[11];
+                var retired = new ulong[11];
+                while ((code = glx_n4_allocation_host_result(shutdown, stages, retired)) == 8)
+                {
+                    Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                    yield return null;
+                }
+                Assert.That(code, Is.Zero);
+                Assert.That(retired[2], Is.GreaterThan(values[3]));
+                Assert.That(retired[3], Is.GreaterThanOrEqualTo(retired[2]).And.LessThan(ulong.MaxValue));
+                Assert.That(retired[4] | retired[6] | retired[9], Is.Zero);
+                Assert.That(retired[8], Is.EqualTo(1ul));
+                Debug.Log($"[W2b active fallback retirement] release={release} fence={retired[2]}/{retired[3]} shutdown={shutdown}; SDK=0");
+            }
+            finally
+            {
+                GraphicsSettings.defaultRenderPipeline = null;
+                UnityEngine.Object.DestroyImmediate(driver);
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(survivor);
+            }
+        }
+
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern IntPtr glx_rr_test_generation_prepare(ulong generation, out int eventBase, out uint handle, [Out] int[] tickets);
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_rr_test_generation_cancel([In] int[] tickets, uint count);
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_rr_test_generation_stop(uint handle, ulong generation);
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_rr_test_generation_release(uint handle, ulong generation, out int id);
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_rr_test_generation_receipt(uint handle, ulong generation, int id, [Out] ulong[] values, uint count);
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_rr_test_generation_ack(uint handle, ulong generation, int id);
+
+        [UnityTest, Explicit("SDK-free production-name host witness and isolated test SRP only")]
+        [Category("W2bUnityGenerationHost")]
+        public IEnumerator NativeGenerationHostRetiresWholeBatchesAcrossUnityOwners()
+        {
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D12));
+            Assert.That(GraphicsSettings.currentRenderPipeline, Is.Null);
+            var observe = glx_rr_test_host_event(out var observeId, out var deviceGeneration);
+            Assert.That(observe, Is.Not.EqualTo(IntPtr.Zero));
+            IssueLiveEvent(observe, observeId, "Host device identity", new IntPtr((long)deviceGeneration));
+            var deviceWitness = new ulong[9];
+            var deadline = Time.realtimeSinceStartupAsDouble + 15;
+            while (glx_rr_test_host_snapshot(deviceWitness, 9) == 8)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                yield return null;
+            }
+            Assert.That(glx_rr_test_host_snapshot(deviceWitness, 9), Is.Zero);
+            Assert.That(glx_rr_get_render_event_func(), Is.EqualTo(IntPtr.Zero));
+            var driver = new GameObject("Generation host driver", typeof(Camera));
+            var camera = driver.GetComponent<Camera>(); camera.enabled = false;
+            var survivor = ScriptableObject.CreateInstance<LifetimePipelineAsset>();
+            uint oldHandle = 0;
+            int oldTicket = 0;
+            try
+            {
+                for (ulong generation = 1; generation <= 3; ++generation)
+                {
+                    var tickets = new int[3];
+                    var callback = glx_rr_test_generation_prepare(generation, out var eventBase, out var handle, tickets);
+                    Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+                    Assert.That(handle, Is.GreaterThan(oldHandle));
+                    Assert.That(tickets[0], Is.GreaterThan(oldTicket));
+                    Assert.That(tickets[1], Is.EqualTo(tickets[0] + 1));
+                    Assert.That(tickets[2], Is.EqualTo(tickets[1] + 1));
+                    Assert.That(glx_rr_test_generation_cancel(tickets, 2), Is.Zero);
+                    var owner = new GameObject("Generation owner", typeof(Camera));
+                    owner.GetComponent<Camera>().enabled = false;
+                    var pipeline = ScriptableObject.CreateInstance<LifetimePipelineAsset>();
+                    bool stopped = false, disposed = false;
+                    void Stop()
+                    {
+                        if (stopped) return;
+                        Assert.That(glx_rr_test_generation_stop(handle, generation), Is.EqualTo(1));
+                        stopped = true;
+                    }
+                    owner.AddComponent<CameraLifetime>().Stop = Stop;
+                    pipeline.Stop = () => { disposed = true; Stop(); };
+                    var handoff = RRHandoffState.Prepared;
+                    pipeline.BeforeSubmit = context =>
+                    {
+                        using var buffer = new RRCommandBufferHandoff("Generation " + generation);
+                        buffer.Record(new DlssRRRenderEventTicket(callback, eventBase + 1, tickets[0], 0));
+                        buffer.Record(new DlssRRRenderEventTicket(callback, eventBase + 3, tickets[1], 0));
+                        buffer.Record(new DlssRRRenderEventTicket(callback, eventBase + 5, tickets[2], 0));
+                        if (generation == 3)
+                            Assert.That(buffer.TryCancelNeverHanded(() => glx_rr_test_generation_cancel(tickets, 3) == 1), Is.True);
+                        else if (generation == 2)
+                            Assert.Throws<LostHandoffAcknowledgment>(() => buffer.TryExecuteWithAcknowledgment(context, Stop,
+                                () => throw new LostHandoffAcknowledgment()));
+                        else Assert.That(buffer.TryExecute(context, Stop), Is.True);
+                        handoff = buffer.State;
+                        Assert.That(buffer.TryExecute(context, Stop), Is.False);
+                        Assert.That(buffer.TryCancelNeverHanded(() => false), Is.False);
+                    };
+                    GraphicsSettings.defaultRenderPipeline = pipeline;
+                    camera.Render();
+                    Assert.That(handoff, Is.EqualTo(generation == 1 ? RRHandoffState.Accepted :
+                        generation == 2 ? RRHandoffState.Unknown : RRHandoffState.NeverHanded));
+                    UnityEngine.Object.DestroyImmediate(owner);
+                    GraphicsSettings.defaultRenderPipeline = survivor;
+                    camera.Render();
+                    Assert.That(stopped && disposed, Is.True);
+                    UnityEngine.Object.DestroyImmediate(pipeline);
+                    Assert.That(glx_rr_test_generation_prepare(generation + 1, out _, out _, new int[3]), Is.EqualTo(IntPtr.Zero));
+                    Assert.That(glx_rr_test_generation_stop(handle, generation), Is.Zero);
+                    int code, release;
+                    deadline = Time.realtimeSinceStartupAsDouble + 15;
+                    while ((code = glx_rr_test_generation_release(handle, generation, out release)) == 8)
+                    {
+                        Assert.That(release, Is.Zero);
+                        Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                        yield return null;
+                    }
+                    Assert.That(code, Is.Zero);
+                    Assert.That(release, Is.GreaterThan(tickets[2]));
+                    var values = new ulong[11];
+                    Assert.That(glx_rr_test_generation_receipt(handle, generation, release, values, 11), Is.EqualTo(8));
+                    Assert.That(glx_rr_test_generation_ack(handle, generation, release), Is.Zero);
+                    survivor.BeforeSubmit = context =>
+                    {
+                        using var buffer = new RRCommandBufferHandoff("Generation RELEASE");
+                        buffer.Record(new DlssRRRenderEventTicket(callback, eventBase + 4, release, 0));
+                        Assert.That(buffer.TryExecute(context, Stop), Is.True);
+                    };
+                    camera.Render();
+                    deadline = Time.realtimeSinceStartupAsDouble + 15;
+                    while ((code = glx_rr_test_generation_receipt(handle, generation, release, values, 11)) == 8)
+                    {
+                        Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                        yield return null;
+                    }
+                    Assert.That(code, Is.Zero);
+                    var expected = generation == 3 ? 0ul : 1ul;
+                    Assert.That(values[3], Is.EqualTo(expected));
+                    Assert.That(values[4], Is.EqualTo(expected));
+                    Assert.That(values[5], Is.EqualTo(expected));
+                    Assert.That(values[6], Is.EqualTo(1ul));
+                    Assert.That(values[7], Is.Zero);
+                    if (generation == 3) Assert.That(values[0], Is.Zero);
+                    else Assert.That(values[0], Is.Positive);
+                    Assert.That(values[8], Is.EqualTo(1ul));
+                    Assert.That(values[9] | values[10], Is.Zero);
+                    Assert.That(values[1], Is.GreaterThan(values[0]));
+                    Assert.That(values[2], Is.GreaterThanOrEqualTo(values[1]).And.LessThan(ulong.MaxValue));
+                    Assert.That(glx_rr_test_generation_ack(handle, generation + 1, release), Is.Zero);
+                    Assert.That(glx_rr_test_generation_ack(handle, generation, tickets[0]), Is.Zero);
+                    Assert.That(glx_rr_test_generation_ack(handle, generation, release), Is.EqualTo(1));
+                    Assert.That(glx_rr_test_generation_ack(handle, generation, release), Is.Zero);
+                    Debug.Log($"[W2b generation host] g={generation} handle={handle} handoff={handoff}; tickets={string.Join(",", tickets)}; " +
+                        $"frameFence={values[0]} release={release} target={values[1]} completed={values[2]}; " +
+                        $"callbacks={values[3]},{values[4]},{values[5]},{values[6]}; camera/SRP stopped; native owners retired before ack; SDK=0");
+                    oldHandle = handle; oldTicket = release;
+                }
+            }
+            finally
+            {
+                GraphicsSettings.defaultRenderPipeline = null;
+                UnityEngine.Object.DestroyImmediate(driver);
+                UnityEngine.Object.DestroyImmediate(survivor);
+            }
+        }
+
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern IntPtr glx_n4_ordered_prepare(ulong generation, [Out] int[] events, out int ticket);
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool glx_n4_ordered_stop();
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool glx_n4_ordered_cancel_create(int ticket);
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_ordered_release(out int ticket);
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_ordered_receipt(ulong generation, int ticket, [Out] ulong[] witness);
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool glx_n4_ordered_ack(ulong generation, int ticket);
+
+        [StructLayout(LayoutKind.Sequential, Pack = 8)]
+        private struct RegistryResource
+        {
+            internal ulong pointer, generation;
+            internal uint width, height, format, semantic;
+            internal int state, lifetime, optional;
+
+            internal RegistryResource(in DlssRRResourceDesc d)
+            {
+                pointer = unchecked((ulong)d.NativeResource.ToInt64());
+                generation = d.ResourceGeneration;
+                width = d.Width;
+                height = d.Height;
+                format = d.DxgiFormat;
+                semantic = (uint)d.Semantic;
+                state = d.ResourceState;
+                lifetime = (int)d.Lifetime;
+                optional = d.Optional ? 1 : 0;
+            }
+        }
+
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern IntPtr glx_rr_test_generation_register_lifetime(ulong generation,
+            [In] RegistryResource[] descriptors, uint count, out int eventBase, [Out] int[] results);
+
+        [DllImport("GlxDLSSRR", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_rr_test_generation_arm_foreign_fence(int ticket, out ulong completed);
+
+        [UnityTest, Explicit("SDK-free Unity RTHandle lifetime only, not Guide certification")]
+        [Category("W2bUnityNativeLease")]
+        public IEnumerator NativeOwnedGuideLeaseWaitsForReceiptAndAcknowledgment() => RunNativeOwnedGuideLease(false);
+
+        [UnityTest, Explicit("Isolated process; intentionally retains the faulted lease until Editor exit")]
+        [Category("W2bUnityNativeLeaseFault")]
+        public IEnumerator ForeignReleaseFenceKeepsNativeOwnedGuideLeaseIsolated() => RunNativeOwnedGuideLease(true);
+
+        private IEnumerator RunNativeOwnedGuideLease(bool useForeignFence)
+        {
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D12));
+            Assert.That(GraphicsSettings.currentRenderPipeline, Is.Null);
+            var observe = glx_rr_test_host_event(out var observeId, out var deviceGeneration);
+            Assert.That(observe, Is.Not.EqualTo(IntPtr.Zero));
+            IssueLiveEvent(observe, observeId, "Guide lifetime device witness", new IntPtr((long)deviceGeneration));
+            var deviceValues = new ulong[9];
+            var deadline = Time.realtimeSinceStartupAsDouble + 15;
+            while (glx_rr_test_host_snapshot(deviceValues, 9) == 8)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                yield return null;
+            }
+            Assert.That(glx_rr_test_host_snapshot(deviceValues, 9), Is.Zero);
+            var resources = new RRGuideResources();
+            var driver = new GameObject("Native lease driver", typeof(Camera));
+            var camera = driver.GetComponent<Camera>(); camera.enabled = false;
+            var survivor = ScriptableObject.CreateInstance<LifetimePipelineAsset>();
+            try
+            {
+                ulong oldGeneration = 0;
+                for (int phase = 0; phase < 2; ++phase)
+                {
+                    var layout = new RRInputCapture(new Vector2Int(16 + phase * 8, 16), new Vector2Int(32 + phase * 16, 32),
+                        GraphicsFormat.R16G16B16A16_SFloat, false);
+                    Assert.That(resources.TryAcquire(layout, out var lease), Is.True);
+                    var output = resources.Get(lease, GuideSlot.OutputColor).rt;
+                    var generation = resources.HoldNativeLease(lease);
+                    Assert.That(generation, Is.GreaterThan(oldGeneration));
+                    var descs = new RegistryResource[(int)GuideSlot.FallbackColor + 1];
+                    for (int i = 1; i < descs.Length; ++i)
+                    {
+                        var slot = (GuideSlot)i;
+                        if (layout.Includes(slot)) descs[i] = new RegistryResource(resources.Describe(lease, slot,
+                            slot == GuideSlot.OutputColor ? 8 : slot == GuideSlot.FallbackColor ? 0x800 : 0x40));
+                    }
+                    var codes = new int[3];
+                    var callback = glx_rr_test_generation_register_lifetime(generation, descs, (uint)descs.Length, out var eventBase, codes);
+                    Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+                    Assert.That(codes, Is.EqualTo(new[] { 4, 0, 1 }));
+                    var owner = new GameObject("Guide lease owner", typeof(Camera));
+                    owner.GetComponent<Camera>().enabled = false;
+                    var oldPipeline = ScriptableObject.CreateInstance<LifetimePipelineAsset>();
+                    bool stopped = false, pipelineDisposed = false;
+                    void Stop()
+                    {
+                        if (stopped) return;
+                        resources.Invalidate();
+                        Assert.That(glx_rr_test_generation_stop(0, generation), Is.EqualTo(1));
+                        stopped = true;
+                    }
+                    owner.AddComponent<CameraLifetime>().Stop = Stop;
+                    oldPipeline.Stop = () => { pipelineDisposed = true; Stop(); };
+                    GraphicsSettings.defaultRenderPipeline = oldPipeline;
+                    camera.Render();
+                    UnityEngine.Object.DestroyImmediate(owner);
+                    GraphicsSettings.defaultRenderPipeline = survivor;
+                    camera.Render();
+                    Assert.That(stopped && pipelineDisposed, Is.True);
+                    UnityEngine.Object.DestroyImmediate(oldPipeline);
+                    Assert.Throws<InvalidOperationException>(() => resources.Retire(lease));
+                    Assert.That(resources.TryAcquire(layout, out _), Is.False);
+                    Assert.That(output.IsCreated(), Is.True);
+                    Assert.That(glx_rr_test_generation_release(0, generation, out var release), Is.Zero);
+                    Assert.That(resources.RecordNativeRelease(lease, generation + 1, release), Is.False);
+                    Assert.That(resources.RecordNativeRelease(lease, generation, release), Is.True);
+                    Assert.That(resources.RecordNativeRelease(lease, generation, release + 1), Is.False);
+                    var values = new ulong[11];
+                    bool Receipt(ulong g, int id) => glx_rr_test_generation_receipt(0, g, id, values, 11) == 0;
+                    Assert.That(resources.TryReleaseNativeLease(lease, generation, release, Receipt), Is.False);
+                    Assert.That(output.IsCreated(), Is.True);
+                    ulong foreignCompleted = 0;
+                    if (useForeignFence)
+                        Assert.That(glx_rr_test_generation_arm_foreign_fence(release, out foreignCompleted), Is.Zero);
+                    survivor.BeforeSubmit = context =>
+                    {
+                        using var buffer = new RRCommandBufferHandoff("Guide lifetime RELEASE");
+                        buffer.Record(new DlssRRRenderEventTicket(callback, eventBase + 4, release, 0));
+                        Assert.That(buffer.TryExecute(context, Stop), Is.True);
+                        Assert.That(buffer.TryExecute(context, Stop), Is.False);
+                    };
+                    camera.Render();
+                    survivor.BeforeSubmit = null;
+                    deadline = Time.realtimeSinceStartupAsDouble + 15;
+                    if (useForeignFence)
+                    {
+                        int code;
+                        while ((code = glx_rr_test_generation_receipt(0, generation, release, values, 11)) == 8)
+                        {
+                            Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                            yield return null;
+                        }
+                        Assert.That(code, Is.EqualTo(5));
+                        Assert.That(values[1], Is.Positive.And.LessThanOrEqualTo(foreignCompleted));
+                        Assert.That(foreignCompleted, Is.LessThan(ulong.MaxValue));
+                        while (values[2] < values[1])
+                        {
+                            Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                            yield return null;
+                            Assert.That(glx_rr_test_generation_receipt(0, generation, release, values, 11), Is.EqualTo(5));
+                        }
+                        Assert.That(values[2], Is.LessThan(ulong.MaxValue));
+                        Assert.That(values[3] | values[4] | values[5] | values[7] | values[10], Is.Zero);
+                        Assert.That(values[6], Is.EqualTo(1ul));
+                        Assert.That(values[9], Is.EqualTo(1ul));
+                        resources.Dispose();
+                        Assert.That(resources.TryReleaseNativeLease(lease, generation, release, Receipt), Is.False);
+                        Assert.That(resources.TryAcknowledgeNativeLease(lease, generation, release, (_, _) =>
+                            throw new InvalidOperationException("Unconfirmed retirement reached ack")), Is.False);
+                        Assert.That(glx_rr_test_generation_ack(0, generation, release), Is.Zero);
+                        Assert.That(glx_rr_test_generation_release(0, generation, out var retry), Is.EqualTo(5));
+                        Assert.That(retry, Is.Zero);
+                        var replacement = new int[3];
+                        Assert.That(glx_rr_test_generation_prepare(generation + 1, out var nextEvent, out var nextHandle, replacement), Is.EqualTo(IntPtr.Zero));
+                        Assert.That(nextEvent | nextHandle | replacement[0] | replacement[1] | replacement[2], Is.Zero);
+                        Assert.That(output.IsCreated(), Is.True);
+                        Assert.That(resources.TryAcquire(layout, out _), Is.False);
+                        Debug.Log($"[W2b Native lease fault] generation={generation}; release={release}; realUnityFence={values[1]}/{values[2]}; " +
+                            $"foreignCompleted={foreignCompleted}; receipt={code}; releases={values[6]}; retry=0; ack=0; reuse=0; textureKept=1; SDK=0");
+                        yield break;
+                    }
+                    int receiptCode;
+                    while ((receiptCode = glx_rr_test_generation_receipt(0, generation, release, values, 11)) == 8)
+                    {
+                        Assert.That(output.IsCreated(), Is.True);
+                        Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                        yield return null;
+                    }
+                    Assert.That(receiptCode, Is.Zero);
+                    Assert.That(output.IsCreated(), Is.True);
+                    Assert.That(glx_rr_test_generation_receipt(0, generation, release + 1, values, 11), Is.EqualTo(4));
+                    Assert.That(glx_rr_test_generation_prepare(generation + 1, out _, out _, new int[3]), Is.EqualTo(IntPtr.Zero));
+                    Assert.That(resources.TryAcknowledgeNativeLease(lease, generation, release, (_, _) =>
+                        throw new InvalidOperationException("Unity texture not destroyed")), Is.False);
+                    Assert.That(resources.TryReleaseNativeLease(lease, generation, release, Receipt), Is.True);
+                    Assert.That(resources.TryAcquire(layout, out _), Is.False);
+                    Assert.That(values[1], Is.Positive);
+                    Assert.That(values[2], Is.GreaterThanOrEqualTo(values[1]).And.LessThan(ulong.MaxValue));
+                    Assert.That(values[3] | values[4] | values[5] | values[9] | values[10], Is.Zero);
+                    Assert.That(values[6], Is.EqualTo(1ul));
+                    yield return null;
+                    Assert.That(output == null, Is.True);
+                    int calls = 0;
+                    bool Ack(ulong g, int id)
+                    {
+                        ++calls;
+                        Assert.That(glx_rr_test_generation_ack(0, g, id), Is.EqualTo(1));
+                        return phase == 0;
+                    }
+                    Assert.That(resources.TryAcknowledgeNativeLease(lease, generation, release + 1, Ack), Is.False);
+                    Assert.That(calls, Is.Zero);
+                    Assert.That(resources.TryAcknowledgeNativeLease(lease, generation, release, Ack), Is.EqualTo(phase == 0));
+                    Assert.That(resources.TryAcknowledgeNativeLease(lease, generation, release, Ack), Is.False);
+                    Assert.That(calls, Is.EqualTo(1));
+                    if (phase == 1) Assert.That(resources.TryAcquire(layout, out _), Is.False);
+                    Debug.Log($"[W2b Native lease] generation={generation}; strict/lifetime/capture={string.Join(",", codes)}; " +
+                        $"release={release} fence={values[1]}/{values[2]}; Unity texture destroyed before ack; ackKnown={phase == 0}; SDK=0");
+                    oldGeneration = generation;
+                }
+            }
+            finally
+            {
+                resources.Dispose();
+                GraphicsSettings.defaultRenderPipeline = null;
+                UnityEngine.Object.DestroyImmediate(driver);
+                UnityEngine.Object.DestroyImmediate(survivor);
+            }
+        }
+
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_ordered_register([In] RegistryResource[] descriptors, uint count, int lifetimeOnly, [Out] uint[] formats);
+
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern IntPtr glx_n4_typed_views_prepare(IntPtr depth, IntPtr motion, IntPtr fallback, IntPtr output,
+            int copy, out int eventId);
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_typed_views_result([Out] ulong[] result);
+
+        [UnityTest, Explicit("Isolated Unity D3D12 Editor only; no SDK or HDRP")]
+        [Category("W2bUnityTypedViews")]
+        public IEnumerator ReadsTypedGuideViewsAfterNativeStateHandoff()
+        {
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D12));
+            Assert.That(GraphicsSettings.currentRenderPipeline, Is.Null);
+            bool copy = Array.IndexOf(Environment.GetCommandLineArgs(), "-glxW2bNoViewCopy") < 0;
+            const int count = 32 * 32;
+            const float clearDepth = .75f;
+            Assert.That(SystemInfo.usesReversedZBuffer, Is.True);
+            var compute = AssetDatabase.LoadAssetAtPath<ComputeShader>(FixturePath + ".compute");
+            Assert.That(compute, Is.Not.Null);
+            int kernel = compute.FindKernel("ReadTypedViews");
+            var guides = new RRGuideResources();
+            Assert.That(guides.TryAcquire(new RRInputCapture(new Vector2Int(16, 16), new Vector2Int(32, 32),
+                GraphicsFormat.R16G16B16A16_SFloat, false), out var lease), Is.True);
+            var depth = guides.Get(lease, GuideSlot.Depth);
+            var motion = guides.Get(lease, GuideSlot.MotionVectors);
+            var fallback = guides.Get(lease, GuideSlot.FallbackColor);
+            var output = guides.Get(lease, GuideSlot.OutputColor);
+            var callback = glx_n4_typed_views_prepare(depth.rt.GetNativeTexturePtr(), motion.rt.GetNativeTexturePtr(),
+                fallback.rt.GetNativeTexturePtr(), output.rt.GetNativeTexturePtr(), copy ? 1 : 0, out var eventId);
+            Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+            var proof = new ComputeBuffer(count * 2, sizeof(float) * 4);
+            var driver = new GameObject("Typed view driver", typeof(Camera));
+            var camera = driver.GetComponent<Camera>();
+            camera.enabled = false;
+            var pipeline = ScriptableObject.CreateInstance<LifetimePipelineAsset>();
+            Vector4[] data = null;
+            bool readbackComplete = false, fenceComplete = false;
+            try
+            {
+                pipeline.BeforeSubmit = context =>
+                {
+                    using var cmd = new CommandBuffer { name = "W2b Unity typed views and Native copy" };
+                    cmd.SetRenderTarget(depth.nameID);
+                    cmd.ClearRenderTarget(true, false, Color.clear, clearDepth);
+                    cmd.SetRenderTarget(motion.nameID);
+                    cmd.ClearRenderTarget(false, true, new Color(.25f, -.5f, 0f, 0f));
+                    cmd.SetRenderTarget(fallback.nameID);
+                    cmd.ClearRenderTarget(false, true, new Color(.125f, .5f, .75f, 1f));
+                    cmd.SetRenderTarget(output.nameID);
+                    cmd.ClearRenderTarget(false, true, new Color(.875f, .25f, .375f, 1f));
+                    cmd.IssuePluginEventAndData(callback, eventId, IntPtr.Zero);
+                    cmd.SetComputeTextureParam(compute, kernel, Shader.PropertyToID("_W2bDepth"), depth.nameID, 0,
+                        RenderTextureSubElement.Depth);
+                    cmd.SetComputeTextureParam(compute, kernel, "_W2bMotion", motion.nameID);
+                    cmd.SetComputeTextureParam(compute, kernel, "_W2bOutput", output.nameID);
+                    cmd.SetComputeBufferParam(compute, kernel, "_W2bViewProof", proof);
+                    cmd.DispatchCompute(compute, kernel, 4, 4, 1);
+                    cmd.RequestAsyncReadback(proof, request =>
+                    {
+                        if (!request.hasError) data = request.GetData<Vector4>().ToArray();
+                        readbackComplete = true;
+                    });
+                    context.ExecuteCommandBuffer(cmd);
+                };
+                GraphicsSettings.defaultRenderPipeline = pipeline;
+                camera.Render();
+                var values = new ulong[10];
+                var deadline = Time.realtimeSinceStartupAsDouble + 20;
+                while (!fenceComplete || !readbackComplete)
+                {
+                    Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline));
+                    if (!fenceComplete)
+                    {
+                        int state = glx_n4_typed_views_result(values);
+                        Assert.That(state == 0 || state == 8, Is.True, "Native state probe failed: " + state);
+                        fenceComplete = state == 0;
+                    }
+                    yield return null;
+                }
+                Assert.That(values[0], Is.Positive);
+                Assert.That(values[1], Is.GreaterThanOrEqualTo(values[0]).And.Not.EqualTo(ulong.MaxValue));
+                Assert.That(values[6], Is.EqualTo(copy ? 1 : 0));
+                Assert.That(values[8], Is.Zero, "D3D12 debug errors during state handoff");
+                Assert.That(values[9], Is.EqualTo(1));
+                Assert.That(data, Is.Not.Null.And.Length.EqualTo(count * 2));
+                var guide = new Vector4(1f - clearDepth, .25f, -.5f, 1f);
+                var color = copy ? new Vector4(.125f, .5f, .75f, 1f) : new Vector4(.875f, .25f, .375f, 1f);
+                for (int i = 0; i < count; ++i)
+                {
+                    Assert.That(data[i * 2], Is.EqualTo(guide), "Depth/MV at pixel " + i);
+                    Assert.That(data[i * 2 + 1], Is.EqualTo(color), "Output at pixel " + i);
+                }
+                Debug.Log($"[W2b typed views] copy={copy} pixels={count} depth/MV={guide} color={color}; " +
+                    $"storage={values[2]},{values[3]},{values[4]},{values[5]}; fence={values[1]}/{values[0]}; " +
+                    $"D3D12InfoQueue={values[7]} errors={values[8]}; SDK-free");
+            }
+            finally
+            {
+                GraphicsSettings.defaultRenderPipeline = null;
+                UnityEngine.Object.DestroyImmediate(driver);
+                UnityEngine.Object.DestroyImmediate(pipeline);
+                if (fenceComplete && readbackComplete)
+                {
+                    proof.Dispose();
+                    guides.Dispose();
+                    guides.Retire(lease);
+                }
+            }
+        }
+
+        [UnityTest, Explicit("Isolated Unity D3D12 Editor only; no SDK or HDRP")]
+        [Category("W2bUnityOrderedRelease")]
+        public IEnumerator RetiresOwnerLeaseAfterNativeReleaseFenceAndReceipt()
+        {
+            const int pending = 8, invalid = 4;
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D12));
+            Assert.That(GraphicsSettings.currentRenderPipeline, Is.Null);
+            var events = new int[2];
+            var callback = glx_n4_ordered_prepare(1, events, out var create);
+            Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+            var guides = new RRGuideResources();
+            var layout = new RRInputCapture(new Vector2Int(1280, 720), new Vector2Int(1920, 1080),
+                GraphicsFormat.R16G16B16A16_SFloat, false);
+            Assert.That(guides.TryAcquire(layout, out var generation), Is.True);
+            Assert.That(generation, Is.EqualTo(1));
+            var output = guides.Get(generation, GuideSlot.OutputColor).rt;
+            var driver = new GameObject("Ordered RELEASE driver", typeof(Camera));
+            var camera = driver.GetComponent<Camera>();
+            camera.enabled = false;
+            var owner = new GameObject("Ordered RELEASE owner", typeof(Camera));
+            owner.GetComponent<Camera>().enabled = false;
+            bool ownerDestroyed = false, pipelineDisposed = false, intakeStopped = false;
+            void Stop()
+            {
+                if (intakeStopped) return;
+                Assert.That(glx_n4_ordered_stop(), Is.True);
+                intakeStopped = true;
+            }
+            owner.AddComponent<CameraLifetime>().Stop = () => { ownerDestroyed = true; Stop(); };
+            var first = ScriptableObject.CreateInstance<LifetimePipelineAsset>();
+            first.Stop = () => pipelineDisposed = true;
+            var second = ScriptableObject.CreateInstance<LifetimePipelineAsset>();
+            var args = Environment.GetCommandLineArgs();
+            var neverHanded = Array.IndexOf(args, "-glxW2bNeverHanded") >= 0;
+            var loseAck = Array.IndexOf(args, "-glxW2bUnknownHandoff") >= 0;
+            if (Array.IndexOf(args, "-glxW2bRegisterGuides") >= 0)
+            {
+                Assert.That(Marshal.SizeOf<RegistryResource>(), Is.EqualTo(48));
+                var descs = new RegistryResource[(int)GuideSlot.FallbackColor + 1];
+                for (int i = 1; i < descs.Length; ++i)
+                {
+                    var slot = (GuideSlot)i;
+                    if (!layout.Includes(slot)) continue;
+                    descs[i] = new RegistryResource(guides.Describe(generation, slot,
+                        slot == GuideSlot.OutputColor ? 0x8 : slot == GuideSlot.FallbackColor ? 0x800 : 0x40));
+                }
+                var formats = new uint[descs.Length];
+                var saved = descs[(int)GuideSlot.OutputColor];
+                descs[(int)GuideSlot.OutputColor].generation++;
+                Assert.That(glx_n4_ordered_register(descs, (uint)descs.Length, 1, formats), Is.EqualTo(invalid));
+                descs[(int)GuideSlot.OutputColor] = saved;
+                var strict = glx_n4_ordered_register(descs, (uint)descs.Length, 0, formats);
+                Assert.That(strict, Is.EqualTo(invalid));
+                var diagnostic = glx_n4_ordered_register(descs, (uint)descs.Length, 1, formats);
+                Debug.Log($"[W2b registry] strict={strict} diagnostic={diagnostic} generation={saved.generation}; DXGI by semantic={string.Join(",", formats)}");
+                Assert.That(diagnostic, Is.Zero);
+                Assert.That(glx_n4_ordered_register(descs, (uint)descs.Length, 1, formats), Is.EqualTo(1));
+            }
+            RRHandoffState createHandoff = RRHandoffState.Prepared;
+            int handoffs = 0;
+            void Handoff(LifetimePipelineAsset asset, int kind, int ticket)
+            {
+                asset.BeforeSubmit = context =>
+                {
+                    using var buffer = new RRCommandBufferHandoff("Ordered RELEASE ticket " + ticket);
+                    buffer.Record(new DlssRRRenderEventTicket(callback, events[kind], ticket, 0));
+                    if (kind == 0 && neverHanded)
+                        Assert.That(buffer.TryCancelNeverHanded(() => glx_n4_ordered_cancel_create(ticket)), Is.True);
+                    else if (kind == 0 && loseAck)
+                        Assert.Throws<LostHandoffAcknowledgment>(() => buffer.TryExecuteWithAcknowledgment(context, Stop,
+                            () => throw new LostHandoffAcknowledgment()));
+                    else
+                        Assert.That(buffer.TryExecute(context, Stop), Is.True);
+                    if (buffer.EnteredUnity) ++handoffs;
+                    if (kind == 0) createHandoff = buffer.State;
+                    Assert.That(buffer.TryExecute(context, Stop), Is.False);
+                    Assert.That(buffer.TryCancelNeverHanded(() => throw new InvalidOperationException("Cancellation replay")), Is.False);
+                };
+                GraphicsSettings.defaultRenderPipeline = asset;
+                camera.Render();
+            }
+
+            try
+            {
+                Assert.That(!(neverHanded && loseAck), Is.True);
+                Handoff(first, 0, create);
+                Assert.That(createHandoff, Is.EqualTo(neverHanded ? RRHandoffState.NeverHanded :
+                    loseAck ? RRHandoffState.Unknown : RRHandoffState.Accepted));
+                Assert.That(intakeStopped, Is.EqualTo(loseAck));
+                UnityEngine.Object.DestroyImmediate(owner);
+                guides.Dispose();
+                GraphicsSettings.defaultRenderPipeline = second;
+                camera.Render();
+                Assert.That(ownerDestroyed && pipelineDisposed, Is.True);
+                Assert.That(output.IsCreated(), Is.True);
+                Assert.That(glx_n4_ordered_prepare(2, new int[2], out _), Is.EqualTo(IntPtr.Zero));
+
+                var deadline = Time.realtimeSinceStartupAsDouble + 15;
+                int code, release;
+                while ((code = glx_n4_ordered_release(out release)) == pending)
+                {
+                    Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), "Old generation did not drain.");
+                    yield return null;
+                }
+                Assert.That(code, Is.Zero);
+                Assert.That(release, Is.GreaterThan(create));
+                var witness = new ulong[7];
+                Assert.That(glx_n4_ordered_receipt(generation, release, witness), Is.EqualTo(pending));
+                if (neverHanded) Assert.That(witness[0] | witness[1], Is.Zero);
+                else
+                {
+                    Assert.That(witness[0], Is.Positive);
+                    Assert.That(witness[1], Is.GreaterThanOrEqualTo(witness[0]).And.Not.EqualTo(ulong.MaxValue));
+                }
+                Assert.That(glx_n4_ordered_ack(generation, release), Is.False);
+                Handoff(second, 1, release);
+                deadline = Time.realtimeSinceStartupAsDouble + 15;
+                while ((code = glx_n4_ordered_receipt(generation, release, witness)) == pending)
+                {
+                    Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), "RELEASE fence did not complete.");
+                    Assert.That(output.IsCreated(), Is.True);
+                    yield return null;
+                }
+                Assert.That(code, Is.Zero);
+                Assert.That(witness[2], Is.GreaterThan(witness[0]));
+                Assert.That(witness[3], Is.GreaterThanOrEqualTo(witness[2]).And.Not.EqualTo(ulong.MaxValue));
+                Assert.That(witness[4], Is.EqualTo(neverHanded ? 0 : 1));
+                Assert.That(witness[5], Is.EqualTo(1));
+                Assert.That(witness[6], Is.Zero);
+                Assert.That(glx_n4_ordered_receipt(generation + 1, release, witness), Is.EqualTo(invalid));
+                Assert.That(glx_n4_ordered_receipt(generation, create, witness), Is.EqualTo(invalid));
+                Assert.That(output.IsCreated(), Is.True);
+                guides.Retire(generation);
+                yield return null;
+                Assert.That(output == null, Is.True);
+                Assert.That(glx_n4_ordered_ack(generation, release), Is.True);
+                Assert.That(glx_n4_ordered_receipt(generation, release, witness), Is.EqualTo(invalid));
+                Assert.That(witness[6], Is.EqualTo(1));
+                Assert.That(handoffs, Is.EqualTo(neverHanded ? 1 : 2));
+                Debug.Log($"[W2b ordered release] handoff={createHandoff} handoffs={handoffs} create={create} fence={witness[1]}/{witness[0]} " +
+                    $"release={release} fence={witness[3]}/{witness[2]} generation={generation} ownerDestroyed={ownerDestroyed} " +
+                    $"pipelineDisposed={pipelineDisposed} retired={output == null} shutdownEligible={witness[6]} SDK-free");
+            }
+            finally
+            {
+                GraphicsSettings.defaultRenderPipeline = null;
+                if (owner) UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(driver);
+                UnityEngine.Object.DestroyImmediate(first);
+                UnityEngine.Object.DestroyImmediate(second);
+            }
+        }
+
         [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
         [return: MarshalAs(UnmanagedType.I1)]
         private static extern bool glx_n4_whole_batch(ulong release, [Out] int[] tickets, out int createEvent);

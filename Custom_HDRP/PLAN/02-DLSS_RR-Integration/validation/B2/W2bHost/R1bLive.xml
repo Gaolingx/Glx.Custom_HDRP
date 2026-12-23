@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 10:39:56Z" end-time="2026-12-23 10:39:58Z" duration="1.6509847">
+  <test-suite type="TestSuite" id="1056" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-23 10:39:56Z" end-time="2026-12-23 10:39:58Z" duration="1.650985" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1104" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2b-R1b01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-23 10:39:56Z" end-time="2026-12-23 10:39:58Z" duration="1.640685" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36172" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1105" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-23 10:39:56Z" end-time="2026-12-23 10:39:58Z" duration="1.638655" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1106" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-23 10:39:56Z" end-time="2026-12-23 10:39:58Z" duration="1.635075" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1107" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-23 10:39:56Z" end-time="2026-12-23 10:39:58Z" duration="1.630110" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1108" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-23 10:39:56Z" end-time="2026-12-23 10:39:58Z" duration="1.626527" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1110" name="WPR" fullname="Glx.DLSSRR.Tests.EditMode.WPR" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-23 10:39:56Z" end-time="2026-12-23 10:39:58Z" duration="1.623548" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1094" name="RuntimeW2aTests" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW2aTests" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW2aTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-23 10:39:56Z" end-time="2026-12-23 10:39:58Z" duration="1.619052" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1100" name="ReadsFixedSizeThroughActualBridgeWithoutProductionHandoff" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW2aTests.ReadsFixedSizeThroughActualBridgeWithoutProductionHandoff" methodname="ReadsFixedSizeThroughActualBridgeWithoutProductionHandoff" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW2aTests" runstate="Explicit" seed="1711500646" result="Passed" start-time="2026-12-23 10:39:56Z" end-time="2026-12-23 10:39:58Z" duration="1.606662" asserts="0">
+                    <properties>
+                      <property name="_SKIPREASON" value="Requires the owner-authorized local isolated RTX D3D12 Editor and locked development DLLs" />
+                      <property name="Category" value="W2bNativeOptimal" />
+                    </properties>
+                    <output><![CDATA[[W2b R1b probe] Quality/Preset F: 1280x720 -> 1920x1080; shutdown verified; callback null
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

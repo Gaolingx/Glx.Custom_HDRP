@@ -1,0 +1,20 @@
+Unity 2022.3.62f1, RTX 5060 Ti, threaded D3D12 Editor; external originals under B2-W2b-SizeSwitch01.
+Selected lines from the two editor logs; result paths and thread IDs redacted.
+
+SizeSwitch04.log:734–743 (process exit 0)
+Saving results to: [external]/SizeSwitch04.xml
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+Cleanup mono
+abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+
+WithoutDRSRestore.log:958–967 (process exit 2, expected assertion failure)
+Saving results to: [external]/WithoutDRSRestore.xml
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+Cleanup mono
+abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+
+These are Editor cleanup observations, not an SDK shutdown or GPU retirement receipt.

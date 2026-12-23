@@ -1,0 +1,24 @@
+Authorized isolated synthetic Unity 2022.3.62f1 / RTX 5060 Ti / D3D12, Streamline 2.14.16. Selected evidence from B2-W2b-AllocationHost01; IDs, timestamps and paths redacted. Both Editor processes exited 0.
+
+PresentSDK/sl.log:1217,1524,1526,1598
+slFreeResources: Releasing DLSSDContext instance id [redacted]
+onShutdown: Shutting down plugin sl.dlss_d
+slOnPluginShutdown: Shutting down NGX
+shutdown: Delayed destroy resource list count 0
+Present.log:449,457–458
+Saving results to: [external]/Present.xml
+Cleanup mono
+abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+
+MissingSDK/sl.log:474–475,477,479,488
+getTag: Tag of buffer kBufferTypeScalingInputColor not set for frame 0, viewport 42
+getTaggedResource: Failed to find global tag 'kBufferTypeScalingInputColor', please make sure to tag all required buffers
+onShutdown: Shutting down plugin sl.dlss_d
+slOnPluginShutdown: Shutting down NGX
+shutdown: Delayed destroy resource list count 0
+Missing.log:434,442–443
+Saving results to: [external]/Missing.xml
+Cleanup mono
+abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+
+The XML reports actual API free=0, shutdown=0, one call of each, zero evaluate calls, no SDK module remaining. Not production device-loss or active-work exit evidence.

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 10:33:30Z" end-time="2026-12-23 10:33:30Z" duration="0.0613986">
+  <test-suite type="TestSuite" id="1054" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="38" result="Passed" start-time="2026-12-23 10:33:30Z" end-time="2026-12-23 10:33:30Z" duration="0.061399" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1100" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2b-Managed01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="38" result="Passed" start-time="2026-12-23 10:33:30Z" end-time="2026-12-23 10:33:30Z" duration="0.047824" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="42432" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1101" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="38" result="Passed" start-time="2026-12-23 10:33:30Z" end-time="2026-12-23 10:33:30Z" duration="0.047030" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1102" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="38" result="Passed" start-time="2026-12-23 10:33:30Z" end-time="2026-12-23 10:33:30Z" duration="0.043533" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1103" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="38" result="Passed" start-time="2026-12-23 10:33:30Z" end-time="2026-12-23 10:33:30Z" duration="0.040039" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1104" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="38" result="Passed" start-time="2026-12-23 10:33:30Z" end-time="2026-12-23 10:33:30Z" duration="0.036386" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1106" name="WPR" fullname="Glx.DLSSRR.Tests.EditMode.WPR" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-12-23 10:33:30Z" end-time="2026-12-23 10:33:30Z" duration="0.032370" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1092" name="RuntimeW2aTests" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW2aTests" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW2aTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-23 10:33:30Z" end-time="2026-12-23 10:33:30Z" duration="0.027958" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1097" name="ColdNativeAbiIssuesNoViewportTicketOrCallback" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW2aTests.ColdNativeAbiIssuesNoViewportTicketOrCallback" methodname="ColdNativeAbiIssuesNoViewportTicketOrCallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW2aTests" runstate="Explicit" seed="678586001" result="Passed" start-time="2026-12-23 10:33:30Z" end-time="2026-12-23 10:33:30Z" duration="0.014163" asserts="0">
+                    <properties>
+                      <property name="_SKIPREASON" value="Run with only the local GlxDLSSRR bridge in an isolated SDK-free EditMode project" />
+                      <property name="Category" value="W2bNativeColdAbi" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

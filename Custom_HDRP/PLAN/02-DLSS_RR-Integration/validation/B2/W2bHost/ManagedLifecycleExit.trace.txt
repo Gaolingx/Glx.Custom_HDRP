@@ -1,0 +1,18 @@
+Unity 2022.3.62f1 isolated -nographics EditMode, FakeDlssRRBackend. Original logs in E:/DLSSRR-Evidence/B2-W2b-Managed01. Selected lines; result paths and thread IDs redacted.
+
+LifecycleBaseline.log, exit 2 (four expected regression failures)
+325: Saving results to: [external]/LifecycleBaseline.xml
+340: Cleanup mono
+341: abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+
+LifecycleFixed.log, exit 2 (two material setup errors: HDRP shader absent from isolated project)
+333: Saving results to: [external]/LifecycleFixed.xml
+348: Cleanup mono
+349: abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+
+LifecycleFiltered.log, exit 0 (14 targeted cases)
+326: Saving results to: [external]/LifecycleFiltered.xml
+341: Cleanup mono
+342: abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+
+This is managed ticket observation with a fake backend, not actual GPU drain, RELEASE receipt, device removal, or process-stability sign-off.

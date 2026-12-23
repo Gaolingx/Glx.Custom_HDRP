@@ -1,0 +1,24 @@
+Unity 2022.3.62f1 threaded D3D12 Editor, SDK-free RTHandle lifetime diagnostic. Originals and control patch: E:/DLSSRR-Evidence/B2-W2b-NativeLease01. Selected lines; result paths and thread ID redacted.
+
+Fault.log, exit 0; one isolated foreign-fence test
+431: [W2b Native lease fault] generation=1; release=1; realUnityFence=31/31; foreignCompleted=18446744073709551614; receipt=5; releases=1; retry=0; ack=0; reuse=0; textureKept=1; SDK=0
+453: Saving results to: [external]/Fault.xml
+455: [GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=2
+475: Cleanup mono
+476: abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+752: [GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=2
+754–772: d3d12: releasing a resource which is still being referenced. It will be leaked. (10 warnings on device teardown)
+
+FaultControl/WithoutFenceIdentity.log, exit 2; expected receipt 5, got 0
+422: Saving results to: [external]/FaultControl/WithoutFenceIdentity.xml
+424,721: [GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=2
+
+AfterFaultHarness02.log, exit 0; separate exact-test-name normal companion
+420–438,459–477: d3d12: releasing a resource which is still being referenced. It will be leaked. (10 warnings per generation during texture destruction)
+439: [W2b Native lease] generation=1; strict/lifetime/capture=4,0,1; release=1 fence=31/31; Unity texture destroyed before ack; ackKnown=True; SDK=0
+478: [W2b Native lease] generation=2; strict/lifetime/capture=4,0,1; release=2 fence=33/33; Unity texture destroyed before ack; ackKnown=False; SDK=0
+500: Saving results to: [external]/AfterFaultHarness02.xml
+502: [GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=1
+799: [GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=0
+
+Controller retirement and Unity object destruction do not prove the backing resource was reclaimed. The normal-path warning also occurs in the previous original Unity.log (lines 428–446 and 467–485). No real device removal, SDK evaluate, or stable production teardown is established.

@@ -565,6 +565,369 @@ void warpQueueLifetimes()
     std::puts("N4 two resource generations retained through independent D3D12 fence points (WARP, CPU fence signals)");
 }
 
+void warpRegisteredGeneration()
+{
+    auto device = warpDevice();
+    Fixture x(true);
+    x.active.desc.inputWidth = 64; x.active.desc.inputHeight = 36;
+    x.active.desc.outputWidth = 96; x.active.desc.outputHeight = 54;
+    GlxRRResourceDesc descs[n3::fallback + 1]{};
+    ID3D12Resource* trusted[n3::fallback + 1]{};
+    std::array<ComPtr<ID3D12Resource>, n3::fallback + 1> owners;
+    const auto bind = [&](GlxRRResourceDesc& desc) {
+        const bool full = desc.semantic == n3::output || desc.semantic == n3::fallback;
+        desc.width = full ? 96 : 64; desc.height = full ? 54 : 36;
+        auto& owner = owners[desc.semantic];
+        owner = makeResource(*device.Get(), textureDesc(desc), static_cast<D3D12_RESOURCE_STATES>(desc.resourceState));
+        trusted[desc.semantic] = owner.Get();
+        desc.nativeResource = reinterpret_cast<uintptr_t>(owner.Get());
+        descs[desc.semantic] = desc;
+    };
+    for (unsigned i = 0; i < x.f.resourceCount; ++i) bind(x.inputs[i]);
+    bind(x.f.rrOutput);
+    bind(x.f.fallbackColor);
+
+    n4::RegisteredTextureGeneration generation;
+    auto install = [&] (uint64_t id = 5, bool sss = true) {
+        return generation.install(*device.Get(), x.active, id, sss, descs, trusted).code;
+    };
+    n4::FrameWork frame{};
+    CHECK(generation.capture(x.f, frame).code == GLX_RR_E_UNAVAILABLE);
+    ComPtr<IDXGIFactory4> factory;
+    ComPtr<ID3D12Device> other;
+    CHECK(SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(factory.GetAddressOf()))));
+    for (UINT i = 0;; ++i) {
+        ComPtr<IDXGIAdapter1> adapter;
+        const auto result = factory->EnumAdapters1(i, adapter.GetAddressOf());
+        if (result == DXGI_ERROR_NOT_FOUND) break;
+        CHECK(SUCCEEDED(result));
+        DXGI_ADAPTER_DESC1 info{};
+        CHECK(SUCCEEDED(adapter->GetDesc1(&info)));
+        if (!(info.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) && SUCCEEDED(D3D12CreateDevice(adapter.Get(),
+            D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(other.GetAddressOf())))) break;
+    }
+    if (other) {
+        CHECK(generation.install(*other.Get(), x.active, 5, true, descs, trusted).code == GLX_RR_E_DEVICE);
+        std::puts("Foreign device control: WARP textures rejected by a distinct hardware device");
+    } else std::puts("Foreign device control not run: no hardware D3D12 device");
+    CHECK(install(5, false) == GLX_RR_E_INVALID_ARG);
+    auto good = descs[n3::output];
+    descs[n3::output].resourceGeneration = 4;
+    CHECK(install() == GLX_RR_E_INVALID_ARG);
+    descs[n3::output] = good;
+    descs[n3::output].nativeResource = 1;
+    CHECK(install() == GLX_RR_E_INVALID_ARG);
+    descs[n3::output] = good;
+    const auto output = trusted[n3::output];
+    trusted[n3::output] = trusted[n3::fallback];
+    CHECK(install() == GLX_RR_E_INVALID_ARG);
+    trusted[n3::output] = output;
+    CHECK(generation.capture(x.f, frame).code == GLX_RR_E_UNAVAILABLE);
+    CHECK(install() == GLX_RR_OK && install() == GLX_RR_E_UNAVAILABLE);
+    const auto viewportId = x.f.viewportId;
+    ++x.f.viewportId;
+    CHECK(generation.capture(x.f, frame).code == GLX_RR_E_INVALID_ARG);
+    x.f.viewportId = viewportId;
+    owners = {};
+    CHECK(generation.capture(x.f, frame).code == GLX_RR_OK && frame.textures.slots[n3::output].Get() == output);
+
+    n4::SubmissionRing ring;
+    ViewportCommand release{};
+    CHECK(prepare(x.active, GLX_RR_EVENT_VIEWPORT_RELEASE, x.active.handle, nullptr, release).code == GLX_RR_OK);
+    CHECK(generation.beginRetirement(ring));
+    CHECK(!generation.beginRetirement(ring) && generation.capture(x.f, frame).code == GLX_RR_E_UNAVAILABLE);
+    CHECK(install(6) == GLX_RR_E_UNAVAILABLE);
+    int32_t id{};
+    CHECK(ring.commitRelease(release, id) == GLX_RR_OK);
+    CHECK(!generation.acknowledgeRetirement(ring, 5, id));
+    CHECK(ring.claim(GLX_RR_EVENT_VIEWPORT_RELEASE, id));
+    ComPtr<ID3D12Fence> fence;
+    CHECK(SUCCEEDED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(fence.GetAddressOf()))));
+    CHECK(ring.finish(id, {GLX_RR_OK, GLX_RR_OUTCOME_SUCCESS}, {fence, 1}));
+    CHECK(!generation.acknowledgeRetirement(ring, 5, id));
+    CHECK(SUCCEEDED(fence->Signal(1)) && ring.reclaim() == GLX_RR_OK);
+    CHECK(!generation.acknowledgeRetirement(ring, 6, id) && !generation.acknowledgeRetirement(ring, 5, id + 1));
+    CHECK(!ring.canShutdown());
+    CHECK(generation.acknowledgeRetirement(ring, 5, id) && ring.canShutdown());
+    CHECK(generation.capture(x.f, frame).code == GLX_RR_E_UNAVAILABLE && install() == GLX_RR_E_UNAVAILABLE);
+    CHECK(frame.textures.slots[n3::output]->GetDesc().Width == 96);
+    for (auto& desc : descs) if (desc.semantic) desc.resourceGeneration = 6;
+    CHECK(install(6) == GLX_RR_OK && ring.resume());
+    CHECK(generation.capture(x.f, frame).code == GLX_RR_E_INVALID_ARG);
+    for (unsigned i = 0; i < x.f.resourceCount; ++i) x.inputs[i].resourceGeneration = 6;
+    x.f.rrOutput.resourceGeneration = x.f.fallbackColor.resourceGeneration = 6;
+    CHECK(generation.capture(x.f, frame).code == GLX_RR_OK);
+    n4::RegisteredTextureGeneration diagnostic;
+    CHECK(diagnostic.install(*device.Get(), x.active, 6, true, descs, trusted,
+        n4::RegistrationStorage::UnityLifetimeDiagnostic).code == GLX_RR_OK);
+    CHECK(diagnostic.capture(x.f, frame).code == GLX_RR_E_UNAVAILABLE);
+    std::puts("WARP resource registry: atomic validation, matching retirement, stale frame rejected and diagnostic registration cannot capture");
+}
+
+void warpGenerationHost()
+{
+    auto device = warpDevice();
+    ComPtr<ID3D12CommandQueue> queue;
+    const D3D12_COMMAND_QUEUE_DESC queueDesc{};
+    CHECK(SUCCEEDED(device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(queue.GetAddressOf()))));
+    ComPtr<ID3D12Fence> gate, completion, foreign;
+    for (auto* f : {std::addressof(gate), std::addressof(completion), std::addressof(foreign)})
+        CHECK(SUCCEEDED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(f->GetAddressOf()))));
+    const auto signal = [&](uint64_t target) {
+        CHECK(SUCCEEDED(queue->Wait(gate.Get(), target)) && SUCCEEDED(queue->Signal(completion.Get(), target)));
+    };
+    const auto drain = [&](uint64_t target) {
+        CHECK(SUCCEEDED(gate->Signal(target)));
+        const auto event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        CHECK(event && SUCCEEDED(completion->SetEventOnCompletion(target, event)));
+        const auto wait = WaitForSingleObject(event, 5000);
+        CloseHandle(event);
+        CHECK(wait == WAIT_OBJECT_0 && completion->GetCompletedValue() == target);
+    };
+    constexpr uint64_t dg = 11;
+    constexpr n3::Result success{GLX_RR_OK, GLX_RR_OUTCOME_SUCCESS};
+    n4::GenerationHost host;
+    CHECK(host.bind(dg, *device.Get(), *completion.Get()) == GLX_RR_OK && host.canShutdown(dg));
+    CHECK(host.bind(dg + 1, *device.Get(), *completion.Get()) == GLX_RR_E_INVALID_ARG);
+    Fixture x;
+    GlxRRResourceDesc descs[n3::fallback + 1]{};
+    ID3D12Resource* trusted[n3::fallback + 1]{};
+    std::array<ComPtr<ID3D12Resource>, n3::fallback + 1> owners;
+    auto& view = x.active.desc;
+    const auto registerSet = [&](uint64_t generation, uint32_t iw, uint32_t ih, uint32_t w, uint32_t h, int mode) {
+        view.inputWidth = iw; view.inputHeight = ih; view.outputWidth = w; view.outputHeight = h;
+        view.dlssMode = mode;
+        const auto bind = [&](GlxRRResourceDesc& r) {
+            const bool full = r.semantic == n3::output || r.semantic == n3::fallback;
+            r.width = full ? w : iw; r.height = full ? h : ih;
+            r.resourceGeneration = generation;
+            auto& owned = owners[r.semantic];
+            owned = makeResource(*device.Get(), textureDesc(r), static_cast<D3D12_RESOURCE_STATES>(r.resourceState));
+            r.nativeResource = reinterpret_cast<uintptr_t>(owned.Get());
+            trusted[r.semantic] = owned.Get();
+            descs[r.semantic] = r;
+        };
+        for (unsigned i = 0; i < x.f.resourceCount; ++i) bind(x.inputs[i]);
+        bind(x.f.rrOutput); bind(x.f.fallbackColor);
+        CHECK(host.registerGeneration(dg, generation, view, false, descs, trusted) == GLX_RR_OK);
+    };
+    registerSet(5, 64, 36, 96, 54, GLX_RR_MODE_QUALITY);
+    uint32_t handle = 99;
+    n4::BootstrapIds first{1, 2, 3};
+    auto rejectedFirst = [&](uint64_t deviceEpoch, uint64_t resourceEpoch, const GlxRRViewportDesc& v) {
+        CHECK(host.prepareFirst(deviceEpoch, resourceEpoch, v, x.f, handle, first) != GLX_RR_OK);
+        CHECK(!handle && !first.create && !first.allocate && !first.evaluate);
+    };
+    rejectedFirst(dg + 1, 5, view);
+    rejectedFirst(dg, 4, view);
+    auto wrongView = view;
+    ++wrongView.outputWidth;
+    rejectedFirst(dg, 5, wrongView);
+    x.f.constants.reset = 0;
+    rejectedFirst(dg, 5, view);
+    x.f.constants.reset = 1;
+    CHECK(host.prepareFirst(dg, 5, view, x.f, handle, first) == GLX_RR_OK);
+    CHECK(handle && first.create == 1 && first.allocate == 2 && first.evaluate == 3);
+    const auto firstHandle = handle;
+    int32_t firstIds[]{first.create, first.allocate, first.evaluate};
+    int32_t next{};
+    CHECK(!host.cancel(dg, firstIds, 2) && !host.claim(dg, GLX_RR_EVENT_VIEWPORT_ALLOCATE, first.allocate));
+    CHECK(!host.claim(dg + 1, GLX_RR_EVENT_VIEWPORT_CREATE, first.create));
+    CHECK(host.submit(dg, handle, 5, x.f, next) == GLX_RR_E_INVALID_ARG && !next);
+    owners = {};
+    auto outcome = GLX_RR_OUTCOME_NOT_SUBMITTED;
+    int32_t failure = 99;
+    CHECK(host.result(dg, first.evaluate, outcome, failure) == GLX_RR_E_PENDING && outcome == GLX_RR_OUTCOME_QUEUED && !failure);
+    signal(1);
+    CHECK(host.claim(dg, GLX_RR_EVENT_VIEWPORT_CREATE, first.create));
+    CHECK(!host.cancel(dg, firstIds, 3));
+    CHECK(host.finish(dg, first.create, success, {completion, 1}));
+    const auto* bootstrap = host.claim(dg, GLX_RR_EVENT_VIEWPORT_ALLOCATE, first.allocate);
+    CHECK(bootstrap && std::get<n4::BootstrapWork>(*bootstrap).firstFrame.textures.slots[n3::output]->GetDesc().Width == 96);
+    CHECK(host.noteAllocationAttempt(dg, first.allocate) && !host.noteAllocationAttempt(dg, first.allocate));
+    CHECK(!host.noteSdkFreed(dg, first.allocate));
+    CHECK(host.finish(dg, first.allocate, success, {completion, 1}));
+    CHECK(host.claim(dg, GLX_RR_EVENT_EVALUATE, first.evaluate));
+    CHECK(host.finish(dg, first.evaluate, success, {completion, 1}));
+    CHECK(host.result(dg, first.evaluate, outcome, failure) == GLX_RR_OK && outcome == GLX_RR_OUTCOME_SUCCESS);
+    CHECK(completion->GetCompletedValue() == 0);
+    ++x.f.frameIndex; x.f.constants.reset = 0;
+    CHECK(host.submit(dg, handle, 5, x.f, next) == GLX_RR_OK && next == 4);
+    const auto reuse = next;
+    CHECK(host.submit(dg, handle, 5, x.f, next) == GLX_RR_E_INVALID_ARG && !next);
+    CHECK(host.claim(dg, GLX_RR_EVENT_EVALUATE, reuse));
+    signal(2);
+    CHECK(host.finish(dg, reuse, success, {completion, 2}));
+    CHECK(!host.beginRetirement(dg, handle + 1, 5));
+    CHECK(host.beginRetirement(dg, handle, 5));
+    CHECK(host.destroy(dg, handle, 5, next) == GLX_RR_E_PENDING && !next);
+    drain(1);
+    CHECK(host.destroy(dg, handle, 5, next) == GLX_RR_E_PENDING && !next);
+    drain(2);
+    CHECK(host.destroy(dg, handle, 5, next) == GLX_RR_OK && next == 5);
+    const auto release = next;
+    CHECK(host.destroy(dg, handle, 5, next) == GLX_RR_E_INVALID_ARG && !next);
+    CHECK(host.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, release));
+    CHECK(host.needsSdkFree(dg, release) && host.noteSdkFreed(dg, release) && !host.noteSdkFreed(dg, release));
+    signal(3);
+    CHECK(host.finish(dg, release, success, {completion, 3}));
+    CHECK(host.receipt(dg, handle, 5, release) == GLX_RR_E_PENDING);
+    CHECK(!host.acknowledge(dg, handle, 5, release) && !host.canShutdown(dg));
+    drain(3);
+    CHECK(!host.acknowledge(dg, handle, 5, release));
+    CHECK(host.receipt(dg, handle, 6, release) == GLX_RR_E_INVALID_ARG);
+    CHECK(host.receipt(dg, handle, 5, reuse) == GLX_RR_E_INVALID_ARG);
+    CHECK(host.receipt(dg, handle, 5, release) == GLX_RR_OK);
+    CHECK(host.registerGeneration(dg, 6, view, false, descs, trusted) == GLX_RR_E_UNAVAILABLE);
+    CHECK(host.acknowledge(dg, handle, 5, release) && host.canShutdown(dg));
+    std::printf("generation=5 handle=%u tickets=1,2,3,4; frames fence=1,2; RELEASE=%d fence=3; receipt then ack\n", firstHandle, release);
+
+    registerSet(6, 80, 60, 80, 60, GLX_RR_MODE_DLAA);
+    x.f.constants.reset = 1;
+    CHECK(host.prepareFirst(dg, 6, view, x.f, handle, first) == GLX_RR_OK && handle != firstHandle && first.create == 6);
+    CHECK(!host.claim(dg, GLX_RR_EVENT_EVALUATE, reuse));
+    CHECK(!host.beginRetirement(dg, firstHandle, 6));
+    int32_t cancelled[]{first.create, first.allocate, first.evaluate};
+    CHECK(host.cancel(dg, cancelled, 3) && !host.cancel(dg, cancelled, 3));
+    CHECK(host.result(dg, first.evaluate, outcome, failure) == GLX_RR_OK && outcome == GLX_RR_OUTCOME_QUEUE_FAILED);
+    CHECK(host.beginRetirement(dg, handle, 6));
+    CHECK(host.destroy(dg, handle, 6, next) == GLX_RR_OK && next == 9);
+    CHECK(host.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next));
+    signal(4);
+    CHECK(host.finish(dg, next, success, {completion, 4}));
+    drain(4);
+    CHECK(host.receipt(dg, handle, 6, next) == GLX_RR_OK && host.acknowledge(dg, handle, 6, next));
+    CHECK(host.canShutdown(dg));
+    std::printf("generation=6 handle=%u DLAA resized; exact never-handed cancellation=6,7,8; logical RELEASE=9 fence=4\n", handle);
+
+    registerSet(7, 40, 30, 80, 60, GLX_RR_MODE_PERFORMANCE);
+    CHECK(host.beginRetirement(dg, 0, 7));
+    CHECK(host.destroy(dg, 0, 7, next) == GLX_RR_OK && next == 10);
+    CHECK(host.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next));
+    CHECK(!host.finish(dg, next, success, {foreign, 5}));
+    CHECK(host.receipt(dg, 0, 7, next) == GLX_RR_E_DEVICE && !host.acknowledge(dg, 0, 7, next));
+    CHECK(!host.canShutdown(dg) && !host.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next));
+    CHECK(host.registerGeneration(dg, 8, view, false, descs, trusted) == GLX_RR_E_DEVICE);
+    std::puts("generation=7 pre-first-frame retirement; foreign fence rejected, isolated without receipt or reuse; all results simulated, no SDK calls");
+
+    n4::GenerationHost noFree;
+    CHECK(noFree.bind(dg, *device.Get(), *completion.Get()) == GLX_RR_OK);
+    CHECK(noFree.registerGeneration(dg, 7, view, false, descs, trusted) == GLX_RR_OK);
+    CHECK(noFree.prepareFirst(dg, 7, view, x.f, handle, first) == GLX_RR_OK);
+    CHECK(noFree.prepareShutdown(dg, next) == GLX_RR_E_PENDING && !next);
+    signal(5);
+    CHECK(noFree.claim(dg, GLX_RR_EVENT_VIEWPORT_CREATE, first.create));
+    CHECK(noFree.finish(dg, first.create, success, {completion, 5}));
+    CHECK(noFree.claim(dg, GLX_RR_EVENT_VIEWPORT_ALLOCATE, first.allocate));
+    CHECK(noFree.noteAllocationAttempt(dg, first.allocate));
+    CHECK(noFree.finish(dg, first.allocate, {GLX_RR_E_STREAMLINE, GLX_RR_OUTCOME_NOT_SUBMITTED}, {completion, 5}));
+    CHECK(noFree.claim(dg, GLX_RR_EVENT_EVALUATE, first.evaluate));
+    CHECK(noFree.finish(dg, first.evaluate, {GLX_RR_E_STREAMLINE, GLX_RR_OUTCOME_SPATIAL_FALLBACK}, {completion, 5}));
+    CHECK(noFree.beginRetirement(dg, handle, 7));
+    drain(5);
+    CHECK(noFree.destroy(dg, handle, 7, next) == GLX_RR_OK);
+    CHECK(noFree.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next) && noFree.needsSdkFree(dg, next));
+    signal(6);
+    CHECK(noFree.finish(dg, next, success, {completion, 6}));
+    drain(6);
+    CHECK(noFree.receipt(dg, handle, 7, next) == GLX_RR_E_INTERNAL);
+    CHECK(!noFree.acknowledge(dg, handle, 7, next) && !noFree.canShutdown(dg));
+    CHECK(noFree.prepareShutdown(dg, next) == GLX_RR_E_PENDING && !next);
+
+    n4::GenerationHost closing;
+    CHECK(closing.bind(dg, *device.Get(), *completion.Get()) == GLX_RR_OK);
+    CHECK(closing.prepareShutdown(dg, next) == GLX_RR_OK && next > 0);
+    const auto stopTicket = next;
+    CHECK(closing.prepareShutdown(dg, next) == GLX_RR_E_INVALID_ARG && !next);
+    CHECK(closing.result(dg, stopTicket, outcome, failure) == GLX_RR_E_PENDING);
+    CHECK(!closing.claimShutdown(dg + 1, stopTicket) && closing.claimShutdown(dg, stopTicket));
+    CHECK(!closing.claimShutdown(dg, stopTicket));
+    CHECK(closing.finishShutdown(dg, stopTicket, GLX_RR_E_STREAMLINE));
+    CHECK(closing.result(dg, stopTicket, outcome, failure) == GLX_RR_OK &&
+        outcome == GLX_RR_OUTCOME_NOT_SUBMITTED && failure == GLX_RR_E_STREAMLINE);
+    CHECK(closing.registerGeneration(dg, 8, view, false, descs, trusted) == GLX_RR_E_UNAVAILABLE);
+    std::puts("Simulated allocation failure without confirmed free: no receipt/ack/shutdown; failed shutdown ticket no replay or reuse");
+}
+
+void warpOrderedRelease()
+{
+    auto device = warpDevice();
+    ComPtr<ID3D12CommandQueue> queue;
+    const D3D12_COMMAND_QUEUE_DESC desc{};
+    CHECK(SUCCEEDED(device->CreateCommandQueue(&desc, IID_PPV_ARGS(queue.GetAddressOf()))));
+    ComPtr<ID3D12Fence> gate, completion;
+    CHECK(SUCCEEDED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(gate.GetAddressOf()))));
+    CHECK(SUCCEEDED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(completion.GetAddressOf()))));
+    const auto waitUntil = [&](uint64_t value) {
+        CHECK(SUCCEEDED(gate->Signal(value)));
+        const auto event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        CHECK(event && SUCCEEDED(completion->SetEventOnCompletion(value, event)));
+        const auto waited = WaitForSingleObject(event, 5000);
+        CloseHandle(event);
+        CHECK(waited == WAIT_OBJECT_0 && completion->GetCompletedValue() == value);
+    };
+
+    n4::SubmissionRing ring;
+    Fixture x;
+    constexpr n3::Result success{GLX_RR_OK, GLX_RR_OUTCOME_SUCCESS};
+    ViewportCommand release{};
+    CHECK(prepare(x.active, GLX_RR_EVENT_VIEWPORT_RELEASE, x.active.handle, nullptr, release).code == GLX_RR_OK);
+    int32_t old{}, id{}, rejected{};
+    CHECK(ring.enqueue(1, release, rejected) == GLX_RR_E_INVALID_ARG && rejected == 0);
+    CHECK(ring.enqueue(1, x.plan.commands[0], old) == GLX_RR_OK && ring.commitEmission(old));
+    CHECK(ring.claim(GLX_RR_EVENT_VIEWPORT_CREATE, old));
+    CHECK(SUCCEEDED(queue->Wait(gate.Get(), 1)) && SUCCEEDED(queue->Signal(completion.Get(), 1)));
+    CHECK(ring.finish(old, success, {completion, 1}));
+    CHECK(ring.beginRetirement(7, x.active) && !ring.beginRetirement(8, x.active));
+    CHECK(completion->GetCompletedValue() == 0 && ring.reclaim() == GLX_RR_OK);
+    CHECK(ring.commitRelease(release, id) == GLX_RR_E_PENDING && id == 0 && !ring.resume() && !ring.canShutdown());
+    CHECK(ring.enqueue(2, x.plan.commands[0], rejected) == GLX_RR_E_UNAVAILABLE && rejected == 0);
+    waitUntil(1);
+    CHECK(ring.reclaim() == GLX_RR_OK && ring.drained() && !ring.resume() && !ring.canShutdown());
+    auto foreignRelease = release;
+    ++foreignRelease.viewport.handle;
+    CHECK(ring.commitRelease(foreignRelease, rejected) == GLX_RR_E_INVALID_ARG && rejected == 0);
+    CHECK(ring.commitRelease(release, id) == GLX_RR_OK && id > old);
+    CHECK(ring.commitRelease(release, rejected) == GLX_RR_E_INVALID_ARG && rejected == 0);
+    CHECK(!ring.cancelProvenUnhandedBatch(&id, 1));
+    CHECK(!ring.claim(GLX_RR_EVENT_VIEWPORT_CREATE, id));
+    CHECK(ring.releaseReceipt(7, id) == GLX_RR_E_PENDING && !ring.acknowledgeHostRetirement(7, id));
+    const auto* work = ring.claim(GLX_RR_EVENT_VIEWPORT_RELEASE, id);
+    CHECK(work && std::get<ViewportCommand>(*work).viewport.handle == x.active.handle);
+    CHECK(!ring.claim(GLX_RR_EVENT_VIEWPORT_RELEASE, id) && !ring.finish(id, success));
+    CHECK(SUCCEEDED(queue->Wait(gate.Get(), 2)) && SUCCEEDED(queue->Signal(completion.Get(), 2)));
+    CHECK(ring.finish(id, success, {completion, 2}));
+    CHECK(completion->GetCompletedValue() == 1 && ring.reclaim() == GLX_RR_OK);
+    CHECK(ring.releaseReceipt(7, id) == GLX_RR_E_PENDING && !ring.acknowledgeHostRetirement(7, id));
+    waitUntil(2);
+    CHECK(ring.reclaim() == GLX_RR_OK && ring.releaseReceipt(7, id) == GLX_RR_OK);
+    CHECK(ring.releaseReceipt(8, id) == GLX_RR_E_INVALID_ARG && ring.releaseReceipt(7, old) == GLX_RR_E_INVALID_ARG);
+    CHECK(!ring.acknowledgeHostRetirement(8, id) && !ring.acknowledgeHostRetirement(7, old));
+    CHECK(!ring.canShutdown() && !ring.resume());
+    CHECK(ring.acknowledgeHostRetirement(7, id) && !ring.acknowledgeHostRetirement(7, id));
+    CHECK(ring.canShutdown() && ring.resume() && !ring.beginRetirement(7, x.active));
+    std::printf("WARP old fence=1; RELEASE fence=2; matched generation=7 ticket=%d; ack then reuse\n", id);
+
+    n4::SubmissionRing failed;
+    CHECK(failed.beginRetirement(7, x.active) && failed.commitRelease(release, id) == GLX_RR_OK);
+    CHECK(failed.claim(GLX_RR_EVENT_VIEWPORT_RELEASE, id));
+    CHECK(failed.finish(id, {GLX_RR_E_STREAMLINE, GLX_RR_OUTCOME_NOT_SUBMITTED}));
+    CHECK(failed.releaseReceipt(7, id) == GLX_RR_E_STREAMLINE && !failed.acknowledgeHostRetirement(7, id));
+    CHECK(!failed.canShutdown() && !failed.resume());
+
+    CHECK(ring.beginRetirement(8, x.active) && ring.commitRelease(release, id) == GLX_RR_OK);
+    CHECK(ring.claim(GLX_RR_EVENT_VIEWPORT_RELEASE, id));
+    CHECK(SUCCEEDED(queue->Wait(gate.Get(), 3)) && SUCCEEDED(queue->Signal(completion.Get(), 3)));
+    CHECK(ring.finish(id, success, {completion, 3}));
+    ComPtr<ID3D12Device5> removable;
+    CHECK(SUCCEEDED(device.As(&removable)));
+    removable->RemoveDevice();
+    CHECK(completion->GetCompletedValue() == UINT64_MAX && ring.reclaim() == GLX_RR_E_DEVICE);
+    CHECK(ring.releaseReceipt(8, id) == GLX_RR_E_DEVICE && !ring.acknowledgeHostRetirement(8, id));
+    CHECK(!ring.canShutdown() && !ring.resume());
+    std::puts("WARP RELEASE failure or removal at fence=3: no host ack, no shutdown, no reuse; no SDK invoked");
+}
+
 void warpDeviceRemoval()
 {
     auto device = warpDevice();
@@ -832,6 +1195,18 @@ int main(int argc, char** argv) {
 #ifdef GLX_RR_N3_WARP_TESTS
     if (argc == 2 && !std::strcmp(argv[1], "--warp-queue")) {
         warpQueueLifetimes();
+        return 0;
+    }
+    if (argc == 2 && !std::strcmp(argv[1], "--warp-registered-generation")) {
+        warpRegisteredGeneration();
+        return 0;
+    }
+    if (argc == 2 && !std::strcmp(argv[1], "--warp-generation-host")) {
+        warpGenerationHost();
+        return 0;
+    }
+    if (argc == 2 && !std::strcmp(argv[1], "--warp-ordered-release")) {
+        warpOrderedRelease();
         return 0;
     }
     if (argc == 2 && !std::strcmp(argv[1], "--warp-device-removal")) {

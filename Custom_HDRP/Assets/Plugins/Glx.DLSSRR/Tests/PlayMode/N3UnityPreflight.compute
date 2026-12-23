@@ -1,4 +1,5 @@
 #pragma kernel WriteMarker
+#pragma kernel ReadTypedViews
 
 RWStructuredBuffer<uint> _N3ProbeResult;
 uint _N3ProbeMarker;
@@ -7,4 +8,18 @@ uint _N3ProbeMarker;
 void WriteMarker()
 {
     _N3ProbeResult[0] = _N3ProbeMarker;
+}
+
+Texture2D<float> _W2bDepth;
+Texture2D<float2> _W2bMotion;
+Texture2D<float4> _W2bOutput;
+RWStructuredBuffer<float4> _W2bViewProof;
+
+[numthreads(8, 8, 1)]
+void ReadTypedViews(uint3 id : SV_DispatchThreadID)
+{
+    uint pixel = id.y * 32 + id.x;
+    int3 input = int3(id.xy / 2, 0);
+    _W2bViewProof[pixel * 2] = float4(_W2bDepth.Load(input), _W2bMotion.Load(input), 1);
+    _W2bViewProof[pixel * 2 + 1] = _W2bOutput.Load(int3(id.xy, 0));
 }

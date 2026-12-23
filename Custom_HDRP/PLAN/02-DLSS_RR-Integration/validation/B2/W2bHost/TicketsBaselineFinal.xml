@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="9" result="Failed(Child)" total="9" passed="5" failed="4" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.0804361">
+  <test-suite type="TestSuite" id="1054" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="38" result="Failed" site="Child" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.080436" total="9" passed="5" failed="4" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1100" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2b-Managed01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="38" result="Failed" site="Child" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.066127" total="9" passed="5" failed="4" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="27616" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1101" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="38" result="Failed" site="Child" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.065316" total="9" passed="5" failed="4" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1102" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="38" result="Failed" site="Child" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.062121" total="9" passed="5" failed="4" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1103" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="38" result="Failed" site="Child" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.059058" total="9" passed="5" failed="4" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1104" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="38" result="Failed" site="Child" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.055606" total="9" passed="5" failed="4" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestSuite" id="1106" name="WPR" fullname="Glx.DLSSRR.Tests.EditMode.WPR" runstate="Runnable" testcasecount="35" result="Failed" site="Child" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.052040" total="9" passed="5" failed="4" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="TestFixture" id="1059" name="RuntimeW1Tests" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="28" result="Failed" site="Child" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.047828" total="9" passed="5" failed="4" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1074" name="PendingCodeRetainsTicketAndStaleFaultCannotPoisonRetry" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingCodeRetainsTicketAndStaleFaultCannotPoisonRetry" methodname="PendingCodeRetainsTicketAndStaleFaultCannotPoisonRetry" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="33704561" result="Passed" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.018409" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1083" name="PendingDoesNotFaultAndTerminalResultUsesFrameTicket" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingDoesNotFaultAndTerminalResultUsesFrameTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.009277" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <failure>
+                      <message><![CDATA[One or more child tests had errors]]></message>
+                    </failure>
+                    <test-case id="1080" name="PendingDoesNotFaultAndTerminalResultUsesFrameTicket(Success)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingDoesNotFaultAndTerminalResultUsesFrameTicket(Success)" methodname="PendingDoesNotFaultAndTerminalResultUsesFrameTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1395677381" result="Passed" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.001316" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1081" name="PendingDoesNotFaultAndTerminalResultUsesFrameTicket(SpatialFallback)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingDoesNotFaultAndTerminalResultUsesFrameTicket(SpatialFallback)" methodname="PendingDoesNotFaultAndTerminalResultUsesFrameTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1609008017" result="Passed" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.000448" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1082" name="PendingDoesNotFaultAndTerminalResultUsesFrameTicket(QueueFailed)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingDoesNotFaultAndTerminalResultUsesFrameTicket(QueueFailed)" methodname="PendingDoesNotFaultAndTerminalResultUsesFrameTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="801200601" result="Failed" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.005721" asserts="0">
+                      <properties />
+                      <failure>
+                        <message><![CDATA[  Expected: 0
+  But was:  9
+]]></message>
+                        <stack-trace><![CDATA[at Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingDoesNotFaultAndTerminalResultUsesFrameTicket (Glx.DLSSRR.Contracts.DlssRRExecutionOutcome result) [0x0014d] in E:\DLSSRR-Evidence\B2-W2b-Managed01\Unity\Assets\Tests\EditMode\WP-R\RuntimeW1Tests.cs:513
+]]></stack-trace>
+                      </failure>
+                    </test-case>
+                  </test-suite>
+                  <test-suite type="ParameterizedMethod" id="1079" name="QueryFailureRetainsTicketAndDoesNotClaimFallback" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.001975" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <failure>
+                      <message><![CDATA[One or more child tests had errors]]></message>
+                    </failure>
+                    <test-case id="1076" name="QueryFailureRetainsTicketAndDoesNotClaimFallback(False,5)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback(False,5)" methodname="QueryFailureRetainsTicketAndDoesNotClaimFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1788165177" result="Failed" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.001029" asserts="0">
+                      <properties />
+                      <failure>
+                        <message><![CDATA[  Expected: Queued
+  But was:  SpatialFallback
+]]></message>
+                        <stack-trace><![CDATA[at Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback (System.Boolean evaluate, System.Int32 failure) [0x0012a] in E:\DLSSRR-Evidence\B2-W2b-Managed01\Unity\Assets\Tests\EditMode\WP-R\RuntimeW1Tests.cs:477
+]]></stack-trace>
+                      </failure>
+                    </test-case>
+                    <test-case id="1077" name="QueryFailureRetainsTicketAndDoesNotClaimFallback(False,6)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback(False,6)" methodname="QueryFailureRetainsTicketAndDoesNotClaimFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="316342747" result="Failed" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.000192" asserts="0">
+                      <properties />
+                      <failure>
+                        <message><![CDATA[  Expected: Queued
+  But was:  SpatialFallback
+]]></message>
+                        <stack-trace><![CDATA[at Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback (System.Boolean evaluate, System.Int32 failure) [0x0012a] in E:\DLSSRR-Evidence\B2-W2b-Managed01\Unity\Assets\Tests\EditMode\WP-R\RuntimeW1Tests.cs:477
+]]></stack-trace>
+                      </failure>
+                    </test-case>
+                    <test-case id="1078" name="QueryFailureRetainsTicketAndDoesNotClaimFallback(True,5)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback(True,5)" methodname="QueryFailureRetainsTicketAndDoesNotClaimFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1447420903" result="Failed" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.000178" asserts="0">
+                      <properties />
+                      <failure>
+                        <message><![CDATA[  Expected: Queued
+  But was:  SpatialFallback
+]]></message>
+                        <stack-trace><![CDATA[at Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback (System.Boolean evaluate, System.Int32 failure) [0x0012a] in E:\DLSSRR-Evidence\B2-W2b-Managed01\Unity\Assets\Tests\EditMode\WP-R\RuntimeW1Tests.cs:477
+]]></stack-trace>
+                      </failure>
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1073" name="QueueFaultSurvivesReportsAndResetButRevisionRechecksSupport" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueueFaultSurvivesReportsAndResetButRevisionRechecksSupport" methodname="QueueFaultSurvivesReportsAndResetButRevisionRechecksSupport" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1424108056" result="Passed" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.000820" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1075" name="WrongEventAndDuplicateTicketFailClosed" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.WrongEventAndDuplicateTicketFailClosed" methodname="WrongEventAndDuplicateTicketFailClosed" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1510139289" result="Passed" start-time="2026-12-23 10:34:04Z" end-time="2026-12-23 10:34:04Z" duration="0.000381" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

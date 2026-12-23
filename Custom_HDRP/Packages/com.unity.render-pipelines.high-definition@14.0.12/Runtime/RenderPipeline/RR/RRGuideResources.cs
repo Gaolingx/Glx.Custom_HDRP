@@ -29,6 +29,66 @@ namespace UnityEngine.Rendering.HighDefinition
         }
     }
 
+    internal enum RRHandoffState { Prepared, NeverHanded, Accepted, Unknown }
+
+    internal sealed class RRCommandBufferHandoff : IDisposable
+    {
+        CommandBuffer m_Buffer;
+        internal RRHandoffState State { get; private set; }
+        internal bool EnteredUnity => State == RRHandoffState.Accepted || State == RRHandoffState.Unknown;
+
+        internal RRCommandBufferHandoff(string name) => m_Buffer = new CommandBuffer { name = name };
+
+        internal void Record(in DlssRRRenderEventTicket ticket)
+        {
+            if (m_Buffer == null || State != RRHandoffState.Prepared)
+                throw new InvalidOperationException("RR command buffer no longer records");
+            if (ticket.Callback == IntPtr.Zero || ticket.EventId <= 0 || ticket.SubmissionId <= 0)
+                throw new ArgumentException("Invalid RR event ticket", nameof(ticket));
+            m_Buffer.IssuePluginEventAndData(ticket.Callback, ticket.EventId, new IntPtr(ticket.SubmissionId));
+        }
+
+        internal bool TryCancelNeverHanded(Func<bool> cancelCommittedBatch)
+        {
+            if (State != RRHandoffState.Prepared) return false;
+            State = RRHandoffState.NeverHanded;
+            Dispose();
+            return cancelCommittedBatch();
+        }
+
+        internal bool TryExecute(ScriptableRenderContext context, Action stopIntake) => TryExecute(context, stopIntake, null);
+
+#if GLX_RR_ISOLATED_GUIDE
+        internal bool TryExecuteWithAcknowledgment(ScriptableRenderContext context, Action stopIntake, Action acknowledgment) =>
+            TryExecute(context, stopIntake, acknowledgment);
+#endif
+
+        bool TryExecute(ScriptableRenderContext context, Action stopIntake, Action acknowledgment)
+        {
+            if (m_Buffer == null || State != RRHandoffState.Prepared) return false;
+            State = RRHandoffState.Unknown;
+            try
+            {
+                context.ExecuteCommandBuffer(m_Buffer);
+                acknowledgment?.Invoke();
+                State = RRHandoffState.Accepted;
+                return true;
+            }
+            catch
+            {
+                stopIntake();
+                throw;
+            }
+            finally { Dispose(); }
+        }
+
+        public void Dispose()
+        {
+            m_Buffer?.Release();
+            m_Buffer = null;
+        }
+    }
+
     // Main thread, one persistent set per view/in-flight slot. A busy set cannot be reused,
     // even at unchanged dimensions. The owner must retire it after GPU completion AND present.
     internal sealed class RRGuideResources : IDisposable
@@ -38,8 +98,10 @@ namespace UnityEngine.Rendering.HighDefinition
         readonly IntPtr[] m_Pointers = new IntPtr[Count];
         RRInputCapture m_Layout;
         static ulong s_Generation;
-        ulong m_Generation, m_Serial, m_Lease;
-        bool m_Disposed, m_PendingRelease;
+        ulong m_Generation, m_Serial, m_Lease, m_NativeGeneration;
+        int m_ReleaseTicket;
+        RenderTexture[] m_RetiringTextures;
+        bool m_Disposed, m_PendingRelease, m_AckAttempted;
 
         internal bool TryAcquire(in RRInputCapture layout, out ulong lease)
         {
@@ -140,10 +202,56 @@ namespace UnityEngine.Rendering.HighDefinition
             return m_Layout.Describe(slot, m_Pointers[(int)slot], m_Generation, state);
         }
 
+        internal ulong HoldNativeLease(ulong lease)
+        {
+            Check(lease);
+            if (m_NativeGeneration != 0) throw new InvalidOperationException("RR Native lease already held");
+            return m_NativeGeneration = m_Generation;
+        }
+
+        internal bool RecordNativeRelease(ulong lease, ulong generation, int ticket)
+        {
+            if (!MatchesNativeLease(lease, generation) || !m_PendingRelease || m_ReleaseTicket != 0 || ticket <= 0)
+                return false;
+            m_ReleaseTicket = ticket;
+            return true;
+        }
+
+        internal bool TryReleaseNativeLease(ulong lease, ulong generation, int ticket, Func<ulong, int, bool> receipt)
+        {
+            if (!MatchesNativeRelease(lease, generation, ticket) || m_RetiringTextures != null || !receipt(generation, ticket))
+                return false;
+            m_RetiringTextures = new RenderTexture[Count];
+            for (int i = 1; i < Count; ++i) m_RetiringTextures[i] = m_Textures[i]?.rt;
+            Release();
+            return true;
+        }
+
+        internal bool TryAcknowledgeNativeLease(ulong lease, ulong generation, int ticket, Func<ulong, int, bool> acknowledge)
+        {
+            if (!MatchesNativeRelease(lease, generation, ticket) || m_RetiringTextures == null || m_AckAttempted)
+                return false;
+            foreach (var texture in m_RetiringTextures)
+                if (texture != null) return false;
+            m_AckAttempted = true;
+            if (!acknowledge(generation, ticket)) return false;
+            m_NativeGeneration = m_Lease = 0;
+            m_ReleaseTicket = 0;
+            m_RetiringTextures = null;
+            m_AckAttempted = m_PendingRelease = false;
+            return true;
+        }
+
+        bool MatchesNativeLease(ulong lease, ulong generation) => lease != 0 && lease == m_Lease &&
+            generation != 0 && generation == m_NativeGeneration;
+
+        bool MatchesNativeRelease(ulong lease, ulong generation, int ticket) => MatchesNativeLease(lease, generation) &&
+            ticket > 0 && ticket == m_ReleaseTicket;
+
         internal void Retire(ulong lease)
         {
-            if (lease == 0 || lease != m_Lease)
-                throw new InvalidOperationException("Stale RR retirement");
+            if (lease == 0 || lease != m_Lease || m_NativeGeneration != 0)
+                throw new InvalidOperationException("Stale or Native-owned RR retirement");
             m_Lease = 0;
             if (m_PendingRelease)
                 Release();

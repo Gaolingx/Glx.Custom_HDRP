@@ -57,7 +57,7 @@ namespace Glx.DLSSRR.Runtime
         DlssRRRequestedMode requested;
         DlssRRQualityMode quality = DlssRRQualityMode.Quality;
         DlssRRPreset preset;
-        bool checkedSupport, initialized, disposed;
+        bool checkedSupport, initialized, disposed, deviceInvalidated;
         uint revision;
         public DlssRRSupport Support { get; private set; }
         public uint Revision => revision;
@@ -124,6 +124,7 @@ namespace Glx.DLSSRR.Runtime
 
         public void DeviceChanged()
         {
+            deviceInvalidated |= initialized;
             initialized = checkedSupport = false;
             Changed();
         }
@@ -150,6 +151,8 @@ namespace Glx.DLSSRR.Runtime
                 {
                     if (backend == null || disposed)
                         Error(ref code, ref detail, RRResult.Unavailable, disposed ? "Service stopped" : "RR plugin backend unavailable (W1)");
+                    else if (deviceInvalidated)
+                        Error(ref code, ref detail, RRResult.Device, "Previous RR device session is isolated");
                     else if (!initialized && !(initialized = backend.TryInitialize(out code, out detail)))
                         Error(ref code, ref detail, RRResult.NotInitialized, "Initialization failed");
                     else if (!backend.QuerySupport(out code, out detail))
@@ -280,10 +283,8 @@ namespace Glx.DLSSRR.Runtime
             DlssRRServiceRegistry.Unregister(this);
             Application.quitting -= Dispose;
             profiles.Clear();
-            cameras.Clear();
-            pending.Clear();
-            viewports.Clear();
             DeviceChanged();
+            cameras.Clear();
         }
     }
 }

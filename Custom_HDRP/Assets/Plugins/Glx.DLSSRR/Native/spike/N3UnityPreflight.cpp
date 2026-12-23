@@ -1,4 +1,5 @@
 #include <d3d12.h>
+#include <d3d12sdklayers.h>
 #include <dxgi.h>
 #include <wrl/client.h>
 #include <array>
@@ -12,6 +13,7 @@
 #include "IUnityGraphicsD3D12.h"
 
 #ifdef GLX_RR_N3_UNITY_LIVE
+#include "IUnityLog.h"
 #include "../GlxDLSSRR.cpp"
 #endif
 
@@ -437,7 +439,7 @@ void recordRelease() noexcept
 }
 
 int queueCreateId = -1, queueFrameId = -1, queueReleaseId = -1, queueBootstrapId = -1, queueBindOutputId = -1, queueShutdownId = -1;
-int queueBatchCreateId = -1;
+int queueBatchCreateId = -1, viewProbeId = -1;
 IUnityGraphicsD3D12v8* queueGraphics{};
 SRWLOCK queueGate = SRWLOCK_INIT;
 struct QueueGuard {
@@ -477,7 +479,8 @@ struct QueueFixture {
 } queueFixture;
 
 void queueSdkFrame(const n4::FrameWork& work, ID3D12GraphicsCommandList& list, uint32_t index,
-    const sl::DLSSDOptions& frameOptions, bool omitViewport, EvaluationReport& report, uint32_t& observedToken) noexcept
+    const sl::DLSSDOptions& frameOptions, bool omitViewport, EvaluationReport& report, uint32_t& observedToken,
+    n4::GenerationHost* host = nullptr, int32_t allocateTicket = 0) noexcept
 {
     const auto& frame = work.frame;
     const sl::ViewportHandle viewport(frame.viewport);
@@ -516,6 +519,7 @@ void queueSdkFrame(const n4::FrameWork& work, ID3D12GraphicsCommandList& list, u
     }
     if (!index) {
         if (auto* allocate = sdkExport<PFun_slAllocateResources>("slAllocateResources")) {
+            if (host && !host->noteAllocationAttempt(1, allocateTicket)) return;
             ++calls[4];
             report.evaluate = static_cast<int32_t>(allocate(&list, sl::kFeatureDLSS_RR, viewport));
         }
@@ -839,6 +843,104 @@ void queueExitWitness(const char* event) noexcept
     CloseHandle(file);
 }
 
+enum class FallbackControl : int32_t { LiveAllocation, Copy, ForeignFence, SkipCopy };
+
+struct AllocationHostFixture {
+    n4::GenerationHost host;
+    FallbackControl control{};
+    ComPtr<ID3D12Fence> foreignFence;
+    int32_t tickets[3]{};
+    bool active{}, prepared{}, readbackVerified{}, retired{}, frameRecorded{}, finishAccepted{};
+    uint32_t handle{}, token{UINT32_MAX};
+    Sample upload, frame, release;
+    OptimalReport init;
+    EvaluationReport alloc;
+    HRESULT uploadCode{E_PENDING};
+    int32_t freeCode{-1}, shutdownCode{-1};
+    uint32_t errors{}, freeCalls{}, shutdownCalls{};
+} allocationHost;
+
+void fallbackHostExit(const char* event) noexcept
+{
+    auto& a = allocationHost;
+    if (!a.active || a.control == FallbackControl::LiveAllocation) return;
+    if (!a.retired) a.host.markDeviceLost();
+    char line[220]{};
+    std::snprintf(line, sizeof(line), "[W2b fallback exit] %s mode=%d recorded=%d finish=%d retired=%d textureHeld=%d SDK=%d",
+        event, int(a.control), int(a.frameRecorded), int(a.finishAccepted), int(a.retired), int(bool(textures[outputSlot].image)),
+        int(session.module || GetModuleHandleW(L"sl.interposer.dll")));
+    if (auto* logger = interfaces->Get<IUnityLog>()) UNITY_LOG(logger, line);
+}
+
+void allocationHostRecord(int event, uintptr_t ticket) noexcept
+{
+    auto& a = allocationHost;
+    const auto s = current();
+    if (event == queueCreateId) {
+        auto* d = graphics->GetDevice();
+        if (!d || !s.list || !s.fence || !s.target || a.upload.list) { ++a.errors; return; }
+        a.upload = s;
+        const auto v = smokeViewport();
+        if (a.control == FallbackControl::LiveAllocation) {
+            initializeLive(*d, a.init);
+            if (a.init.optimal || a.init.width != v.inputWidth || a.init.height != v.inputHeight) { ++a.errors; return; }
+        }
+        if (a.host.bind(1, *d, *s.fence.Get()) != GLX_RR_OK ||
+            (a.control == FallbackControl::ForeignFence && FAILED(d->CreateFence(UINT64_MAX - 1, D3D12_FENCE_FLAG_NONE,
+                IID_PPV_ARGS(a.foreignFence.GetAddressOf()))))) { ++a.errors; return; }
+        inputWidth = v.inputWidth; inputHeight = v.inputHeight; outputWidth = v.outputWidth; outputHeight = v.outputHeight;
+        a.uploadCode = uploadSyntheticTextures(*d, *reinterpret_cast<ID3D12GraphicsCommandList*>(s.list));
+        return;
+    }
+    if (ticket <= 0 || ticket > INT32_MAX) { ++a.errors; return; }
+    const int32_t id = static_cast<int32_t>(ticket);
+    if (event == queueShutdownId) {
+        if (!a.host.claimShutdown(1, id)) { ++a.errors; return; }
+        ++a.shutdownCalls;
+        a.shutdownCode = a.control == FallbackControl::LiveAllocation ? glx_rr_shutdown() : GLX_RR_OK;
+        if (!a.host.finishShutdown(1, id, static_cast<GlxRRResult>(a.shutdownCode))) ++a.errors;
+        return;
+    }
+    const auto kind = event == queueBatchCreateId ? GLX_RR_EVENT_VIEWPORT_CREATE :
+        event == queueBootstrapId ? GLX_RR_EVENT_VIEWPORT_ALLOCATE :
+        event == queueFrameId ? GLX_RR_EVENT_EVALUATE : GLX_RR_EVENT_VIEWPORT_RELEASE;
+    const auto* work = a.host.claim(1, kind, id);
+    if (!work || !s.list || !s.fence || !s.target) { ++a.errors; return; }
+    auto& list = *reinterpret_cast<ID3D12GraphicsCommandList*>(s.list);
+    n3::Result result{GLX_RR_OK, GLX_RR_OUTCOME_SUCCESS};
+    if (kind == GLX_RR_EVENT_VIEWPORT_CREATE) a.frame = s;
+    else if (kind == GLX_RR_EVENT_VIEWPORT_ALLOCATE) {
+        if (s.list != a.frame.list || s.target != a.frame.target || s.fence.Get() != a.frame.fence.Get()) {
+            ++a.errors; a.host.markDeviceLost(); return;
+        }
+        if (a.control == FallbackControl::LiveAllocation) {
+            const auto& batch = std::get<n4::BootstrapWork>(*work);
+            queueSdkFrame(batch.firstFrame, list, 0, batch.allocate.initial, false, a.alloc, a.token, &a.host, id);
+            if (a.alloc.evaluate != 0) result = {GLX_RR_E_STREAMLINE, GLX_RR_OUTCOME_NOT_SUBMITTED};
+        } else result = {GLX_RR_E_UNAVAILABLE, GLX_RR_OUTCOME_NOT_SUBMITTED};
+    } else if (kind == GLX_RR_EVENT_EVALUATE) {
+        if (s.list != a.frame.list || s.target != a.frame.target || s.fence.Get() != a.frame.fence.Get()) {
+            ++a.errors; a.host.markDeviceLost(); return;
+        }
+        recordFallback(list, a.control != FallbackControl::SkipCopy);
+        recordFallbackReadback(list);
+        a.frameRecorded = true;
+        result = {GLX_RR_E_UNAVAILABLE, GLX_RR_OUTCOME_SPATIAL_FALLBACK};
+        a.finishAccepted = a.host.finish(1, id, result, {a.foreignFence ? a.foreignFence : s.fence, s.target});
+        if (!a.finishAccepted && a.control != FallbackControl::ForeignFence) ++a.errors;
+        return;
+    } else {
+        a.release = s;
+        if (a.host.needsSdkFree(1, id)) {
+            ++a.freeCalls;
+            auto* free = sdkExport<PFun_slFreeResources>("slFreeResources");
+            if (free) a.freeCode = int32_t(free(sl::kFeatureDLSS_RR, sl::ViewportHandle(smokeViewport().viewportId)));
+            if (a.freeCode || !a.host.noteSdkFreed(1, id)) result = {GLX_RR_E_STREAMLINE, GLX_RR_OUTCOME_NOT_SUBMITTED};
+        }
+    }
+    if (!a.host.finish(1, id, result, {s.fence, s.target})) ++a.errors;
+}
+
 void queueShutdown(uintptr_t receipt) noexcept
 {
     auto& q = queueFixture;
@@ -864,6 +966,7 @@ void UNITY_INTERFACE_API record(int id, void* data) noexcept
         id == queueBindOutputId || id == queueShutdownId || id == queueBatchCreateId) {
         QueueGuard lock;
         const auto value = reinterpret_cast<uintptr_t>(data);
+        if (allocationHost.active) { allocationHostRecord(id, value); return; }
         if (id == queueCreateId) queueCreate(value);
         else if (id == queueReleaseId) queueRelease(value);
         else if (id == queueShutdownId) queueShutdown(value);
@@ -930,6 +1033,7 @@ void UNITY_INTERFACE_API graphicsEvent(UnityGfxDeviceEventType event) noexcept
         auto& q = queueFixture;
         if (q.registry.generation || !q.ring.drained() || (q.live && session.initialized)) q.ring.markDeviceLost();
         queueExitWitness("unity-d3d12-device-shutdown");
+        fallbackHostExit("device-shutdown");
         queueGraphics = nullptr;
 #endif
         graphics = nullptr;
@@ -955,6 +1059,7 @@ void UNITY_INTERFACE_API graphicsEvent(UnityGfxDeviceEventType event) noexcept
     graphics->ConfigureEvent(queueBindOutputId, &observing);
     graphics->ConfigureEvent(queueShutdownId, &observing);
     graphics->ConfigureEvent(queueBatchCreateId, &observing);
+    graphics->ConfigureEvent(viewProbeId, &observing);
     queueGraphics = interfaces->Get<IUnityGraphicsD3D12v8>();
 #endif
 }
@@ -966,7 +1071,7 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnit
     unity = interfaces->Get<IUnityGraphics>();
     if (!unity) return;
 #ifdef GLX_RR_N3_UNITY_LIVE
-    beginId = unity->ReserveEventIDRange(12);
+    beginId = unity->ReserveEventIDRange(13);
 #else
     beginId = unity->ReserveEventIDRange(2);
 #endif
@@ -983,6 +1088,7 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnit
     queueBindOutputId = beginId + 9;
     queueShutdownId = beginId + 10;
     queueBatchCreateId = beginId + 11;
+    viewProbeId = beginId + 12;
 #endif
     unity->RegisterDeviceEventCallback(graphicsEvent);
     graphicsEvent(kUnityGfxDeviceEventInitialize);
@@ -1064,6 +1170,166 @@ bool claimLive(const char* runtimePath, const char* logPath) noexcept
     strcpy_s(logDirectory, logPath);
     return true;
 }
+}
+
+extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_allocation_host_events(
+    const char* runtimePath, const char* logPath, int32_t omitTags, int32_t* ids)
+{
+    QueueGuard lock;
+    if (!graphics || !ids || !claimLive(runtimePath, logPath)) return nullptr;
+    allocationHost.active = true;
+    queueFixture.omitBootstrapTags = omitTags != 0;
+    ids[0] = queueCreateId; ids[1] = queueBatchCreateId; ids[2] = queueBootstrapId;
+    ids[3] = queueFrameId; ids[4] = queueReleaseId; ids[5] = queueShutdownId;
+    return record;
+}
+
+extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_fallback_host_events(int32_t control, int32_t* ids)
+{
+    QueueGuard lock;
+    if (!graphics || queueCreateId < 0 || !ids || control < 1 || control > 3 ||
+        session.module || GetModuleHandleW(L"sl.interposer.dll") || claimed.exchange(true, std::memory_order_relaxed)) return nullptr;
+    allocationHost.active = true;
+    allocationHost.control = static_cast<FallbackControl>(control);
+    ids[0] = queueCreateId; ids[1] = queueBatchCreateId; ids[2] = queueBootstrapId;
+    ids[3] = queueFrameId; ids[4] = queueReleaseId; ids[5] = queueShutdownId;
+    return record;
+}
+
+extern "C" int32_t UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_allocation_host_prepare(int32_t* ids)
+{
+    QueueGuard lock;
+    auto& a = allocationHost;
+    if (!ids || !a.active || a.errors || a.prepared) return GLX_RR_E_INVALID_ARG;
+    if (!a.upload.target || completedValue(a.upload) < a.upload.target) return GLX_RR_E_PENDING;
+    if (completedValue(a.upload) == UINT64_MAX || a.uploadCode != S_OK) return GLX_RR_E_DEVICE;
+    auto v = smokeViewport();
+    GlxRRResourceDesc descs[n3::fallback + 1]{}, inputs[8]{};
+    ID3D12Resource* trusted[n3::fallback + 1]{};
+    unsigned count{};
+    for (unsigned i = 1; i <= n3::fallback; ++i) {
+        if (!textures[i].image) continue;
+        descs[i] = textures[i].binding;
+        trusted[i] = textures[i].image.Get();
+        if (i != outputSlot && i != fallbackSlot) inputs[count++] = descs[i];
+    }
+    ComPtr<ID3D12Device> device;
+    if (FAILED(trusted[outputSlot]->GetDevice(IID_PPV_ARGS(device.GetAddressOf())))) return GLX_RR_E_DEVICE;
+    auto code = a.host.registerGeneration(1, 1, v, false, descs, trusted);
+    if (code != GLX_RR_OK) return code;
+    GlxRRFrameDesc frame{sizeof(frame), v.viewportId, 1, 1, 1, smokeAbiConstants(), inputs, count,
+        descs[fallbackSlot], descs[outputSlot]};
+    n4::BootstrapIds batch{};
+    code = a.host.prepareFirst(1, 1, v, frame, a.handle, batch);
+    if (code == GLX_RR_OK) {
+        ids[0] = a.tickets[0] = batch.create;
+        ids[1] = a.tickets[1] = batch.allocate;
+        ids[2] = a.tickets[2] = batch.evaluate;
+        a.prepared = true;
+    }
+    return code;
+}
+
+static GlxRRResult allocationFallbackMismatches(const AllocationHostFixture& a, uint64_t& mismatches)
+{
+    if (!a.frameRecorded || !a.frame.target) return GLX_RR_E_PENDING;
+    const auto completed = completedValue(a.frame);
+    if (completed == UINT64_MAX) return GLX_RR_E_DEVICE;
+    if (completed < a.frame.target) return GLX_RR_E_PENDING;
+    void* mapped{};
+    const D3D12_RANGE range{0, static_cast<SIZE_T>(outputFootprintBytes)};
+    if (FAILED(fallbackReadback->Map(0, &range, &mapped))) return GLX_RR_E_DEVICE;
+    const auto& fp = textures[outputSlot].footprint;
+    mismatches = 0;
+    for (unsigned y = 0; y < outputHeight; ++y) {
+        const auto* row = static_cast<const unsigned char*>(mapped) + fp.Offset + y * fp.Footprint.RowPitch;
+        for (unsigned x = 0; x < outputWidth; ++x) {
+            const auto expected = pixel(fallbackSlot, x, y);
+            mismatches += std::memcmp(row + x * 8, expected.data(), 8) != 0;
+        }
+    }
+    const D3D12_RANGE noWrites{0,0};
+    fallbackReadback->Unmap(0, &noWrites);
+    return GLX_RR_OK;
+}
+
+extern "C" int32_t UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_fallback_host_witness(uint64_t* values, uint32_t count)
+{
+    QueueGuard lock;
+    auto& a = allocationHost;
+    if (!values || count != 15 || !a.prepared || a.errors || a.retired || a.control == FallbackControl::LiveAllocation)
+        return GLX_RR_E_INVALID_ARG;
+    uint64_t mismatches{};
+    const auto status = allocationFallbackMismatches(a, mismatches);
+    if (status != GLX_RR_OK) return status;
+    GlxRRExecutionOutcome outcome{};
+    int32_t failure{}, release{}, shutdown{};
+    const auto result = a.host.result(1, a.tickets[2], outcome, failure);
+    uint64_t cancelled{}, releaseCode{}, shutdownCode{};
+    if (a.control == FallbackControl::ForeignFence && result == GLX_RR_E_DEVICE) {
+        cancelled = a.host.cancel(1, a.tickets, 3);
+        releaseCode = a.host.destroy(1, a.handle, 1, release);
+        shutdownCode = a.host.prepareShutdown(1, shutdown);
+    }
+    const uint64_t evidence[]{mismatches, uint64_t(outputWidth) * outputHeight, a.upload.target, a.frame.target,
+        completedValue(a.frame), uint64_t(result), uint64_t(outcome), uint64_t(a.finishAccepted),
+        a.foreignFence ? a.foreignFence->GetCompletedValue() : 0, cancelled, releaseCode, uint64_t(release), shutdownCode,
+        uint64_t(shutdown), uint64_t(session.module || GetModuleHandleW(L"sl.interposer.dll"))};
+    std::memcpy(values, evidence, sizeof(evidence));
+    return GLX_RR_OK;
+}
+
+extern "C" int32_t UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_allocation_host_retire(int32_t* ticket, int32_t frameTicket)
+{
+    QueueGuard lock;
+    auto& a = allocationHost;
+    if (!ticket || !a.prepared || a.errors) return GLX_RR_E_INVALID_ARG;
+    GlxRRExecutionOutcome outcome{}; int32_t failure{};
+    auto status = a.host.result(1, frameTicket, outcome, failure);
+    if (status != GLX_RR_OK) return status;
+    if (outcome != GLX_RR_OUTCOME_SPATIAL_FALLBACK) return GLX_RR_E_INTERNAL;
+    if (!a.readbackVerified) {
+        uint64_t mismatches{};
+        const auto readback = allocationFallbackMismatches(a, mismatches);
+        if (readback != GLX_RR_OK) return readback;
+        if (mismatches || !a.host.beginRetirement(1, a.handle, 1)) return GLX_RR_E_INTERNAL;
+        a.readbackVerified = true;
+    }
+    return a.host.destroy(1, a.handle, 1, *ticket);
+}
+
+extern "C" int32_t UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_allocation_host_receipt(int32_t releaseTicket, int32_t* shutdownTicket)
+{
+    QueueGuard lock;
+    auto& a = allocationHost;
+    if (!shutdownTicket || a.retired || a.errors) return GLX_RR_E_INVALID_ARG;
+    *shutdownTicket = 0;
+    int32_t premature{};
+    if (a.host.prepareShutdown(1, premature) != GLX_RR_E_PENDING || premature) return GLX_RR_E_INTERNAL;
+    const auto code = a.host.receipt(1, a.handle, 1, releaseTicket);
+    if (code != GLX_RR_OK) return code;
+    textures = {}; fallbackReadback.Reset();
+    if (!a.host.acknowledge(1, a.handle, 1, releaseTicket)) return GLX_RR_E_INTERNAL;
+    a.retired = true;
+    return a.host.prepareShutdown(1, *shutdownTicket);
+}
+
+extern "C" int32_t UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_allocation_host_result(int32_t shutdownTicket,
+    int32_t* stages, uint64_t* values)
+{
+    QueueGuard lock;
+    auto& a = allocationHost;
+    if (!stages || !values || a.errors) return GLX_RR_E_INTERNAL;
+    GlxRRExecutionOutcome outcome{}; int32_t failure{};
+    const auto status = a.host.result(1, shutdownTicket, outcome, failure);
+    if (status != GLX_RR_OK) return status;
+    const int32_t result[]{a.init.init, a.init.bind, a.init.support, a.init.optimal, a.alloc.token, a.alloc.constants,
+        a.alloc.options, a.alloc.tags, a.alloc.evaluate, a.freeCode, a.shutdownCode};
+    const uint64_t evidence[]{a.upload.target, a.frame.target, a.release.target, completedValue(a.release),
+        a.freeCalls, a.shutdownCalls, queueFixture.sdkCalls[5], uint64_t(a.readbackVerified), uint64_t(a.retired),
+        uint64_t(session.module != nullptr), a.token};
+    std::memcpy(stages, result, sizeof(result)); std::memcpy(values, evidence, sizeof(evidence));
+    return failure;
 }
 
 extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_events(int32_t* ids)
@@ -1331,6 +1597,213 @@ extern "C" GlxRRResult UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_r
         return GLX_RR_OK;
     }
     return GLX_RR_E_INVALID_ARG;
+}
+
+namespace {
+struct TypedViewProbe {
+    std::array<ComPtr<ID3D12Resource>, 4> resources;
+    std::array<uint32_t, 4> formats{};
+    ComPtr<ID3D12InfoQueue> debug;
+    Sample sample;
+    uint64_t firstMessage{};
+    bool copy{}, recorded{};
+} typedViews;
+
+void UNITY_INTERFACE_API recordTypedViews(int id, void*) noexcept
+{
+    QueueGuard lock;
+    auto& p = typedViews;
+    if (id != viewProbeId || !queueGraphics || !p.resources[0] || p.recorded) return;
+    p.sample = current();
+    if (!p.sample.list || !p.sample.fence || !p.sample.target || completedValue(p.sample) == UINT64_MAX) return;
+    const D3D12_RESOURCE_STATES states[]{D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COPY_DEST};
+    for (unsigned i = 0; i < p.resources.size(); ++i) queueGraphics->RequestResourceState(p.resources[i].Get(), states[i]);
+    if (p.copy) reinterpret_cast<ID3D12GraphicsCommandList*>(p.sample.list)->CopyResource(p.resources[3].Get(), p.resources[2].Get());
+    for (unsigned i = 0; i < p.resources.size(); ++i) queueGraphics->NotifyResourceState(p.resources[i].Get(), states[i], false);
+    p.recorded = true;
+}
+}
+
+extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_typed_views_prepare(
+    ID3D12Resource* depth, ID3D12Resource* motion, ID3D12Resource* fallback, ID3D12Resource* output, int copy, int* eventId)
+{
+    QueueGuard lock;
+    auto& p = typedViews;
+    auto* device = graphics ? graphics->GetDevice() : nullptr;
+    if (!queueGraphics || !device || !eventId || p.resources[0] || p.recorded) return nullptr;
+    ID3D12Resource* const inputs[]{depth, motion, fallback, output};
+    constexpr DXGI_FORMAT views[]{DXGI_FORMAT_D32_FLOAT, DXGI_FORMAT_R16G16_FLOAT,
+        DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT};
+    ComPtr<IUnknown> identity;
+    if (FAILED(device->QueryInterface(IID_PPV_ARGS(identity.GetAddressOf())))) return nullptr;
+    for (unsigned i = 0; i < _countof(inputs); ++i) {
+        ComPtr<IUnknown> owner;
+        if (!inputs[i] || FAILED(inputs[i]->GetDevice(IID_PPV_ARGS(owner.GetAddressOf()))) || owner.Get() != identity.Get())
+            return nullptr;
+        const auto desc = inputs[i]->GetDesc();
+        const auto size = i < 2 ? 16u : 32u;
+        if (!n3::sameUnityStorageFamily(desc.Format, views[i]) || desc.Width != size || desc.Height != size ||
+            desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || desc.SampleDesc.Count != 1 ||
+            desc.DepthOrArraySize != 1 || desc.MipLevels != 1) return nullptr;
+        p.formats[i] = desc.Format;
+    }
+    if (fallback == output) return nullptr;
+    if (SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(p.debug.GetAddressOf()))))
+        p.firstMessage = p.debug->GetNumStoredMessagesAllowedByRetrievalFilter();
+    for (unsigned i = 0; i < _countof(inputs); ++i) p.resources[i] = inputs[i];
+    p.copy = copy != 0;
+    *eventId = viewProbeId;
+    return recordTypedViews;
+}
+
+extern "C" GlxRRResult UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_typed_views_result(uint64_t* result)
+{
+    QueueGuard lock;
+    auto& p = typedViews;
+    if (!p.recorded) return GLX_RR_E_PENDING;
+    const auto completed = completedValue(p.sample);
+    if (completed == UINT64_MAX) return GLX_RR_E_DEVICE;
+    if (completed < p.sample.target) return GLX_RR_E_PENDING;
+    uint64_t errors{};
+    if (p.debug) for (auto i = p.firstMessage; i < p.debug->GetNumStoredMessagesAllowedByRetrievalFilter(); ++i) {
+        alignas(D3D12_MESSAGE) char text[4096]{};
+        SIZE_T bytes = sizeof(text);
+        auto* message = reinterpret_cast<D3D12_MESSAGE*>(text);
+        if (FAILED(p.debug->GetMessage(i, message, &bytes)) || message->Severity <= D3D12_MESSAGE_SEVERITY_ERROR) ++errors;
+    }
+    const uint64_t fields[]{p.sample.target, completed, p.formats[0], p.formats[1], p.formats[2], p.formats[3],
+        p.copy, bool(p.debug), errors, p.sample.list != 0};
+    std::memcpy(result, fields, sizeof(fields));
+    p.resources = {};
+    return GLX_RR_OK;
+}
+
+namespace {
+struct OrderedReleaseFixture {
+    n4::SubmissionRing ring;
+    n4::RegisteredTextureGeneration resources;
+    Viewport owner;
+    Sample create, release;
+    uint64_t generation{};
+    unsigned creates{}, releases{};
+    bool registered{};
+} orderedRelease;
+
+void UNITY_INTERFACE_API recordOrderedRelease(int event, void* data) noexcept
+{
+    QueueGuard lock;
+    auto& q = orderedRelease;
+    const auto ticket = reinterpret_cast<uintptr_t>(data);
+    if (!ticket || ticket > INT32_MAX || (event != queueBatchCreateId && event != queueReleaseId)) return;
+    const bool release = event == queueReleaseId;
+    const auto sample = current();
+    if (!sample.list || !sample.fence || !sample.target || sample.target == UINT64_MAX || completedValue(sample) == UINT64_MAX)
+        return;
+    const auto id = static_cast<int32_t>(ticket);
+    if (!q.ring.claim(release ? GLX_RR_EVENT_VIEWPORT_RELEASE : GLX_RR_EVENT_VIEWPORT_CREATE, id)) return;
+    if (!q.ring.finish(id, {GLX_RR_OK, GLX_RR_OUTCOME_SUCCESS}, {sample.fence, sample.target})) return;
+    if (release) { q.release = sample; ++q.releases; }
+    else { q.create = sample; ++q.creates; }
+}
+}
+
+extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_ordered_prepare(
+    uint64_t generation, int* events, int32_t* ticket)
+{
+    QueueGuard lock;
+    auto& q = orderedRelease;
+    if (!graphics || !events || !ticket || generation <= q.generation || (q.generation && !q.ring.canShutdown()) ||
+        !q.ring.resume()) return nullptr;
+    auto desc = smokeViewport();
+    ViewportCommand create{};
+    if (prepare({}, GLX_RR_EVENT_VIEWPORT_CREATE, 0, &desc, create).code != GLX_RR_OK) return nullptr;
+    create.viewport.handle = 1;
+    if (q.ring.enqueue(generation, create, *ticket) != GLX_RR_OK || !q.ring.commitEmission(*ticket)) return nullptr;
+    q.generation = generation;
+    q.owner = create.viewport;
+    q.create = q.release = {};
+    events[0] = queueBatchCreateId;
+    events[1] = queueReleaseId;
+    return recordOrderedRelease;
+}
+
+extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_ordered_cancel_create(int32_t ticket)
+{
+    QueueGuard lock;
+    return orderedRelease.ring.cancelProvenUnhandedBatch(&ticket, 1);
+}
+
+extern "C" GlxRRResult UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_ordered_register(
+    const GlxRRResourceDesc* input, uint32_t count, int32_t lifetimeOnly, uint32_t* formats)
+{
+    QueueGuard lock;
+    auto& q = orderedRelease;
+    auto* device = graphics ? graphics->GetDevice() : nullptr;
+    GlxRRResourceDesc descs[n3::fallback + 1]{};
+    ID3D12Resource* trusted[n3::fallback + 1]{};
+    if (!device || !input || !formats || count != _countof(descs)) return GLX_RR_E_INVALID_ARG;
+    std::memcpy(descs, input, sizeof(descs));
+    for (unsigned i = 1; i < count; ++i) {
+        // Only the isolated Guide fixture supplies these live pointers from its retained lease.
+        trusted[i] = reinterpret_cast<ID3D12Resource*>(descs[i].nativeResource);
+        formats[i] = trusted[i] ? trusted[i]->GetDesc().Format : 0;
+    }
+    const auto result = q.resources.install(*device, q.owner, q.generation, false, descs, trusted,
+        lifetimeOnly ? n4::RegistrationStorage::UnityLifetimeDiagnostic : n4::RegistrationStorage::Typed);
+    if (result.code == GLX_RR_OK) q.registered = true;
+    return result.code;
+}
+
+extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_ordered_stop()
+{
+    QueueGuard lock;
+    auto& q = orderedRelease;
+    return q.registered ? q.resources.beginRetirement(q.ring) : q.ring.beginRetirement(q.generation, q.owner);
+}
+
+extern "C" GlxRRResult UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_ordered_release(int32_t* ticket)
+{
+    QueueGuard lock;
+    auto& q = orderedRelease;
+    const auto reclaimed = q.ring.reclaim();
+    if (reclaimed != GLX_RR_OK) return reclaimed;
+    ViewportCommand release{};
+    const auto status = prepare(q.owner, GLX_RR_EVENT_VIEWPORT_RELEASE, q.owner.handle, nullptr, release);
+    return status.code == GLX_RR_OK ? q.ring.commitRelease(release, *ticket) : status.code;
+}
+
+extern "C" GlxRRResult UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_ordered_receipt(
+    uint64_t generation, int32_t ticket, uint64_t* witness)
+{
+    QueueGuard lock;
+    auto& q = orderedRelease;
+    const auto reclaimed = q.ring.reclaim();
+    const uint64_t values[]{q.create.target, completedValue(q.create), q.release.target, completedValue(q.release),
+        q.creates, q.releases, q.ring.canShutdown()};
+    std::memcpy(witness, values, sizeof(values));
+    return reclaimed == GLX_RR_OK ? q.ring.releaseReceipt(generation, ticket) : reclaimed;
+}
+
+extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_ordered_ack(uint64_t generation, int32_t ticket)
+{
+    QueueGuard lock;
+    auto& q = orderedRelease;
+    if (!q.registered) return q.ring.acknowledgeHostRetirement(generation, ticket);
+    if (!q.resources.acknowledgeRetirement(q.ring, generation, ticket)) return false;
+    q.registered = false;
+    return true;
+}
+
+extern "C" UNITY_INTERFACE_EXPORT ID3D12Device* UNITY_INTERFACE_API glx_n3_optimal_test_device(uint64_t* luid)
+{
+    if (!graphics || !luid) return nullptr;
+    auto* device = graphics->GetDevice();
+    if (!device || FAILED(device->GetDeviceRemovedReason())) return nullptr;
+    const auto adapter = device->GetAdapterLuid();
+    static_assert(sizeof(adapter) == sizeof(*luid));
+    std::memcpy(luid, &adapter, sizeof(adapter));
+    return device;
 }
 
 extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n3_optimal_event(

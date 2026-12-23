@@ -1,0 +1,14 @@
+Unity 2022.3.62f1 threaded D3D12 Editor; SDK-free production-name host witness. External original: B2-W2b-GenerationUnity01/Unity02.log (process exit 0). Selected lines; path and thread ID redacted.
+
+99–117 (device initialization)
+[GlxRR Unity host] deviceEvent=0 generation=0 stopped=1 SDK=0 generationExit=0
+[GlxRR Unity host] deviceEvent=0 generation=1 stopped=0 SDK=0 generationExit=0
+
+485–508,784 (test result and device shutdown)
+Saving results to: [external]/Unity02.xml
+[GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=1
+Cleanup mono
+abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+[GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=0
+
+generationExit=1 means the internal GenerationHost reported canShutdown and was reset; 0 on subsequent device notification means no remaining controller. No SDK free/shutdown, active-work device loss or production RTHandle retirement was executed.

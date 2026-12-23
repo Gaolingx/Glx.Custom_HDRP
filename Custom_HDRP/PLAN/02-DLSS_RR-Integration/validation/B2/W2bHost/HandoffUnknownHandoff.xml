@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 10:58:30Z" end-time="2026-12-23 10:58:30Z" duration="0.0792223">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-23 10:58:30Z" end-time="2026-12-23 10:58:30Z" duration="0.079222" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1022" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2b-Release01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-23 10:58:30Z" end-time="2026-12-23 10:58:30Z" duration="0.068180" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="48040" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1023" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-23 10:58:30Z" end-time="2026-12-23 10:58:30Z" duration="0.067447" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1024" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-23 10:58:30Z" end-time="2026-12-23 10:58:30Z" duration="0.066894" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1025" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-23 10:58:30Z" end-time="2026-12-23 10:58:30Z" duration="0.066342" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1026" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-23 10:58:30Z" end-time="2026-12-23 10:58:30Z" duration="0.064543" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-12-23 10:58:30Z" end-time="2026-12-23 10:58:30Z" duration="0.063188" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1008" name="RetiresOwnerLeaseAfterNativeReleaseFenceAndReceipt" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.RetiresOwnerLeaseAfterNativeReleaseFenceAndReceipt" methodname="RetiresOwnerLeaseAfterNativeReleaseFenceAndReceipt" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="116805559" result="Passed" start-time="2026-12-23 10:58:30Z" end-time="2026-12-23 10:58:30Z" duration="0.049470" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Isolated Unity D3D12 Editor only; no SDK or HDRP" />
+                    <property name="Category" value="W2bUnityOrderedRelease" />
+                  </properties>
+                  <output><![CDATA[[W2b ordered release] handoff=Unknown handoffs=2 create=1 fence=30/28 release=2 fence=30/29 generation=1 ownerDestroyed=True pipelineDisposed=True retired=True shutdownEligible=1 SDK-free
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 12:49:30Z" end-time="2026-12-23 12:49:30Z" duration="0.074649">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="27" result="Failed" site="Child" start-time="2026-12-23 12:49:30Z" end-time="2026-12-23 12:49:30Z" duration="0.074649" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1029" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2b-UnityHost01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="27" result="Failed" site="Child" start-time="2026-12-23 12:49:30Z" end-time="2026-12-23 12:49:30Z" duration="0.063236" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38484" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1030" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="27" result="Failed" site="Child" start-time="2026-12-23 12:49:30Z" end-time="2026-12-23 12:49:30Z" duration="0.062646" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1031" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="27" result="Failed" site="Child" start-time="2026-12-23 12:49:30Z" end-time="2026-12-23 12:49:30Z" duration="0.062266" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1032" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="27" result="Failed" site="Child" start-time="2026-12-23 12:49:30Z" end-time="2026-12-23 12:49:30Z" duration="0.061881" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1033" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="27" result="Failed" site="Child" start-time="2026-12-23 12:49:30Z" end-time="2026-12-23 12:49:30Z" duration="0.061477" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="27" result="Failed" site="Child" start-time="2026-12-23 12:49:30Z" end-time="2026-12-23 12:49:30Z" duration="0.060313" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1013" name="ForeignReleaseFenceKeepsNativeOwnedGuideLeaseIsolated" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.ForeignReleaseFenceKeepsNativeOwnedGuideLeaseIsolated" methodname="ForeignReleaseFenceKeepsNativeOwnedGuideLeaseIsolated" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="1885795024" result="Failed" start-time="2026-12-23 12:49:30Z" end-time="2026-12-23 12:49:30Z" duration="0.046979" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Isolated process; intentionally retains the faulted lease until Editor exit" />
+                    <property name="Category" value="W2bUnityNativeLeaseFault" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: 5
+  But was:  0
+]]></message>
+                    <stack-trace><![CDATA[at Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests+<RunNativeOwnedGuideLease>d__88.MoveNext () [0x0070a] in E:\DLSSRR-Evidence\B2-W2b-UnityHost01\Unity\Assets\Plugins\Glx.DLSSRR\Tests\PlayMode\N3UnityPreflightTests.cs:788
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

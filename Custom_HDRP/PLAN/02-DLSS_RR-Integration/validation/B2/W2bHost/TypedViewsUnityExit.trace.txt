@@ -1,0 +1,8 @@
+423:[W2b typed views] copy=True pixels=1024 depth/MV=(0.25, 0.25, -0.50, 1.00) color=(0.13, 0.50, 0.75, 1.00); storage=39,33,9,9; fence=30/30; D3D12InfoQueue=1 errors=0; SDK-free
+445:Saving results to: <external>/Copy02.xml
+455:Cleanup mono
+456:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+458:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+460:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+462:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+702:[Performance] Application.Shutdown.CleanupRenderPipeline                                                                                           :        1 samples, Peak.  7.80 us (1.0x), Avg.  7.80 us, Total. 7.800 us (0.0%)

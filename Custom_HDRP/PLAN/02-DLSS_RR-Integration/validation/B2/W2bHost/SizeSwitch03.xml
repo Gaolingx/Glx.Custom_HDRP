@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 11:31:20Z" end-time="2026-12-23 11:31:21Z" duration="0.5390812">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="142" result="Failed" site="Child" start-time="2026-12-23 11:31:20Z" end-time="2026-12-23 11:31:21Z" duration="0.539081" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1016" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="11" result="Failed" site="Child" start-time="2026-12-23 11:31:20Z" end-time="2026-12-23 11:31:21Z" duration="0.530615" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="52988" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1017" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="11" result="Failed" site="Child" start-time="2026-12-23 11:31:20Z" end-time="2026-12-23 11:31:21Z" duration="0.529983" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1018" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="11" result="Failed" site="Child" start-time="2026-12-23 11:31:20Z" end-time="2026-12-23 11:31:21Z" duration="0.529583" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1019" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="11" result="Failed" site="Child" start-time="2026-12-23 11:31:20Z" end-time="2026-12-23 11:31:21Z" duration="0.529071" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1020" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="11" result="Failed" site="Child" start-time="2026-12-23 11:31:20Z" end-time="2026-12-23 11:31:21Z" duration="0.528617" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestSuite" id="1021" name="WPV" fullname="Glx.DLSSRR.Tests.PlayMode.WPV" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-12-23 11:31:20Z" end-time="2026-12-23 11:31:21Z" duration="0.528235" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="TestFixture" id="1006" name="CameraRegressionTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-12-23 11:31:20Z" end-time="2026-12-23 11:31:21Z" duration="0.527064" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1010" name="FixedRRSizeSwitchRestoresClassicSoftwareDRS" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests.FixedRRSizeSwitchRestoresClassicSoftwareDRS" methodname="FixedRRSizeSwitchRestoresClassicSoftwareDRS" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" seed="1877296193" result="Failed" start-time="2026-12-23 11:31:20Z" end-time="2026-12-23 11:31:21Z" duration="0.515476" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="W2bSizeSwitch" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  measured Quality size replay
+  Expected: (1280, 720)
+  But was:  (1440, 810)
+]]></message>
+                      <stack-trace><![CDATA[at Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests.<FixedRRSizeSwitchRestoresClassicSoftwareDRS>g__Check|4_0 (System.String phase, Glx.DLSSRR.Contracts.DlssRRRequestedMode mode, Glx.DLSSRR.Contracts.DlssRRQualityMode quality, System.Int32 width, System.Int32 height, System.Int32 expectedWidth, System.Int32 expectedHeight, System.Boolean pinned, Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests+<>c__DisplayClass4_0& ) [0x001b6] in E:\DLSSRR-Evidence\B2-W2a-03\Project\Assets\Plugins\Glx.DLSSRR\Tests\PlayMode\WP-V\CameraRegressionTests.cs:84
+at Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests+<FixedRRSizeSwitchRestoresClassicSoftwareDRS>d__4.MoveNext () [0x00208] in E:\DLSSRR-Evidence\B2-W2a-03\Project\Assets\Plugins\Glx.DLSSRR\Tests\PlayMode\WP-V\CameraRegressionTests.cs:93
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[[W2b size] classic baseline: Off/Quality; input=1440x810; output=1920x1080; candidate=False; active=False; viewport attempts=0; frame attempts=0; reason=
+[Glx.DLSSRR] settings 3: Unsupported quality or preset; output=1920x1080 input=0x0 min=1x1 max=16384x16384
+[W2b size] measured Quality size replay: RayReconstruction/Quality; input=1440x810; output=1920x1080; candidate=False; active=False; viewport attempts=0; frame attempts=0; reason=Unsupported quality or preset; output=1920x1080 input=0x0 min=1x1 max=16384x16384
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

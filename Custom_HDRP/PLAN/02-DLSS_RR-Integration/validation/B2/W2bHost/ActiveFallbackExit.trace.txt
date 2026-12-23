@@ -1,0 +1,18 @@
+Unity 2022.3.62f1 RTX threaded D3D12, SDK-free synthetic fallback fixture. Originals: E:/DLSSRR-Evidence/B2-W2b-AllocationHost01. Selected lines; result paths redacted. All three cases ran in separate processes.
+
+ActiveFallback03-copy.log, exit 0
+474: Saving results to: [external]/ActiveFallback03-copy.xml
+476,773: [W2b fallback exit] device-shutdown mode=1 recorded=1 finish=1 retired=1 textureHeld=0 SDK=0
+496: Cleanup mono (thread-abort warnings follow)
+
+ActiveFallback03-fault.log, exit 0 (isolation, not retirement)
+430: Saving results to: [external]/ActiveFallback03-fault.xml
+432,729: [W2b fallback exit] device-shutdown mode=2 recorded=1 finish=0 retired=0 textureHeld=1 SDK=0
+452: Cleanup mono (thread-abort warnings follow)
+
+ActiveFallback03-no-copy.log, exit 2 (expected full-frame pixel mismatch)
+431: Saving results to: [external]/ActiveFallback03-no-copy.xml
+433,730: [W2b fallback exit] device-shutdown mode=3 recorded=1 finish=1 retired=0 textureHeld=1 SDK=0
+453: Cleanup mono (thread-abort warnings follow)
+
+These were real Unity GPU copy/readback and queue fence observations with an injected wrong fence and no SDK. They do not demonstrate device removal, actual RR evaluation, SDK shutdown or stable production cleanup.

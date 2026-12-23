@@ -1,0 +1,24 @@
+Unity 2022.3.62f1 threaded D3D12 Editor and same SDK-free tests/fixture assets. Original logs and binary/source hashes: E:/DLSSRR-Evidence/B2-W2b-NativeLease01. Selected lines; IDs and result paths redacted.
+
+BackingBefore.log, exit 0; unchanged Native lease DLL
+434–452,473–491: d3d12: releasing a resource which is still being referenced. It will be leaked. (20 total, ten per generation)
+453,492: matching RELEASE fences 31/31 and 33/33; managed ack known true/false respectively; SDK=0
+514: Saving results to: [external]/BackingBefore.xml
+516: [GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=1
+536–537: Cleanup mono; abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+
+BackingAfter.log, exit 0; Native drops diagnostic backing references on first matching receipt, before Unity destroys textures
+419,438: matching RELEASE fences 31/31 and 33/33; managed ack known true/false respectively; SDK=0
+460: Saving results to: [external]/BackingAfter.xml
+462,759: [GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=1, then generationExit=0 on repeat notification
+482–483: Cleanup mono; abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+Whole log: zero instances of the D3D12 resource release warning.
+
+BackingFault.log, exit 0; corrected DLL, foreign-fence test in a separate process
+409: [W2b Native lease fault] generation=1; release=1; realUnityFence=29/29; foreignCompleted=18446744073709551614; receipt=5; releases=1; retry=0; ack=0; reuse=0; textureKept=1; SDK=0
+431: Saving results to: [external]/BackingFault.xml
+433,730: [GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=2 (both notifications)
+453–454: Cleanup mono; abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+732–750: d3d12: releasing a resource which is still being referenced. It will be leaked. (ten warnings at teardown with intentionally isolated generation)
+
+Removal of the warning applies only to normal SDK-free Unity RTHandle retirement. No actual device removal, production backing reclamation, fault recovery or process-stability sign-off.

@@ -1,0 +1,14 @@
+SDK-free production-name witness, Unity 2022.3.62f1 threaded D3D12 Editor. External original B2-W2b-NativeLease01/Unity.log, exit 0. Selected lines, result path and thread ID redacted.
+
+101,117: device initialization
+[GlxRR Unity host] deviceEvent=0 generation=0 stopped=1 SDK=0 generationExit=0
+[GlxRR Unity host] deviceEvent=0 generation=1 stopped=0 SDK=0 generationExit=0
+
+508–531,807: result and device shutdown
+Saving results to: [external]/Unity.xml
+[GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=1
+Cleanup mono
+abort_threads: Failed aborting id: [redacted], mono_thread_manage will ignore it
+[GlxRR Unity host] deviceEvent=1 generation=1 stopped=1 SDK=0 generationExit=0
+
+Both Native lifetimes were retired; the second managed acknowledgment return was deliberately withheld after successful Native ack, so managed reuse stayed blocked. No SDK or production frame work was submitted.

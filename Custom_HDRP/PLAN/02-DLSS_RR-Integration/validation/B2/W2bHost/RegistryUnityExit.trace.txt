@@ -1,0 +1,9 @@
+427:[W2b registry] strict=4 diagnostic=0 generation=1; DXGI by semantic=0,9,9,39,33,9,9,9,39,9,0,9
+466:[W2b ordered release] handoff=Accepted handoffs=2 create=1 fence=33/31 release=2 fence=33/32 generation=1 ownerDestroyed=True pipelineDisposed=True retired=True shutdownEligible=1 SDK-free
+488:Saving results to: <external>/Unity02.xml
+496:Cleanup mono
+497:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+499:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+501:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+503:abort_threads: Failed aborting id: <thread>, mono_thread_manage will ignore it
+743:[Performance] Application.Shutdown.CleanupRenderPipeline                                                                                           :        1 samples, Peak.  7.70 us (1.0x), Avg.  7.70 us, Total. 7.700 us (0.0%)

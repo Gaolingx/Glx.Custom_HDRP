@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using Glx.DLSSRR.Contracts;
 
@@ -19,6 +20,7 @@ namespace Glx.DLSSRR.Runtime
         RRResult Init(in NativeRRInitDesc desc);
         RRResult Bind(IntPtr device);
         RRResult Query(in NativeRRAdapterInfo adapter, ref NativeRRSupport support);
+        RRResult Optimal(in NativeRRViewportDesc viewport, out uint width, out uint height, out string detail);
         RRResult Shutdown();
     }
 
@@ -36,6 +38,18 @@ namespace Glx.DLSSRR.Runtime
             public RRResult Init(in NativeRRInitDesc d) => NativeRR.glx_rr_init(d);
             public RRResult Bind(IntPtr device) => NativeRR.glx_rr_set_d3d12_device(device);
             public RRResult Query(in NativeRRAdapterInfo a, ref NativeRRSupport s) => NativeRR.glx_rr_query_support(a, ref s);
+            public unsafe RRResult Optimal(in NativeRRViewportDesc viewport, out uint width, out uint height, out string detail)
+            {
+                var code = NativeRR.glx_rr_get_optimal_settings(viewport, out width, out height);
+                detail = code.ToString();
+                if (code != RRResult.Ok)
+                {
+                    byte* buffer = stackalloc byte[320];
+                    if (NativeRR.glx_rr_get_last_error((IntPtr)buffer, 320) == RRResult.Ok)
+                        detail = Marshal.PtrToStringUTF8((IntPtr)buffer);
+                }
+                return code;
+            }
             public RRResult Shutdown() => NativeRR.glx_rr_shutdown();
         }
         public DlssRRDevelopmentProbe() : this(IntPtr.Size == 8 ? new WindowsApi() : null) { }
@@ -53,8 +67,20 @@ namespace Glx.DLSSRR.Runtime
         static bool LocalDirectory(string path) => !string.IsNullOrWhiteSpace(path) && path.Length >= 3 &&
             path[1] == ':' && (path[2] == '/' || path[2] == '\\') && path.IndexOf('\0') < 0 && Directory.Exists(path);
 
-        public DlssRRSupport Probe(in DlssRRDevelopmentConfig config)
+        public DlssRRSupport Probe(in DlssRRDevelopmentConfig config) => Probe(config, null, out _, out _);
+
+        internal DlssRRSupport ProbeOptimalSettings(in DlssRRDevelopmentConfig config, uint outputWidth, uint outputHeight,
+            DlssRRQualityMode mode, DlssRRPreset preset, out uint width, out uint height)
         {
+            width = height = 0;
+            if (!NativeRRConvert.OptimalSettings(outputWidth, outputHeight, mode, preset, out var viewport))
+                return Report(RRResult.InvalidArg, "Invalid optimal settings dimensions, mode or preset");
+            return Probe(config, viewport, out width, out height);
+        }
+
+        DlssRRSupport Probe(in DlssRRDevelopmentConfig config, NativeRRViewportDesc? viewport, out uint width, out uint height)
+        {
+            width = height = 0;
             MaxViewports = 0;
             DriverVersion = 0;
             if (ownsSession) return Report(RRResult.Internal, "Shutdown retry required");
@@ -66,7 +92,25 @@ namespace Glx.DLSSRR.Runtime
 
             DlssRRSupport result;
             DlssRRSupport cleanup = default;
-            try { result = Run(config); }
+            uint measuredWidth = 0, measuredHeight = 0;
+            try
+            {
+                result = Run(config);
+                if (result.Code == 0 && viewport.HasValue)
+                {
+                    var desc = viewport.Value;
+                    var code = api.Optimal(desc, out measuredWidth, out measuredHeight, out var detail);
+                    if (code == RRResult.Ok && (measuredWidth == 0 || measuredHeight == 0 ||
+                        measuredWidth > desc.outputWidth || measuredHeight > desc.outputHeight ||
+                        (desc.dlssMode == (int)DlssRRQualityMode.DLAA &&
+                            (measuredWidth != desc.outputWidth || measuredHeight != desc.outputHeight))))
+                    {
+                        code = RRResult.Internal;
+                        detail = $"invalid size {measuredWidth}x{measuredHeight} for {desc.outputWidth}x{desc.outputHeight}";
+                    }
+                    result = Report(code, "optimal: " + detail);
+                }
+            }
             catch (Exception ex) { result = Failure(ex); }
             finally { if (ownsSession) cleanup = Close(); }
             if (cleanup.Code != 0)
@@ -74,6 +118,11 @@ namespace Glx.DLSSRR.Runtime
                 MaxViewports = 0;
                 DriverVersion = 0;
                 return Report((RRResult)cleanup.Code, $"{result.Code}: {result.Reason}; shutdown: {cleanup.Reason}");
+            }
+            if (result.Code == 0)
+            {
+                width = measuredWidth;
+                height = measuredHeight;
             }
             return result;
         }

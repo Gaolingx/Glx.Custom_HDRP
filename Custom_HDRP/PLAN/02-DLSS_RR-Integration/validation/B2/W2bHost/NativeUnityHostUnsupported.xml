@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 11:41:25Z" end-time="2026-12-23 11:41:25Z" duration="0.0405881">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 11:41:25Z" end-time="2026-12-23 11:41:25Z" duration="0.040588" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1025" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2b-UnityHost01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 11:41:25Z" end-time="2026-12-23 11:41:25Z" duration="0.030347" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="23376" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1026" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 11:41:25Z" end-time="2026-12-23 11:41:25Z" duration="0.029773" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1027" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 11:41:25Z" end-time="2026-12-23 11:41:25Z" duration="0.029473" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1028" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 11:41:25Z" end-time="2026-12-23 11:41:25Z" duration="0.029188" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1029" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 11:41:25Z" end-time="2026-12-23 11:41:25Z" duration="0.028889" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 11:41:25Z" end-time="2026-12-23 11:41:25Z" duration="0.027848" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1003" name="ProductionNameHostRejectsD3D11BeforeSDKInitialization" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.ProductionNameHostRejectsD3D11BeforeSDKInitialization" methodname="ProductionNameHostRejectsD3D11BeforeSDKInitialization" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="1717137451" result="Passed" start-time="2026-12-23 11:41:25Z" end-time="2026-12-23 11:41:25Z" duration="0.018053" asserts="0">
+                  <properties>
+                    <property name="_SKIPREASON" value="Run the SDK-free host witness in an isolated D3D11 Editor" />
+                    <property name="Category" value="W2bNativeUnityHostUnsupported" />
+                  </properties>
+                  <output><![CDATA[[W2b native host] D3D11 rejected; generation=0; SDK=0; callback=null; no fence
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
