@@ -153,6 +153,14 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 return ok;
             }
             bool Certify(params ulong[] keys) => service.CertifyContent(1, 1, 1, 1, keys);
+            var first = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var second = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var material = new Material(Shader.Find("HDRP/Lit"));
+            var firstRenderer = first.GetComponent<Renderer>();
+            var secondRenderer = second.GetComponent<Renderer>();
+            firstRenderer.sharedMaterial = secondRenderer.sharedMaterial = material;
+            bool Register(ulong key, DlssRRRenderableClass classes, bool ready) =>
+                service.RegisterDynamic(1, key, key == 11 ? secondRenderer : firstRenderer, 0, classes, ready);
             var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
             try
             {
@@ -175,18 +183,18 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 service.DeclareDynamic(1, 10);
                 Assert.False(Certify(10));
                 Assert.False(Available());
-                service.RegisterDynamic(1, 10, DlssRRRenderableClass.Unlit, true);
+                Register(10, DlssRRRenderableClass.Unlit, true);
                 Assert.False(Certify(10));
                 Assert.False(Available());
-                service.RegisterDynamic(1, 10, asset.supportedClasses, false);
+                Register(10, asset.supportedClasses, false);
                 Assert.False(Certify(10));
                 Assert.False(Available());
-                service.RegisterDynamic(1, 10, asset.supportedClasses, true);
+                Register(10, asset.supportedClasses, true);
                 Assert.False(Available());
                 Assert.False(Certify(11));
                 Assert.True(Certify(10));
                 Assert.True(Available());
-                service.RegisterDynamic(1, 11, asset.supportedClasses, true);
+                Register(11, asset.supportedClasses, true);
                 Assert.False(Available());
                 Assert.False(Certify(10, 10));
                 Assert.False(Certify(10));
@@ -198,13 +206,13 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 service.InvalidateContent(1);
                 Assert.False(Available());
                 Assert.False(Certify(10));
-                service.RegisterDynamic(1, 10, asset.supportedClasses, true);
+                Register(10, asset.supportedClasses, true);
                 Assert.True(Certify(10));
                 service.BindProfile(1, asset);
                 Assert.False(Available());
                 Assert.False(Certify(10));
                 Assert.True(Certify());
-                Assert.False(service.RegisterDynamic(1, 0, asset.supportedClasses, true));
+                Assert.False(Register(0, asset.supportedClasses, true));
                 Assert.False(Available());
                 Assert.True(Certify());
                 asset.version++;
@@ -215,7 +223,79 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 service.UnbindProfile(1);
                 Assert.False(Available());
             }
-            finally { UnityEngine.Object.DestroyImmediate(asset); }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(first);
+                UnityEngine.Object.DestroyImmediate(second);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(asset);
+            }
+        }
+
+        [Test]
+        public void LiveDynamicSlotsRequireIndependentInventoryAndReattestation()
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var renderer = go.GetComponent<Renderer>();
+            var first = new Material(Shader.Find("HDRP/Lit"));
+            var second = new Material(first);
+            var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            try
+            {
+                renderer.sharedMaterials = new[] { first, second };
+                asset.certified = asset.specularHitDistanceExpected = true;
+                asset.profileId = asset.version = asset.producerVersion = 1;
+                asset.supportedClasses = DlssRRRenderableClass.DeferredLit;
+                service.BindProfile(1, asset);
+                service.BindProfile(2, asset);
+                bool Register(ulong key, int slot, int camera = 1) =>
+                    service.RegisterDynamic(camera, key, renderer, slot, DlssRRRenderableClass.DeferredLit, true);
+                bool Certify(ulong[] keys, int camera = 1) => service.CertifyContent(camera, 1, 1, 1, keys);
+                bool Available(int camera = 1) => service.TryGetCoverageProfile(camera, out _, out _, out _);
+                var expectedKeys = new ulong[] { 11, 12 };
+                Assert.True(Certify(Array.Empty<ulong>(), 2));
+                Assert.True(Register(11, 0));
+                Assert.False(Certify(new ulong[] { 11 }), "One registered material cannot attest a two-slot renderer");
+                Assert.False(Register(12, 0), "Two keys cannot attest the same slot");
+                Assert.False(Certify(expectedKeys));
+                Assert.True(Register(12, 1));
+                Assert.False(Available());
+                Assert.True(Certify(expectedKeys));
+                uint revision = service.GetCameraSnapshot(1).Revision;
+                renderer.sharedMaterials = new[] { second, first };
+                Assert.False(Available());
+                Assert.Greater(service.GetCameraSnapshot(1).Revision, revision);
+                Assert.True(Available(2));
+                Assert.False(Certify(expectedKeys));
+                Assert.True(Register(11, 0));
+                Assert.True(Register(12, 1));
+                Assert.True(Certify(expectedKeys));
+                first.SetFloat("_Smoothness", .125f);
+                Assert.False(Available(), "An in-place material edit invalidates the camera");
+                Assert.True(Register(11, 0));
+                Assert.True(Register(12, 1));
+                Assert.True(Certify(expectedKeys));
+                renderer.enabled = false;
+                Assert.False(Available());
+                renderer.enabled = true;
+                Assert.False(Available(), "Restoring the object cannot restore a stale certification");
+                Assert.True(Register(11, 0));
+                Assert.True(Register(12, 1));
+                Assert.True(Certify(expectedKeys));
+                UnityEngine.Object.DestroyImmediate(go);
+                Assert.False(Available());
+                Assert.False(Certify(expectedKeys));
+                Assert.True(Available(2));
+                Assert.AreEqual(DlssRRActiveMode.Off, service.GetCameraSnapshot(1).ActiveMode);
+                Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, service.GetCameraSnapshot(1).LastExecutionOutcome);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                UnityEngine.Object.DestroyImmediate(first);
+                UnityEngine.Object.DestroyImmediate(second);
+                UnityEngine.Object.DestroyImmediate(asset);
+            }
         }
 
         [Test]

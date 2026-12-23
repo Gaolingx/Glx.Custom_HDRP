@@ -32,13 +32,21 @@ namespace Glx.DLSSRR.Runtime
             public DlssRRContentProfileSnapshot Profile;
             public DlssRRCameraBinding Source;
             public bool Certified, ContentCertified;
-            // Keys identify renderer/material pairs, not just renderers. A declared key
-            // without a capability registration is unknown, never an empty visible set.
-            public readonly Dictionary<ulong, (DlssRRRenderableClass classes, bool ready)> Dynamic =
-                new Dictionary<ulong, (DlssRRRenderableClass, bool)>();
+            public readonly Dictionary<ulong, DynamicSlot> Dynamic = new Dictionary<ulong, DynamicSlot>();
+        }
+
+        struct DynamicSlot
+        {
+            public Renderer Renderer;
+            public Material Material;
+            public int Index, SlotCount, Layer;
+            public uint MaterialCrc;
+            public DlssRRRenderableClass Classes;
+            public bool Ready;
         }
 
         readonly Dictionary<int, Binding> profiles = new Dictionary<int, Binding>();
+        readonly List<Material> dynamicMaterials = new List<Material>();
 
         public void BindProfile(int cameraId, DlssRRContentProfile asset) => BindProfile(cameraId, asset, null);
 
@@ -65,17 +73,40 @@ namespace Glx.DLSSRR.Runtime
             if (profiles.Remove(cameraId)) Invalidate(Camera(cameraId));
         }
 
-        public bool RegisterDynamic(int cameraId, ulong key, DlssRRRenderableClass classes, bool guidesReady)
+        public bool RegisterDynamic(int cameraId, ulong key, Renderer renderer, int slot,
+            DlssRRRenderableClass classes, bool guidesReady)
+        {
+            if (!DeclareDynamic(cameraId, key)) return false;
+            var binding = profiles[cameraId];
+            if (!CanTrack(renderer)) return false;
+            foreach (var entry in binding.Dynamic)
+                if (entry.Key != key && entry.Value.Renderer == renderer && entry.Value.Index == slot) return false;
+
+            renderer.GetSharedMaterials(dynamicMaterials);
+            Material material = (uint)slot < (uint)dynamicMaterials.Count ? dynamicMaterials[slot] : null;
+            int slotCount = dynamicMaterials.Count;
+            dynamicMaterials.Clear();
+            if (!material || !material.shader || !material.shader.isSupported) return false;
+            binding.Dynamic[key] = new DynamicSlot
+            {
+                Renderer = renderer, Material = material, Index = slot, SlotCount = slotCount,
+                Layer = renderer.gameObject.layer, MaterialCrc = unchecked((uint)material.ComputeCRC()), Classes = classes, Ready = guidesReady
+            };
+            return true;
+        }
+
+        public bool DeclareDynamic(int cameraId, ulong key)
         {
             if (!profiles.TryGetValue(cameraId, out var binding)) return false;
             binding.ContentCertified = false;
             Invalidate(Camera(cameraId));
             if (key == 0) return false;
-            binding.Dynamic[key] = (classes, guidesReady);
+            binding.Dynamic[key] = default;
             return true;
         }
 
-        public bool DeclareDynamic(int cameraId, ulong key) => RegisterDynamic(cameraId, key, 0, false);
+        static bool CanTrack(Renderer renderer) => renderer && renderer.enabled && renderer.gameObject.activeInHierarchy &&
+            !renderer.forceRenderingOff && !renderer.HasPropertyBlock();
 
         public void RemoveDynamic(int cameraId, ulong key)
         {
@@ -110,8 +141,15 @@ namespace Glx.DLSSRR.Runtime
             if (expectedDynamicKeys.Length != 0)
             {
                 var seen = new HashSet<ulong>();
+                var slotCounts = new Dictionary<Renderer, int>();
                 foreach (ulong key in expectedDynamicKeys)
-                    if (!seen.Add(key) || !binding.Dynamic.ContainsKey(key)) return false;
+                {
+                    if (!seen.Add(key) || !binding.Dynamic.TryGetValue(key, out var slot)) return false;
+                    slotCounts.TryGetValue(slot.Renderer, out int count);
+                    slotCounts[slot.Renderer] = count + 1;
+                }
+                foreach (var slot in binding.Dynamic.Values)
+                    if (slotCounts[slot.Renderer] != slot.SlotCount) return false;
             }
             binding.ContentCertified = true;
             return true;
@@ -136,7 +174,7 @@ namespace Glx.DLSSRR.Runtime
             return true;
         }
 
-        static bool ValidateBinding(Binding binding, out string reason)
+        bool ValidateBinding(Binding binding, out string reason)
         {
             reason = "Missing or changed RR camera binding";
             var source = binding.Source;
@@ -169,7 +207,13 @@ namespace Glx.DLSSRR.Runtime
             foreach (var pair in binding.Dynamic)
             {
                 var item = pair.Value;
-                if (item.classes == 0 || (item.classes & ~p.SupportedClasses) != 0 || !item.ready) return false;
+                if (item.Classes == 0 || (item.Classes & ~p.SupportedClasses) != 0 || !item.Ready) return false;
+                if (!CanTrack(item.Renderer) || item.Renderer.gameObject.layer != item.Layer) return false;
+                item.Renderer.GetSharedMaterials(dynamicMaterials);
+                bool unchanged = dynamicMaterials.Count == item.SlotCount && dynamicMaterials[item.Index] == item.Material;
+                dynamicMaterials.Clear();
+                if (!unchanged || !item.Material || !item.Material.shader || !item.Material.shader.isSupported ||
+                    unchecked((uint)item.Material.ComputeCRC()) != item.MaterialCrc) return false;
             }
             reason = string.Empty;
             return true;
