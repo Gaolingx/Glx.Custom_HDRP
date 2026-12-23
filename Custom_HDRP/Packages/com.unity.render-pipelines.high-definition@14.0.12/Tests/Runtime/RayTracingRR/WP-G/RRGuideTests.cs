@@ -185,6 +185,9 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
         [UnityEngine.TestTools.UnityTest, Explicit("Requires Sponza D3D12 TAA translation")]
         public System.Collections.IEnumerator G8JitterCamera() => SceneGuides(false, moveCamera: true, jitter: true);
 
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires Sponza D3D12, camera and object motion with TAA")]
+        public System.Collections.IEnumerator G8JitterCameraAndObject() => SceneGuides(false, moving: true, moveCamera: true, jitter: true);
+
         [UnityEngine.TestTools.UnityTest, Explicit("Requires Sponza D3D12 previews")]
         public System.Collections.IEnumerator G7PreviewChannels() => SceneGuides(false, jitter: true, debugViews: true);
 
@@ -525,7 +528,12 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
         }
 
         [UnityEngine.TestTools.UnityTest]
-        public System.Collections.IEnumerator G8TransparentComposition()
+        public System.Collections.IEnumerator G8TransparentComposition() => TransparentFixture(false);
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires D3D12 transparent depth and object motion")]
+        public System.Collections.IEnumerator G3bTransparentDepthAndMotion() => TransparentFixture(true);
+
+        static System.Collections.IEnumerator TransparentFixture(bool depthAndMotion)
         {
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>("Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset");
@@ -537,7 +545,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             var target = new RenderTexture(width, height, 24);
             var shader = Shader.Find("HDRP/Unlit");
             Assert.NotNull(shader);
-            var glass = new Material(shader);
+            var glass = depthAndMotion ? new Material(asset.defaultMaterial) : new Material(shader);
             var particleMaterial = new Material(shader);
             var opaque = new Material(asset.defaultMaterial);
             try
@@ -545,10 +553,11 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                 var settings = clone.currentPlatformRenderPipelineSettings;
                 settings.supportedLitShaderMode = RenderPipelineSettings.SupportedLitShaderMode.DeferredOnly;
                 settings.colorBufferFormat = RenderPipelineSettings.ColorBufferFormat.R16G16B16A16;
+                settings.allowDLSSRayReconstruction = false;
                 clone.currentPlatformRenderPipelineSettings = settings;
                 QualitySettings.renderPipeline = clone;
                 var camera = rig.AddComponent<Camera>();
-                camera.enabled = false;
+                camera.enabled = depthAndMotion;
                 camera.targetTexture = target;
                 camera.cullingMask = 1 << layer;
                 camera.orthographic = true;
@@ -585,7 +594,20 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                     Assert.AreEqual((int)BlendMode.OneMinusSrcAlpha, material.GetInt("_DstBlend"));
                     Assert.AreEqual(.5f, material.GetColor("_UnlitColor").a);
                 }
-                ConfigureBlend(glass, new Color(1, 0, 0, .5f));
+                if (depthAndMotion)
+                {
+                    glass.SetFloat("_SurfaceType", 1);
+                    glass.SetFloat("_TransparentZWrite", 0);
+                    glass.SetFloat("_TransparentDepthPostpassEnable", 1);
+                    glass.SetFloat("_TransparentWritingMotionVec", 1);
+                    glass.SetFloat("_DoubleSidedEnable", 1);
+                    LitAPI.ValidateMaterial(glass);
+                    Assert.IsTrue(glass.GetShaderPassEnabled("TransparentDepthPostpass"));
+                    hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.TransparentPostpass, true);
+                    hd.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.TransparentsWriteMotionVector, true);
+                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.TransparentsWriteMotionVector] = true;
+                }
+                else ConfigureBlend(glass, new Color(1, 0, 0, .5f));
                 ConfigureBlend(particleMaterial, new Color(0, 1, 0, .5f));
                 var back = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 back.layer = layer;
@@ -599,7 +621,49 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                 pane.layer = layer;
                 pane.transform.SetParent(rig.transform, false);
                 pane.transform.localPosition = new Vector3(-1.25f, 0, 2);
-                pane.GetComponent<MeshRenderer>().sharedMaterial = glass;
+                var paneRenderer = pane.GetComponent<MeshRenderer>();
+                paneRenderer.sharedMaterial = glass;
+                if (depthAndMotion)
+                {
+                    paneRenderer.motionVectorGenerationMode = MotionVectorGenerationMode.Object;
+                    yield return null;
+                    camera.Render();
+                    yield return null;
+                    pane.transform.localPosition += Vector3.right * .5f;
+                    var paneMask = new byte[width * height];
+                    for (int y = 90; y < 150; ++y)
+                        for (int x = 85; x < 145; ++x) paneMask[y * width + x] = 1;
+                    var captured = new SurfaceCapture();
+                    var witness = CaptureSurfaces(camera, captured, "TransparentDepthMotion", "Moved", paneMask, motionPair: true);
+                    while (witness.MoveNext()) yield return witness.Current;
+                    var currentSettings = HDCamera.GetOrCreate(camera).frameSettings;
+                    Assert.IsTrue(currentSettings.IsEnabled(FrameSettingsField.TransparentPostpass));
+                    Assert.IsTrue(currentSettings.IsEnabled(FrameSettingsField.TransparentsWriteMotionVector));
+                    float paneDepth = (20f - 2f) / (20f - .3f);
+                    float maxDepthError = 0, maxMotionError = 0;
+                    int paneCount = 0;
+                    for (int i = 0; i < paneMask.Length; ++i)
+                    {
+                        var depth = BitConverter.ToSingle(captured.raw[Slot.Depth], 4 * i);
+                        var motion = BitConverter.ToUInt32(captured.raw[Slot.MotionVectors], 4 * i);
+                        if (paneMask[i] == 1)
+                        {
+                            paneCount++;
+                            maxDepthError = Mathf.Max(maxDepthError, Mathf.Abs(depth - paneDepth));
+                            var x = Mathf.HalfToFloat((ushort)(motion & 0xffff));
+                            var y = Mathf.HalfToFloat((ushort)(motion >> 16));
+                            Assert.IsTrue(float.IsFinite(x) && float.IsFinite(y));
+                            maxMotionError = Mathf.Max(maxMotionError, Mathf.Abs(x - .09375f), Mathf.Abs(y));
+                        }
+                        else if (!(depth < paneDepth - .1f) || (motion & 0x7fff7fffu) != 0)
+                            Assert.Fail($"Unexpected transparent depth/MV outside pane at {i % width},{i / width}: {depth:R}, {motion:X8}");
+                    }
+                    Assert.AreEqual(3600, paneCount);
+                    TestContext.WriteLine($"Transparent pane pixels={paneCount}; depth={paneDepth:R} maxError={maxDepthError:R}; motion=(0.09375,0) maxError={maxMotionError:R}");
+                    Assert.Less(maxDepthError, .00001f);
+                    Assert.Less(maxMotionError, .0002f);
+                    yield break;
+                }
                 var emitter = new GameObject("RR one billboard particle") { layer = layer };
                 emitter.SetActive(false);
                 emitter.transform.SetParent(rig.transform, false);
@@ -701,6 +765,217 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                 CoreUtils.Destroy(particleMaterial);
                 CoreUtils.Destroy(opaque);
                 CoreUtils.Destroy(clone);
+            }
+        }
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires D3D12 fixed exposure texture and HDR readback")]
+        public System.Collections.IEnumerator C5FixedExposureColorDomain() => ExposureColorDomain(false);
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Requires D3D12 automatic exposure reset readback")]
+        public System.Collections.IEnumerator C5AutoResetExposureColorDomain() => ExposureColorDomain(true);
+
+        static System.Collections.IEnumerator ExposureColorDomain(bool autoReset)
+        {
+            RequireDevice();
+            var previous = QualitySettings.renderPipeline;
+            var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
+            var rig = new GameObject("C5 fixed exposure witness") { layer = 28 };
+            var target = new RenderTexture(128, 96, 24, RenderTextureFormat.ARGBHalf);
+            var emitter = new Material(Shader.Find("HDRP/Unlit"));
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            var exposure = profile.Add<Exposure>(true);
+            try
+            {
+                var settings = asset.currentPlatformRenderPipelineSettings;
+                settings.allowDLSSRayReconstruction = false;
+                settings.supportRayTracing = false;
+                settings.colorBufferFormat = RenderPipelineSettings.ColorBufferFormat.R16G16B16A16;
+                settings.postProcessSettings.bufferFormat = PostProcessBufferFormat.R16G16B16A16;
+                asset.currentPlatformRenderPipelineSettings = settings;
+                QualitySettings.renderPipeline = asset;
+                var camera = rig.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.targetTexture = target;
+                camera.cullingMask = 1 << rig.layer;
+                camera.orthographic = true;
+                camera.orthographicSize = 2;
+                var hd = rig.AddComponent<HDAdditionalCameraData>();
+                hd.xrRendering = false;
+                hd.allowDynamicResolution = false;
+                hd.allowDeepLearningSuperSampling = false;
+                hd.hasPersistentHistory = true;
+                hd.volumeLayerMask = 1 << rig.layer;
+                hd.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
+                hd.customRenderingSettings = true;
+                foreach (var field in new[] { FrameSettingsField.CustomPass, FrameSettingsField.Postprocess, FrameSettingsField.ExposureControl, FrameSettingsField.StopNaN })
+                {
+                    hd.renderingPathCustomFrameSettings.SetEnabled(field, field != FrameSettingsField.StopNaN);
+                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                }
+                var volume = rig.AddComponent<Volume>();
+                volume.isGlobal = true;
+                volume.sharedProfile = profile;
+                exposure.mode.Override(autoReset ? ExposureMode.Automatic : ExposureMode.Fixed);
+                exposure.compensation.Override(0);
+                var custom = rig.AddComponent<CustomPassVolume>();
+                custom.isGlobal = true;
+                custom.targetCamera = camera;
+                custom.injectionPoint = CustomPassInjectionPoint.BeforePostProcess;
+                var probe = new FixedExposureWitness { targetColorBuffer = CustomPass.TargetBuffer.Camera, targetDepthBuffer = CustomPass.TargetBuffer.None };
+                custom.customPasses.Add(probe);
+                var pane = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                pane.layer = rig.layer;
+                pane.transform.SetParent(rig.transform, false);
+                pane.transform.localPosition = Vector3.forward * 2;
+                emitter.SetColor("_UnlitColor", Color.black);
+                emitter.SetColor("_EmissiveColor", new Color(.25f, .5f, 1, 1));
+                emitter.SetFloat("_EmissiveExposureWeight", 1);
+                emitter.SetFloat("_DoubleSidedEnable", 1);
+                UnlitAPI.ValidateMaterial(emitter);
+                pane.GetComponent<MeshRenderer>().sharedMaterial = emitter;
+                yield return null;
+                if (autoReset)
+                {
+                    var auto = CheckAutomaticExposureReset(camera, probe, exposure);
+                    try { while (auto.MoveNext()) yield return auto.Current; }
+                    finally { (auto as IDisposable)?.Dispose(); }
+                    yield break;
+                }
+                int previousFrame = -1;
+                foreach (float ev in new[] { 2f, -2f, 2f })
+                {
+                    exposure.fixedExposure.Override(ev);
+                    probe.exposure = null;
+                    probe.color = null;
+                    probe.error = false;
+                    camera.Render();
+                    for (int i = 0; i < 120 && !probe.error && (probe.exposure == null || probe.color == null); i++) yield return null;
+                    Assert.IsFalse(probe.error);
+                    Assert.AreEqual(2, probe.exposure?.Length);
+                    Assert.AreEqual(4, probe.color?.Length);
+                    Assert.Greater(probe.frame, previousFrame);
+                    previousFrame = probe.frame;
+                    float expected = 1f / (ColorUtils.lensImperfectionExposureScale * Mathf.Pow(2f, ev));
+                    Assert.AreEqual(ev, probe.exposure[1], 1e-6f);
+                    Assert.AreEqual(expected, probe.exposure[0], 1e-6f);
+                    var rgb = new Vector3(Mathf.HalfToFloat(probe.color[0]), Mathf.HalfToFloat(probe.color[1]), Mathf.HalfToFloat(probe.color[2]));
+                    var reference = new Vector3(.25f, .5f, 1) * expected;
+                    Assert.Less((rgb - reference).magnitude, expected * .002f);
+                    Assert.IsFalse(HDCamera.GetOrCreate(camera).IsDLSSRREnabled());
+                    TestContext.WriteLine($"Fixed exposure frame={probe.frame} EV100={ev:R}; GPU multiplier={probe.exposure[0]:R}; reference={expected:R}; HDR RGB={rgb:R}");
+                }
+            }
+            finally
+            {
+                AsyncGPUReadback.WaitAllRequests();
+                rig.SetActive(false);
+                QualitySettings.renderPipeline = previous;
+                CoreUtils.Destroy(rig);
+                CoreUtils.Destroy(target);
+                CoreUtils.Destroy(emitter);
+                foreach (var component in profile.components) CoreUtils.Destroy(component);
+                CoreUtils.Destroy(profile);
+                CoreUtils.Destroy(asset);
+            }
+        }
+
+        static System.Collections.IEnumerator CheckAutomaticExposureReset(Camera camera, FixedExposureWitness probe, Exposure exposure)
+        {
+            Assert.IsNull(HDRenderPipeline.exposureResetWitness);
+            ushort[] before = null, after = null;
+            float[] immediate = null;
+            int frame = -1, calls = 0;
+            Vector3 ToRgb(ushort[] bits) => new Vector3(Mathf.HalfToFloat(bits[0]), Mathf.HalfToFloat(bits[1]), Mathf.HalfToFloat(bits[2]));
+            HDRenderPipeline.exposureResetWitness = (hd, cmd, source, next, destination) =>
+            {
+                if (hd.camera != camera) return;
+                calls++;
+                frame = Time.frameCount;
+                int x = hd.actualWidth / 2, y = hd.actualHeight / 2;
+                cmd.RequestAsyncReadback(source.rt, 0, x, 1, y, 1, 0, 1, r =>
+                {
+                    if (r.hasError) probe.error = true;
+                    else before = r.GetData<ushort>().ToArray();
+                });
+                cmd.RequestAsyncReadback(next.rt, 0, r =>
+                {
+                    if (r.hasError) probe.error = true;
+                    else immediate = r.GetData<float>().ToArray();
+                });
+                cmd.RequestAsyncReadback(destination.rt, 0, x, 1, y, 1, 0, 1, r =>
+                {
+                    if (r.hasError) probe.error = true;
+                    else after = r.GetData<ushort>().ToArray();
+                });
+            };
+            try
+            {
+                float last = 0;
+                foreach (float compensation in new[] { -3f, 3f })
+                {
+                    before = after = probe.color = null;
+                    immediate = probe.exposure = null;
+                    probe.error = false;
+                    exposure.compensation.Override(compensation);
+                    HDCamera.GetOrCreate(camera).resetPostProcessingHistory = true;
+                    camera.Render();
+                    for (int i = 0; i < 120 && !probe.error &&
+                        (probe.exposure == null || probe.color == null || before == null || after == null || immediate == null); i++) yield return null;
+                    Assert.IsFalse(probe.error);
+                    Assert.AreEqual(2, probe.exposure?.Length);
+                    Assert.AreEqual(2, immediate?.Length);
+                    Assert.AreEqual(4, probe.color?.Length);
+                    Assert.AreEqual(4, before?.Length);
+                    Assert.AreEqual(4, after?.Length);
+                    Assert.AreEqual(probe.frame, frame);
+                    Assert.AreEqual(compensation < 0 ? 1 : 2, calls);
+                    var source = ToRgb(before);
+                    TestContext.WriteLine($"Auto reset frame={frame}; compensation={compensation:R}; late exposure lookup={probe.exposure[0]:R}; immediate={immediate[0]:R}; source={source:R}; output={ToRgb(after):R}");
+                    Assert.AreEqual(new Vector3(.25f, .5f, 1), source);
+                    Assert.AreEqual(source, ToRgb(probe.color));
+                    Assert.IsTrue(float.IsFinite(immediate[0]) && immediate[0] > 0);
+                    Assert.Greater(Mathf.Abs(immediate[0] - 1), .05f);
+                    if (last != 0) Assert.Greater(immediate[0] / last, 2f);
+                    last = immediate[0];
+                    var output = ToRgb(after);
+                    Assert.Less((output - source * immediate[0]).magnitude, immediate[0] * .002f);
+                    Assert.IsFalse(HDCamera.GetOrCreate(camera).IsDLSSRREnabled());
+
+                }
+                HDCamera.GetOrCreate(camera).resetPostProcessingHistory = false;
+                camera.Render();
+                Assert.AreEqual(2, calls, "A normal automatic exposure frame must not reapply next exposure.");
+                TestContext.WriteLine($"Automatic non-reset frame={Time.frameCount}; immediate application calls unchanged={calls}");
+            }
+            finally
+            {
+                HDRenderPipeline.exposureResetWitness = null;
+            }
+        }
+
+        [Serializable]
+        sealed class FixedExposureWitness : CustomPass
+        {
+            internal float[] exposure;
+            internal ushort[] color;
+            internal bool error;
+            internal int frame;
+
+            protected override void Execute(CustomPassContext ctx)
+            {
+                frame = Time.frameCount;
+                var exposureTexture = HDRenderPipeline.currentPipeline.GetExposureTexture(ctx.hdCamera).rt;
+                ctx.cmd.RequestAsyncReadback(exposureTexture, 0, result =>
+                {
+                    if (result.hasError) error = true;
+                    else exposure = result.GetData<float>().ToArray();
+                });
+                ctx.cmd.RequestAsyncReadback(ctx.cameraColorBuffer.rt, 0, ctx.hdCamera.actualWidth / 2, 1,
+                    ctx.hdCamera.actualHeight / 2, 1, 0, 1, result =>
+                    {
+                        if (result.hasError) error = true;
+                        else color = result.GetData<ushort>().ToArray();
+                    });
             }
         }
 
@@ -863,7 +1138,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
         }
 
         static System.Collections.IEnumerator CaptureSurfaces(Camera camera, SurfaceCapture result, string fixture, string label,
-            byte[] expected, bool forward = false, bool mixedStackLit = false, bool colorPair = false)
+            byte[] expected, bool forward = false, bool mixedStackLit = false, bool colorPair = false, bool motionPair = false)
         {
             Assert.IsNull(RRGuideCapture.Request);
             using var resources = new RRGuideResources();
@@ -875,6 +1150,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             ulong lease = 0;
             int frame = -1;
             bool error = false;
+            byte[] resolvedMotion = null;
             try
             {
                 RRGuideCapture.Request = (hd, format) =>
@@ -887,7 +1163,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                     capture = new RRGuideCapture(resources, lease, material, (slot, request) =>
                     {
                         if (slot != Slot.Depth && Array.IndexOf(s_SurfaceSlots, slot) < 0 &&
-                            !(colorPair && slot == Slot.ColorBeforeTransparency)) return;
+                            !(colorPair && slot == Slot.ColorBeforeTransparency) && !(motionPair && slot == Slot.MotionVectors)) return;
                         if (request.hasError || result.raw.ContainsKey(slot)) error = true;
                         else result.raw.Add(slot, request.GetData<byte>().ToArray());
                     }, unpack, (slot, request) =>
@@ -897,6 +1173,12 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                         else result.coverage = Array.ConvertAll(request.GetData<uint>().ToArray(), value => checked((byte)value));
                     });
                     capture.stackLitGuide = mixedStackLit;
+                    if (motionPair)
+                        capture.resolvedMotion = request =>
+                        {
+                            if (request.hasError || resolvedMotion != null) error = true;
+                            else resolvedMotion = request.GetData<byte>().ToArray();
+                        };
                     if (colorPair)
                     {
                         if (format != GraphicsFormat.R16G16B16A16_SFloat) error = true;
@@ -918,9 +1200,9 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                 var hdCamera = HDCamera.GetOrCreate(camera);
                 Assert.AreEqual(forward ? LitShaderMode.Forward : LitShaderMode.Deferred, hdCamera.frameSettings.litShaderMode);
                 Assert.IsFalse(hdCamera.IsDLSSRREnabled());
-                int guideCount = colorPair ? 5 : 4;
+                int guideCount = 4 + (colorPair ? 1 : 0) + (motionPair ? 1 : 0);
                 for (int i = 0; i < 120 && !error && (result.raw.Count != guideCount || (!forward && result.stencil == null) ||
-                    result.coverage == null || (colorPair && result.composited == null)); ++i)
+                    result.coverage == null || (colorPair && result.composited == null) || (motionPair && resolvedMotion == null)); ++i)
                     yield return null;
                 Assert.IsFalse(error, $"Invalid {fixture} readback");
                 Assert.NotNull(capture, $"No eligible camera capture for {fixture}");
@@ -940,9 +1222,16 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                     Assert.AreEqual(expected.Length * 8, result.composited?.Length);
                     System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "CompositedColor.raw"), result.composited);
                 }
+                if (motionPair)
+                {
+                    Assert.AreEqual(GraphicsFormat.R16G16_SFloat, capture.sourceMotionFormat);
+                    Assert.AreEqual(expected.Length * 4, resolvedMotion?.Length);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "ResolvedMotionBeforeCopy.raw"), resolvedMotion);
+                    CollectionAssert.AreEqual(resolvedMotion, result.raw[Slot.MotionVectors]);
+                }
                 foreach (var item in result.raw)
                 {
-                    Assert.AreEqual(expected.Length * (item.Key == Slot.Depth ? 4 : 8), item.Value.Length);
+                    Assert.AreEqual(expected.Length * (item.Key == Slot.Depth || item.Key == Slot.MotionVectors ? 4 : 8), item.Value.Length);
                     System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, item.Key + ".raw"), item.Value);
                 }
             }
@@ -973,11 +1262,12 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             try
             {
                 UnityEngine.SceneManagement.SceneManager.SetActiveScene(scene);
-                if (forward)
+                if (forward || (moving && moveCamera))
                 {
                     asset = UnityEngine.Object.Instantiate(asset);
                     var settings = asset.currentPlatformRenderPipelineSettings;
-                    settings.supportedLitShaderMode = RenderPipelineSettings.SupportedLitShaderMode.ForwardOnly;
+                    if (forward) settings.supportedLitShaderMode = RenderPipelineSettings.SupportedLitShaderMode.ForwardOnly;
+                    settings.allowDLSSRayReconstruction = false;
                     asset.currentPlatformRenderPipelineSettings = settings;
                 }
                 QualitySettings.renderPipeline = asset;
@@ -991,7 +1281,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                 if (jitter)
                 {
                     data.hasPersistentHistory = true;
-                    camera.enabled = false;
+                    camera.enabled = moving && moveCamera;
                     data.antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
                     data.taaJitterScale = 1f;
                     data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.Postprocess, true);
@@ -1032,7 +1322,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                     mover.localScale = new Vector3(.08f, .08f, .001f) * distance;
                     var movingRenderer = mover.GetComponent<MeshRenderer>();
                     movingRenderer.sharedMaterial = asset.defaultMaterial;
-                    movingRenderer.motionVectorGenerationMode = moveCamera ? MotionVectorGenerationMode.Camera : MotionVectorGenerationMode.Object;
+                    movingRenderer.motionVectorGenerationMode = moving ? MotionVectorGenerationMode.Object : MotionVectorGenerationMode.Camera;
                 }
                 var volume = new GameObject("RR Classic capture").AddComponent<Volume>();
                 volume.isGlobal = true;
@@ -1121,7 +1411,9 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                     var center = camera.ViewportToWorldPoint(new Vector3(.5f, .5f, distance));
                     if (moveCamera)
                     {
-                        camera.transform.position += mover.position - center;
+                        var displacement = mover.position - center;
+                        camera.transform.position += moving ? displacement * .5f : displacement;
+                        if (moving) mover.position -= displacement * .5f;
                         vp = GL.GetGPUProjectionMatrix(camera.nonJitteredProjectionMatrix, true) * camera.worldToCameraMatrix;
                     }
                     else mover.position = center;
@@ -1143,7 +1435,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                     CollectionAssert.DoesNotContain(modes, "GBuffer");
                 }
                 // Run nested assertions inside this iterator's finally boundary.
-                var capture = CaptureCamera(camera, forward, scattering, expectedMotion, moveCamera, jitter ? previousJitter : (Vector4?)null, unlit);
+                var capture = CaptureCamera(camera, forward, scattering, expectedMotion, moveCamera, jitter ? previousJitter : (Vector4?)null, unlit, moving && moveCamera);
                 while (capture.MoveNext()) yield return capture.Current;
             }
             finally
@@ -1154,11 +1446,11 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                 UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
                 CoreUtils.Destroy(unlitMaterial);
                 CoreUtils.Destroy(profile);
-                if (forward) CoreUtils.Destroy(asset);
+                if (forward || (moving && moveCamera)) CoreUtils.Destroy(asset);
             }
         }
 
-        static System.Collections.IEnumerator CaptureCamera(Camera camera, bool forward, RRProducer expectedSss, Vector2? expectedMotion, bool moveCamera, Vector4? previousJitter, bool unlit)
+        static System.Collections.IEnumerator CaptureCamera(Camera camera, bool forward, RRProducer expectedSss, Vector2? expectedMotion, bool moveCamera, Vector4? previousJitter, bool unlit, bool combinedMotion)
         {
             Assert.IsNull(RRGuideCapture.Request);
             using var resources = new RRGuideResources();
@@ -1171,6 +1463,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             RRGuideCapture capture = null;
             RRInputCapture layout = default;
             Vector4 sample = default;
+            byte[] sourceMotion = null;
             int frame = -1;
             string error = null;
             try
@@ -1197,10 +1490,17 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                         if (request.hasError || masks.ContainsKey(slot)) error = "Invalid mask readback: " + slot;
                         else masks.Add(slot, Array.ConvertAll(request.GetData<uint>().ToArray(), flags => checked((byte)flags)));
                     });
+                    if (combinedMotion)
+                        capture.resolvedMotion = request =>
+                        {
+                            if (request.hasError || sourceMotion != null) error = "Invalid resolved motion source readback";
+                            else sourceMotion = request.GetData<byte>().ToArray();
+                        };
                     return capture;
                 };
                 camera.Render();
-                for (int i = 0; i < 120 && error == null && (masks.Count < (layout.sss ? 5 : 4) || data.Count < (layout.sss ? 8 : 7)); ++i)
+                for (int i = 0; i < 120 && error == null && (masks.Count < (layout.sss ? 5 : 4) || data.Count < (layout.sss ? 8 : 7) ||
+                    (combinedMotion && sourceMotion == null)); ++i)
                     yield return null;
                 Assert.IsNull(error);
                 Assert.IsNotNull(capture, "No eligible camera frame");
@@ -1225,6 +1525,28 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                     System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, pair.Key + ".mask"), pair.Value);
                 }
                 var motion = masks[Slot.MotionVectors];
+                if (combinedMotion)
+                {
+                    Assert.AreEqual(GraphicsFormat.R16G16_SFloat, capture.sourceMotionFormat);
+                    Assert.NotNull(sourceMotion);
+                    Assert.AreEqual(motion.Length * 4, sourceMotion.Length);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "ResolvedMotionBeforeCopy.raw"), sourceMotion);
+                    var guide = data[Slot.MotionVectors];
+                    int sentinelsConverted = 0;
+                    int mismatch = 0;
+                    for (int i = 0; i < motion.Length; i++)
+                    {
+                        int offset = i * 4;
+                        uint sourceBits = BitConverter.ToUInt32(sourceMotion, offset);
+                        bool sentinel = Mathf.HalfToFloat((ushort)(sourceBits & 0xffff)) > 1f;
+                        if (sentinel) sentinelsConverted++;
+                        if (BitConverter.ToUInt32(guide, offset) != (sentinel ? 0u : sourceBits) ||
+                            (motion[i] == 7) != sentinel) mismatch++;
+                    }
+                    TestContext.WriteLine($"Resolved MV to guide frame={frame}: pixels={motion.Length}, sentinels={sentinelsConverted}, mismatches={mismatch}");
+                    Assert.Greater(sentinelsConverted, 0);
+                    Assert.Zero(mismatch);
+                }
                 System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "Depth.mask"), Array.ConvertAll(motion, flags => (byte)(flags & 3)));
                 Assert.AreEqual(expectedSss, capture.scheduled & (RRProducer.Sss | RRProducer.RtSss));
                 Assert.AreEqual(expectedSss != 0, layout.sss);
@@ -1241,10 +1563,16 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                     var near = camera.nearClipPlane;
                     var far = camera.farClipPlane;
                     var offset = moveCamera ? new Vector2(.0625f, -.03125f) * Mathf.Max(.5f, near * 2) : Vector2.zero;
+                    if (combinedMotion) offset *= .5f;
                     float worst = 0;
+                    int checkedPixels = 0;
                     for (int i = 0; i < motion.Length; i++)
                     {
                         if (motion[i] == 7) continue;
+                        // Exclude the mover's projected bounds plus a margin for raster jitter.
+                        if (combinedMotion && Math.Abs(2 * (i % layout.input.x) - layout.input.x) < layout.input.x / 5 &&
+                            Math.Abs(2 * (i / layout.input.x) - layout.input.y) < layout.input.y / 5) continue;
+                        checkedPixels++;
                         float z = BitConverter.ToSingle(data[Slot.Depth], 4 * i);
                         // Pure lateral translation scales with reciprocal eye depth, including the far plane.
                         var reference = offset * (z / near + (1f - z) / far);
@@ -1253,7 +1581,8 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                         if (float.IsNaN(x) || float.IsNaN(y) || float.IsNaN(z)) Assert.Fail($"Nonfinite sample at {i}");
                         worst = Mathf.Max(worst, Mathf.Max(Mathf.Abs(x - reference.x), Mathf.Abs(y - reference.y)));
                     }
-                    TestContext.WriteLine($"Jitter MV near={near:R} far={far:R} maxError={worst:R}");
+                    if (combinedMotion) Assert.Greater(checkedPixels, motion.Length * .9f);
+                    TestContext.WriteLine($"Jitter MV near={near:R} far={far:R} maxError={worst:R}; pixels={checkedPixels}; combined={combinedMotion}");
                     Assert.Less(worst, .0002f);
                 }
                 if (expectedMotion.HasValue)

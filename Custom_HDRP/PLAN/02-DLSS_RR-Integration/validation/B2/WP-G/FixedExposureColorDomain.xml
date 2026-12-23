@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 16:47:19Z" end-time="2026-12-23 16:47:20Z" duration="0.5525584">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="160" result="Passed" start-time="2026-12-23 16:47:19Z" end-time="2026-12-23 16:47:20Z" duration="0.552558" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1213" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-23 16:47:19Z" end-time="2026-12-23 16:47:20Z" duration="0.542422" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="61156" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1214" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="84" result="Passed" start-time="2026-12-23 16:47:19Z" end-time="2026-12-23 16:47:20Z" duration="0.540418" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1215" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="84" result="Passed" start-time="2026-12-23 16:47:19Z" end-time="2026-12-23 16:47:20Z" duration="0.538873" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1216" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="84" result="Passed" start-time="2026-12-23 16:47:19Z" end-time="2026-12-23 16:47:20Z" duration="0.537246" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1217" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="84" result="Passed" start-time="2026-12-23 16:47:19Z" end-time="2026-12-23 16:47:20Z" duration="0.535687" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1138" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="27" result="Passed" start-time="2026-12-23 16:47:19Z" end-time="2026-12-23 16:47:20Z" duration="0.533394" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <test-case id="1164" name="C5FixedExposureColorDomain" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.C5FixedExposureColorDomain" methodname="C5FixedExposureColorDomain" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1048220020" result="Passed" start-time="2026-12-23 16:47:19Z" end-time="2026-12-23 16:47:20Z" duration="0.518610" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires D3D12 fixed exposure texture and HDR readback" />
+                  </properties>
+                  <output><![CDATA[Fixed exposure frame=13 EV100=2; GPU multiplier=0.208333328; reference=0.208333328; HDR RGB=(0.05206299, 0.104125977, 0.208251953)
+Fixed exposure frame=21 EV100=-2; GPU multiplier=3.33333325; reference=3.33333325; HDR RGB=(0.8330078, 1.66601563, 3.33203125)
+Fixed exposure frame=22 EV100=2; GPU multiplier=0.208333328; reference=0.208333328; HDR RGB=(0.05206299, 0.104125977, 0.208251953)
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

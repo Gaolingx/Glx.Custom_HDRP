@@ -35,6 +35,21 @@ class BranchEvidenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(bad)
 
+    def test_sr_asset_gate(self):
+        verify = review['sr_asset_gate']
+        phases = [('legacy-off', 'Off'), ('legacy-requested', 'RayReconstruction'),
+                  ('opted-in-off', 'Off'), ('backend-missing', 'RayReconstruction'),
+                  ('restored-legacy', 'RayReconstruction')]
+        rows = [f'AssetGate phase={phase} request={mode} SR=True RR=False initialization=0 submissions=0'
+                for phase, mode in phases]
+        output = '\n'.join(rows)
+        verify(output)
+        for bad in ('\n'.join(rows[:-1]), output.replace('SR=True', 'SR=False', 1),
+                    output.replace('RR=False', 'RR=True', 1), output.replace('initialization=0', 'initialization=1', 1),
+                    output.replace('submissions=0', 'submissions=1', 1)):
+            with self.assertRaises(ValueError):
+                verify(bad)
+
     def test_area_diagnostic(self):
         verify = review['area_filter']
         on = 'Area filter=True historyWrites=1 resolves=0 invalidRG=False'

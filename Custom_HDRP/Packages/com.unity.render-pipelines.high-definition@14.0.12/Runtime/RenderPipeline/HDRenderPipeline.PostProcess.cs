@@ -523,6 +523,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 source = DynamicExposurePass(renderGraph, hdCamera, source);
 
+                source = BeforePostSpatialFallbackPass(renderGraph, hdCamera, source);
                 source = DoDLSSPasses(renderGraph, hdCamera, DynamicResolutionHandler.UpsamplerScheduleType.BeforePost, source, depthBuffer, motionVectors);
 
                 source = CustomPostProcessPass(renderGraph, hdCamera, source, depthBuffer, normalBuffer, motionVectors, m_GlobalSettings.beforeTAACustomPostProcesses, HDProfileId.CustomPostProcessBeforeTAA);
@@ -593,6 +594,7 @@ namespace UnityEngine.Rendering.HighDefinition
             }
             else
             {
+                source = BeforePostSpatialFallbackPass(renderGraph, hdCamera, source);
                 source = DoDLSSPasses(renderGraph, hdCamera, DynamicResolutionHandler.UpsamplerScheduleType.BeforePost, source, depthBuffer, motionVectors);
                 source = DoDLSSPasses(renderGraph, hdCamera, DynamicResolutionHandler.UpsamplerScheduleType.AfterDepthOfField, source, depthBuffer, motionVectors);
             }
@@ -626,6 +628,40 @@ namespace UnityEngine.Rendering.HighDefinition
                 hdCamera.SetPostProcessScreenSize((int)postProcessScreenSize.x, (int)postProcessScreenSize.y);
 
             return dest;
+        }
+
+        class BeforePostSpatialFallbackData
+        {
+            public TextureHandle source;
+            public TextureHandle destination;
+            public Rect outputViewport;
+        }
+
+        TextureHandle BeforePostSpatialFallbackPass(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle source)
+        {
+            if (!hdCamera.RRRequestedCandidate || hdCamera.IsDLSSRREnabled())
+                return source;
+
+            if (m_BeforeDynamicResUpscaleRes != m_AfterDynamicResUpscaleRes)
+            {
+                var destination = GetPostprocessUpsampledOutputHandle(hdCamera, renderGraph, "RR Preflight Fallback Color");
+                using (var builder = renderGraph.AddRenderPass<BeforePostSpatialFallbackData>("RR BeforePost Spatial Fallback", out var passData))
+                {
+                    passData.source = builder.ReadTexture(source);
+                    builder.UseColorBuffer(destination, 0);
+                    passData.destination = destination;
+                    passData.outputViewport = new Rect(0, 0, m_AfterDynamicResUpscaleRes.x, m_AfterDynamicResUpscaleRes.y);
+                    builder.SetRenderFunc((BeforePostSpatialFallbackData data, RenderGraphContext ctx) =>
+                    {
+                        // Point sampling cannot pull stale texels from outside the logical source viewport.
+                        HDUtils.BlitCameraTexture(ctx.cmd, data.source, data.destination, data.outputViewport);
+                    });
+                }
+                source = destination;
+            }
+
+            SetCurrentResolutionGroup(renderGraph, hdCamera, ResolutionGroup.AfterDynamicResUpscale);
+            return source;
         }
 
         class RestoreNonJitteredPassData
@@ -1303,7 +1339,14 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle source;
             public TextureHandle destination;
             public TextureHandle prevExposure;
+#if UNITY_EDITOR
+            public HDCamera diagnosticCamera;
+#endif
         }
+
+#if UNITY_EDITOR
+        internal static Action<HDCamera, CommandBuffer, RTHandle, RTHandle, RTHandle> exposureResetWitness;
+#endif
 
         TextureHandle DynamicExposurePass(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle source)
         {
@@ -1360,7 +1403,10 @@ namespace UnityEngine.Rendering.HighDefinition
                         passData.height = hdCamera.actualHeight;
                         passData.viewCount = hdCamera.viewCount;
                         passData.source = builder.ReadTexture(source);
-                        passData.prevExposure = exposureForImmediateApplication;
+                        passData.prevExposure = builder.ReadTexture(exposureForImmediateApplication);
+#if UNITY_EDITOR
+                        passData.diagnosticCamera = hdCamera;
+#endif
 
                         TextureHandle dest = GetPostprocessOutputHandle(hdCamera, renderGraph, "Apply Exposure Destination");
                         passData.destination = builder.WriteTexture(dest);
@@ -1372,6 +1418,9 @@ namespace UnityEngine.Rendering.HighDefinition
                                 ctx.cmd.SetComputeTextureParam(data.applyExposureCS, data.applyExposureKernel, HDShaderIDs._InputTexture, data.source);
                                 ctx.cmd.SetComputeTextureParam(data.applyExposureCS, data.applyExposureKernel, HDShaderIDs._OutputTexture, data.destination);
                                 ctx.cmd.DispatchCompute(data.applyExposureCS, data.applyExposureKernel, (data.width + 7) / 8, (data.height + 7) / 8, data.viewCount);
+#if UNITY_EDITOR
+                                exposureResetWitness?.Invoke(data.diagnosticCamera, ctx.cmd, data.source, data.prevExposure, data.destination);
+#endif
                             });
 
                         source = passData.destination;

@@ -61,12 +61,7 @@ namespace Glx.DLSSRR.Editor
 
                 try
                 {
-                    var inventory = new SceneInventory { scenePath = entry.path, sceneGuid = entry.guid.ToString() };
-                    var roots = scene.GetRootGameObjects();
-                    Array.Sort(roots, (a, b) => a.transform.GetSiblingIndex().CompareTo(b.transform.GetSiblingIndex()));
-                    foreach (var root in roots)
-                        Collect(root.transform, "", inventory.components);
-                    report.scenes.Add(inventory);
+                    report.scenes.Add(CollectScene(scene, entry.guid.ToString()));
                 }
                 finally
                 {
@@ -75,6 +70,45 @@ namespace Glx.DLSSRR.Editor
                 }
             }
 
+            WriteInventory(output, report);
+        }
+
+        public static void ExportPlayModeSnapshot(string argument)
+        {
+            if (!Application.isBatchMode || !Application.isPlaying)
+                throw new BuildFailedException("Runtime inventory requires a dedicated batch PlayMode run.");
+
+            var report = new Inventory
+            {
+                evidenceStatus = "playmode-observation-only",
+                scope = "Editor PlayMode snapshot of loaded scene Renderer and DecalProjector components and missing scripts. Not draw visibility, camera coverage or a complete dynamic key list.",
+                dynamicKeysStatus = "sampled-not-certified"
+            };
+            var scenes = Resources.FindObjectsOfTypeAll<Transform>()
+                .Select(transform => transform.gameObject.scene)
+                .Where(scene => scene.IsValid() && scene.isLoaded)
+                .Distinct().OrderBy(scene => scene.path, StringComparer.Ordinal).ThenBy(scene => scene.name, StringComparer.Ordinal);
+            foreach (var scene in scenes)
+            {
+                var inventory = CollectScene(scene, AssetDatabase.AssetPathToGUID(scene.path));
+                inventory.sceneName = scene.name;
+                report.scenes.Add(inventory);
+            }
+            WriteInventory(GetOutputPath(Environment.GetCommandLineArgs(), argument), report);
+        }
+
+        private static SceneInventory CollectScene(Scene scene, string guid)
+        {
+            var inventory = new SceneInventory { scenePath = scene.path, sceneGuid = guid };
+            var roots = scene.GetRootGameObjects();
+            Array.Sort(roots, (a, b) => a.transform.GetSiblingIndex().CompareTo(b.transform.GetSiblingIndex()));
+            foreach (var root in roots)
+                Collect(root.transform, "", inventory.components);
+            return inventory;
+        }
+
+        private static void WriteInventory(string output, Inventory report)
+        {
             var json = JsonUtility.ToJson(report, true);
             // A new file also avoids writing through an existing link or overwriting evidence.
             using (var writer = new StreamWriter(new FileStream(output, FileMode.CreateNew, FileAccess.Write)))
@@ -82,12 +116,12 @@ namespace Glx.DLSSRR.Editor
             Debug.Log("DLSS-RR content inventory candidate written to " + output);
         }
 
-        private static string GetOutputPath(string[] args)
+        private static string GetOutputPath(string[] args, string argument = OutputArgument)
         {
-            var index = Array.IndexOf(args, OutputArgument);
-            if (index < 0 || index != Array.LastIndexOf(args, OutputArgument) || index + 1 >= args.Length ||
+            var index = Array.IndexOf(args, argument);
+            if (index < 0 || index != Array.LastIndexOf(args, argument) || index + 1 >= args.Length ||
                 string.IsNullOrWhiteSpace(args[index + 1]))
-                throw new BuildFailedException("Specify one " + OutputArgument + " followed by an absolute external JSON path.");
+                throw new BuildFailedException("Specify one " + argument + " followed by an absolute external JSON path.");
 
             var path = args[index + 1].Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
             var root = Path.GetPathRoot(path);
@@ -383,7 +417,7 @@ namespace Glx.DLSSRR.Editor
         [Serializable]
         private sealed class SceneInventory
         {
-            public string scenePath, sceneGuid;
+            public string scenePath, sceneGuid, sceneName;
             public List<ComponentInventory> components = new List<ComponentInventory>();
         }
 

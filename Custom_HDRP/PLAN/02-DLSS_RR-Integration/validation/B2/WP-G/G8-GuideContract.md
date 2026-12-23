@@ -30,9 +30,29 @@ Deferred 相机不等于 StackLit 写入光栅 GBuffer。随后 [V5/Run-01](../.
 
 未解析项有 11 个 `_DetailMap`、5 个 `_HeightMap`、1 个 `_SubsurfaceMaskMap`。17 项均由当前 shader 声明，但 `Material.GetTexture` 为空，对应 HDRP 材质关键字均关闭。这证明当前隔离导入未绑定这些纹理，不证明 owner 有意留空、目标 Player 变体行为或运行时替换后的覆盖。复核拒绝了篡改纹理 local ID、删减属性记录、把空槽伪报为已绑定、同材质跨槽记录不一致和伪报内容认证五类反例。待签收事项仍包括上述引用的预期处置、缺失脚本与完整动态清单；G8/V4a 不放行。
 
+### Sponza 运行时启动样本（D3D12 Editor）
+
+[PlayMode 1/1](SponzaRuntimeInventory.xml#L2)：Unity 2022.3.62f1、RTX 5060 Ti，以受控 HDRP Asset 副本关闭 RT/SR/RR。一次 additive 启动，`sceneLoaded` 帧 1430 与启动后第 30 帧（1460）各采集一次。按场景 GUID、层级 sibling 路径、组件序号/类型和材质槽序号与 ContentInventory04 逐项对照：217 个 MeshRenderer 与 217 个材质槽全部匹配，24 个材质 GUID/local ID 不变，均 active/enabled/未强制隐藏，无 MaterialPropertyBlock；没有新增、删除或换槽。测试场景和 DontDestroyOnLoad 均无记录到的 Renderer 或 DecalProjector。`/1:ScreenshotCameras` 的组件 1 仍是缺失脚本。
+
+两个运行时 JSON 逐字节一致，SHA-256 `60ff4198aa94d3ea7212ca1a538d8849c2bd81b7ae055ae885aac946ec955808`；原始 JSON、XML、日志在 `E:/DLSSRR-Evidence/B2-SponzaRuntime01`。静态 Null Device 基准与 D3D12 运行时数据的唯一槽字段差异为 `SubSurfaceDXR.importedLightModeSubshaders` 从 `[]` 变为 `[1]`，这是导入的 LightMode 枚举，不是实帧命中或 DXR 启用。场景文件、ProjectSettings、QualitySettings 哈希不变。
+
+这里只观察启动后的两个时点，不覆盖真实相机剔除/绘制、样本之间或更晚的对象变动、控制台交互、按需加载及 Player 变体。缺失脚本、17 个未解析引用的预期处置，以及允许的动态内容和命令仍待 owner 确认；不写 Content Profile 或静态动态白名单，不放行 G8/V4a。
+
+### Sponza 交互入口核查
+
+[Sponza_2 场景序列化](../../../../../Assets/Art/ClassicSponza/Scenes/Sponza_2.unity#L696)挂载的是第三方 IngameDebugConsole 文本控制台。当前启动链未找到项目自有 GraphicsDebugConsole 图形面板的场景引用或安装入口；不能把该面板源码存在当作当前 Sponza 可达交互。已解析的相机脚本只改变相机位姿；动画相机根默认关闭。HDRP Rendering Debugger 可以覆盖相机 Custom Pass 的执行开关，但这不是创建 Custom Pass；当前场景和已解析的内容 Prefab 未找到序列化 CustomPassVolume。上述源审查不包含缺失脚本的行为，也不证明其它配置、用户扩展或外部加载路径不存在。
+
+[D3D12 Editor PlayMode 1/1](SponzaConsoleInventory.xml#L28)：用场景实际挂载的控制台管理器打开窗口，经已绑定的 `onSubmit` 事件提交 `help`（未模拟物理按键）。日志仅列出 `help` 两种签名；窗口开启后采样，随后确认窗口可关闭。同一次运行的 `AfterStartup.json` 与 `AfterHelp.json` 逐字节一致（SHA-256 `6fedd4db3e10a11a0aded8e979fb4ed4e9199e6193ae64253c75f9eb42631023`）；原始文件在 `E:/DLSSRR-Evidence/B2-SponzaConsole01`，场景和两份项目设置哈希不变。只覆盖该运行的命令表与 `help`，不是 Owner 命令白名单或动态内容认证。缺失 GUID 在本地历史提交 `53cbcd6` 的两份 Sponza 场景中已存在；本地可达历史未找到对应 `.cs.meta`，不能据此恢复或删除组件。
+
 ## 透明玻璃和粒子混合诊断（W2a）
 
 [D3D12 PlayMode XML](../../evidence/V9/Run-01/Transparency05.xml) 与 [独立读回复核](../../Measure-TransparencyGuides.py) 通过：320×240 HDR RGBA16F，同帧比较透明前快照和合成后诊断读回。无透明对照 RGB 不变；静态、移动帧均只有玻璃 3,600 和真实 `ParticleSystemRenderer` 3,600 个像素改变，50% 混合最大 RGB 误差为 0。三个阶段的深度、stencil、覆盖 mask 和三张表面 Guide 逐字节不变。失败基线与原始证据见 [运行摘要](../RunSummary.md#transparent-composition-diagnostic--2026-12-23)。仅验证全分辨率、无深度写入的 Classic alpha blend；不覆盖折射、透明深度/MV 写入、低分辨率透明、真实 RR、C5 输入或 V9 正式验收。
+
+### G3b 透明深度后写与物体 MV（Classic）
+
+[D3D12 Editor PlayMode 1/1](TransparentDepthMotion.xml#L2)：受控资产副本关闭 RR，启用测试相机上的透明深度 postpass 和物体 MV；透明 Lit 片的前向 ZWrite 关闭。320×240 帧 14，透明片移动 0.5 世界单位后，3,600 个像素的 reversed-Z 深度为 `0.9137055`（最大误差 0），X 方向 MV 相对 `0.09375` 的最大误差 `6.10351563e-5`，Y 为零。独立逐像素复核确认剩余 39,600 个背景和 33,600 个天空像素的解析深度及零运动；同帧 resolved MV 与持久 Guide 全屏逐字节一致。
+
+[首轮负例](TransparentDepthMotionInitial.xml#L50)拒绝了背景的 IEEE `-0`；只修正数值零断言，未修改源到 Guide 的逐字节要求。外置原件在 `E:/DLSSRR-Evidence/B2-TransparentDepthMotion01`、`B2-TransparentDepthMotion02`，归档 XML 逐字节一致，项目设置哈希不变。此次只覆盖非 MSAA、全分辨率透明 Lit 的 Classic 诊断；未验证折射、低分辨率透明、MSAA resolve、生产 Native 资源状态或真实 RR，不能关闭 G3b/V4a/G8。
 
 ## Opaque Alpha Cutout 诊断（W2a）
 
@@ -68,6 +88,18 @@ Editor D3D12，Sponza_2，640×480，Performance RTR 全分辨率。下表计数
 ## 混合负例与当前复核入口
 
 [Mixed04](../Mixed04/Run-20261223-020753-524/HDRPRuntime-PlayMode.xml) 七组正例加一组负例，共 63 张 raw。帧 1479：ForwardOnly Unlit 方块的 2255 个 ForceNoMotion 像素均有近景深度、表面 mask 2、三张表面图为默认值；其余像素与深度一致。G2 拒绝显式 Unlit 声明，不代表已支持 Unlit。当前 reviewer 要求此负例，不能再用 Preview02 单独通过。复核命令见 [Mixed04 记录](../RunSummary.md#device-isolation-and-mixed04)。
+
+## 相机与物体同帧移动：Classic MV 负例
+
+Unity 2022.3.62f1 D3D12 Editor，受控 HDRP Asset 副本关闭 RR。精确选择 `UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8JitterCameraAndObject`；这是单独运行的诊断，未计入 HDRPRuntime 常规回归，不改变 B2 gate。相机与前景刚体同帧位移、TAA jitter 变化。以硬件深度和相机平移检查固定背景区域，以两帧无抖动 VP 和刚体变换独立检查前景中心 8×8。
+
+[首轮手动渲染](CombinedMVManual.xml#L44)的 292,856 个背景样本最大分量误差 `9.375e-6`；前景中心最大误差 `0.820328355`，超过 `0.0002`。原始 MV 中心约 `(0.172119, 0.781738)`，深度约 `0.500101`，参考 MV 约 `(0.062532, -0.031266)`。[额外预热一帧](CombinedMVWarmup.xml#L44)仍失败（前景 `0.8193518`）；改用自动调度的另一次 batch 尝试未建立有效的 HDRP/TAA 测量帧，不能与手动捕获对照。原始 XML、raw 与日志分别留在 `E:/DLSSRR-Evidence/B2-CombinedMV01`、`B2-CombinedMV02`、`B2-CombinedMV03`；归档的两份 XML 逐字节一致于各自原件。项目设置哈希不变。
+
+[同帧源/Guide 对照](CombinedMVSource.xml#L62)（`B2-CombinedMV04` 原始 XML、raw、日志）：在同一 capture pass 的 draw 之前直接读回 HDRP 的 `R16G16_SFloat` resolved MV，之后读回持久 Guide。640×480 帧 1490 中，304,921 个非哨兵像素逐位相同、2,279 个 `x > 1` 哨兵全部归零，mask 一致，0 处不匹配；独立脚本对两份原始数据复核。中心像素源和 Guide 均为 `(0.17211914, 0.78173828)`，因此此负例的异常已存在于 HDRP resolved MV 源，Guide copy 未引入异常。归档 XML 与原件逐字节一致；两份项目设置哈希不变。
+
+[保持相机启用的单变量对照 1/1](CombinedMVEnabled.xml#L2)（`B2-CombinedMV05`）：保留 `Camera.Render()` 手动预热/捕获、TAA、同帧相机与物体运动、同一参考及 `0.0002` 阈值；仅让该测试相机保持启用。292,856 个背景样本最大误差 `9.375e-6`，64 个前景样本最大误差 `3.155321e-5`，中心为 `(0.0625, -0.03125)`。从 raw 独立复核：仅相机运动的反事实参考在前景的最小误差 `0.0312343`，不能解释实测；源到 Guide 仍是 304,921 个非哨兵逐位一致、2,279 个哨兵归零、零不匹配。两个项目设置哈希不变，归档 XML 与外置原件逐字节一致。
+
+关闭相机的手动测试仍是有效负例；保持相机启用是本夹具通过的条件，不证明引擎内部上一帧状态的具体机制，也不外推到所有相机。该结果仅覆盖 Classic 源与诊断 Guide 的联合运动，不验证 RR 模式下的矩阵/tag、锁定 SDK overlay 或生产无抖动约定；C-RT-04 生产验收、V4a/G8、B2 第 4 项仍未关闭。
 
 ## Preview02 历史复核与限制
 

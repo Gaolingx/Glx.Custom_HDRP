@@ -636,6 +636,26 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.True(DlssRRExposure.TryResolve(false, false, true, 1, null, out _, out _, out _));
         }
 
+        [TestCase(0.5f, 8f, 4f)]
+        [TestCase(4f, 0.0625f, 0.25f)]
+        public void AutomaticResetUsesBothProvenExposureMultipliers(float source, float next, float expected)
+        {
+            Assert.IsTrue(DlssRRExposure.TryResolve(true, false, true, source, next, out var pre, out var scale, out var reset));
+            Assert.AreEqual(expected, pre);
+            Assert.AreEqual(1f, scale);
+            Assert.IsTrue(reset);
+        }
+
+        [TestCase(float.MaxValue, 2f)]
+        [TestCase(float.Epsilon, float.Epsilon)]
+        public void AutomaticResetRejectsUnrepresentableExposureProduct(float source, float next)
+        {
+            Assert.IsFalse(DlssRRExposure.TryResolve(true, false, true, source, next, out var pre, out var scale, out var reset));
+            Assert.Zero(pre);
+            Assert.Zero(scale);
+            Assert.IsTrue(reset);
+        }
+
         [Test]
         public void X64LayoutAndImportMetadataWithoutLoadingLibrary()
         {

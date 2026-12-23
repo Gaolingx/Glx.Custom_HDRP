@@ -949,6 +949,8 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
 - `mode`：来自 UI 的 Perf Quality mode，MVP 支持 DLAA/Quality/Balanced/Performance/UltraPerformance；`outputWidth/Height` 为最终输出像素尺寸；输入尺寸由 `slDLSSDGetOptimalSettings` 计算并在 active 期间固定。
 - `colorBuffersHDR = eTrue`（强制）；`normalRoughnessMode = ePacked`（MVP packed）。
 - `preExposure` / `exposureScale`：必须描述 RR 注入边界处 noisy color 的实际亮度域。RR 输入定义为 `BeforePost` 的当前帧 HDR color；HDRP `DynamicExposurePass` 位于 RR 前，在 `resetPostProcessingHistory` 时可能通过 `ApplyExposure` 改写 source。R5a 冻结：以进入该 pass 前 source 实际包含的线性乘数为 `E_source`（非 EV100），`preExposure=E_source × E_apply`，`exposureScale=1`。固定曝光（含 reset）和自动曝光常规帧 `E_apply=1`，不使用为下一帧计算的 next；仅在实际执行 `ApplyExposure`（`!IsExposureFixed && exposureControlFS && resetPostProcessingHistory`）时 `E_apply` 取本帧立即应用的 next 线性乘数，此时 source 通常为中性曝光，不重复乘 next。无曝光变换且确认中性时两项均为 1。所需乘数及乘积必须为正有限值；若 preflight 无法确认该相机同帧变换（含陈旧 readback、尚未产生的 GPU 值），本帧 `ActiveMode=Off` 并保留经典路径，请求 reset，下一帧重新评估。**现有 HDRP SR 对 `preExposure` 有 `[0.35, 2.0]` clamp；RR 不得未经固定/自动曝光测试直接照搬。**
+- **C5 的同帧可用性约束（不改变 R5a 映射）。** `FinalizeRRPreflight` 早于 `BeginPostProcessFrame`：固定/物理曝光可在后者重写 current 纹理，不能读旧 current 当本帧值；自动曝光常规帧只使用着色实际读取的 current 内容版本，不能用为下一帧计算的 next；自动 reset 的 `ApplyExposure` 使用依赖本帧颜色的 GPU next，只有绑定实际 source 乘数与该次写入才能证明乘积，`reset=true` 不证明 source 为 1（`GetExposureTexture` 的中性分支还取决于 `useCurrentCamera`）。`GpuExposureValue()` 是无相机渲染帧/纹理内容版本标记的最后读回值，不可拿数值相同或 RTHandle 相同充当同帧证明。C5 要显式验证所消费的曝光纹理读写依赖，且在承诺不可变票据前证明其标量与同一相机、渲染帧和实际输入一致；做不到的帧保持 Classic、无 RR batch。保留下一次有效 RR 帧的 RR reset，不应因此再次强制 HDRP 每帧进入自动曝光 reset。若需改预约时机、上游 bypass 或新增 GPU→Native 参数机制，先走契约变更，不在 R5a 私改顺序。
+- **锁定版 SDK 核对（Streamline 2.14.16，`48bc490d53ca9b5a6cf421d9ce18e15e85fcd846`）。** `include/sl_dlss_d.h:71–74,168,184–187` 将两个标量定义在 CPU `DLSSDOptions`；`source/plugins/sl.dlss_d/dlss_dEntry.cpp:194–195,590,829,863–864,942` 在 D3D 路径可选读取并转发 `kBufferTypeExposure`，同时独立转发两个标量。这只证明封装层传参，不证明 NGX 端纹理与标量的组合、优先级或替代语义。`docs/ProgrammingGuideDLSS_RR.md:394–407` 对 `sharpness`/`useAutoExposure` 的忽略说明不定义标量替代；RR checklist 的简写也不足以确定该行为，不得套用 SR 的 1×1 曝光纹理约定。待锁定版官方依据确认：RR 在自动 reset 时能否直接消费当帧 `ApplyExposure` 所用线性乘数纹理、如何与 `E_source` 组合、标量应填什么，以及对应的资源寿命与同步要求。PDF 原件访问未获许可，未将其作为已审依据；在取得依据并完成契约变更前，不新增曝光 tag、不以两个 `1` 或陈旧读回代替实际标量，未能证明同帧值的帧仍按上一条回退。
 - `worldToCameraView` / `cameraViewToWorld`：使用 row-major、不含 jitter 的世界/视图矩阵；仅在 hit-distance 路径必需，但要与 `Constants` 的 `cameraViewToClip/clipToCameraView` 一致。
 - `sharpness`：RR 忽略；UI 在 RR 模式下禁用/隐藏 sharpness 控件（按 RTX UI 指南）。
 - Presets：MVP 初值使用 `eDefault`，但最终 preset 必须按锁定的 SDK header、RR 集成指南与 dev overlay 在 B2 冻结。当前快照 header 标注 `ePresetF` 为 latest transformer；RR checklist 对 DOF guide 明确提 `Preset E`，而集成指南称 ColorBeforeTransparency 对 E 受益较大、F 对其依赖较低。MVP 把 DOF 放 RR 后且不传 DOF guide，因此不以 DOF guide 兼容性推断 preset；不宣称 F 已验证支持所有可选 guides。不要使用已删除的 A–C。
@@ -1190,20 +1192,26 @@ D1–D8、D11–D12 的技术取舍源自 rev4 基线，并由 rev5 B0 owner 于
 | 性能/VRAM（额外 guide/副本/全res RT） | 帧率下降 | 记录 `slDLSSDGetState` 与 guide 显存；优化 copy/pass 仅在验证后做 |
 | HDRP 包局部改动升级维护 | 未来合并成本 | 改动集中 partial/helper，不做全管线重构；记录文件清单 |
 
-## C-ABI-01 宿主扩展审查稿（W2b，未签收、未导出）
+## C-ABI-01 宿主扩展审查稿
 
-rev7 的逐票入口不足以表达 C-LIFE-01 的原子首帧、取消和宿主退役。本节是接口审查稿，不修改 rev7 生效 ABI、Contracts C0 或 SDK 授权；测试 `glx_n4_*` 不作为生产入口。
+**2026-12-23 owner 已签收本稿的 W2b 非 evaluate 宿主 ABI 范围；尚未实现或导出。** 签收不包含 Present 认证、生产宿主放行、SDK 运行授权或后续 evaluate 接口与执行授权。owner 确认暂无锁定版本的官方 Present 支持依据；见下方 Present 门禁，生产宿主继续关闭。
+
+rev7 的逐票入口不足以表达 C-LIFE-01 的原子首帧、取消和宿主退役。本节不修改 rev7 生效 ABI、Contracts C0 或 SDK 授权；测试 `glx_n4_*` 不作为生产入口。
+
+**拟议身份与兼容边界。** 生产宿主扩展采用新增入口，不改冻结的逐票函数签名或行为。世代键为 `(uint64_t deviceGeneration, uint32_t viewportId, uint64_t resourceGeneration)`：字段均非零，设备世代只来自 Native 观察到的 Unity D3D12 device/queue/fence 绑定，资源世代在同一设备世代内不得复用。已发布的 `uint32_t logicalHandle` 必须精确匹配；只有已注册、从未发布 handle 的世代使用 `handle=0`，仍须完整世代键，不能以零作通配。票据为 Native 分配的正 `int32_t`；与 Native 设备世代绑定，禁止重放、截断或用托管指针代替。
 
 | 拟议入口 | 输入、结果及约束 |
 |---|---|
-| `glx_rr_register_resource_generation` | 接收 viewport ID、正 `uint64_t` generation 与有界资源描述列表。输入来自宿主持有的 RTHandle lease；Native 校验所有 `ID3D12Resource*` 属于当前 device、格式/尺寸/用途匹配，并持有独立引用；不从后续 frame 自报内容推定注册。注册不启用 RR、不发事件。 |
-| `glx_rr_prepare_first_frame` | 接收完整 `GlxRRViewportDesc`、首帧 `GlxRRFrameDesc`（正 `frameIndex`）和已注册 generation。一次返回 logical handle 与 CREATE/ALLOCATE/EVALUATE 三个正 `int32_t` ID，或返回失败且所有输出为零、无部分票据/逻辑 handle 发布。首帧成功时为完整 `Emitted` 批次；不得用旧逐票入口拼装。复用帧的单张 EVALUATE 由 `glx_rr_submit_frame` 承诺，不重发 ALLOCATE。 |
-| `glx_rr_cancel_unhanded_batch` | 输入该批次原有顺序的 ID 数组与 `uint32_t` 数量。只接受仍为 Emitted 的完全匹配首帧/复用帧批次，任一原票据已被取走、部分/外来 ID、RELEASE/Shutdown 或重放均拒绝。不接收 command buffer 或托管地址；证明从未进入 Unity 交接调用是独占缓冲宿主责任。取消成功不等于退役。 |
-| `glx_rr_begin_retirement` + 现有 `glx_rr_destroy_viewport` | 绑定 handle 和旧 generation 并停止接收这代新帧；`destroy` 轮询旧票据排空/真实 fence，在完成后至多承诺一张正 ID 的 RELEASE。Pending、失败或重复调用不得发新票据；不以记录结果或已进入 `ExecuteCommandBuffer` 代替 fence。没有实际创建或分配的世代仍按同一协议退役，不调用未分配 feature 的 `slFreeResources`。 |
-| `glx_rr_get_release_receipt` / `glx_rr_ack_host_retired` | 输入旧 handle、generation 和预期的 RELEASE ID。前者只有 Native RELEASE 成功且实际 Unity fence 完成才返回 OK；后者只接受同一成功身份，由宿主实际退役 RTHandle 后调用，收到 ack 前阻止复用/关闭。现有 `glx_rr_get_submission_result` 继续表示录制结果，不充当回执。错配、迟到重放、设备丢失、`UINT64_MAX` 和超时不构成成功。 |
-| `glx_rr_prepare_shutdown` | 全部世代确认退役后才承诺唯一 Shutdown 事件；预留独立 `GlxRRRenderEventId`，回调在 Unity render thread 调用 `slShutdown`，按提交结果接口回读。诊断冷会话的现有同步 shutdown 不能关闭已开启宿主的渲染会话。 |
+| `glx_rr_get_host_device_generation` | 只提供 `uint64_t` 当前设备世代；不能创建设备绑定或初始化 SDK，未绑定或设备失效不返回可用身份。 |
+| `glx_rr_register_resource_generation` | 接收世代键、完整 `GlxRRViewportDesc`（其中 viewportId 必须匹配）、`GlxRRResourceDesc[]` 和 `uint32_t` 数量；每个有效 semantic 至多一个。资源来自宿主已持有、可验证的 Unity RTHandle lease，Native 核对真实 device、格式/尺寸/用途，并独立保留引用。只在成功时安装完整世代，不启用 RR、不发事件；不得从后续 frame 自报内容推定注册。 |
+| `glx_rr_prepare_allocation_only` | **W2b 非 evaluate 专用。** 接收世代键和同帧不可变 bootstrap 快照（完整 `GlxRRFrameDesc`），原子返回 logical handle 和仅有的两张 `CREATE/ALLOCATE` 票据。在唯一 Unity 交接点提交，同一 DIRECT list 保留 capture/fallback → frame-0 tags/ALLOCATE 顺序。该世代没有 EVALUATE 票据，不得接受复用帧或原地升为可 evaluate；即使分配成功也只输出已验证回退并走正常退役。提交失败、分配失败与实际回退分别记录，不记作 RR 成功或 Guide ready。 |
+| `glx_rr_prepare_first_frame` / `glx_rr_submit_generation_frame` | **后续获准 evaluate 的世代专用，不得在 W2b 启用。** 首帧用同一完整世代键和不可变快照原子返回 logical handle 及 CREATE/ALLOCATE/EVALUATE 三张票据；复用用同一世代键、已发布 handle 和后续 frame，最多一张 EVALUATE。分配测试世代退役并确认后才能启用新世代；不得用旧逐票入口或从完整首批中剥离一张票拼装。 |
+| `glx_rr_cancel_unhanded_batch` | 接收世代键、原顺序 ID 数组和 `uint32_t` 数量。仅接受尚未被取走、仍为 Emitted 的完全匹配整批；部分、外来、重放、RELEASE 或 Shutdown 一律拒绝。不收 command buffer 或托管地址；宿主证明从未进入 Unity 交接调用。取消成功不等于退役。 |
+| `glx_rr_begin_retirement` / `glx_rr_prepare_release` | 两个入口均接收世代键和精确 handle（含上述零句柄情况）。先停收，再由 `prepare_release` 轮询原票据排空及真实 Unity fence；就绪后仅承诺一次 RELEASE 并返回其 ID。旧 `glx_rr_destroy_viewport(uint32_t handle, …)` 无法独立表达设备/资源世代和未发布 handle，不作为生产入口。未曾尝试分配的世代不调用 `slFreeResources`；尝试过分配但无法确认无清理义务时，按 C-LIFE-01 完成清理或隔离。 |
+| `glx_rr_get_release_receipt` / `glx_rr_ack_host_retired` | 两者匹配同一世代键、handle 与预期 RELEASE 票据。Native 仅在 RELEASE 成功且实际 Unity fence 达标后返回匹配回执，提供本设备世代的最后工作目标、RELEASE 目标及实际完成值；释放 Native 持有的 Unity 底层引用后才允许 Unity 退役 RTHandle。仅实际退役后允许宿主 ack，ack 确认后才允许再注册或关闭；丢失确认时宿主保持禁止复用。逐票录制结果不能充当回执。错配、迟到重放、设备丢失、`UINT64_MAX` 和超时均不是成功。 |
+| `glx_rr_prepare_shutdown` | 接收设备世代。全部世代已确认退役后才承诺唯一 Shutdown 事件，事件 ID 与已有值不冲突，Unity render thread 调用 `slShutdown`；同步冷会话关闭不能代替它。 |
 
-定稿须确定固定宽度参数、各入口失败输出、设备世代/事件 ID 隔离及 Native 资源注册的 Unity 所有权证明，并同步 C++/C# 布局测试。生产宿主只保存实际 Native 票据/lease 和状态，由一个私有 `CommandBuffer` 交给 `ExecuteCommandBuffer`；异常后停收，不取消或重发。真实排空、RELEASE/free、重建、关闭和故障隔离须分别留存目标 fence、完成值及同世代回执，不能以此审查稿或 SDK-free Unity/WARP 结果签收生产。
+承诺入口只在 `GLX_RR_OK` 写非零 handle/票据；`Pending` 或失败输出清零且不泄露部分批次。回执查询非 OK 时不返回成功快照；录制结果查询与回执查询分离，若复用 `glx_rr_get_submission_result` 原签名，必须先证明 process-wide ID 唯一且不可被新设备世代重用。定稿须同步 C++/C# 签名、布局与负例，并签收 Unity 所有权来源和真实 Present。生产宿主持有 leases/票据，用私有 `CommandBuffer` 在唯一交接点交给 Unity；未知交接后停收不取消不重发。真实排空、RELEASE/free、重建、关闭及故障隔离分别保留实际 fence、回执及 ack 证据；审查稿、已测孤立分配和 SDK-free Unity/WARP 不签收生产。
 
 ### 底层格式、视图与录制状态（拟议，非生产白名单）
 
@@ -1216,4 +1224,12 @@ rev7 的逐票入口不足以表达 C-LIFE-01 的原子首帧、取消和宿主�
 
 ### Streamline 手动挂钩 Present（未接通）
 
-当前 Native 使用 `eUseManualHooking`。锁定 SDK 的 Manual Hooking Guide 要求实际呈现路径每个渲染帧恰好执行一次 `presentCommon()`（含 resize 前后），`Present/Present1` 是 D3D12 common hook 的证据点。Unity 2022.3.62f1 PluginAPI 的 D3D12v8 `GetSwapChain()` 在 Editor 返回空；Player 只暴露 getter 与 Present 参数，未在这套公开接口中找到让 Unity 将现有 swap chain 换为 Streamline 代理或回调其实际 Present 的能力。升级一个局部指针不能证明 Unity 使用代理。`endFrameRendering`、`Submit`、已完成 fence 或插件事件均不等同于 Present；不额外调用 `Present`，也不调用 SDK 未公开的内部 hook。生产宿主保持关闭，直到有 Unity/SDK 支持的呈现集成及带 resize 的逐帧证据，或有该 SDK 版本明确支持的无 swap-chain 会话契约及相应证明；短时隔离分配/评估成功不能关闭此门。
+当前 Native 使用 `eUseManualHooking`。锁定 SDK 的 Manual Hooking Guide 要求实际呈现路径每个渲染帧恰好执行一次 `presentCommon()`（含 resize 前后），`Present/Present1` 是 D3D12 common hook 的证据点。Unity 2022.3.62f1 PluginAPI 的 D3D12v8 `GetSwapChain()` 在 Editor 返回空；Player 暴露 getter 与 Present 参数，但不能把升级后的代理交回 Unity。`IUnityRenderingExtensions.h` 的 `kUnityRenderingExtQueryOverridePresentFrame` 是插件自管 Present 时让 Unity 跳过内部 Present 的查询标志，不是现有 Present 的回调，也不提供 Editor swap chain；未验证其 Windows D3D12 Player 支持或与 Streamline 的组合，不作为本门证据。升级一个局部指针不能证明 Unity 使用代理。`endFrameRendering`、`Submit`、已完成 fence 或插件事件均不等同于 Present；不额外调用 `Present`，也不调用 SDK 未公开的内部 hook。生产宿主保持关闭，直到有 Unity/SDK 支持的呈现集成及带 resize 的逐帧证据，或有该 SDK 版本明确支持的无 swap-chain 会话契约及相应证明；短时隔离分配/评估成功不能关闭此门。
+
+**锁定 SDK 证据边界。** 2.14.16 发布包 `include/sl_core_types.h` 的 `eValidUntilEvaluate` 仅缩短单个 tag 的资源保活期，不是 common plugin 帧维护豁免；`include/sl_core_api.h` 的 frame token、allocate/free 和 tag 入口都未声明替代呈现。`ProgrammingGuideManualHooking.md:80–88` 仍要求每渲染帧一次 `presentCommon()`。因此即使 W2b 不生成 EVALUATE，也不能从这些入口推导出受支持的无交换链会话。
+
+**官方示例对照（静态证据）。** [Streamline Sample 的 D3D12 路径](https://github.com/NVIDIA-RTX/Streamline_Sample/blob/94da85b6594e6c5109e84f995f5969811014c71f/src/DeviceManagerOverride/DeviceManagerOverride_DX12.cpp#L261-L296)由独立应用持有交换链。关闭 DLSS-G 时，示例卸载对应 feature 后仍以 `CreateSwapChainForHwnd` 重建真实窗口交换链；README 所说的移除 swapchain interposition 并不是无交换链运行。[锁定 SDK 的 common 实现](https://github.com/NVIDIA-RTX/Streamline/blob/48bc490d53ca9b5a6cf421d9ce18e15e85fcd846/source/plugins/sl.common/commonInterface.cpp#L719-L786)中，D3D12 `Present/Present1` 的 common hook 调用 `presentCommon()` 推进内部帧计数和延迟回收；`DXGI_PRESENT_TEST` 会在帧推进前返回，不能计为有效帧维护。示例没有证明 Unity Editor 的实际 Present 接入，也没有提供受支持的 RR-only 无交换链契约。
+
+**厂商公开资料范围。** [NVIDIA 的 DLSS 支持页](https://developer.nvidia.com/dlss?pStoreID=_removed_) 在 Unity 小节只明确列出 Super Resolution；同页的 SL 2.14.16 / NGX 310.9.16 说明属于 Unreal Engine 插件小节。[NVIDIA 的 DLSS 4 集成文章](https://developer.nvidia.com/blog?p=95492)将 Manual Hooking 作为 SDK 通用集成步骤，不因关闭 DLSS-G 或使用 RR 而声明可跳过 common 帧维护。本机 2022.3.62f1 `Editor/Data/PluginAPI/IUnityGraphicsD3D12.h:63–105` 则明确区分 Editor 为空的 `GetSwapChain()` 与独立的 `CommandRecordingState`；后者可供插件录制，不是呈现回调。以上限定可用证据的范围，不等于厂商判定所有 Editor RR 路径均不支持。
+
+**关门所需证据。** 请 Unity/NVIDIA 明确 2022.3.62f1 Windows D3D12 **Editor** 与 Streamline **2.14.16** 的受支持接入：谁拥有并呈现实际交换链、何时应用代理，以及 resize 前后如何经过 common plugin；或给出该版本 RR-only 无交换链契约，明确初始化、帧边界/内部回收和有序关闭使用哪些受支持入口。确认技术路径后留存对应运行的逐帧 Present/common 对照（resize 前、中、后，无漏调或双调），或按厂商认可的无交换链指标留存帧推进、资源回收与关闭证据。Editor/Player 分开，不能以 Player 例子证明 Editor；此处不申请或放行 Player RR。

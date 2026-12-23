@@ -1238,13 +1238,23 @@ namespace UnityEngine.Rendering.HighDefinition
         internal static bool IsRRCameraEligible(CameraType type, bool main, bool xr, bool pathTracing)
             => type == CameraType.Game && main && !xr && !pathTracing;
 
-        static Vector2Int SetupRRCandidate(Camera camera, XRPass xrPass, ref GlobalDynamicResolutionSettings settings)
+        Vector2Int SetupRRCandidate(Camera camera, XRPass xrPass, ref GlobalDynamicResolutionSettings settings)
         {
+            if (!m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction)
+                return default;
+
             var service = DlssRRServiceRegistry.Service;
-            if (service == null || service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
+            if (service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
                 return default;
 
             int id = camera.GetInstanceID();
+            if (Application.platform != RuntimePlatform.WindowsEditor || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12)
+            {
+                service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Unsupported,
+                    DlssRRExecutionOutcome.NotSubmitted, -1, "RR is limited to the Windows D3D12 Editor.");
+                return default;
+            }
+
             if (!IsRRCameraEligible(camera.cameraType, camera == Camera.main, xrPass.enabled,
                     HDCamera.GetOrCreate(camera, xrPass.multipassId).IsPathTracingEnabled()) ||
                 !CoreUtils.ArePostProcessesEnabled(camera) || UnityEngine.FrameDebugger.enabled)
@@ -1283,7 +1293,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 return;
 
             hdCam.cameraCanRenderDLSS = cameraRequestedDynamicRes
-                && DlssRRServiceRegistry.Service?.RequestedMode != DlssRRRequestedMode.RayReconstruction
                 && HDDynamicResolutionPlatformCapabilities.DLSSDetected
                 && hdCam.allowDeepLearningSuperSampling
                 && m_Asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enableDLSS

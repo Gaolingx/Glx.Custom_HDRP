@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 16:55:31Z" end-time="2026-12-23 16:55:32Z" duration="0.6161209">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="161" result="Passed" start-time="2026-12-23 16:55:31Z" end-time="2026-12-23 16:55:32Z" duration="0.616121" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1214" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="87" result="Passed" start-time="2026-12-23 16:55:31Z" end-time="2026-12-23 16:55:32Z" duration="0.606115" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="52992" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1215" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-23 16:55:31Z" end-time="2026-12-23 16:55:32Z" duration="0.604302" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1216" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-23 16:55:31Z" end-time="2026-12-23 16:55:32Z" duration="0.602664" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1217" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-23 16:55:31Z" end-time="2026-12-23 16:55:32Z" duration="0.601079" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1218" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-23 16:55:31Z" end-time="2026-12-23 16:55:32Z" duration="0.599522" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1138" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="28" result="Passed" start-time="2026-12-23 16:55:31Z" end-time="2026-12-23 16:55:32Z" duration="0.596266" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <test-case id="1165" name="C5AutoResetExposureColorDomain" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.C5AutoResetExposureColorDomain" methodname="C5AutoResetExposureColorDomain" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="923595984" result="Passed" start-time="2026-12-23 16:55:31Z" end-time="2026-12-23 16:55:31Z" duration="0.493687" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires D3D12 automatic exposure reset readback" />
+                  </properties>
+                  <output><![CDATA[Auto reset frame=13; compensation=-3; late exposure lookup=1; immediate=0.164142147; source=(0.25, 0.5, 1); output=(0.041015625, 0.08203125, 0.1640625)
+Auto reset frame=21; compensation=3; late exposure lookup=0.164142147; immediate=1.66666663; source=(0.25, 0.5, 1); output=(0.4165039, 0.8330078, 1.66601563)
+Automatic non-reset frame=24; immediate application calls unchanged=2
+]]></output>
+                </test-case>
+                <test-case id="1164" name="C5FixedExposureColorDomain" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.C5FixedExposureColorDomain" methodname="C5FixedExposureColorDomain" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1888612367" result="Passed" start-time="2026-12-23 16:55:31Z" end-time="2026-12-23 16:55:32Z" duration="0.086502" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires D3D12 fixed exposure texture and HDR readback" />
+                  </properties>
+                  <output><![CDATA[Fixed exposure frame=27 EV100=2; GPU multiplier=0.208333328; reference=0.208333328; HDR RGB=(0.05206299, 0.104125977, 0.208251953)
+Fixed exposure frame=35 EV100=-2; GPU multiplier=3.33333325; reference=3.33333325; HDR RGB=(0.8330078, 1.66601563, 3.33203125)
+Fixed exposure frame=37 EV100=2; GPU multiplier=0.208333328; reference=0.208333328; HDR RGB=(0.05206299, 0.104125977, 0.208251953)
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

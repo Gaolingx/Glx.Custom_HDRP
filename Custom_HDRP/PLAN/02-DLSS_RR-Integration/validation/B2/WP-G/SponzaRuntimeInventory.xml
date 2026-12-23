@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 15:51:32Z" end-time="2026-12-23 15:51:33Z" duration="0.9600834">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="157" result="Passed" start-time="2026-12-23 15:51:32Z" end-time="2026-12-23 15:51:33Z" duration="0.960083" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1032" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="26" result="Passed" start-time="2026-12-23 15:51:32Z" end-time="2026-12-23 15:51:33Z" duration="0.951449" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="44772" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1033" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="26" result="Passed" start-time="2026-12-23 15:51:32Z" end-time="2026-12-23 15:51:33Z" duration="0.950734" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1034" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="26" result="Passed" start-time="2026-12-23 15:51:32Z" end-time="2026-12-23 15:51:33Z" duration="0.950204" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1035" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="26" result="Passed" start-time="2026-12-23 15:51:32Z" end-time="2026-12-23 15:51:33Z" duration="0.949554" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1036" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="26" result="Passed" start-time="2026-12-23 15:51:32Z" end-time="2026-12-23 15:51:33Z" duration="0.948954" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1037" name="WPV" fullname="Glx.DLSSRR.Tests.PlayMode.WPV" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-23 15:51:32Z" end-time="2026-12-23 15:51:33Z" duration="0.948483" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1018" name="CameraRegressionTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-23 15:51:32Z" end-time="2026-12-23 15:51:33Z" duration="0.947382" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1025" name="ObserveSponzaRuntimeContent" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests.ObserveSponzaRuntimeContent" methodname="ObserveSponzaRuntimeContent" classname="Glx.DLSSRR.Tests.PlayMode.WPV.CameraRegressionTests" runstate="Runnable" seed="1842332901" result="Passed" start-time="2026-12-23 15:51:32Z" end-time="2026-12-23 15:51:33Z" duration="0.936324" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="SponzaRuntimeInventory" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+DLSS-RR content inventory candidate written to E:\DLSSRR-Evidence\B2-SponzaRuntime01\AtLoad.json
+DLSS-RR content inventory candidate written to E:\DLSSRR-Evidence\B2-SponzaRuntime01\AfterStartup.json
+[Sponza content inventory] sceneLoaded frame=1430; startup sample frame=1460; RT/SR/RR disabled on clone; no content profile written
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

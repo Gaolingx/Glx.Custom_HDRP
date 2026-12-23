@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 14:38:53Z" end-time="2026-12-23 14:38:53Z" duration="0.6706448">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="154" result="Failed" site="Child" start-time="2026-12-23 14:38:53Z" end-time="2026-12-23 14:38:53Z" duration="0.670645" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1029" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="23" result="Failed" site="Child" start-time="2026-12-23 14:38:53Z" end-time="2026-12-23 14:38:53Z" duration="0.662467" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="58324" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1030" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="23" result="Failed" site="Child" start-time="2026-12-23 14:38:53Z" end-time="2026-12-23 14:38:53Z" duration="0.661763" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1031" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="23" result="Failed" site="Child" start-time="2026-12-23 14:38:53Z" end-time="2026-12-23 14:38:53Z" duration="0.661271" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1032" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="23" result="Failed" site="Child" start-time="2026-12-23 14:38:53Z" end-time="2026-12-23 14:38:53Z" duration="0.660671" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1033" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="23" result="Failed" site="Child" start-time="2026-12-23 14:38:53Z" end-time="2026-12-23 14:38:53Z" duration="0.660136" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestSuite" id="1035" name="WPB" fullname="Glx.DLSSRR.Tests.PlayMode.WPB" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-23 14:38:53Z" end-time="2026-12-23 14:38:53Z" duration="0.659679" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="TestFixture" id="1026" name="RRUnsupportedTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests" classname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-23 14:38:53Z" end-time="2026-12-23 14:38:53Z" duration="0.658614" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1027" name="UnavailableRRPreservesClassic" fullname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests.UnavailableRRPreservesClassic" methodname="UnavailableRRPreservesClassic" classname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests" runstate="Runnable" seed="288274963" result="Failed" start-time="2026-12-23 14:38:53Z" end-time="2026-12-23 14:38:53Z" duration="0.647748" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="W2AssetGate" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  restored-legacy
+  Expected: 0
+  But was:  1
+]]></message>
+                      <stack-trace><![CDATA[at Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests.<CheckAssetSwitch>g__Render|2_0 (System.String phase, UnityEngine.Rendering.HighDefinition.HDRenderPipelineAsset asset, Glx.DLSSRR.Runtime.DLSSRRRuntimeService service, Glx.DLSSRR.Contracts.DlssRRRequestedMode mode, Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests+<>c__DisplayClass2_0& ) [0x00143] in E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Assets\Plugins\Glx.DLSSRR\Tests\PlayMode\WP-B\RRUnsupportedTests.cs:75
+at Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests+<CheckAssetSwitch>d__2.MoveNext () [0x002ac] in E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Assets\Plugins\Glx.DLSSRR\Tests\PlayMode\WP-B\RRUnsupportedTests.cs:89
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[AssetGate phase=legacy-off request=Off SR=False RR=False initialization=0 submissions=0
+AssetGate phase=legacy-requested request=RayReconstruction SR=False RR=False initialization=0 submissions=0
+AssetGate phase=opted-in-off request=Off SR=False RR=False initialization=0 submissions=0
+[Glx.DLSSRR] support 1: RR plugin backend unavailable (W1)
+AssetGate phase=backend-missing request=RayReconstruction SR=False RR=False initialization=0 submissions=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

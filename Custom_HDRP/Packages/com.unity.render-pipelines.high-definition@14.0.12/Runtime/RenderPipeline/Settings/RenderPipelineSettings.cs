@@ -405,6 +405,8 @@ namespace UnityEngine.Rendering.HighDefinition
         public GlobalPostProcessSettings postProcessSettings;
         /// <summary>Global dynamic resolution settings.</summary>
         public GlobalDynamicResolutionSettings dynamicResolutionSettings;
+        /// <summary>Allows HDRP to consider a Ray Reconstruction request. Does not enable DLSS-SR or install an RR backend.</summary>
+        public bool allowDLSSRayReconstruction;
         /// <summary>Global low resolution transparency settings.</summary>
         public GlobalLowResolutionTransparencySettings lowresTransparentSettings;
         /// <summary>Global XR settings.</summary>

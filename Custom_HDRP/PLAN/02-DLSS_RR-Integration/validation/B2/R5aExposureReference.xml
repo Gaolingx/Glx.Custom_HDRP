@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.0813761">
+  <test-suite type="TestSuite" id="1524" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="379" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.081376" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1584" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.049038" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="56092" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1585" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.048032" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1586" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.044722" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1587" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.041258" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1588" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.037743" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1590" name="WPR" fullname="Glx.DLSSRR.Tests.EditMode.WPR" runstate="Runnable" testcasecount="46" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.034172" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1529" name="RuntimeW1Tests" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.029869" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="ParameterizedMethod" id="1571" name="AutomaticResetRejectsUnrepresentableExposureProduct" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetRejectsUnrepresentableExposureProduct" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.022764" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1569" name="AutomaticResetRejectsUnrepresentableExposureProduct(float.MaxValue,2.0f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetRejectsUnrepresentableExposureProduct(float.MaxValue,2.0f)" methodname="AutomaticResetRejectsUnrepresentableExposureProduct" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="625992359" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.012076" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1570" name="AutomaticResetRejectsUnrepresentableExposureProduct(1.401298E-45f,1.401298E-45f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetRejectsUnrepresentableExposureProduct(1.401298E-45f,1.401298E-45f)" methodname="AutomaticResetRejectsUnrepresentableExposureProduct" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1993353919" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.000129" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-suite type="ParameterizedMethod" id="1568" name="AutomaticResetUsesBothProvenExposureMultipliers" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetUsesBothProvenExposureMultipliers" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.001354" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1566" name="AutomaticResetUsesBothProvenExposureMultipliers(0.5f,8.0f,4.0f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetUsesBothProvenExposureMultipliers(0.5f,8.0f,4.0f)" methodname="AutomaticResetUsesBothProvenExposureMultipliers" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1056901823" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.000485" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1567" name="AutomaticResetUsesBothProvenExposureMultipliers(4.0f,0.0625f,0.25f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetUsesBothProvenExposureMultipliers(4.0f,0.0625f,0.25f)" methodname="AutomaticResetUsesBothProvenExposureMultipliers" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="293844048" result="Passed" start-time="2026-12-23 15:07:15Z" end-time="2026-12-23 15:07:15Z" duration="0.000098" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

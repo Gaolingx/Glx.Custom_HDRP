@@ -15,6 +15,7 @@ namespace Glx.DLSSRR.Tests.Fakes
         public int FailureCode { get; set; }
         public string FailureReason { get; set; } = string.Empty;
 
+        public int InitializationAttempts { get; private set; }
         public int ViewportAttempts { get; private set; }
         public int FrameAttempts { get; private set; }
         public uint LastCameraId { get; private set; }
@@ -23,6 +24,7 @@ namespace Glx.DLSSRR.Tests.Fakes
 
         public bool TryInitialize(out int failureCode, out string reason)
         {
+            InitializationAttempts++;
             return Complete(InitializeSucceeds, out failureCode, out reason);
         }
 

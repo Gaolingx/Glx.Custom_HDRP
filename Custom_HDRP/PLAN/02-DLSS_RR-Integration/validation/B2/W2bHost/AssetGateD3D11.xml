@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 14:45:46Z" end-time="2026-12-23 14:45:47Z" duration="0.5442212">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="154" result="Passed" start-time="2026-12-23 14:45:46Z" end-time="2026-12-23 14:45:47Z" duration="0.544221" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1029" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 14:45:46Z" end-time="2026-12-23 14:45:47Z" duration="0.536481" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38176" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1030" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 14:45:46Z" end-time="2026-12-23 14:45:47Z" duration="0.535766" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1031" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 14:45:46Z" end-time="2026-12-23 14:45:47Z" duration="0.535216" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1032" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 14:45:46Z" end-time="2026-12-23 14:45:47Z" duration="0.534572" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1033" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-23 14:45:46Z" end-time="2026-12-23 14:45:47Z" duration="0.534009" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1035" name="WPB" fullname="Glx.DLSSRR.Tests.PlayMode.WPB" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-23 14:45:46Z" end-time="2026-12-23 14:45:47Z" duration="0.533423" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1026" name="RRUnsupportedTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests" classname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-23 14:45:46Z" end-time="2026-12-23 14:45:47Z" duration="0.532324" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1027" name="UnavailableRRPreservesClassic" fullname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests.UnavailableRRPreservesClassic" methodname="UnavailableRRPreservesClassic" classname="Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests" runstate="Runnable" seed="1922237762" result="Passed" start-time="2026-12-23 14:45:46Z" end-time="2026-12-23 14:45:47Z" duration="0.521625" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="W2AssetGate" />
+                    </properties>
+                    <output><![CDATA[AssetGate phase=legacy-off request=Off SR=False RR=False initialization=0 submissions=0
+AssetGate phase=legacy-requested request=RayReconstruction SR=False RR=False initialization=0 submissions=0
+AssetGate phase=opted-in-off request=Off SR=False RR=False initialization=0 submissions=0
+[Glx.DLSSRR] camera=-4172 -1: RR is limited to the Windows D3D12 Editor.
+AssetGate phase=backend-missing request=RayReconstruction SR=False RR=False initialization=0 submissions=0
+[Glx.DLSSRR] camera=-4172 -1: RR is limited to the Windows D3D12 Editor.
+AssetGate phase=unsupported-api request=RayReconstruction SR=False RR=False initialization=0 submissions=0
+AssetGate phase=restored-legacy request=RayReconstruction SR=False RR=False initialization=0 submissions=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

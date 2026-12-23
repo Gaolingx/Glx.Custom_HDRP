@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 16:42:55Z" end-time="2026-12-23 16:42:56Z" duration="0.8422811">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="159" result="Passed" start-time="2026-12-23 16:42:55Z" end-time="2026-12-23 16:42:56Z" duration="0.842281" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1212" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="85" result="Passed" start-time="2026-12-23 16:42:55Z" end-time="2026-12-23 16:42:56Z" duration="0.832706" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="55760" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1213" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="83" result="Passed" start-time="2026-12-23 16:42:55Z" end-time="2026-12-23 16:42:56Z" duration="0.830938" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1214" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="83" result="Passed" start-time="2026-12-23 16:42:55Z" end-time="2026-12-23 16:42:56Z" duration="0.829456" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1215" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="83" result="Passed" start-time="2026-12-23 16:42:55Z" end-time="2026-12-23 16:42:56Z" duration="0.827887" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1216" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="83" result="Passed" start-time="2026-12-23 16:42:55Z" end-time="2026-12-23 16:42:56Z" duration="0.826343" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1138" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="26" result="Passed" start-time="2026-12-23 16:42:55Z" end-time="2026-12-23 16:42:56Z" duration="0.824167" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <test-case id="1163" name="G3bTransparentDepthAndMotion" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G3bTransparentDepthAndMotion" methodname="G3bTransparentDepthAndMotion" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="678225664" result="Passed" start-time="2026-12-23 16:42:55Z" end-time="2026-12-23 16:42:56Z" duration="0.810633" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires D3D12 transparent depth and object motion" />
+                  </properties>
+                  <output><![CDATA[TransparentDepthMotion Moved frame=14 320x240 DepthMotion, Deferred, BeforeTransparency: E:/DLSSRR-Evidence/B2-TransparentDepthMotion02\WPG_TransparentDepthMotion_Moved_14_9fd4ee62caf541a9a071b5a213eb134a
+Transparent pane pixels=3600; depth=0.9137055 maxError=0; motion=(0.09375,0) maxError=6.10351563E-05
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

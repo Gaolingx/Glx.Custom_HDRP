@@ -42,6 +42,7 @@ foreach ($name in ($Suite | Select-Object -Unique)) {
     $stackLitCases = @("$fixture.G8StackLitPositive", "$fixture.G8StackLitMissingProducer")
     $shadowFixture = 'UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests'
     $externalCases = $stackLitCases + @('Directional', 'Point', 'Spot' | ForEach-Object { "$shadowFixture.${_}ShadowPeriodProbe" })
+    $externalCases += "$fixture.G8JitterCameraAndObject"
     if ($name -eq 'StackLit') {
         $arguments += @('-testFilter', ($stackLitCases -join ';'))
     } elseif ($name -in @('HDRPRuntime','HDRPEdit')) {

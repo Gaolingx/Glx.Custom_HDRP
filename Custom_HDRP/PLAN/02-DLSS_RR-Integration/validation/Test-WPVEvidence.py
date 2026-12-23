@@ -91,11 +91,26 @@ def switch_sequence(output):
         previous = frame
 
 
+def sr_asset_gate(output):
+    rows = [line for line in output.splitlines() if line.startswith('AssetGate ')]
+    expected = [('legacy-off', 'Off'), ('legacy-requested', 'RayReconstruction'),
+                ('opted-in-off', 'Off'), ('backend-missing', 'RayReconstruction'),
+                ('restored-legacy', 'RayReconstruction')]
+    check(rows == [f'AssetGate phase={phase} request={mode} SR=True RR=False initialization=0 submissions=0'
+                   for phase, mode in expected], 'SR asset gate trace is incomplete or changed route')
+
+
 def sr_fallback(sr):
-    case = 'Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests.UnavailableRRDoesNotFallThroughToSR'
-    require(suite(sr, 'SRFallback'), case)
+    prefix = 'Glx.DLSSRR.Tests.PlayMode.WPB.RRUnsupportedTests.'
+    cases = suite(sr, 'SRFallback')
+    case = prefix + 'UnavailableRRPreservesConfiguredSR'
+    verify = sr_asset_gate
+    if case not in cases:
+        case = prefix + 'UnavailableRRDoesNotFallThroughToSR'
+        verify = switch_sequence
+    require(cases, case)
     tree = ET.parse(sr / 'SRFallback-PlayMode.xml')
-    switch_sequence(tree.findtext(f".//test-case[@fullname='{case}']/output", ''))
+    verify(tree.findtext(f".//test-case[@fullname='{case}']/output", ''))
 
 
 def v2(run, sr, hd):

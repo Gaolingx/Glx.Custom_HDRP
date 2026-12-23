@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 16:16:36Z" end-time="2026-12-23 16:16:44Z" duration="7.3197761">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="158" result="Failed" site="Child" start-time="2026-12-23 16:16:36Z" end-time="2026-12-23 16:16:44Z" duration="7.319776" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1211" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="84" result="Failed" site="Child" start-time="2026-12-23 16:16:36Z" end-time="2026-12-23 16:16:44Z" duration="7.309401" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="53404" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1212" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="82" result="Failed" site="Child" start-time="2026-12-23 16:16:36Z" end-time="2026-12-23 16:16:44Z" duration="7.307549" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1213" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="82" result="Failed" site="Child" start-time="2026-12-23 16:16:36Z" end-time="2026-12-23 16:16:44Z" duration="7.306025" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1214" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="82" result="Failed" site="Child" start-time="2026-12-23 16:16:36Z" end-time="2026-12-23 16:16:44Z" duration="7.304396" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1215" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="82" result="Failed" site="Child" start-time="2026-12-23 16:16:36Z" end-time="2026-12-23 16:16:44Z" duration="7.302697" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1138" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="25" result="Failed" site="Child" start-time="2026-12-23 16:16:36Z" end-time="2026-12-23 16:16:44Z" duration="7.300400" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1152" name="G8JitterCameraAndObject" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8JitterCameraAndObject" methodname="G8JitterCameraAndObject" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="2065534531" result="Failed" start-time="2026-12-23 16:16:36Z" end-time="2026-12-23 16:16:44Z" duration="7.286964" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires Sponza D3D12, camera and object motion with TAA" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: less than 0.000199999995f
+  But was:  0.820328355f
+]]></message>
+                    <stack-trace><![CDATA[at UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests+<CaptureCamera>d__32.MoveNext () [0x00b62] in .\Packages\com.unity.render-pipelines.high-definition@14.0.12\Tests\Runtime\RayTracingRR\WP-G\RRGuideTests.cs:1288
+at UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests+<SceneGuides>d__31.MoveNext () [0x00d0b] in .\Packages\com.unity.render-pipelines.high-definition@14.0.12\Tests\Runtime\RayTracingRR\WP-G\RRGuideTests.cs:1153
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+Warmup frame=1601 jitter=(-0.25,0.166666687)
+RTR RayTracing Performance full=True min=0 length=100
+G8 frame=1602 jitter=(0.25,-0.3888889,0.000390625,-0.0008101852)
+E:/DLSSRR-Evidence/B2-CombinedMV01\WPG_Classic_31266_1602_97ccec583f774f8793fd0459fea1988a: scheduled=DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, depth=D32_SFloat_S8_UInt, motion=R16G16_SFloat
+Jitter MV near=0.3 far=1000 maxError=9.375E-06; pixels=292856; combined=True
+Camera MV 8x8 expected=(0.06253155,-0.03126584) maxError=0.820328355
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

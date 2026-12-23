@@ -7,80 +7,101 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace Glx.DLSSRR.Tests.PlayMode.WPB
 {
     public sealed class RRUnsupportedTests
     {
-        [UnityTest, Category("W2SRFallback"), Explicit("Requires NVIDIA-enabled SR asset")]
-        public IEnumerator UnavailableRRDoesNotFallThroughToSR()
+        [UnityTest, Category("W2AssetGate")]
+        public IEnumerator UnavailableRRPreservesClassic() => CheckAssetSwitch(false);
+
+        [UnityTest, Category("W2SRFallback"), Explicit("Requires the NVIDIA module and RTX D3D12")]
+        public IEnumerator UnavailableRRPreservesConfiguredSR() => CheckAssetSwitch(true);
+
+        static IEnumerator CheckAssetSwitch(bool sr)
         {
-            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
-            var previous = SceneManager.GetActiveScene();
-            yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
-            var scene = SceneManager.GetSceneByName("Sponza_2");
-            var saved = DlssRRServiceRegistry.Service;
-            var backend = new FakeDlssRRBackend { SupportQuerySucceeds = false, FailureCode = 3, FailureReason = "RR unsupported" };
-            AsyncOperation unload;
-            int errors = 0;
-            using var service = new DLSSRRRuntimeService(backend, log: message => { errors++; Debug.Log(message); });
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            bool d3d12 = SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12;
+            if (sr) Assert.IsTrue(d3d12);
+            var savedAsset = QualitySettings.renderPipeline;
+            var savedService = DlssRRServiceRegistry.Service;
+            var source = (HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+            Assert.IsFalse(source.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction);
+            var legacy = Object.Instantiate(source);
+            var optedIn = Object.Instantiate(source);
+            var settings = legacy.currentPlatformRenderPipelineSettings;
+            settings.supportRayTracing = false;
+            var drs = settings.dynamicResolutionSettings;
+            drs.enabled = sr;
+            drs.enableDLSS = sr;
+            drs.DLSSUseOptimalSettings = true;
+            settings.dynamicResolutionSettings = drs;
+            legacy.currentPlatformRenderPipelineSettings = settings;
+            settings.allowDLSSRayReconstruction = true;
+            optedIn.currentPlatformRenderPipelineSettings = settings;
+
+            var backend = new FakeDlssRRBackend { RenderWidth = 320, RenderHeight = 240 };
+            using var probe = new DLSSRRRuntimeService(backend, log: Debug.Log);
+            using var missing = new DLSSRRRuntimeService(log: Debug.Log);
+            var go = new GameObject("RR asset gate camera") { tag = "MainCamera" };
+            var camera = go.AddComponent<Camera>();
+            var target = new RenderTexture(640, 480, 24, RenderTextureFormat.ARGBHalf);
             try
             {
-                SceneManager.SetActiveScene(scene);
-                var camera = Camera.main;
-                Assert.AreEqual(scene, camera.gameObject.scene);
-                var data = camera.GetComponent<HDAdditionalCameraData>();
-                data.xrRendering = false;
+                camera.targetTexture = target;
                 camera.stereoTargetEye = StereoTargetEyeMask.None;
-                DlssRRServiceRegistry.Register(service);
-                const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
-                var enabled = typeof(HDAdditionalCameraData).GetField("cameraCanRenderDLSS", flags);
-                foreach (var request in new[] { DlssRRRequestedMode.SuperResolution, DlssRRRequestedMode.RayReconstruction,
-                    DlssRRRequestedMode.RayReconstruction, DlssRRRequestedMode.Off, DlssRRRequestedMode.SuperResolution })
+                camera.cullingMask = 0;
+                var data = go.AddComponent<HDAdditionalCameraData>();
+                data.allowDynamicResolution = data.allowDeepLearningSuperSampling = sr;
+                data.xrRendering = false;
+
+                Vector2Int Render(string phase, HDRenderPipelineAsset asset, DLSSRRRuntimeService service, DlssRRRequestedMode mode)
                 {
-                    Assert.AreSame(camera, Camera.main);
-                    data.allowDynamicResolution = data.allowDeepLearningSuperSampling = request != DlssRRRequestedMode.Off;
-                    service.RequestedMode = request;
+                    QualitySettings.renderPipeline = asset;
+                    DlssRRServiceRegistry.Register(service);
+                    service.RequestedMode = mode;
+                    Assert.AreSame(camera, Camera.main, phase);
                     camera.Render();
+                    Assert.AreSame(asset, GraphicsSettings.currentRenderPipeline, phase);
                     var hd = HDCamera.GetOrCreate(camera);
+                    Assert.AreEqual(sr, typeof(HDCamera).GetMethod("IsDLSSEnabled", flags).Invoke(hd, null), phase);
+                    if (sr) WPV.CameraRegressionTests.RequireSRContext(camera);
+                    Assert.IsFalse((bool)typeof(HDCamera).GetProperty("RRRequestedCandidate", flags).GetValue(hd), phase);
+                    Assert.IsFalse((bool)typeof(HDCamera).GetMethod("IsDLSSRREnabled", flags).Invoke(hd, null), phase);
                     var state = service.GetCameraSnapshot(camera.GetInstanceID());
-                    Assert.AreEqual(request == DlssRRRequestedMode.SuperResolution, enabled.GetValue(data));
-                    Assert.AreEqual(false, typeof(HDCamera).GetProperty("RRRequestedCandidate", flags).GetValue(hd));
-                    if (request == DlssRRRequestedMode.RayReconstruction)
-                    {
-                        Assert.AreEqual(DlssRRActiveMode.Off, state.ActiveMode);
-                        Assert.AreEqual(DlssRRAvailability.Unsupported, state.Availability);
-                        Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome);
-                        Assert.AreEqual(3, state.FailureCode);
-                    }
-                    Assert.AreEqual(false, typeof(HDCamera).GetMethod("IsDLSSRREnabled", flags).Invoke(hd, null));
-                    if (request == DlssRRRequestedMode.SuperResolution)
-                        WPV.CameraRegressionTests.RequireSRContext(camera);
-                    if (request == DlssRRRequestedMode.Off)
-                    {
-                        Assert.AreEqual(camera.pixelWidth, hd.actualWidth);
-                        Assert.AreEqual(camera.pixelHeight, hd.actualHeight);
-                    }
-                    TestContext.WriteLine($"W2Switch frame={Time.frameCount} request={request} SR={enabled.GetValue(data)} RR=False attempts={backend.FrameAttempts + backend.ViewportAttempts}");
-                    Debug.Log($"[W2] request={request} SR={enabled.GetValue(data)} RR availability={state.Availability} code={state.FailureCode}");
-                    yield return null;
+                    Assert.AreEqual(mode, state.RequestedMode, phase);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome, phase);
+                    Assert.Zero(backend.InitializationAttempts, $"{phase}: initialization");
+                    Assert.Zero(backend.ViewportAttempts, $"{phase}: viewport");
+                    Assert.Zero(backend.FrameAttempts, $"{phase}: frame");
+                    TestContext.WriteLine($"AssetGate phase={phase} request={mode} SR={sr} RR=False initialization=0 submissions=0");
+                    return new Vector2Int(hd.actualWidth, hd.actualHeight);
                 }
-                Assert.AreEqual(1, errors);
-                Assert.AreEqual(0, backend.FrameAttempts + backend.ViewportAttempts);
+
+                var baseline = Render("legacy-off", legacy, probe, DlssRRRequestedMode.Off);
+                if (!sr) Assert.AreEqual(new Vector2Int(640, 480), baseline);
+                Render("legacy-requested", legacy, probe, DlssRRRequestedMode.RayReconstruction);
+                Render("opted-in-off", optedIn, probe, DlssRRRequestedMode.Off);
+                Render("backend-missing", optedIn, missing, DlssRRRequestedMode.RayReconstruction);
+                var reason = missing.GetCameraSnapshot(camera.GetInstanceID()).FailureReason;
+                StringAssert.Contains(d3d12 ? "backend unavailable" : "Windows D3D12 Editor", reason);
+                if (!d3d12)
+                    Render("unsupported-api", optedIn, probe, DlssRRRequestedMode.RayReconstruction);
+                Render("restored-legacy", legacy, probe, DlssRRRequestedMode.RayReconstruction);
+                if (!sr) Assert.AreEqual(baseline, new Vector2Int(HDCamera.GetOrCreate(camera).actualWidth, HDCamera.GetOrCreate(camera).actualHeight));
             }
             finally
             {
-                DlssRRServiceRegistry.Unregister(service);
-                if (saved != null) DlssRRServiceRegistry.Register(saved);
-                SceneManager.SetActiveScene(previous);
-                foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
-                unload = SceneManager.UnloadSceneAsync(scene);
+                DlssRRServiceRegistry.Register(savedService);
+                QualitySettings.renderPipeline = savedAsset;
+                camera.targetTexture = null;
+                Object.Destroy(go);
+                Object.Destroy(target);
+                Object.Destroy(legacy);
+                Object.Destroy(optedIn);
             }
-            Assert.NotNull(unload);
-            yield return unload;
-            Assert.IsFalse(scene.isLoaded);
+            yield return null;
         }
     }
 }

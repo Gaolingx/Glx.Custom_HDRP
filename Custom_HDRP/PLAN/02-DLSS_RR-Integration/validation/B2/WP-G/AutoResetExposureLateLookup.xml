@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 16:53:50Z" end-time="2026-12-23 16:53:51Z" duration="0.6975026">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="161" result="Failed" site="Child" start-time="2026-12-23 16:53:50Z" end-time="2026-12-23 16:53:51Z" duration="0.697503" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1214" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="87" result="Failed" site="Child" start-time="2026-12-23 16:53:50Z" end-time="2026-12-23 16:53:51Z" duration="0.686577" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="55424" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1215" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="85" result="Failed" site="Child" start-time="2026-12-23 16:53:50Z" end-time="2026-12-23 16:53:51Z" duration="0.684635" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1216" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="85" result="Failed" site="Child" start-time="2026-12-23 16:53:50Z" end-time="2026-12-23 16:53:51Z" duration="0.683101" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1217" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="85" result="Failed" site="Child" start-time="2026-12-23 16:53:50Z" end-time="2026-12-23 16:53:51Z" duration="0.681376" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1218" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="85" result="Failed" site="Child" start-time="2026-12-23 16:53:50Z" end-time="2026-12-23 16:53:51Z" duration="0.679779" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1138" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="28" result="Failed" site="Child" start-time="2026-12-23 16:53:50Z" end-time="2026-12-23 16:53:51Z" duration="0.676418" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1165" name="C5AutoResetExposureColorDomain" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.C5AutoResetExposureColorDomain" methodname="C5AutoResetExposureColorDomain" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1038837328" result="Failed" start-time="2026-12-23 16:53:50Z" end-time="2026-12-23 16:53:51Z" duration="0.573751" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires D3D12 automatic exposure reset readback" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: 1.0f
+  But was:  0.164142147f
+]]></message>
+                    <stack-trace><![CDATA[at UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests+<CheckAutomaticExposureReset>d__32.MoveNext () [0x003a9] in .\Packages\com.unity.render-pipelines.high-definition@14.0.12\Tests\Runtime\RayTracingRR\WP-G\RRGuideTests.cs:932
+at UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests+<ExposureColorDomain>d__31.MoveNext () [0x003e7] in .\Packages\com.unity.render-pipelines.high-definition@14.0.12\Tests\Runtime\RayTracingRR\WP-G\RRGuideTests.cs:840
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Auto reset frame=13; compensation=-3; current=1; immediate=0.164142147; source=(0.25, 0.5, 1); output=(0.041015625, 0.08203125, 0.1640625)
+]]></output>
+                </test-case>
+                <test-case id="1164" name="C5FixedExposureColorDomain" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.C5FixedExposureColorDomain" methodname="C5FixedExposureColorDomain" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1895572733" result="Passed" start-time="2026-12-23 16:53:51Z" end-time="2026-12-23 16:53:51Z" duration="0.086084" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires D3D12 fixed exposure texture and HDR readback" />
+                  </properties>
+                  <output><![CDATA[Fixed exposure frame=25 EV100=2; GPU multiplier=0.208333328; reference=0.208333328; HDR RGB=(0.05206299, 0.104125977, 0.208251953)
+Fixed exposure frame=33 EV100=-2; GPU multiplier=3.33333325; reference=3.33333325; HDR RGB=(0.8330078, 1.66601563, 3.33203125)
+Fixed exposure frame=36 EV100=2; GPU multiplier=0.208333328; reference=0.208333328; HDR RGB=(0.05206299, 0.104125977, 0.208251953)
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

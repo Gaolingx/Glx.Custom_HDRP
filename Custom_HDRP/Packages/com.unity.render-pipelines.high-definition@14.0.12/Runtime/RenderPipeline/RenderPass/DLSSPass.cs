@@ -151,11 +151,8 @@ namespace UnityEngine.Rendering.HighDefinition
         public static bool SetupFeature(HDRenderPipelineGlobalSettings pipelineSettings = null)
             => SetupSuperResolution(pipelineSettings);
 
-        internal static Features SetupFeatures(HDRenderPipelineGlobalSettings pipelineSettings = null)
-            => new Features(SetupSuperResolution(pipelineSettings), SetupRayReconstruction());
-
         public static DLSSPass Create(HDRenderPipelineGlobalSettings pipelineSettings = null)
-            => new DLSSPass(SetupFeatures(pipelineSettings));
+            => new DLSSPass(new Features(SetupSuperResolution(pipelineSettings), false));
 
         internal DLSSPass(Features features)
         {

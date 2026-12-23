@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 16:31:37Z" end-time="2026-12-23 16:31:39Z" duration="1.6246288">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="158" result="Passed" start-time="2026-12-23 16:31:37Z" end-time="2026-12-23 16:31:39Z" duration="1.624629" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1211" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="84" result="Passed" start-time="2026-12-23 16:31:37Z" end-time="2026-12-23 16:31:39Z" duration="1.615196" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="47552" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1212" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="82" result="Passed" start-time="2026-12-23 16:31:37Z" end-time="2026-12-23 16:31:39Z" duration="1.613372" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1213" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="82" result="Passed" start-time="2026-12-23 16:31:37Z" end-time="2026-12-23 16:31:39Z" duration="1.611840" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1214" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="82" result="Passed" start-time="2026-12-23 16:31:37Z" end-time="2026-12-23 16:31:39Z" duration="1.610221" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1215" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="82" result="Passed" start-time="2026-12-23 16:31:37Z" end-time="2026-12-23 16:31:39Z" duration="1.608532" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1138" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="25" result="Passed" start-time="2026-12-23 16:31:37Z" end-time="2026-12-23 16:31:39Z" duration="1.606246" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <test-case id="1152" name="G8JitterCameraAndObject" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8JitterCameraAndObject" methodname="G8JitterCameraAndObject" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1142813240" result="Passed" start-time="2026-12-23 16:31:37Z" end-time="2026-12-23 16:31:39Z" duration="1.592924" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires Sponza D3D12, camera and object motion with TAA" />
+                  </properties>
+                  <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+Warmup frame=1371 jitter=(-0.25,0.166666687)
+RTR RayTracing Performance full=True min=0 length=100
+G8 frame=1372 jitter=(0.25,-0.3888889,0.000390625,-0.0008101852)
+E:/DLSSRR-Evidence/B2-CombinedMV05\WPG_Classic_31266_1372_97e3532368e44d45814dcb2be4064c89: scheduled=DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, depth=D32_SFloat_S8_UInt, motion=R16G16_SFloat
+Resolved MV to guide frame=1372: pixels=307200, sentinels=2279, mismatches=0
+Jitter MV near=0.3 far=1000 maxError=9.375E-06; pixels=292856; combined=True
+Camera MV 8x8 expected=(0.06253155,-0.03126584) maxError=3.155321E-05
+ForceNoMotion=2279, SSS stencil=309, nonzero=299, omitted=False
+Deferred applicable=301587, defaults=5613, depth mismatches=0
+RTR hits=283947, misses=23253
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

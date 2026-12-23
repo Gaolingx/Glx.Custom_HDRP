@@ -102,6 +102,7 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
         internal Action<AsyncGPUReadbackRequest> opaqueStencil;
         internal Action<AsyncGPUReadbackRequest> compositedColor;
+        internal Action<AsyncGPUReadbackRequest> resolvedMotion;
 
         internal void ReadCompositedColor(RenderGraph graph, TextureHandle color)
         {
@@ -414,6 +415,10 @@ namespace UnityEngine.Rendering.HighDefinition
             {
                 sourceDepthFormat = ((RenderTexture)d.src).depthStencilFormat;
                 sourceMotionFormat = ((RenderTexture)d.aux).graphicsFormat;
+#if UNITY_EDITOR
+                if (resolvedMotion != null)
+                    ctx.cmd.RequestAsyncReadback((Texture)d.aux, 0, 0, m_Size.x, 0, m_Size.y, 0, 1, resolvedMotion);
+#endif
             }
             ctx.cmd.SetViewport(new Rect(0, 0, m_Size.x, m_Size.y));
             ctx.cmd.DrawProcedural(Matrix4x4.identity, m_Material, (int)d.pass, MeshTopology.Triangles, 3, 1, props);
