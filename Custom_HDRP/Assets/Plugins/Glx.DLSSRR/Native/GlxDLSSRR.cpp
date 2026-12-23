@@ -63,6 +63,7 @@ struct Viewport {
     uint32_t handle{};
     GlxRRViewportDesc desc{};
     bool allocated{};
+    bool requiresRelease{};
 };
 struct Session {
     PFun_slGetFeatureFunction* resolve{};
@@ -429,7 +430,8 @@ Status prepare(const Viewport& current, GlxRRRenderEventId event, uint32_t handl
     }
     if (!handle || handle != current.handle) return invalid;
     if (event == GLX_RR_EVENT_VIEWPORT_RELEASE) return ok;
-    if (event == GLX_RR_EVENT_VIEWPORT_ALLOCATE && !current.allocated && options(current.desc, cmd.initial)) return ok;
+    if (event == GLX_RR_EVENT_VIEWPORT_ALLOCATE && !current.allocated && !current.requiresRelease &&
+        options(current.desc, cmd.initial)) return ok;
     return invalid;
 }
 
@@ -556,6 +558,18 @@ Status snapshot(const Viewport& projected, const GlxRRFrameDesc& f, bool sss, ui
     return ok;
 }
 
+[[maybe_unused]] bool matchesSyntheticTexture(ID3D12Resource& retained, const GlxRRResourceDesc& declared)
+{
+    // The retained resource is authoritative; never dereference the submitted pointer.
+    if (declared.nativeResource != reinterpret_cast<uintptr_t>(&retained)) return false;
+    const auto actual = retained.GetDesc();
+    return actual.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && actual.Format == declared.dxgiFormat &&
+        actual.Width == declared.width && actual.Height == declared.height && actual.DepthOrArraySize == 1 &&
+        actual.MipLevels == 1 && actual.SampleDesc.Count == 1 && actual.SampleDesc.Quality == 0 &&
+        (declared.semantic != output || (actual.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS)) &&
+        (declared.semantic == fallback || !(actual.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE));
+}
+
 // Synchronous offline seam only. The DLL has no command sink, device path or ticket producer.
 struct Result {
     GlxRRResult code;
@@ -580,22 +594,27 @@ GlxRRResult allocate(const ViewportCommand& c, Viewport& active, Sink& cmd)
 {
     const auto id = c.viewport.desc.viewportId;
     if (c.event != GLX_RR_EVENT_VIEWPORT_ALLOCATE || !c.viewport.handle || !id || c.viewport.allocated ||
-        active.allocated || active.handle != c.viewport.handle || active.desc.viewportId != id)
+        c.viewport.requiresRelease || active.allocated || active.requiresRelease ||
+        active.handle != c.viewport.handle || active.desc.viewportId != id)
         return GLX_RR_E_INVALID_ARG;
     const bool success = cmd.setOptions(id, c.initial) && cmd.allocate(sl::kFeatureDLSS_RR, id);
-    if (!restore(cmd)) return GLX_RR_E_DEVICE;
+    if (!restore(cmd)) {
+        active.requiresRelease = success;
+        return GLX_RR_E_DEVICE;
+    }
     active.allocated = success;
     return success ? GLX_RR_OK : GLX_RR_E_STREAMLINE;
 }
 
 template<class Sink>
-Result execute(const Frame& f, const Viewport& active, Sink& cmd)
+Result execute(const Frame& f, Viewport& active, Sink& cmd)
 {
     sl::Resource resources[fallback - 1]{};
     sl::ResourceTag tags[fallback - 1]{};
+    const bool ownsViewport = active.allocated && active.handle && active.handle == f.handle &&
+        active.desc.viewportId == f.viewport;
     auto run = [&]() -> GlxRRResult {
-        if (!active.allocated || !active.handle || active.handle != f.handle || active.desc.viewportId != f.viewport)
-            return GLX_RR_E_DEVICE;
+        if (!ownsViewport) return GLX_RR_E_DEVICE;
         if ((f.tagCount != 9 && f.tagCount != 10) || !cmd.matches(f.slots[fallback])) return GLX_RR_E_INVALID_ARG;
         for (unsigned i = 0; i < f.tagCount; ++i) {
             const auto& r = f.slots[i + 1];
@@ -614,7 +633,13 @@ Result execute(const Frame& f, const Viewport& active, Sink& cmd)
     };
     const auto status = run();
     constexpr Result unsafe{GLX_RR_E_DEVICE, GLX_RR_OUTCOME_NOT_SUBMITTED};
-    if (!restore(cmd)) return unsafe;
+    if (!restore(cmd)) {
+        if (ownsViewport) {
+            active.allocated = false;
+            active.requiresRelease = true;
+        }
+        return unsafe;
+    }
     if (status == GLX_RR_OK) return {status, GLX_RR_OUTCOME_SUCCESS};
     const auto& dst = f.slots[output];
     const auto& src = f.slots[fallback];

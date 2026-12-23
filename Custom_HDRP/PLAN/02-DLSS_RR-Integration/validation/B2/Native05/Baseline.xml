@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="2"
+	failures="1"
+	disabled="0"
+	skipped="0"
+	hostname=""
+	time="0"
+	timestamp="2026-12-23T05:42:42"
+	>
+	<testcase name="N2Offline" classname="N2Offline" time="0.0263804" status="run">
+		<properties/>
+		<system-out>PASS: N2 mapping, mock queries, dry-run rebuilds and disconnected events
+</system-out>
+	</testcase>
+	<testcase name="N3Offline" classname="N3Offline" time="0.0266212" status="fail">
+		<failure message="Failed"/>
+		<properties/>
+		<system-out>166: prepare(x.active, GLX_RR_EVENT_VIEWPORT_ALLOCATE, x.active.handle, nullptr, retry).code == GLX_RR_E_INVALID_ARG
+</system-out>
+	</testcase>
+</testsuite>

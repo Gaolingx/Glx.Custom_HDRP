@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="3"
+	failures="1"
+	disabled="0"
+	skipped="0"
+	hostname=""
+	time="0"
+	timestamp="2026-12-23T06:45:21"
+	>
+	<testcase name="N2Offline" classname="N2Offline" time="0.0260805" status="run">
+		<properties/>
+		<system-out>PASS: N2 mapping, mock queries, dry-run rebuilds and disconnected events
+</system-out>
+	</testcase>
+	<testcase name="N3Offline" classname="N3Offline" time="0.0284884" status="run">
+		<properties/>
+		<system-out>N3 offline mock only: binding, order, restore, fallback and disconnected ABI passed
+</system-out>
+	</testcase>
+	<testcase name="N3WarpResources" classname="N3WarpResources" time="0.0315547" status="fail">
+		<failure message="Failed"/>
+		<properties/>
+		<system-out>330: !n3::matchesSyntheticTexture(*resource.Get(), r)
+D3D12 WARP adapter: Microsoft Basic Render Driver
+Matched 10 bindings, HDR DXGI=10, SSS=0
+Matched 10 bindings, HDR DXGI=26, SSS=0
+Matched 11 bindings, HDR DXGI=10, SSS=1
+Matched 11 bindings, HDR DXGI=26, SSS=1
+Checking actual resource: wrong format
+</system-out>
+	</testcase>
+</testsuite>

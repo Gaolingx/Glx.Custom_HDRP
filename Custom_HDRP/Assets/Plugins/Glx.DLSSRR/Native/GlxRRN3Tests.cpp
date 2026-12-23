@@ -1,5 +1,8 @@
-// White-box only: no SL calls, no GPU pointers or runtime injection path.
+// White-box only: no Streamline calls or runtime injection path.
 #include "GlxDLSSRR.cpp"
+#ifdef GLX_RR_N3_WARP_TESTS
+#include <wrl/client.h>
+#endif
 #include <cstdlib>
 #include <utility>
 #define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "%d: %s\n", __LINE__, #expr); std::exit(1); } } while (false)
@@ -134,8 +137,9 @@ void failures() {
         CHECK(cmd.log == stages.substr(0, i+1) + fallbackCopy && cmd.state == 8);
     }
     for (auto op : restored) {
+        auto active = x.active;
         Sink cmd{x.frame, {}, std::string(1, op)};
-        CHECK(n3::execute(x.frame, x.active, cmd).outcome == GLX_RR_OUTCOME_NOT_SUBMITTED && cmd.log == stages + restored);
+        CHECK(n3::execute(x.frame, active, cmd).outcome == GLX_RR_OUTCOME_NOT_SUBMITTED && cmd.log == stages + restored);
     }
     for (const char* op : {"E<", "EX", "E>", "E2"}) {
         Sink cmd{x.frame, {}, op};
@@ -152,6 +156,62 @@ void failures() {
         x.active.handle = h; Sink cmd{x.frame};
         CHECK(n3::execute(x.frame, x.active, cmd).code == GLX_RR_E_DEVICE && cmd.log == fallbackCopy);
     }
+}
+
+void allocationRestoreFailureRequiresRelease() {
+    for (char op : restored) {
+        Fixture x;
+        Sink cmd{x.frame, {}, std::string(1, op)};
+        const auto& allocate = x.plan.commands[1];
+        CHECK(n3::allocate(allocate, x.active, cmd) == GLX_RR_E_DEVICE && !x.active.allocated);
+        CHECK(cmd.log == "IA" + restored);
+        cmd.log.clear(); cmd.fail.clear();
+        ViewportCommand retry{};
+        CHECK(prepare(x.active, GLX_RR_EVENT_VIEWPORT_ALLOCATE, x.active.handle, nullptr, retry).code == GLX_RR_E_INVALID_ARG);
+        CHECK(n3::allocate(allocate, x.active, cmd) == GLX_RR_E_INVALID_ARG && cmd.log.empty());
+        const auto result = n3::execute(x.frame, x.active, cmd);
+        CHECK(result.code == GLX_RR_E_DEVICE && result.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK && cmd.log == fallbackCopy);
+        ViewportPlan next{};
+        CHECK(planViewport(x.active, x.active.desc, 8, false, next).code == GLX_RR_OK && next.count == 3);
+        CHECK(next.commands[0].event == GLX_RR_EVENT_VIEWPORT_RELEASE && next.commands[0].viewport.handle == 7);
+        CHECK(next.commands[1].event == GLX_RR_EVENT_VIEWPORT_CREATE && next.commands[1].viewport.handle == 8);
+        CHECK(next.commands[2].event == GLX_RR_EVENT_VIEWPORT_ALLOCATE && next.commands[2].viewport.handle == 8);
+        CHECK(!session.active.handle && !glx_rr_get_render_event_func());
+    }
+}
+
+void executionFailureRequiresRelease() {
+    for (const char* op : {"!", "0", "1", "2", "3", "4", "5"}) {
+        Fixture x; Sink cmd{x.frame};
+        CHECK(n3::allocate(x.plan.commands[1], x.active, cmd) == GLX_RR_OK);
+        cmd.log.clear(); cmd.fail = op;
+        auto result = n3::execute(x.frame, x.active, cmd);
+        CHECK(result.code == GLX_RR_E_DEVICE && result.outcome == GLX_RR_OUTCOME_NOT_SUBMITTED);
+        CHECK(cmd.log == stages + restored);
+        Sink retry{x.frame};
+        result = n3::execute(x.frame, x.active, retry);
+        CHECK(result.code == GLX_RR_E_DEVICE && result.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK);
+        CHECK(retry.log == fallbackCopy);
+        CHECK(!x.active.allocated && x.active.requiresRelease);
+        retry.log.clear();
+        CHECK(n3::allocate(x.plan.commands[1], x.active, retry) == GLX_RR_E_INVALID_ARG && retry.log.empty());
+        ViewportPlan next{};
+        CHECK(planViewport(x.active, x.active.desc, 8, false, next).code == GLX_RR_OK && next.count == 3);
+        CHECK(next.commands[0].event == GLX_RR_EVENT_VIEWPORT_RELEASE && next.commands[0].viewport.handle == 7);
+        CHECK(next.commands[1].event == GLX_RR_EVENT_VIEWPORT_CREATE && next.commands[1].viewport.handle == 8);
+        CHECK(next.commands[2].event == GLX_RR_EVENT_VIEWPORT_ALLOCATE && next.commands[2].viewport.handle == 8);
+    }
+
+    Fixture x; Sink cmd{x.frame};
+    CHECK(n3::allocate(x.plan.commands[1], x.active, cmd) == GLX_RR_OK);
+    auto stale = x.frame;
+    stale.handle = 8;
+    cmd.log.clear();
+    const auto result = n3::execute(stale, x.active, cmd);
+    CHECK(result.code == GLX_RR_E_DEVICE && result.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK);
+    CHECK(cmd.log == fallbackCopy && x.active.allocated && !x.active.requiresRelease);
+    cmd.log.clear();
+    CHECK(n3::execute(x.frame, x.active, cmd).code == GLX_RR_OK && cmd.log == stages + restored);
 }
 
 void invalidInputs() {
@@ -200,8 +260,271 @@ void disconnectedABI() {
     CHECK(glx_rr_get_last_error(text, sizeof(text)) == GLX_RR_OK && std::strstr(text, "not connected"));
     CHECK(glx_rr_get_last_error(text, 1) == GLX_RR_E_INVALID_ARG && !text[0]);
 }
+#ifdef GLX_RR_N3_WARP_TESTS
+using Microsoft::WRL::ComPtr;
+
+ComPtr<ID3D12Resource> makeResource(ID3D12Device& device, const D3D12_RESOURCE_DESC& desc,
+    D3D12_RESOURCE_STATES initialState = D3D12_RESOURCE_STATE_COMMON,
+    D3D12_HEAP_TYPE heapType = D3D12_HEAP_TYPE_DEFAULT)
+{
+    D3D12_HEAP_PROPERTIES heap{heapType, D3D12_CPU_PAGE_PROPERTY_UNKNOWN,
+        D3D12_MEMORY_POOL_UNKNOWN, 1, 1};
+    ComPtr<ID3D12Resource> result;
+    const auto hr = device.CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, initialState, nullptr,
+        IID_PPV_ARGS(result.GetAddressOf()));
+    if (FAILED(hr)) std::fprintf(stderr, "CreateCommittedResource format=%u dimension=%u flags=%u HRESULT=%08lX\n",
+        desc.Format, desc.Dimension, desc.Flags, static_cast<unsigned long>(hr));
+    CHECK(SUCCEEDED(hr));
+    return result;
 }
-int main() {
-    success(); failures(); invalidInputs(); disconnectedABI();
+
+D3D12_RESOURCE_DESC textureDesc(const GlxRRResourceDesc& r)
+{
+    return {D3D12_RESOURCE_DIMENSION_TEXTURE2D, 0, r.width, r.height, 1, 1,
+        static_cast<DXGI_FORMAT>(r.dxgiFormat), {1, 0}, D3D12_TEXTURE_LAYOUT_UNKNOWN,
+        r.semantic == n3::output ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS :
+        r.semantic == GLX_RR_SEMANTIC_DEPTH ? D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL : D3D12_RESOURCE_FLAG_NONE};
+}
+
+ComPtr<ID3D12Device> warpDevice()
+{
+    ComPtr<IDXGIFactory4> factory;
+    CHECK(SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(factory.GetAddressOf()))));
+    ComPtr<IDXGIAdapter1> adapter;
+    CHECK(SUCCEEDED(factory->EnumWarpAdapter(IID_PPV_ARGS(adapter.GetAddressOf()))));
+    DXGI_ADAPTER_DESC1 adapterInfo{};
+    CHECK(SUCCEEDED(adapter->GetDesc1(&adapterInfo)) && (adapterInfo.Flags & DXGI_ADAPTER_FLAG_SOFTWARE));
+    std::printf("D3D12 WARP adapter: %ls\n", adapterInfo.Description);
+    ComPtr<ID3D12Device> device;
+    CHECK(SUCCEEDED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(device.GetAddressOf()))));
+    return device;
+}
+
+void warpResources()
+{
+    auto device = warpDevice();
+    for (bool sss : {false, true}) for (auto hdr : {10u, 26u}) {
+        Fixture x(sss, hdr);
+        auto& v = x.active.desc;
+        v.inputWidth = 64; v.inputHeight = 36; v.outputWidth = 96; v.outputHeight = 54;
+        ComPtr<ID3D12Resource> retained[n3::fallback + 1];
+        auto bind = [&](GlxRRResourceDesc& r, bool full) {
+            r.width = full ? v.outputWidth : v.inputWidth;
+            r.height = full ? v.outputHeight : v.inputHeight;
+            retained[r.semantic] = makeResource(*device.Get(), textureDesc(r), static_cast<D3D12_RESOURCE_STATES>(r.resourceState));
+            r.nativeResource = reinterpret_cast<uintptr_t>(retained[r.semantic].Get());
+        };
+        for (unsigned i = 0; i < x.f.resourceCount; ++i) bind(x.inputs[i], false);
+        bind(x.f.rrOutput, true); bind(x.f.fallbackColor, true);
+        CHECK(x.snapshot() == GLX_RR_OK);
+        for (unsigned i = 1; i <= n3::fallback; ++i) {
+            if (!retained[i]) {
+                CHECK(!sss && i == GLX_RR_SEMANTIC_SSS && !x.frame.slots[i].nativeResource);
+                continue;
+            }
+            CHECK(n3::matchesSyntheticTexture(*retained[i].Get(), x.frame.slots[i]));
+        }
+        CHECK(!n3::matchesSyntheticTexture(*retained[n3::fallback].Get(), x.frame.slots[n3::output]));
+        std::printf("Matched %u bindings, HDR DXGI=%u, SSS=%u\n", x.frame.tagCount + 1, hdr, unsigned(sss));
+    }
+
+    Fixture x;
+    auto reject = [&](const char* label, GlxRRResourceDesc r, D3D12_RESOURCE_DESC actual) {
+        auto resource = makeResource(*device.Get(), actual);
+        r.nativeResource = reinterpret_cast<uintptr_t>(resource.Get());
+        std::printf("Checking actual resource: %s\n", label);
+        CHECK(!n3::matchesSyntheticTexture(*resource.Get(), r));
+    };
+    const auto output = x.f.rrOutput;
+    auto actual = textureDesc(output);
+    actual.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    reject("wrong format", output, actual);
+    actual = textureDesc(output); actual.Width /= 2;
+    reject("wrong width", output, actual);
+    actual = textureDesc(output); actual.Height /= 2;
+    reject("wrong height", output, actual);
+    actual = textureDesc(output); actual.DepthOrArraySize = 2;
+    reject("texture array", output, actual);
+    actual = textureDesc(output); actual.MipLevels = 2;
+    reject("mip chain", output, actual);
+    actual = textureDesc(output); actual.Flags = D3D12_RESOURCE_FLAG_NONE;
+    reject("output without UAV flag", output, actual);
+    const auto input = x.inputs[1];
+    actual = textureDesc(input); actual.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET; actual.SampleDesc.Count = 4;
+    reject("multisampled input", input, actual);
+    const auto depth = x.inputs[0];
+    CHECK(depth.semantic == GLX_RR_SEMANTIC_DEPTH);
+    actual = textureDesc(depth); actual.Flags |= D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
+    reject("depth denied as shader input", depth, actual);
+    actual = {D3D12_RESOURCE_DIMENSION_BUFFER, 0, 1024, 1, 1, 1, DXGI_FORMAT_UNKNOWN, {1, 0},
+        D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE};
+    reject("buffer instead of texture", input, actual);
+    std::puts("N3 WARP resource description only; no command list, queue, fence or Streamline invocation");
+}
+
+void recordBarrier(ID3D12GraphicsCommandList& list, ID3D12Resource& resource,
+    D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after)
+{
+    D3D12_RESOURCE_BARRIER barrier{};
+    barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    barrier.Transition = {&resource, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, before, after};
+    list.ResourceBarrier(1, &barrier);
+}
+
+struct WarpCopySink : Sink {
+    ID3D12GraphicsCommandList& list;
+    const ComPtr<ID3D12Resource>* retained;
+    D3D12_RESOURCE_STATES outputState = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+
+    WarpCopySink(const n3::Frame& f, ID3D12GraphicsCommandList& l, const ComPtr<ID3D12Resource>* r, const char* fault)
+        : Sink{f, {}, fault}, list(l), retained(r) {}
+
+    bool matches(const GlxRRResourceDesc& r) {
+        return r.semantic > 0 && r.semantic <= n3::fallback && retained[r.semantic] &&
+            n3::matchesSyntheticTexture(*retained[r.semantic].Get(), r) &&
+            (r.semantic != n3::output || r.resourceState == outputState);
+    }
+    bool setOptions(unsigned id, const sl::DLSSDOptions& o) {
+        CHECK(id == expected.viewport && o.outputWidth == expected.slots[n3::output].width &&
+            o.outputHeight == expected.slots[n3::output].height);
+        return step('O');
+    }
+    bool tag(unsigned id, unsigned t, const sl::ResourceTag*, unsigned count) {
+        CHECK(id == expected.viewport && t == 93 && count == expected.tagCount);
+        return step('G');
+    }
+    bool transition(const GlxRRResourceDesc& r, int before, int after) {
+        CHECK(r.semantic == n3::output && outputState == before);
+        if (!step(before == D3D12_RESOURCE_STATE_UNORDERED_ACCESS ? '<' : '>')) return false;
+        outputState = static_cast<D3D12_RESOURCE_STATES>(after);
+        recordBarrier(list, *retained[n3::output].Get(), static_cast<D3D12_RESOURCE_STATES>(before), outputState);
+        return true;
+    }
+    bool copy(const GlxRRResourceDesc& src, const GlxRRResourceDesc& dst) {
+        CHECK(src.semantic == n3::fallback && dst.semantic == n3::output && outputState == D3D12_RESOURCE_STATE_COPY_DEST);
+        if (!step('X')) return false;
+        list.CopyResource(retained[n3::output].Get(), retained[n3::fallback].Get());
+        return true;
+    }
+};
+
+void warpFallback()
+{
+    auto device = warpDevice();
+    for (unsigned format : {10u, 26u}) for (unsigned phase = 0; phase < 3; ++phase) {
+        Fixture x(false, format);
+        auto& v = x.active.desc;
+        v.inputWidth = 43; v.inputHeight = 25; v.outputWidth = 67; v.outputHeight = 39;
+        ComPtr<ID3D12Resource> retained[n3::fallback + 1];
+        auto bind = [&](GlxRRResourceDesc& r, bool full) {
+            r.width = full ? v.outputWidth : v.inputWidth;
+            r.height = full ? v.outputHeight : v.inputHeight;
+            retained[r.semantic] = makeResource(*device.Get(), textureDesc(r), full ? D3D12_RESOURCE_STATE_COPY_DEST :
+                static_cast<D3D12_RESOURCE_STATES>(r.resourceState));
+            r.nativeResource = reinterpret_cast<uintptr_t>(retained[r.semantic].Get());
+        };
+        for (unsigned i = 0; i < x.f.resourceCount; ++i) bind(x.inputs[i], false);
+        bind(x.f.rrOutput, true); bind(x.f.fallbackColor, true);
+        CHECK(x.snapshot() == GLX_RR_OK);
+
+        auto desc = textureDesc(x.f.rrOutput);
+        D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
+        UINT rows{};
+        UINT64 rowBytes{}, total{};
+        device->GetCopyableFootprints(&desc, 0, 1, 0, &footprint, &rows, &rowBytes, &total);
+        const unsigned words = format == 10 ? 2 : 1;
+        CHECK(rows == v.outputHeight && rowBytes == v.outputWidth * words * sizeof(uint32_t));
+        D3D12_RESOURCE_DESC buffer{D3D12_RESOURCE_DIMENSION_BUFFER, 0, total, 1, 1, 1, DXGI_FORMAT_UNKNOWN,
+            {1, 0}, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE};
+        auto fallbackUpload = makeResource(*device.Get(), buffer, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_HEAP_TYPE_UPLOAD);
+        auto dirtyUpload = makeResource(*device.Get(), buffer, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_HEAP_TYPE_UPLOAD);
+        auto readback = makeResource(*device.Get(), buffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_HEAP_TYPE_READBACK);
+        auto pixelWord = [format](unsigned x, unsigned y, unsigned word) -> uint32_t {
+            const unsigned m = (x * 13 + y * 29 + word * 97) & 511;
+            return format == 10 ? (0x38003c00u | (m << 16) | m) : (0x781e03c0u | (m & 63));
+        };
+        constexpr uint32_t sentinel = 0;
+        for (const auto& upload : {fallbackUpload, dirtyUpload}) {
+            void* mapped{};
+            D3D12_RANGE noReads{0, 0};
+            CHECK(SUCCEEDED(upload->Map(0, &noReads, &mapped)));
+            for (unsigned y = 0; y < rows; ++y) {
+                auto row = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(mapped) + footprint.Offset + y * footprint.Footprint.RowPitch);
+                for (unsigned i = 0; i < v.outputWidth * words; ++i)
+                    row[i] = upload.Get() == fallbackUpload.Get() ? pixelWord(i / words, y, i % words) : sentinel;
+            }
+            upload->Unmap(0, nullptr);
+        }
+
+        D3D12_COMMAND_QUEUE_DESC queueDesc{};
+        ComPtr<ID3D12CommandQueue> queue;
+        ComPtr<ID3D12CommandAllocator> allocator;
+        ComPtr<ID3D12GraphicsCommandList> list;
+        ComPtr<ID3D12Fence> fence;
+        CHECK(SUCCEEDED(device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(queue.GetAddressOf()))));
+        CHECK(SUCCEEDED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(allocator.GetAddressOf()))));
+        CHECK(SUCCEEDED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr,
+            IID_PPV_ARGS(list.GetAddressOf()))));
+        CHECK(SUCCEEDED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(fence.GetAddressOf()))));
+        D3D12_TEXTURE_COPY_LOCATION placed{}, texture{};
+        placed.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        placed.PlacedFootprint = footprint;
+        texture.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+        for (unsigned slot : {n3::fallback, n3::output}) {
+            placed.pResource = slot == n3::fallback ? fallbackUpload.Get() : dirtyUpload.Get();
+            texture.pResource = retained[slot].Get();
+            list->CopyTextureRegion(&texture, 0, 0, 0, &placed, nullptr);
+            recordBarrier(*list.Get(), *texture.pResource, D3D12_RESOURCE_STATE_COPY_DEST,
+                slot == n3::output ? D3D12_RESOURCE_STATE_UNORDERED_ACCESS : D3D12_RESOURCE_STATE_COPY_SOURCE);
+        }
+        x.active.allocated = phase != 0;
+        WarpCopySink sink{x.frame, *list.Get(), retained, phase == 2 ? "E!" : "E"};
+        const auto outcome = n3::execute(x.frame, x.active, sink);
+        CHECK(outcome.outcome == (phase == 2 ? GLX_RR_OUTCOME_NOT_SUBMITTED : GLX_RR_OUTCOME_SPATIAL_FALLBACK));
+        CHECK(outcome.code == (phase == 1 ? GLX_RR_E_STREAMLINE : GLX_RR_E_DEVICE));
+        CHECK(sink.log == (phase == 0 ? fallbackCopy : phase == 1 ? stages + fallbackCopy : stages + restored));
+        CHECK(sink.outputState == D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        recordBarrier(*list.Get(), *retained[n3::output].Get(), sink.outputState, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        placed.pResource = readback.Get();
+        texture.pResource = retained[n3::output].Get();
+        list->CopyTextureRegion(&placed, 0, 0, 0, &texture, nullptr);
+        CHECK(SUCCEEDED(list->Close()));
+        ID3D12CommandList* lists[] = {list.Get()};
+        queue->ExecuteCommandLists(1, lists);
+        CHECK(SUCCEEDED(queue->Signal(fence.Get(), 1)));
+        const auto event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        CHECK(event);
+        CHECK(SUCCEEDED(fence->SetEventOnCompletion(1, event)));
+        const auto waited = WaitForSingleObject(event, 5000);
+        CloseHandle(event);
+        CHECK(waited == WAIT_OBJECT_0 && fence->GetCompletedValue() == 1 && SUCCEEDED(device->GetDeviceRemovedReason()));
+        const D3D12_RANGE readRange{0, static_cast<SIZE_T>(total)}, noWrites{0, 0};
+        void* mapped{};
+        CHECK(SUCCEEDED(readback->Map(0, &readRange, &mapped)));
+        for (unsigned y = 0; y < rows; ++y) {
+            const auto row = reinterpret_cast<const uint32_t*>(static_cast<const unsigned char*>(mapped) + footprint.Offset + y * footprint.Footprint.RowPitch);
+            for (unsigned i = 0; i < v.outputWidth * words; ++i)
+                CHECK(row[i] == (phase == 2 ? sentinel : pixelWord(i / words, y, i % words)));
+        }
+        readback->Unmap(0, &noWrites);
+        std::printf("WARP format=%u phase=%u pixels=%u rowBytes=%llu pitch=%u fence=1 trace=%s\n", format, phase,
+            v.outputWidth * v.outputHeight, static_cast<unsigned long long>(rowBytes), footprint.Footprint.RowPitch, sink.log.c_str());
+    }
+}
+#endif
+}
+int main(int argc, char** argv) {
+#ifdef GLX_RR_N3_WARP_TESTS
+    if (argc == 2 && !std::strcmp(argv[1], "--warp-resources")) {
+        warpResources();
+        return 0;
+    }
+    if (argc == 2 && !std::strcmp(argv[1], "--warp-fallback")) {
+        warpFallback();
+        return 0;
+    }
+#endif
+    CHECK(argc == 1);
+    success(); failures(); allocationRestoreFailureRequiresRelease(); executionFailureRequiresRelease(); invalidInputs(); disconnectedABI();
     std::puts("N3 offline mock only: binding, order, restore, fallback and disconnected ABI passed");
 }
