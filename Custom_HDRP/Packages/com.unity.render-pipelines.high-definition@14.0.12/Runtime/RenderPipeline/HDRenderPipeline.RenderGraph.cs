@@ -211,10 +211,15 @@ namespace UnityEngine.Rendering.HighDefinition
                     RenderForwardOpaque(m_RenderGraph, hdCamera, colorBuffer, lightingBuffers, gpuLightListOutput, prepassOutput, vtFeedbackBuffer, shadowResult, cullingResults);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                     m_RRGuideCapture?.ResolveDeferred(m_RenderGraph, prepassOutput.depthBuffer);
-                    if (m_RRGuideCapture != null && hdCamera.frameSettings.litShaderMode == LitShaderMode.Forward &&
-                        hdCamera.frameSettings.IsEnabled(FrameSettingsField.OpaqueObjects))
-                        m_RRGuideCapture.Forward(m_RenderGraph, prepassOutput.depthBuffer,
-                            CreateOpaqueRendererListDesc(cullingResults, hdCamera.camera, new ShaderTagId("RRForwardGuide"), m_CurrentRendererConfigurationBakedLighting));
+                    if (m_RRGuideCapture != null && hdCamera.frameSettings.IsEnabled(FrameSettingsField.OpaqueObjects))
+                    {
+                        if (hdCamera.frameSettings.litShaderMode == LitShaderMode.Forward)
+                            m_RRGuideCapture.Forward(m_RenderGraph, prepassOutput.depthBuffer,
+                                CreateOpaqueRendererListDesc(cullingResults, hdCamera.camera, new ShaderTagId("RRForwardGuide"), m_CurrentRendererConfigurationBakedLighting));
+                        else if (m_RRGuideCapture.stackLitGuide)
+                            m_RRGuideCapture.Forward(m_RenderGraph, prepassOutput.depthBuffer,
+                                CreateOpaqueRendererListDesc(cullingResults, hdCamera.camera, new ShaderTagId("RRStackLitGuide"), m_CurrentRendererConfigurationBakedLighting), true);
+                    }
 #endif
 
                     ResetCameraMipBias(hdCamera);
@@ -327,6 +332,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 RenderCustomPass(m_RenderGraph, hdCamera, colorBuffer, prepassOutput, customPassCullingResults, cullingResults, CustomPassInjectionPoint.BeforePostProcess, aovRequest, aovCustomPassBuffers);
                 m_RRGuideCapture?.DepthMotion(m_RenderGraph, prepassOutput.resolvedDepthBuffer, prepassOutput.resolvedMotionVectorsBuffer);
+#if UNITY_EDITOR
+                m_RRGuideCapture?.ReadCompositedColor(m_RenderGraph, colorBuffer);
+#endif
                 m_RRGuideCapture = null;
 
                 if (aovRequest.isValid)

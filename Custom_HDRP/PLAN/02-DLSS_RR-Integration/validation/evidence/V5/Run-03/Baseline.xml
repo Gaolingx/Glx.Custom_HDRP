@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Failed(Child)" total="4" passed="2" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 22:10:59Z" end-time="2026-12-22 22:11:05Z" duration="5.7706394">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="136" result="Failed" site="Child" start-time="2026-12-22 22:10:59Z" end-time="2026-12-22 22:11:05Z" duration="5.770639" total="4" passed="2" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1188" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="78" result="Failed" site="Child" start-time="2026-12-22 22:10:59Z" end-time="2026-12-22 22:11:05Z" duration="5.760562" total="4" passed="2" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="25316" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1189" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="76" result="Failed" site="Child" start-time="2026-12-22 22:10:59Z" end-time="2026-12-22 22:11:05Z" duration="5.758603" total="4" passed="2" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1190" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="76" result="Failed" site="Child" start-time="2026-12-22 22:10:59Z" end-time="2026-12-22 22:11:05Z" duration="5.756929" total="4" passed="2" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1191" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="76" result="Failed" site="Child" start-time="2026-12-22 22:10:59Z" end-time="2026-12-22 22:11:05Z" duration="5.755121" total="4" passed="2" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1192" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="76" result="Failed" site="Child" start-time="2026-12-22 22:10:59Z" end-time="2026-12-22 22:11:05Z" duration="5.753371" total="4" passed="2" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1121" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="23" result="Failed" site="Child" start-time="2026-12-22 22:10:59Z" end-time="2026-12-22 22:11:05Z" duration="5.750717" total="4" passed="2" failed="2" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1139" name="G8DeferredAlphaCutout" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8DeferredAlphaCutout" methodname="G8DeferredAlphaCutout" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1434621426" result="Passed" start-time="2026-12-22 22:10:59Z" end-time="2026-12-22 22:11:00Z" duration="0.739949" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[DeferredCutout Control frame=13 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout01\WPG_DeferredCutout_Control_13_5fb1f4d32dce4578af97287a658f909a
+DeferredCutout Cutout frame=22 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout01\WPG_DeferredCutout_Cutout_22_69332fa7e8b34781962b98a95d9525e8
+DeferredCutout visible=2592 holes=2592 sky=33600 preserved=74208
+]]></output>
+                </test-case>
+                <test-case id="1141" name="G8DeferredLayeredAlphaCutout" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8DeferredLayeredAlphaCutout" methodname="G8DeferredLayeredAlphaCutout" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1405876810" result="Failed" start-time="2026-12-22 22:11:00Z" end-time="2026-12-22 22:11:01Z" duration="0.966172" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[DeferredLayeredCutout wrong Albedo at 27034/0, region 1, value 0]]></message>
+                    <stack-trace><![CDATA[at UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests+<AlphaCutoutGuides>d__23.MoveNext () [0x00c93] in .\Packages\com.unity.render-pipelines.high-definition@14.0.12\Tests\Runtime\RayTracingRR\WP-G\RRGuideTests.cs:360
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[DeferredLayeredCutout Control frame=28 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout01\WPG_DeferredLayeredCutout_Control_28_b6b504837df44f7c8ef930e29a65986e
+DeferredLayeredCutout Cutout frame=37 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout01\WPG_DeferredLayeredCutout_Cutout_37_990bad2b9b0a4bda814bbef59f9cef6b
+]]></output>
+                </test-case>
+                <test-case id="1140" name="G8ForwardAlphaCutout" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8ForwardAlphaCutout" methodname="G8ForwardAlphaCutout" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="585360066" result="Passed" start-time="2026-12-22 22:11:01Z" end-time="2026-12-22 22:11:01Z" duration="0.220943" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[ForwardCutout Control frame=48 320x240 DepthMotion, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout01\WPG_ForwardCutout_Control_48_d1c817042e1c4319950168424becbcc1
+ForwardCutout Cutout frame=57 320x240 DepthMotion, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout01\WPG_ForwardCutout_Cutout_57_6f28868b8e3c4522a50611bb31af30aa
+ForwardCutout visible=2592 holes=2592 sky=33600 preserved=74208
+]]></output>
+                </test-case>
+                <test-case id="1142" name="G8ForwardLayeredAlphaCutout" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8ForwardLayeredAlphaCutout" methodname="G8ForwardLayeredAlphaCutout" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="873856245" result="Failed" start-time="2026-12-22 22:11:01Z" end-time="2026-12-22 22:11:05Z" duration="3.809131" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[ForwardLayeredCutout wrong Albedo at 27034/0, region 1, value 0]]></message>
+                    <stack-trace><![CDATA[at UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests+<AlphaCutoutGuides>d__23.MoveNext () [0x00c93] in .\Packages\com.unity.render-pipelines.high-definition@14.0.12\Tests\Runtime\RayTracingRR\WP-G\RRGuideTests.cs:360
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[ForwardLayeredCutout Control frame=68 320x240 DepthMotion, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout01\WPG_ForwardLayeredCutout_Control_68_e4f9a132b85e4c419e03e42a3fca0be8
+ForwardLayeredCutout Cutout frame=77 320x240 DepthMotion, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout01\WPG_ForwardLayeredCutout_Cutout_77_3220aba98af4422dbf95e137a30a0dc6
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

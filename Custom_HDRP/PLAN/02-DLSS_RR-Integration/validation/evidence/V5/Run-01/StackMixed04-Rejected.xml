@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 19:41:50Z" end-time="2026-12-22 19:41:51Z" duration="0.7704065">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="127" result="Passed" start-time="2026-12-22 19:41:50Z" end-time="2026-12-22 19:41:51Z" duration="0.770407" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1179" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="69" result="Passed" start-time="2026-12-22 19:41:50Z" end-time="2026-12-22 19:41:51Z" duration="0.761466" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="58100" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1180" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="67" result="Passed" start-time="2026-12-22 19:41:50Z" end-time="2026-12-22 19:41:51Z" duration="0.759892" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1181" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="67" result="Passed" start-time="2026-12-22 19:41:50Z" end-time="2026-12-22 19:41:51Z" duration="0.758577" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1182" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="67" result="Passed" start-time="2026-12-22 19:41:50Z" end-time="2026-12-22 19:41:51Z" duration="0.757115" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1183" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="67" result="Passed" start-time="2026-12-22 19:41:50Z" end-time="2026-12-22 19:41:51Z" duration="0.755737" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1121" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-22 19:41:50Z" end-time="2026-12-22 19:41:51Z" duration="0.753648" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <test-case id="1137" name="G8StackLitMissingProducer" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8StackLitMissingProducer" methodname="G8StackLitMissingProducer" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="1129816596" result="Passed" start-time="2026-12-22 19:41:50Z" end-time="2026-12-22 19:41:51Z" duration="0.741534" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="Category" value="StackLitExternal" />
+                    <property name="_SKIPREASON" value="Needs the external StackLit ShaderGraph and D3D12" />
+                  </properties>
+                  <output><![CDATA[StackLit Control frame=13 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\StackMixed04\MissingProducer\WPG_StackLit_Control_13_d78bd53b3ec34310a3e0cf132187260d
+StackLit Rejected frame=22 320x240 DepthMotion, Deferred, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\StackMixed04\MissingProducer\WPG_StackLit_Rejected_22_c5e6e3f63c2a43199c51a8dc062b2ac9
+StackLit production rejection: Unsupported RR renderable classes: StackLit
+StackLit geometry=4320, retained Deferred=38880, Forward surface writes=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

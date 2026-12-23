@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 19:30:36Z" end-time="2026-12-22 19:30:37Z" duration="0.7607502">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="127" result="Failed" site="Child" start-time="2026-12-22 19:30:36Z" end-time="2026-12-22 19:30:37Z" duration="0.760750" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1179" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="69" result="Failed" site="Child" start-time="2026-12-22 19:30:36Z" end-time="2026-12-22 19:30:37Z" duration="0.751143" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="60344" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1180" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="67" result="Failed" site="Child" start-time="2026-12-22 19:30:36Z" end-time="2026-12-22 19:30:37Z" duration="0.749486" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1181" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="67" result="Failed" site="Child" start-time="2026-12-22 19:30:36Z" end-time="2026-12-22 19:30:37Z" duration="0.748062" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1182" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="67" result="Failed" site="Child" start-time="2026-12-22 19:30:36Z" end-time="2026-12-22 19:30:37Z" duration="0.746566" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1183" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="67" result="Failed" site="Child" start-time="2026-12-22 19:30:36Z" end-time="2026-12-22 19:30:37Z" duration="0.745132" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1121" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="18" result="Failed" site="Child" start-time="2026-12-22 19:30:36Z" end-time="2026-12-22 19:30:37Z" duration="0.742972" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1138" name="G8StackLitPositive" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8StackLitPositive" methodname="G8StackLitPositive" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Explicit" seed="512374591" result="Failed" start-time="2026-12-22 19:30:36Z" end-time="2026-12-22 19:30:37Z" duration="0.730396" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Needs the external StackLit ShaderGraph and D3D12" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  StackLit visible surface producer coverage
+  Expected: 4320
+  But was:  0
+]]></message>
+                    <stack-trace><![CDATA[at UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests+<StackLitGuides>d__21.MoveNext () [0x008ee] in .\Packages\com.unity.render-pipelines.high-definition@14.0.12\Tests\Runtime\RayTracingRR\WP-G\RRGuideTests.cs:330
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[StackLit Control frame=13 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\StackMixed01\Positive\WPG_StackLit_Control_13_710b415b85aa4b8d8ec90c235f018713
+StackLit Positive frame=22 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\StackMixed01\Positive\WPG_StackLit_Positive_22_0c05067f7d2447f39d64079e214709e2
+StackLit production rejection: Unsupported RR renderable classes: StackLit
+StackLit geometry=4320, retained Deferred=38880, Forward surface writes=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

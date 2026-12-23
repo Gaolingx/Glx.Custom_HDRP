@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 20:51:08Z" end-time="2026-12-22 20:51:09Z" duration="0.5745629">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="132" result="Failed" site="Child" start-time="2026-12-22 20:51:08Z" end-time="2026-12-22 20:51:09Z" duration="0.574563" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1184" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="74" result="Failed" site="Child" start-time="2026-12-22 20:51:08Z" end-time="2026-12-22 20:51:09Z" duration="0.564584" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="52172" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1185" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="72" result="Failed" site="Child" start-time="2026-12-22 20:51:08Z" end-time="2026-12-22 20:51:09Z" duration="0.562693" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1186" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="72" result="Failed" site="Child" start-time="2026-12-22 20:51:08Z" end-time="2026-12-22 20:51:09Z" duration="0.561143" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1187" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="72" result="Failed" site="Child" start-time="2026-12-22 20:51:08Z" end-time="2026-12-22 20:51:09Z" duration="0.559529" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1188" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="72" result="Failed" site="Child" start-time="2026-12-22 20:51:08Z" end-time="2026-12-22 20:51:09Z" duration="0.557973" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1121" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="20" result="Failed" site="Child" start-time="2026-12-22 20:51:08Z" end-time="2026-12-22 20:51:09Z" duration="0.555602" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1140" name="G8ForwardAlphaCutout" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8ForwardAlphaCutout" methodname="G8ForwardAlphaCutout" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1936593067" result="Failed" start-time="2026-12-22 20:51:08Z" end-time="2026-12-22 20:51:09Z" duration="0.542115" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[Unhandled log message: '[Error] Dimensions of color surface ("RR Albedo") do not match dimensions of depth surface ("CameraDepthStencil_640x480_None_Tex2DArray_dynamic"): (320, 240) != (640, 480)'. Use UnityEngine.TestTools.LogAssert.Expect]]></message>
+                    <stack-trace><![CDATA[UnityEngine.SetupCoroutine:InvokeMoveNext (System.Collections.IEnumerator,intptr)
+
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Dimensions of color surface ("RR Albedo") do not match dimensions of depth surface ("CameraDepthStencil_640x480_None_Tex2DArray_dynamic"): (320, 240) != (640, 480)
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

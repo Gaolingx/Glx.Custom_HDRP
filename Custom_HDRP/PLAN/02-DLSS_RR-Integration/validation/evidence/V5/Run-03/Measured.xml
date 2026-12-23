@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 22:13:26Z" end-time="2026-12-22 22:13:27Z" duration="1.3688805">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="136" result="Passed" start-time="2026-12-22 22:13:26Z" end-time="2026-12-22 22:13:27Z" duration="1.368881" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1188" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="78" result="Passed" start-time="2026-12-22 22:13:26Z" end-time="2026-12-22 22:13:27Z" duration="1.358848" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="58352" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1189" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-22 22:13:26Z" end-time="2026-12-22 22:13:27Z" duration="1.356818" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1190" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-22 22:13:26Z" end-time="2026-12-22 22:13:27Z" duration="1.355088" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1191" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-22 22:13:26Z" end-time="2026-12-22 22:13:27Z" duration="1.353270" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1192" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="76" result="Passed" start-time="2026-12-22 22:13:26Z" end-time="2026-12-22 22:13:27Z" duration="1.351501" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1121" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-12-22 22:13:26Z" end-time="2026-12-22 22:13:27Z" duration="1.348883" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <test-case id="1139" name="G8DeferredAlphaCutout" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8DeferredAlphaCutout" methodname="G8DeferredAlphaCutout" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1112814587" result="Passed" start-time="2026-12-22 22:13:26Z" end-time="2026-12-22 22:13:27Z" duration="0.734022" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[DeferredCutout Control frame=13 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout02\WPG_DeferredCutout_Control_13_53d32e0742fd4b50899a08b949ca0e65
+DeferredCutout Cutout frame=22 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout02\WPG_DeferredCutout_Cutout_22_ed35e0804b2e4e0e89646c4aadd4f769
+DeferredCutout visible=2592 holes=2592 sky=33600 preserved=74208
+]]></output>
+                </test-case>
+                <test-case id="1141" name="G8DeferredLayeredAlphaCutout" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8DeferredLayeredAlphaCutout" methodname="G8DeferredLayeredAlphaCutout" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1013062378" result="Passed" start-time="2026-12-22 22:13:27Z" end-time="2026-12-22 22:13:27Z" duration="0.207491" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[DeferredLayeredCutout Control frame=33 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout02\WPG_DeferredLayeredCutout_Control_33_5b14fca83bd148bdbb4c3f4b3184ea8e
+DeferredLayeredCutout Cutout frame=42 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout02\WPG_DeferredLayeredCutout_Cutout_42_6bc57e1a317444c8a097bdd8390b8436
+DeferredLayeredCutout visible=2592 holes=2592 sky=33600 preserved=74208
+]]></output>
+                </test-case>
+                <test-case id="1140" name="G8ForwardAlphaCutout" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8ForwardAlphaCutout" methodname="G8ForwardAlphaCutout" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1889278013" result="Passed" start-time="2026-12-22 22:13:27Z" end-time="2026-12-22 22:13:27Z" duration="0.188188" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[ForwardCutout Control frame=53 320x240 DepthMotion, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout02\WPG_ForwardCutout_Control_53_3e82d88b0ca140428d8e0331516f9a6f
+ForwardCutout Cutout frame=62 320x240 DepthMotion, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout02\WPG_ForwardCutout_Cutout_62_40b1073881f14158a52f2a9647ffefec
+ForwardCutout visible=2592 holes=2592 sky=33600 preserved=74208
+]]></output>
+                </test-case>
+                <test-case id="1142" name="G8ForwardLayeredAlphaCutout" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8ForwardLayeredAlphaCutout" methodname="G8ForwardLayeredAlphaCutout" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1471434249" result="Passed" start-time="2026-12-22 22:13:27Z" end-time="2026-12-22 22:13:27Z" duration="0.204661" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[ForwardLayeredCutout Control frame=73 320x240 DepthMotion, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout02\WPG_ForwardLayeredCutout_Control_73_60a5b41747a84be4b250eea9685ee077
+ForwardLayeredCutout Cutout frame=82 320x240 DepthMotion, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\LayeredCutout02\WPG_ForwardLayeredCutout_Cutout_82_6560911296ea4c998a6916467ab29f88
+ForwardLayeredCutout visible=2592 holes=2592 sky=33600 preserved=74208
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

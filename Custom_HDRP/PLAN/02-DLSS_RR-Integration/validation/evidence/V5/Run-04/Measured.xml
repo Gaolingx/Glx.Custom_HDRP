@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 22:21:39Z" end-time="2026-12-22 22:21:41Z" duration="1.3806706">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="137" result="Passed" start-time="2026-12-22 22:21:39Z" end-time="2026-12-22 22:21:41Z" duration="1.380671" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1189" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="79" result="Passed" start-time="2026-12-22 22:21:39Z" end-time="2026-12-22 22:21:41Z" duration="1.371315" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="62412" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1190" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-22 22:21:39Z" end-time="2026-12-22 22:21:41Z" duration="1.369488" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1191" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-22 22:21:39Z" end-time="2026-12-22 22:21:41Z" duration="1.367957" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1192" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-22 22:21:39Z" end-time="2026-12-22 22:21:41Z" duration="1.366306" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1193" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="77" result="Passed" start-time="2026-12-22 22:21:39Z" end-time="2026-12-22 22:21:41Z" duration="1.364717" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1121" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="24" result="Passed" start-time="2026-12-22 22:21:39Z" end-time="2026-12-22 22:21:41Z" duration="1.362440" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <test-case id="1143" name="G8SponzaBricksPixelDisplacement" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8SponzaBricksPixelDisplacement" methodname="G8SponzaBricksPixelDisplacement" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1596157378" result="Passed" start-time="2026-12-22 22:21:39Z" end-time="2026-12-22 22:21:41Z" duration="1.349323" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[DeferredBricks Flat frame=14 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\BricksGuide01\WPG_DeferredBricks_Flat_14_e6f74d56dc2b42a1918dcc21b389b0e1
+DeferredBricks Displaced frame=23 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\BricksGuide01\WPG_DeferredBricks_Displaced_23_ce3801d2499848679de3c9769787bcf2
+Bricks route=0 geometricPixels=21600 displacedAlbedoChanged=14689
+ForwardBricks Flat frame=33 320x240 DepthMotion, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\BricksGuide01\WPG_ForwardBricks_Flat_33_20e49281f88d491a8fb73345bd9db1f9
+ForwardBricks Displaced frame=42 320x240 DepthMotion, BeforeTransparency, Forward: E:\DLSSRR-Evidence\B2-W2a-03\BricksGuide01\WPG_ForwardBricks_Displaced_42_ee8967593b4d4166a2aebff38ab2702a
+Bricks route=1 geometricPixels=21600 displacedAlbedoChanged=19945
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

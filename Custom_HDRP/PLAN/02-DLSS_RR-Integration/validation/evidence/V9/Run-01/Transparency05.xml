@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-22 21:29:37Z" end-time="2026-12-22 21:29:40Z" duration="3.3238243">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="133" result="Passed" start-time="2026-12-22 21:29:37Z" end-time="2026-12-22 21:29:40Z" duration="3.323824" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1185" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-W2a-03/Project/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="75" result="Passed" start-time="2026-12-22 21:29:37Z" end-time="2026-12-22 21:29:40Z" duration="3.314702" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33984" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1186" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-22 21:29:37Z" end-time="2026-12-22 21:29:40Z" duration="3.312978" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1187" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-22 21:29:37Z" end-time="2026-12-22 21:29:40Z" duration="3.311506" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1188" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-22 21:29:37Z" end-time="2026-12-22 21:29:40Z" duration="3.309930" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1189" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-12-22 21:29:37Z" end-time="2026-12-22 21:29:40Z" duration="3.308410" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1121" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-12-22 21:29:37Z" end-time="2026-12-22 21:29:40Z" duration="3.306227" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <test-case id="1141" name="G8TransparentComposition" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.G8TransparentComposition" methodname="G8TransparentComposition" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="2128669845" result="Passed" start-time="2026-12-22 21:29:37Z" end-time="2026-12-22 21:29:40Z" duration="3.293554" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[Transparency Control frame=13 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\Transparency05\WPG_Transparency_Control_13_ac2bd329d827427cb5b36017f7139295
+Particle phase=0 queue=3000 center=(1.25, 0, 2) size=(1.42, 1.42, 1.42)
+Transparency Static frame=22 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\Transparency05\WPG_Transparency_Static_22_a4db76d848d641a5a14d9726aba380b0
+Transparency phase=0 pane=3600 particle=3600 preserved=69600 RGB maxError=0
+Particle phase=1 queue=3000 center=(1.25, -1.1, 2) size=(1.42, 1.42, 1.42)
+Transparency Moved frame=31 320x240 DepthMotion, Deferred, BeforeTransparency: E:\DLSSRR-Evidence\B2-W2a-03\Transparency05\WPG_Transparency_Moved_31_12bbff17c63f4b24a2519c89163a1527
+Transparency phase=1 pane=3600 particle=3600 preserved=69600 RGB maxError=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

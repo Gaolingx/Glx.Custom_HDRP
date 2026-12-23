@@ -2,6 +2,9 @@
 #pragma kernel RRDeferredInit
 #pragma kernel RRDeferredUnpack
 #pragma kernel RRDeferredResolve
+#pragma kernel RROpaqueStencil
+#pragma kernel RRMergeForward RR_MERGE_DEFERRED
+#pragma kernel RRCopyForward RRMergeForward=RRCopyForward
 #pragma only_renderers d3d11
 
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/ShaderPass/ShaderPass.cs.hlsl"
@@ -95,4 +98,35 @@ void RRDeferredResolve(uint3 id : SV_DispatchThreadID)
     if ((stencil & STENCILUSAGE_REQUIRES_DEFERRED_LIGHTING) != 0) return;
     WriteGuide(id.xy, false);
     _RRCoverage[id.xy] = 2u;
+}
+
+RWTexture2D<uint> _RROpaqueStencil;
+
+[numthreads(8, 8, 1)]
+void RROpaqueStencil(uint3 id : SV_DispatchThreadID)
+{
+    uint width, height;
+    _RROpaqueStencil.GetDimensions(width, height);
+    if (all(id.xy < uint2(width, height)))
+        _RROpaqueStencil[id.xy] = GetStencilValue(LOAD_TEXTURE2D_X(_RRStencil, id.xy));
+}
+
+TEXTURE2D_X(_RRForwardAlbedo);
+TEXTURE2D_X(_RRForwardSpecular);
+TEXTURE2D_X(_RRForwardNormal);
+TEXTURE2D_X_UINT(_RRForwardCoverage);
+
+[numthreads(8, 8, 1)]
+void RRMergeForward(uint3 id : SV_DispatchThreadID)
+{
+    uint2 pixel = id.xy;
+    if (!InGuide(pixel)) return;
+    uint coverage = LOAD_TEXTURE2D_X(_RRForwardCoverage, pixel).r;
+#if defined(RR_MERGE_DEFERRED)
+    if (coverage != 3u) return;
+#endif
+    _RRAlbedo[pixel] = LOAD_TEXTURE2D_X(_RRForwardAlbedo, pixel);
+    _RRSpecular[pixel] = LOAD_TEXTURE2D_X(_RRForwardSpecular, pixel);
+    _RRNormalRoughness[pixel] = LOAD_TEXTURE2D_X(_RRForwardNormal, pixel);
+    _RRCoverage[pixel] = coverage;
 }

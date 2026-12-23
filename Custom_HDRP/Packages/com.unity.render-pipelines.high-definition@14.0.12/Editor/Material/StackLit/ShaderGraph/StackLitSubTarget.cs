@@ -116,6 +116,38 @@ namespace UnityEditor.Rendering.HighDefinition.ShaderGraph
         // Base Parametrization
         public static FieldDescriptor BaseParamSpecularColor = new FieldDescriptor(kBaseParametrization, "SpecularColor", "_MATERIAL_FEATURE_SPECULAR_COLOR");
 
+        protected override SubShaderDescriptor GetSubShaderDescriptor()
+        {
+            var descriptor = base.GetSubShaderDescriptor();
+            if (systemData.surfaceType != SurfaceType.Opaque || systemData.alphaTest ||
+                systemData.doubleSidedMode != DoubleSidedMode.Disabled || systemData.tessellation || builtinData.depthOffset || TargetsVFX() ||
+                stackLitData.coat || stackLitData.dualSpecularLobe || stackLitData.anisotropy ||
+                stackLitData.iridescence || stackLitData.subsurfaceScattering || stackLitData.transmission)
+                return descriptor;
+
+            var pass = HDShaderPasses.GenerateForwardOnlyPass(true, false, false,
+                "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RR/RRStackLitGuide.hlsl");
+            pass.displayName = pass.lightMode = "RRStackLitGuide";
+            pass.useInPreview = false;
+            pass.virtualTextureFeedback = false;
+            pass.defines.Add(CoreKeywordDescriptors.Shadow, 0);
+            pass.defines.Add(CoreKeywordDescriptors.AreaShadow, 0);
+            pass.defines.Add(CoreKeywordDescriptors.LightList, 0);
+            pass.renderStates = new RenderStateCollection
+            {
+                { RenderState.Cull(CoreRenderStates.Uniforms.cullModeForward) },
+                { RenderState.ZTest(ZTest.Equal) },
+                { RenderState.ZWrite(ZWrite.Off) },
+                { RenderState.Stencil(new StencilDescriptor
+                {
+                    ReadMask = ((int)StencilUsage.RequiresDeferredLighting).ToString(),
+                    Ref = "0", Comp = "Equal", Pass = "Keep"
+                }) },
+            };
+            descriptor.passes.Add(pass);
+            return descriptor;
+        }
+
         protected override SubShaderDescriptor GetRaytracingSubShaderDescriptor()
         {
             var descriptor = base.GetRaytracingSubShaderDescriptor();

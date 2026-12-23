@@ -191,6 +191,773 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
         [UnityEngine.TestTools.UnityTest]
         public System.Collections.IEnumerator G8MixedUnlitRejected() => SceneGuides(false, unlit: true);
 
+        [UnityEngine.TestTools.UnityTest, Category("StackLitExternal"), Explicit("Needs the external StackLit ShaderGraph and D3D12")]
+        public System.Collections.IEnumerator G8StackLitMissingProducer() => StackLitGuides(false);
+
+        [UnityEngine.TestTools.UnityTest, Category("StackLitExternal"), Explicit("Needs the external StackLit ShaderGraph and D3D12")]
+        public System.Collections.IEnumerator G8StackLitPositive() => StackLitGuides(true);
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator G8DeferredAlphaCutout() => AlphaCutoutGuides(false);
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator G8ForwardAlphaCutout() => AlphaCutoutGuides(true);
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator G8DeferredLayeredAlphaCutout() => AlphaCutoutGuides(false, true);
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator G8ForwardLayeredAlphaCutout() => AlphaCutoutGuides(true, true);
+
+        static System.Collections.IEnumerator AlphaCutoutGuides(bool forward, bool layered = false)
+        {
+            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>("Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset");
+            Assert.NotNull(asset);
+            const int width = 320, height = 240, layer = 28;
+            var pipeline = QualitySettings.renderPipeline;
+            var rig = new GameObject("RR cutout fixture");
+            var target = new RenderTexture(width, height, 24);
+            var texture = new Texture2D(4, 1, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var back = new Material(asset.defaultMaterial);
+            var cutout = layered ? new Material(Shader.Find("HDRP/LayeredLit")) : new Material(asset.defaultMaterial);
+            var clone = UnityEngine.Object.Instantiate(asset);
+            try
+            {
+                var settings = clone.currentPlatformRenderPipelineSettings;
+                settings.supportedLitShaderMode = forward ? RenderPipelineSettings.SupportedLitShaderMode.ForwardOnly : RenderPipelineSettings.SupportedLitShaderMode.DeferredOnly;
+                clone.currentPlatformRenderPipelineSettings = settings;
+                QualitySettings.renderPipeline = clone;
+                var camera = rig.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.targetTexture = target;
+                camera.cullingMask = 1 << layer;
+                camera.orthographic = true;
+                camera.orthographicSize = 2;
+                camera.nearClipPlane = .3f;
+                camera.farClipPlane = 20;
+                var hd = rig.AddComponent<HDAdditionalCameraData>();
+                hd.xrRendering = false;
+                hd.allowDynamicResolution = false;
+                hd.hasPersistentHistory = true;
+                hd.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
+                hd.customRenderingSettings = true;
+                foreach (var field in new[] { FrameSettingsField.MotionVectors, FrameSettingsField.ObjectMotionVectors,
+                    FrameSettingsField.RayTracing, FrameSettingsField.SSR, FrameSettingsField.SSGI, FrameSettingsField.SubsurfaceScattering,
+                    FrameSettingsField.TransparentObjects, FrameSettingsField.Postprocess })
+                {
+                    hd.renderingPathCustomFrameSettings.SetEnabled(field, field == FrameSettingsField.MotionVectors || field == FrameSettingsField.ObjectMotionVectors);
+                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                }
+                Assert.AreEqual(layered ? "HDRP/LayeredLit" : "HDRP/Lit", cutout.shader.name);
+                back.SetColor("_BaseColor", Color.blue);
+                cutout.SetFloat("_AlphaCutoffEnable", 1);
+                cutout.SetFloat("_AlphaCutoff", .5f);
+                if (layered)
+                {
+                    cutout.SetFloat("_LayerCount", 2);
+                    cutout.SetFloat("_UseMainLayerInfluence", 0);
+                    cutout.SetFloat("_UseHeightBasedBlend", 0);
+                    cutout.SetColor("_BaseColor0", Color.green);
+                    cutout.SetColor("_BaseColor1", Color.red);
+                    for (int i = 0; i < 2; i++)
+                    {
+                        cutout.SetFloat("_Metallic" + i, 0);
+                        cutout.SetFloat("_Smoothness" + i, .5f);
+                    }
+                    texture.SetPixels(new[] { Color.red, Color.clear, Color.clear, new Color(0, 0, 0, 1) });
+                    cutout.SetTexture("_LayerMaskMap", texture);
+                }
+                else
+                {
+                    cutout.SetColor("_BaseColor", Color.green);
+                    cutout.SetFloat("_Metallic", 0);
+                    cutout.SetFloat("_Smoothness", .5f);
+                    cutout.SetFloat("_CoatMask", 0);
+                    texture.SetPixels(new[] { Color.white, new Color(1, 1, 1, 0), new Color(1, 1, 1, 0), Color.white });
+                    cutout.SetTexture("_BaseColorMap", texture);
+                }
+                texture.Apply(false, true);
+                if (layered) LayeredLitAPI.ValidateMaterial(cutout);
+                else LitAPI.ValidateMaterial(cutout);
+                Assert.IsTrue(cutout.IsKeywordEnabled("_ALPHATEST_ON"));
+                var background = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                background.layer = layer;
+                background.transform.SetParent(rig.transform, false);
+                background.transform.localPosition = new Vector3(0, 0, 6);
+                background.transform.localScale = new Vector3(4, 3, .1f);
+                background.GetComponent<MeshRenderer>().sharedMaterial = back;
+                var foreground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                foreground.layer = layer;
+                foreground.transform.SetParent(rig.transform, false);
+                foreground.transform.localPosition = new Vector3(.5f, 0, 2);
+                foreground.transform.localScale = new Vector3(1.2f, 1.2f, .1f);
+                var renderer = foreground.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = cutout;
+                var min = camera.WorldToViewportPoint(renderer.bounds.min);
+                var max = camera.WorldToViewportPoint(renderer.bounds.max);
+                var gpuVP = GL.GetGPUProjectionMatrix(camera.projectionMatrix, true) * camera.worldToCameraMatrix;
+                float nearDepth = gpuVP.MultiplyPoint(renderer.bounds.min).z;
+                var expected = new byte[width * height];
+                for (int y = 0; y < height; ++y)
+                    for (int x = 0; x < width; ++x)
+                    {
+                        float u = (x + .5f) / width, v = (y + .5f) / height;
+                        if (u <= min.x || u >= max.x || v <= min.y || v >= max.y) continue;
+                        float stripe = (u - min.x) / (max.x - min.x);
+                        // The visible face of the built-in Cube maps increasing U toward screen left.
+                        expected[y * width + x] = stripe < .25f ? (byte)(layered ? 3 : 1) : stripe > .75f ? (byte)1 : (byte)2;
+                    }
+                foreground.SetActive(false);
+                yield return null;
+                string fixture = (forward ? "Forward" : "Deferred") + (layered ? "LayeredCutout" : "Cutout");
+                var control = new SurfaceCapture();
+                var capture = CaptureSurfaces(camera, control, fixture, "Control", expected, forward);
+                while (capture.MoveNext()) yield return capture.Current;
+                foreground.SetActive(true);
+                yield return null;
+                var tested = new SurfaceCapture();
+                capture = CaptureSurfaces(camera, tested, fixture, "Cutout", expected, forward);
+                while (capture.MoveNext()) yield return capture.Current;
+                var fields = new[] { new Color(0, 1, 0, 1), new Color(.0401426f, .0401426f, .0401426f, 1), new Color(0, 0, -1, .25f) };
+                int visible = 0, holes = 0, sky = 0, mainLayer = 0;
+                for (int i = 0; i < expected.Length; ++i)
+                {
+                    float before = BitConverter.ToSingle(control.raw[Slot.Depth], i * 4);
+                    float after = BitConverter.ToSingle(tested.raw[Slot.Depth], i * 4);
+                    bool solid = expected[i] == 1 || expected[i] == 3;
+                    if (solid)
+                    {
+                        if (expected[i] == 3) ++mainLayer;
+                        ++visible;
+                        if (before <= 0 || Mathf.Abs(after - nearDepth) > .00001f || after <= before || tested.coverage[i] != 3)
+                            Assert.Fail($"{fixture} solid {i}: depth {before:R} -> {after:R}, expected {nearDepth:R}; mask {tested.coverage[i]}");
+                    }
+                    else
+                    {
+                        if (expected[i] == 2) ++holes;
+                        if (before == 0) ++sky;
+                        if (before != after || control.coverage[i] != tested.coverage[i] || (expected[i] == 2 && before <= 0))
+                            Assert.Fail($"{fixture} occlusion changed at {i}; region={expected[i]} depth={before:R}/{after:R}");
+                    }
+                    if (!forward)
+                    {
+                        uint previous = BitConverter.ToUInt32(control.stencil, i * 4), current = BitConverter.ToUInt32(tested.stencil, i * 4);
+                        if (solid ? (current & (uint)StencilUsage.RequiresDeferredLighting) == 0 : previous != current)
+                            Assert.Fail($"{fixture} stencil changed unexpectedly at {i}: {previous}/{current}");
+                    }
+                    for (int guide = 0; guide < s_SurfaceSlots.Length; ++guide)
+                    {
+                        var slot = s_SurfaceSlots[guide];
+                        for (int c = 0; c < 4; ++c)
+                        {
+                            int offset = i * 8 + c * 2;
+                            ushort bits = BitConverter.ToUInt16(tested.raw[slot], offset);
+                            float value = Mathf.HalfToFloat(bits);
+                            if (float.IsNaN(value) || float.IsInfinity(value) || value == -65504)
+                                Assert.Fail($"{fixture} invalid {slot} at {i}/{c}: {value}");
+                            var reference = layered && guide == 0 && expected[i] == 1 ? Color.red : fields[guide];
+                            if (solid ? Mathf.Abs(value - reference[c]) > .003f : bits != BitConverter.ToUInt16(control.raw[slot], offset))
+                                Assert.Fail($"{fixture} wrong {slot} at {i}/{c}, region {expected[i]}, value {value:R}");
+                        }
+                    }
+                }
+                Assert.AreEqual(2592, visible);
+                Assert.AreEqual(layered ? 1296 : 0, mainLayer);
+                Assert.AreEqual(2592, holes);
+                Assert.AreEqual(33600, sky);
+                TestContext.WriteLine($"{fixture} visible={visible} holes={holes} sky={sky} preserved={expected.Length - visible}");
+            }
+            finally
+            {
+                rig.SetActive(false);
+                QualitySettings.renderPipeline = pipeline;
+                CoreUtils.Destroy(rig);
+                CoreUtils.Destroy(target);
+                CoreUtils.Destroy(texture);
+                CoreUtils.Destroy(back);
+                CoreUtils.Destroy(cutout);
+                CoreUtils.Destroy(clone);
+            }
+        }
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator G8SponzaBricksPixelDisplacement()
+        {
+            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            const string materialPath = "Assets/Art/ClassicSponza/Art/Sponza/Materials/Bricks.mat";
+            var source = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>("Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset");
+            Assert.NotNull(source);
+            Assert.NotNull(asset);
+            Assert.AreEqual("HDRP/Lit", source.shader.name);
+            Assert.IsTrue(source.IsKeywordEnabled("_PIXEL_DISPLACEMENT"));
+            Assert.IsTrue(source.IsKeywordEnabled("_HEIGHTMAP"));
+            Assert.IsFalse(source.IsKeywordEnabled("_DEPTHOFFSET_ON"));
+            Assert.AreEqual(0, source.GetInt("_DepthOffsetEnable"));
+            foreach (var property in new[] { "_BaseColorMap", "_HeightMap", "_MaskMap", "_NormalMap" })
+                Assert.NotNull(source.GetTexture(property), property);
+            TestContext.WriteLine($"Bricks source asset={materialPath}, detail={UnityEditor.AssetDatabase.GetAssetPath(source.GetTexture("_DetailMap"))}, detailKeyword={source.IsKeywordEnabled("_DETAIL_MAP")}");
+            const int width = 320, height = 240, layer = 28;
+            var previous = QualitySettings.renderPipeline;
+            var target = new RenderTexture(width, height, 24);
+            var rig = new GameObject("Sponza Bricks Guide fixture");
+            var flat = new Material(source);
+            var deferred = UnityEngine.Object.Instantiate(asset);
+            var forward = UnityEngine.Object.Instantiate(asset);
+            try
+            {
+                void SetRoute(HDRenderPipelineAsset clone, RenderPipelineSettings.SupportedLitShaderMode mode)
+                {
+                    var settings = clone.currentPlatformRenderPipelineSettings;
+                    settings.supportedLitShaderMode = mode;
+                    clone.currentPlatformRenderPipelineSettings = settings;
+                }
+                SetRoute(deferred, RenderPipelineSettings.SupportedLitShaderMode.DeferredOnly);
+                SetRoute(forward, RenderPipelineSettings.SupportedLitShaderMode.ForwardOnly);
+                flat.SetFloat("_DisplacementMode", 0);
+                LitAPI.ValidateMaterial(flat);
+                Assert.IsFalse(flat.IsKeywordEnabled("_PIXEL_DISPLACEMENT"));
+                var camera = rig.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.targetTexture = target;
+                camera.cullingMask = 1 << layer;
+                camera.fieldOfView = 2 * Mathf.Atan(.5f) * Mathf.Rad2Deg;
+                camera.nearClipPlane = .3f;
+                camera.farClipPlane = 20;
+                var hd = rig.AddComponent<HDAdditionalCameraData>();
+                hd.xrRendering = false;
+                hd.allowDynamicResolution = false;
+                hd.hasPersistentHistory = true;
+                hd.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
+                hd.customRenderingSettings = true;
+                foreach (var field in new[] { FrameSettingsField.MotionVectors, FrameSettingsField.ObjectMotionVectors,
+                    FrameSettingsField.RayTracing, FrameSettingsField.SSR, FrameSettingsField.SSGI, FrameSettingsField.SubsurfaceScattering,
+                    FrameSettingsField.TransparentObjects, FrameSettingsField.Postprocess })
+                {
+                    hd.renderingPathCustomFrameSettings.SetEnabled(field, field == FrameSettingsField.MotionVectors || field == FrameSettingsField.ObjectMotionVectors);
+                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                }
+                var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                quad.layer = layer;
+                quad.transform.SetParent(rig.transform, false);
+                quad.transform.localPosition = new Vector3(0, 0, 4);
+                quad.transform.localScale = new Vector3(3, 2, 1);
+                var renderer = quad.GetComponent<MeshRenderer>();
+                var expected = new byte[width * height];
+                for (int y = 60; y < 180; y++)
+                    for (int x = 70; x < 250; x++) expected[y * width + x] = 1;
+                float z = (GL.GetGPUProjectionMatrix(camera.projectionMatrix, true) * camera.worldToCameraMatrix).MultiplyPoint(quad.transform.position).z;
+                var measured = new SurfaceCapture[2, 2];
+                for (int route = 0; route < 2; route++)
+                {
+                    QualitySettings.renderPipeline = route == 0 ? deferred : forward;
+                    yield return null;
+                    for (int phase = 0; phase < 2; phase++)
+                    {
+                        renderer.sharedMaterial = phase == 0 ? flat : source;
+                        yield return null;
+                        var capture = measured[route, phase] = new SurfaceCapture();
+                        var read = CaptureSurfaces(camera, capture, route == 0 ? "DeferredBricks" : "ForwardBricks",
+                            phase == 0 ? "Flat" : "Displaced", expected, route != 0);
+                        while (read.MoveNext()) yield return read.Current;
+                        for (int i = 0; i < expected.Length; i++)
+                        {
+                            bool covered = expected[i] != 0;
+                            float depth = BitConverter.ToSingle(capture.raw[Slot.Depth], i * 4);
+                            if (!(Mathf.Abs(depth - (covered ? z : 0)) <= .00001f) || capture.coverage[i] != (covered ? 3 : 2))
+                                Assert.Fail($"Bricks route={route}, phase={phase}, pixel={i}, depth={depth:R}, coverage={capture.coverage[i]}");
+                            if (route == 0 && ((BitConverter.ToUInt32(capture.stencil, i * 4) & (uint)StencilUsage.RequiresDeferredLighting) != 0) != covered)
+                                Assert.Fail($"Bricks stencil disagrees with geometry at {i}");
+                            foreach (var slot in s_SurfaceSlots)
+                            for (int c = 0; c < 4; c++)
+                            {
+                                float value = Mathf.HalfToFloat(BitConverter.ToUInt16(capture.raw[slot], i * 8 + c * 2));
+                                if (float.IsNaN(value) || float.IsInfinity(value) || value == -65504 ||
+                                    (!covered && value != RRInputCapture.ClearValue(slot)[c]))
+                                    Assert.Fail($"Bricks invalid {slot} at {i}/{c}: {value:R}");
+                            }
+                        }
+                    }
+                    var before = measured[route, 0];
+                    var after = measured[route, 1];
+                    CollectionAssert.AreEqual(before.raw[Slot.Depth], after.raw[Slot.Depth]);
+                    CollectionAssert.AreEqual(before.coverage, after.coverage);
+                    int albedoChanged = 0;
+                    for (int i = 0; i < expected.Length; i++)
+                    {
+                        if (expected[i] == 0) continue;
+                        if (BitConverter.ToUInt64(before.raw[Slot.Albedo], i * 8) != BitConverter.ToUInt64(after.raw[Slot.Albedo], i * 8))
+                            albedoChanged++;
+                    }
+                    Assert.Greater(albedoChanged, 1000, "Actual source texture must exercise the displacement sampling path");
+                    TestContext.WriteLine($"Bricks route={route} geometricPixels={180 * 120} displacedAlbedoChanged={albedoChanged}");
+                }
+                for (int phase = 0; phase < 2; phase++)
+                {
+                    var deferredRead = measured[0, phase];
+                    var forwardRead = measured[1, phase];
+                    CollectionAssert.AreEqual(deferredRead.raw[Slot.Depth], forwardRead.raw[Slot.Depth]);
+                    CollectionAssert.AreEqual(deferredRead.coverage, forwardRead.coverage);
+                    foreach (var slot in s_SurfaceSlots)
+                    {
+                        float max = 0;
+                        var a = deferredRead.raw[slot];
+                        var b = forwardRead.raw[slot];
+                        for (int offset = 0; offset < a.Length; offset += 2)
+                            max = Mathf.Max(max, Mathf.Abs(Mathf.HalfToFloat(BitConverter.ToUInt16(a, offset)) -
+                                Mathf.HalfToFloat(BitConverter.ToUInt16(b, offset))));
+                        Assert.LessOrEqual(max, .01f, $"Bricks route difference, phase={phase}, field={slot}");
+                        TestContext.WriteLine($"Bricks phase={phase} {slot} crossRouteMax={max:R}");
+                    }
+                }
+            }
+            finally
+            {
+                rig.SetActive(false);
+                QualitySettings.renderPipeline = previous;
+                CoreUtils.Destroy(rig);
+                CoreUtils.Destroy(target);
+                CoreUtils.Destroy(flat);
+                CoreUtils.Destroy(deferred);
+                CoreUtils.Destroy(forward);
+            }
+        }
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator G8TransparentComposition()
+        {
+            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>("Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset");
+            Assert.NotNull(asset);
+            const int width = 320, height = 240, layer = 28;
+            var previous = QualitySettings.renderPipeline;
+            var clone = UnityEngine.Object.Instantiate(asset);
+            var rig = new GameObject("RR transparent fixture");
+            var target = new RenderTexture(width, height, 24);
+            var shader = Shader.Find("HDRP/Unlit");
+            Assert.NotNull(shader);
+            var glass = new Material(shader);
+            var particleMaterial = new Material(shader);
+            var opaque = new Material(asset.defaultMaterial);
+            try
+            {
+                var settings = clone.currentPlatformRenderPipelineSettings;
+                settings.supportedLitShaderMode = RenderPipelineSettings.SupportedLitShaderMode.DeferredOnly;
+                settings.colorBufferFormat = RenderPipelineSettings.ColorBufferFormat.R16G16B16A16;
+                clone.currentPlatformRenderPipelineSettings = settings;
+                QualitySettings.renderPipeline = clone;
+                var camera = rig.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.targetTexture = target;
+                camera.cullingMask = 1 << layer;
+                camera.orthographic = true;
+                camera.orthographicSize = 2;
+                camera.nearClipPlane = .3f;
+                camera.farClipPlane = 20;
+                var hd = rig.AddComponent<HDAdditionalCameraData>();
+                hd.xrRendering = false;
+                hd.allowDynamicResolution = false;
+                hd.hasPersistentHistory = true;
+                hd.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color;
+                hd.backgroundColorHDR = Color.black;
+                hd.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
+                hd.customRenderingSettings = true;
+                foreach (var field in new[] { FrameSettingsField.MotionVectors, FrameSettingsField.ObjectMotionVectors,
+                    FrameSettingsField.TransparentObjects, FrameSettingsField.TransparentPrepass, FrameSettingsField.TransparentPostpass,
+                    FrameSettingsField.RayTracing, FrameSettingsField.Postprocess, FrameSettingsField.ExposureControl,
+                    FrameSettingsField.SubsurfaceScattering, FrameSettingsField.SSR, FrameSettingsField.SSGI, FrameSettingsField.Distortion,
+                    FrameSettingsField.LowResTransparent })
+                {
+                    hd.renderingPathCustomFrameSettings.SetEnabled(field, field == FrameSettingsField.MotionVectors ||
+                        field == FrameSettingsField.ObjectMotionVectors || field == FrameSettingsField.TransparentObjects);
+                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                }
+                void ConfigureBlend(Material material, Color color)
+                {
+                    material.SetFloat("_SurfaceType", 1);
+                    material.SetFloat("_BlendMode", 0);
+                    material.SetFloat("_TransparentZWrite", 0);
+                    material.SetFloat("_DoubleSidedEnable", 1);
+                    material.SetColor("_UnlitColor", color);
+                    UnlitAPI.ValidateMaterial(material);
+                    Assert.IsTrue(material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"));
+                    Assert.AreEqual((int)BlendMode.OneMinusSrcAlpha, material.GetInt("_DstBlend"));
+                    Assert.AreEqual(.5f, material.GetColor("_UnlitColor").a);
+                }
+                ConfigureBlend(glass, new Color(1, 0, 0, .5f));
+                ConfigureBlend(particleMaterial, new Color(0, 1, 0, .5f));
+                var back = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                back.layer = layer;
+                back.transform.SetParent(rig.transform, false);
+                back.transform.localPosition = new Vector3(0, 0, 6);
+                back.transform.localScale = new Vector3(4, 3, .1f);
+                opaque.SetColor("_BaseColor", Color.blue);
+                opaque.SetColor("_EmissiveColor", new Color(0, 0, .25f, 1));
+                back.GetComponent<MeshRenderer>().sharedMaterial = opaque;
+                var pane = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                pane.layer = layer;
+                pane.transform.SetParent(rig.transform, false);
+                pane.transform.localPosition = new Vector3(-1.25f, 0, 2);
+                pane.GetComponent<MeshRenderer>().sharedMaterial = glass;
+                var emitter = new GameObject("RR one billboard particle") { layer = layer };
+                emitter.SetActive(false);
+                emitter.transform.SetParent(rig.transform, false);
+                emitter.transform.localPosition = new Vector3(1.25f, 0, 2);
+                var particles = emitter.AddComponent<ParticleSystem>();
+                var main = particles.main;
+                main.playOnAwake = false;
+                main.startSpeed = 0;
+                main.startSize = 1;
+                main.startLifetime = 10000;
+                main.simulationSpace = ParticleSystemSimulationSpace.Local;
+                main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+                var emission = particles.emission;
+                emission.enabled = false;
+                var pr = emitter.GetComponent<ParticleSystemRenderer>();
+                pr.renderMode = ParticleSystemRenderMode.Billboard;
+                pr.alignment = ParticleSystemRenderSpace.View;
+                pr.sharedMaterial = particleMaterial;
+                pr.minParticleSize = 0;
+                pr.maxParticleSize = 1;
+                pane.SetActive(false);
+                yield return null;
+                var control = new SurfaceCapture();
+                var mask = new byte[width * height];
+                var capture = CaptureSurfaces(camera, control, "Transparency", "Control", mask, colorPair: true);
+                while (capture.MoveNext()) yield return capture.Current;
+                pane.SetActive(true);
+                emitter.SetActive(true);
+                particles.Play();
+                particles.Emit(new ParticleSystem.EmitParams { position = Vector3.zero, startColor = Color.white }, 1);
+                yield return null;
+                for (int phase = 0; phase < 2; ++phase)
+                {
+                    if (phase == 1)
+                    {
+                        pane.transform.localPosition += new Vector3(0, 1.1f, 0);
+                        emitter.transform.localPosition -= new Vector3(0, 1.1f, 0);
+                        yield return null;
+                    }
+                    Assert.IsFalse(HDCamera.GetOrCreate(camera).frameSettings.IsEnabled(FrameSettingsField.LowResTransparent));
+                    Assert.AreEqual(1, particles.particleCount);
+                    var bounds = pr.bounds;
+                    TestContext.WriteLine($"Particle phase={phase} queue={particleMaterial.renderQueue} center={bounds.center:R} size={bounds.size:R}");
+                    Assert.IsTrue(GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(camera), bounds));
+                    var frameMask = new byte[mask.Length];
+                    int glassFirstRow = Mathf.RoundToInt(camera.WorldToViewportPoint(pane.transform.position).y * height) - 30;
+                    int particleFirstRow = Mathf.RoundToInt(camera.WorldToViewportPoint(emitter.transform.position).y * height) - 30;
+                    for (int y = 0; y < height; ++y)
+                        for (int x = 0; x < width; ++x)
+                            frameMask[y * width + x] = x >= 55 && x < 115 && y >= glassFirstRow && y < glassFirstRow + 60 ? (byte)1 :
+                                x >= 205 && x < 265 && y >= particleFirstRow && y < particleFirstRow + 60 ? (byte)2 : (byte)0;
+                    var blended = new SurfaceCapture();
+                    capture = CaptureSurfaces(camera, blended, "Transparency", phase == 0 ? "Static" : "Moved", frameMask, colorPair: true);
+                    while (capture.MoveNext()) yield return capture.Current;
+                    foreach (var slot in new[] { Slot.Depth, Slot.Albedo, Slot.SpecularAlbedo, Slot.NormalRoughness })
+                        CollectionAssert.AreEqual(control.raw[slot], blended.raw[slot], $"Phase {phase} changed {slot}");
+                    CollectionAssert.AreEqual(control.coverage, blended.coverage);
+                    CollectionAssert.AreEqual(control.stencil, blended.stencil);
+                    var before = blended.raw[Slot.ColorBeforeTransparency];
+                    var after = blended.composited;
+                    int panePixels = 0, particlePixels = 0;
+                    float maxError = 0;
+                    for (int i = 0; i < frameMask.Length; ++i)
+                    {
+                        int region = frameMask[i];
+                        if (region == 1) ++panePixels;
+                        if (region == 2) ++particlePixels;
+                        for (int c = 0; c < 3; ++c)
+                        {
+                            int offset = i * 8 + c * 2;
+                            ushort original = BitConverter.ToUInt16(before, offset), output = BitConverter.ToUInt16(after, offset);
+                            if (region == 0)
+                            {
+                                if (output != original) Assert.Fail($"Phase {phase}: unexpected blended pixel {i % width},{i / width}, channel {c}");
+                                continue;
+                            }
+                            float reference = .5f * (Mathf.HalfToFloat(original) + (c == region - 1 ? 1 : 0));
+                            float value = Mathf.HalfToFloat(output);
+                            float error = Mathf.Abs(value - reference);
+                            if (float.IsNaN(value) || error > .002f)
+                                Assert.Fail($"Phase {phase}: blend {i % width},{i / width}, channel {c}, region {region}: {value:R}, expected {reference:R}");
+                            maxError = Mathf.Max(maxError, error);
+                        }
+                    }
+                    Assert.AreEqual(3600, panePixels);
+                    Assert.AreEqual(3600, particlePixels);
+                    TestContext.WriteLine($"Transparency phase={phase} pane={panePixels} particle={particlePixels} preserved={mask.Length - panePixels - particlePixels} RGB maxError={maxError:R}");
+                }
+                for (int i = 0; i < control.composited.Length; ++i)
+                    if (i % 8 < 6) Assert.AreEqual(control.raw[Slot.ColorBeforeTransparency][i], control.composited[i]);
+            }
+            finally
+            {
+                rig.SetActive(false);
+                QualitySettings.renderPipeline = previous;
+                CoreUtils.Destroy(rig);
+                CoreUtils.Destroy(target);
+                CoreUtils.Destroy(glass);
+                CoreUtils.Destroy(particleMaterial);
+                CoreUtils.Destroy(opaque);
+                CoreUtils.Destroy(clone);
+            }
+        }
+
+        static readonly Slot[] s_SurfaceSlots = { Slot.Albedo, Slot.SpecularAlbedo, Slot.NormalRoughness };
+
+        sealed class SurfaceCapture
+        {
+            internal readonly System.Collections.Generic.Dictionary<Slot, byte[]> raw = new();
+            internal byte[] stencil, coverage, composited;
+        }
+
+        static System.Collections.IEnumerator StackLitGuides(bool expectGuide)
+        {
+            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            const string stackGraph = "Assets/RRStack.shadergraph";
+            if (expectGuide)
+                UnityEditor.AssetDatabase.ImportAsset(stackGraph, UnityEditor.ImportAssetOptions.ForceUpdate | UnityEditor.ImportAssetOptions.ForceSynchronousImport);
+            var shader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>(stackGraph);
+            Assert.NotNull(shader, "Copy the original external RRStack.shadergraph into the isolated project's Assets");
+            Assert.IsFalse(UnityEditor.ShaderUtil.ShaderHasError(shader));
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>("Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset");
+            Assert.NotNull(asset);
+            const int width = 320, height = 240;
+            const int layer = 28;
+            var pipeline = QualitySettings.renderPipeline;
+            var rig = new GameObject("RR StackLit fixture");
+            var target = new RenderTexture(width, height, 24);
+            var stack = new Material(shader);
+            stack.SetShaderPassEnabled("RRStackLitGuide", expectGuide);
+            var lit = new Material(asset.defaultMaterial);
+            try
+            {
+                QualitySettings.renderPipeline = asset;
+                var camera = rig.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.targetTexture = target;
+                camera.cullingMask = 1 << layer;
+                camera.orthographic = true;
+                camera.orthographicSize = 2;
+                camera.nearClipPlane = .3f;
+                camera.farClipPlane = 20;
+                var hd = rig.AddComponent<HDAdditionalCameraData>();
+                hd.xrRendering = false;
+                hd.allowDynamicResolution = false;
+                hd.hasPersistentHistory = true;
+                hd.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
+                hd.customRenderingSettings = true;
+                foreach (var field in new[] { FrameSettingsField.MotionVectors, FrameSettingsField.ObjectMotionVectors,
+                    FrameSettingsField.RayTracing, FrameSettingsField.SSR, FrameSettingsField.SubsurfaceScattering,
+                    FrameSettingsField.TransparentObjects, FrameSettingsField.Postprocess })
+                {
+                    hd.renderingPathCustomFrameSettings.SetEnabled(field, field == FrameSettingsField.MotionVectors || field == FrameSettingsField.ObjectMotionVectors);
+                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                }
+                var background = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                background.layer = layer;
+                background.transform.SetParent(rig.transform, false);
+                background.transform.localPosition = new Vector3(0, 0, 6);
+                background.transform.localScale = new Vector3(4, 3, .1f);
+                lit.SetColor("_BaseColor", new Color(.12f, .27f, .61f, 1));
+                background.GetComponent<MeshRenderer>().sharedMaterial = lit;
+                var foreground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                foreground.layer = layer;
+                foreground.transform.SetParent(rig.transform, false);
+                foreground.transform.localPosition = new Vector3(.5f, 0, 2);
+                foreground.transform.localScale = new Vector3(1, 1.2f, .1f);
+                foreground.GetComponent<MeshRenderer>().sharedMaterial = stack;
+                var bounds = foreground.GetComponent<MeshRenderer>().bounds;
+                var min = camera.WorldToViewportPoint(bounds.min);
+                var max = camera.WorldToViewportPoint(bounds.max);
+                var gpuVP = GL.GetGPUProjectionMatrix(camera.projectionMatrix, true) * camera.worldToCameraMatrix;
+                float nearDepth = gpuVP.MultiplyPoint(bounds.min).z;
+                var expected = new byte[width * height];
+                for (int y = 0; y < height; ++y)
+                    for (int x = 0; x < width; ++x)
+                    {
+                        float u = (x + .5f) / width, v = (y + .5f) / height;
+                        if (u > min.x && u < max.x && v > min.y && v < max.y) expected[y * width + x] = 1;
+                    }
+                foreground.SetActive(false);
+                yield return null;
+                var baseline = new SurfaceCapture();
+                var capture = CaptureSurfaces(camera, baseline, "StackLit", "Control", expected);
+                while (capture.MoveNext()) yield return capture.Current;
+                foreground.SetActive(true);
+                yield return null;
+                var mixed = new SurfaceCapture();
+                capture = CaptureSurfaces(camera, mixed, "StackLit", expectGuide ? "Positive" : "Rejected", expected, mixedStackLit: true);
+                while (capture.MoveNext()) yield return capture.Current;
+                var snapshot = new DlssRRContentProfileSnapshot(7, 3, RRGuideCoverageBuilder.ProducerVersion,
+                    DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.StackLit,
+                    DlssRRTransparencyPolicy.Unsupported, true, false, false);
+                var report = RRGuideCoverageBuilder.Evaluate(snapshot, (uint)Time.frameCount, true, false, false, (RRProducer)uint.MaxValue);
+                Assert.AreNotEqual(0, report.FailureCode);
+                Assert.AreEqual((ulong)DlssRRRenderableClass.StackLit, report.UnsupportedClasses);
+                TestContext.WriteLine($"StackLit production rejection: {report.FailureReason}");
+                int inside = 0, outside = 0, foregroundWrites = 0;
+                float diffuseReference = Mathf.GammaToLinearSpace(.5f);
+                const float specularReference = .0401426f;
+                var stackReference = new[] { new Color(diffuseReference, diffuseReference, diffuseReference, 1),
+                    new Color(specularReference, specularReference, specularReference, 1), new Color(0, 0, -1, .25f) };
+                const uint deferred = (uint)StencilUsage.RequiresDeferredLighting;
+                for (int i = 0; i < expected.Length; ++i)
+                {
+                    uint before = BitConverter.ToUInt32(baseline.stencil, i * 4), after = BitConverter.ToUInt32(mixed.stencil, i * 4);
+                    float z0 = BitConverter.ToSingle(baseline.raw[Slot.Depth], i * 4), z1 = BitConverter.ToSingle(mixed.raw[Slot.Depth], i * 4);
+                    if (expected[i] == 1)
+                    {
+                        inside++;
+                        if (baseline.coverage[i] != 3 || (before & deferred) == 0 || (after & deferred) != 0 ||
+                            z0 <= 0 || z1 <= z0 || Mathf.Abs(z1 - nearDepth) > .00001f)
+                            Assert.Fail($"StackLit visibility at {i}: depth {z0:R} -> {z1:R}, expected {nearDepth:R}, stencil {before} -> {after}");
+                        if (mixed.coverage[i] == 3) foregroundWrites++;
+                        else if (mixed.coverage[i] != 2) Assert.Fail($"Invalid StackLit mask at {i}: {mixed.coverage[i]}");
+                    }
+                    else
+                    {
+                        if (before != after || z0 != z1 || baseline.coverage[i] != mixed.coverage[i])
+                            Assert.Fail($"Unexpected depth/stencil/mask change outside StackLit at {i}");
+                        if (mixed.coverage[i] == 3) outside++;
+                    }
+                    for (int guide = 0; guide < s_SurfaceSlots.Length; ++guide)
+                    {
+                        var slot = s_SurfaceSlots[guide];
+                        var original = baseline.raw[slot];
+                        var current = mixed.raw[slot];
+                        var clear = RRInputCapture.ClearValue(slot);
+                        bool changed = false;
+                        for (int c = 0; c < 4; c++)
+                        {
+                            int offset = i * 8 + c * 2;
+                            ushort bits = BitConverter.ToUInt16(current, offset);
+                            changed |= bits != BitConverter.ToUInt16(original, offset);
+                            float value = Mathf.HalfToFloat(bits);
+                            if (float.IsNaN(value) || float.IsInfinity(value) || value == -65504f)
+                                Assert.Fail($"Invalid {slot} at {i},{c}: {value}");
+                            if (expected[i] != 1) continue;
+                            if (mixed.coverage[i] == 2 && value != clear[c])
+                                Assert.Fail($"StackLit inherited {slot} at {i},{c}");
+                            if (mixed.coverage[i] == 3 && Mathf.Abs(value - stackReference[guide][c]) > .0005f)
+                                Assert.Fail($"StackLit {slot} at {i},{c}: actual {value:R}, expected {stackReference[guide][c]:R}");
+                        }
+                        if (expected[i] == 0 && changed) Assert.Fail($"Unrelated {slot} changed at {i}");
+                    }
+                }
+                Assert.Greater(inside, 0);
+                Assert.Greater(outside, 0);
+                TestContext.WriteLine($"StackLit geometry={inside}, retained Deferred={outside}, Forward surface writes={foregroundWrites}");
+                Assert.AreEqual(expectGuide ? inside : 0, foregroundWrites, "StackLit visible surface producer coverage");
+            }
+            finally
+            {
+                rig.SetActive(false);
+                QualitySettings.renderPipeline = pipeline;
+                CoreUtils.Destroy(rig);
+                CoreUtils.Destroy(target);
+                CoreUtils.Destroy(stack);
+                CoreUtils.Destroy(lit);
+            }
+        }
+
+        static System.Collections.IEnumerator CaptureSurfaces(Camera camera, SurfaceCapture result, string fixture, string label,
+            byte[] expected, bool forward = false, bool mixedStackLit = false, bool colorPair = false)
+        {
+            Assert.IsNull(RRGuideCapture.Request);
+            using var resources = new RRGuideResources();
+            var material = CaptureMaterial();
+            const string path = "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RR/RRGuideUnpack.compute";
+            var unpack = new RRGuideUnpackPass(UnityEditor.AssetDatabase.LoadAssetAtPath<ComputeShader>(path));
+            RRGuideCapture capture = null;
+            RRInputCapture layout = default;
+            ulong lease = 0;
+            int frame = -1;
+            bool error = false;
+            try
+            {
+                RRGuideCapture.Request = (hd, format) =>
+                {
+                    if (hd.camera != camera || capture != null) return null;
+                    var size = new Vector2Int(hd.actualWidth, hd.actualHeight);
+                    layout = new RRInputCapture(size, size, format, false);
+                    if (!resources.TryAcquire(layout, out lease)) { error = true; return null; }
+                    frame = Time.frameCount;
+                    capture = new RRGuideCapture(resources, lease, material, (slot, request) =>
+                    {
+                        if (slot != Slot.Depth && Array.IndexOf(s_SurfaceSlots, slot) < 0 &&
+                            !(colorPair && slot == Slot.ColorBeforeTransparency)) return;
+                        if (request.hasError || result.raw.ContainsKey(slot)) error = true;
+                        else result.raw.Add(slot, request.GetData<byte>().ToArray());
+                    }, unpack, (slot, request) =>
+                    {
+                        if (slot != Slot.Albedo) return;
+                        if (request.hasError || result.coverage != null) error = true;
+                        else result.coverage = Array.ConvertAll(request.GetData<uint>().ToArray(), value => checked((byte)value));
+                    });
+                    capture.stackLitGuide = mixedStackLit;
+                    if (colorPair)
+                    {
+                        if (format != GraphicsFormat.R16G16B16A16_SFloat) error = true;
+                        capture.compositedColor = request =>
+                        {
+                            if (request.hasError || result.composited != null) error = true;
+                            else result.composited = request.GetData<byte>().ToArray();
+                        };
+                    }
+                    if (!forward)
+                        capture.opaqueStencil = request =>
+                        {
+                            if (request.hasError || result.stencil != null) error = true;
+                            else result.stencil = request.GetData<byte>().ToArray();
+                        };
+                    return capture;
+                };
+                camera.Render();
+                var hdCamera = HDCamera.GetOrCreate(camera);
+                Assert.AreEqual(forward ? LitShaderMode.Forward : LitShaderMode.Deferred, hdCamera.frameSettings.litShaderMode);
+                Assert.IsFalse(hdCamera.IsDLSSRREnabled());
+                int guideCount = colorPair ? 5 : 4;
+                for (int i = 0; i < 120 && !error && (result.raw.Count != guideCount || (!forward && result.stencil == null) ||
+                    result.coverage == null || (colorPair && result.composited == null)); ++i)
+                    yield return null;
+                Assert.IsFalse(error, $"Invalid {fixture} readback");
+                Assert.NotNull(capture, $"No eligible camera capture for {fixture}");
+                Assert.AreEqual(expected.Length, layout.input.x * layout.input.y);
+                var root = Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR") ?? Application.temporaryCachePath;
+                var dir = System.IO.Path.Combine(root, $"WPG_{fixture}_{label}_{frame}_{Guid.NewGuid():N}");
+                System.IO.Directory.CreateDirectory(dir);
+                TestContext.WriteLine($"{fixture} {label} frame={frame} {layout.input.x}x{layout.input.y} {capture.scheduled}: {dir}");
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"Expected{fixture}.mask"), expected);
+                if (result.stencil != null) System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "OpaqueStencil.raw"), result.stencil);
+                if (result.coverage != null) System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "Albedo.mask"), result.coverage);
+                Assert.AreEqual(guideCount, result.raw.Count);
+                if (!forward) Assert.AreEqual(expected.Length * 4, result.stencil?.Length);
+                Assert.AreEqual(expected.Length, result.coverage?.Length);
+                if (colorPair)
+                {
+                    Assert.AreEqual(expected.Length * 8, result.composited?.Length);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "CompositedColor.raw"), result.composited);
+                }
+                foreach (var item in result.raw)
+                {
+                    Assert.AreEqual(expected.Length * (item.Key == Slot.Depth ? 4 : 8), item.Value.Length);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, item.Key + ".raw"), item.Value);
+                }
+            }
+            finally
+            {
+                RRGuideCapture.Request = null;
+                if (lease != 0)
+                {
+                    AsyncGPUReadback.WaitAllRequests();
+                    resources.Retire(lease);
+                }
+                CoreUtils.Destroy(material);
+            }
+        }
+
         static System.Collections.IEnumerator SceneGuides(bool forward, RRProducer scattering = RRProducer.Sss, bool moving = false, bool moveCamera = false, bool jitter = false, bool debugViews = false, bool unlit = false)
         {
             RequireDevice();

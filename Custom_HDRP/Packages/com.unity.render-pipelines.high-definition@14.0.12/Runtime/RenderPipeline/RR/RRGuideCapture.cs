@@ -94,7 +94,37 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             internal Matrix4x4 view;
             internal TextureHandle depth, g0, g1, g2;
+#if UNITY_EDITOR
+            internal TextureHandle stencil;
+#endif
         }
+
+#if UNITY_EDITOR
+        internal Action<AsyncGPUReadbackRequest> opaqueStencil;
+        internal Action<AsyncGPUReadbackRequest> compositedColor;
+
+        internal void ReadCompositedColor(RenderGraph graph, TextureHandle color)
+        {
+            if (compositedColor == null) return;
+            using (var builder = graph.AddRenderPass<PreviewData>("RR diagnostic composited color", out var data))
+            {
+                data.source = builder.ReadTexture(color);
+                data.output = builder.UseColorBuffer(Temporary(graph, m_Resources.Layout(m_Lease).color, "RR diagnostic color"), 0);
+                data.material = m_Material;
+                data.callback = compositedColor;
+                builder.AllowPassCulling(false);
+                builder.SetRenderFunc((PreviewData d, RenderGraphContext ctx) =>
+                {
+                    var props = ctx.renderGraphPool.GetTempMaterialPropertyBlock();
+                    props.SetTexture("_RRSource", (Texture)d.source);
+                    var output = (Texture)d.output;
+                    ctx.cmd.SetViewport(new Rect(0, 0, output.width, output.height));
+                    ctx.cmd.DrawProcedural(Matrix4x4.identity, d.material, (int)Pass.Snapshot, MeshTopology.Triangles, 3, 1, props);
+                    ctx.cmd.RequestAsyncReadback(output, 0, d.callback);
+                });
+            }
+        }
+#endif
 
         internal void Deferred(RenderGraph graph, Matrix4x4 view, TextureHandle depth, TextureHandle[] mrt)
         {
@@ -140,42 +170,113 @@ namespace UnityEngine.Rendering.HighDefinition
                 data.albedo = builder.ReadWriteTexture(m_Targets.albedo);
                 data.specular = builder.ReadWriteTexture(m_Targets.specular);
                 data.normal = builder.ReadWriteTexture(m_Targets.normalRoughness);
+#if UNITY_EDITOR
+                if (opaqueStencil != null)
+                    data.stencil = builder.CreateTransientTexture(new TextureDesc(m_Size.x, m_Size.y)
+                    {
+                        name = "RR Final Opaque Stencil", colorFormat = GraphicsFormat.R32_UInt, enableRandomWrite = true
+                    });
+#endif
                 builder.AllowPassCulling(false);
                 builder.SetRenderFunc((DeferredData d, RenderGraphContext ctx) =>
                 {
                     d.owner.m_Unpack.ResolveDeferred(ctx.cmd, d.owner.m_Size, d.depth, d.coverage, d.albedo, d.specular, d.normal);
-                    d.owner.ReadSurface(d, ctx.cmd);
+#if UNITY_EDITOR
+                    if (d.owner.opaqueStencil != null)
+                    {
+                        d.owner.m_Unpack.CaptureOpaqueStencil(ctx.cmd, d.owner.m_Size, d.depth, d.stencil);
+                        ctx.cmd.RequestAsyncReadback((Texture)d.stencil, 0, d.owner.opaqueStencil);
+                    }
+#endif
+                    if (!d.owner.stackLitGuide) d.owner.ReadSurface(d, ctx.cmd);
                 });
             }
         }
+
+        internal bool stackLitGuide;
 
         sealed class ForwardData : SurfaceData
         {
             internal RendererListHandle list;
         }
 
-        internal void Forward(RenderGraph graph, TextureHandle depth, RendererUtils.RendererListDesc list)
+        sealed class ForwardResolveData : SurfaceData
         {
-            using (var builder = graph.AddRenderPass<ForwardData>("RR Forward Lit Guides", out var data))
+            internal TextureHandle sourceAlbedo, sourceSpecular, sourceNormal, sourceCoverage;
+            internal bool mergeDeferred;
+        }
+
+        internal void Forward(RenderGraph graph, TextureHandle depth, RendererUtils.RendererListDesc list, bool mergeDeferred = false)
+        {
+            if (m_Unpack == null || (mergeDeferred && !m_DeferredCoverage.IsValid())) return;
+            ForwardData data;
+            using (var builder = graph.AddRenderPass<ForwardData>(mergeDeferred ? "RR StackLit Guides" : "RR Forward Lit Guides", out data))
             {
                 data.owner = this;
                 data.list = builder.UseRendererList(graph.CreateRendererList(list));
                 builder.UseDepthBuffer(depth, DepthAccess.Read);
-                data.albedo = builder.UseColorBuffer(m_Targets.albedo, 0);
-                data.specular = builder.UseColorBuffer(m_Targets.specular, 1);
-                data.normal = builder.UseColorBuffer(m_Targets.normalRoughness, 2);
-                data.coverage = builder.UseColorBuffer(Temporary(graph, GraphicsFormat.R32_UInt, "RR Forward Coverage"), 3);
-                builder.AllowPassCulling(false);
+                data.albedo = builder.UseColorBuffer(Stage(GraphicsFormat.R16G16B16A16_SFloat, "Albedo"), 0);
+                data.specular = builder.UseColorBuffer(Stage(GraphicsFormat.R16G16B16A16_SFloat, "Specular"), 1);
+                data.normal = builder.UseColorBuffer(Stage(GraphicsFormat.R16G16B16A16_SFloat, "Normal"), 2);
+                data.coverage = builder.UseColorBuffer(Stage(GraphicsFormat.R32_UInt, "Coverage"), 3);
                 builder.AllowRendererListCulling(false);
                 builder.SetRenderFunc((ForwardData d, RenderGraphContext ctx) =>
                 {
                     ctx.cmd.SetViewport(new Rect(0, 0, d.owner.m_Size.x, d.owner.m_Size.y));
                     CoreUtils.DrawFullScreen(ctx.cmd, d.owner.m_Material, shaderPassId: (int)Pass.ForwardDefaults);
                     ctx.cmd.DrawRendererList(d.list);
+                });
+            }
+            ResolveForward(graph, data, mergeDeferred);
+            scheduled |= RRProducer.Forward;
+
+            TextureHandle Stage(GraphicsFormat format, string name)
+            {
+                // HDRP camera depth can retain a larger physical extent than the current viewport.
+                var desc = graph.GetTextureDesc(depth);
+                desc.depthBufferBits = DepthBits.None;
+                desc.colorFormat = format;
+                desc.clearBuffer = false;
+                desc.name = "RR Forward Stage " + name;
+                return graph.CreateTexture(desc);
+            }
+        }
+
+        void ResolveForward(RenderGraph graph, ForwardData source, bool mergeDeferred)
+        {
+            using (var builder = graph.AddRenderPass<ForwardResolveData>(mergeDeferred ? "RR Merge StackLit Guides" : "RR Copy Forward Guides", out var data))
+            {
+                data.owner = this;
+                data.mergeDeferred = mergeDeferred;
+                data.sourceAlbedo = builder.ReadTexture(source.albedo);
+                data.sourceSpecular = builder.ReadTexture(source.specular);
+                data.sourceNormal = builder.ReadTexture(source.normal);
+                data.sourceCoverage = builder.ReadTexture(source.coverage);
+                if (mergeDeferred)
+                {
+                    data.albedo = builder.ReadWriteTexture(m_Targets.albedo);
+                    data.specular = builder.ReadWriteTexture(m_Targets.specular);
+                    data.normal = builder.ReadWriteTexture(m_Targets.normalRoughness);
+                    data.coverage = builder.ReadWriteTexture(m_DeferredCoverage);
+                }
+                else
+                {
+                    data.albedo = builder.WriteTexture(m_Targets.albedo);
+                    data.specular = builder.WriteTexture(m_Targets.specular);
+                    data.normal = builder.WriteTexture(m_Targets.normalRoughness);
+                    data.coverage = builder.WriteTexture(graph.CreateTexture(new TextureDesc(m_Size.x, m_Size.y)
+                    {
+                        colorFormat = GraphicsFormat.R32_UInt, enableRandomWrite = true, name = "RR Forward Coverage"
+                    }));
+                }
+                builder.AllowPassCulling(false);
+                builder.SetRenderFunc((ForwardResolveData d, RenderGraphContext ctx) =>
+                {
+                    d.owner.m_Unpack.ResolveForward(ctx.cmd, d.owner.m_Size, d.mergeDeferred, d.sourceAlbedo, d.sourceSpecular,
+                        d.sourceNormal, d.sourceCoverage, d.albedo, d.specular, d.normal, d.coverage);
                     d.owner.ReadSurface(d, ctx.cmd);
                 });
             }
-            scheduled |= RRProducer.Forward;
         }
 #endif
 

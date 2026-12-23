@@ -34,6 +34,34 @@ namespace UnityEngine.Rendering.HighDefinition
             cmd.DispatchCompute(m_Shader, kernel, (size.x + 7) / 8, (size.y + 7) / 8, 1);
         }
 
+#if UNITY_EDITOR
+        internal void CaptureOpaqueStencil(CommandBuffer cmd, Vector2Int size, RenderTargetIdentifier depth, RenderTargetIdentifier output)
+        {
+            int kernel = m_Shader.FindKernel("RROpaqueStencil");
+            cmd.SetComputeTextureParam(m_Shader, kernel, Shader.PropertyToID("_RRStencil"), depth, 0, RenderTextureSubElement.Stencil);
+            cmd.SetComputeTextureParam(m_Shader, kernel, "_RROpaqueStencil", output);
+            cmd.DispatchCompute(m_Shader, kernel, (size.x + 7) / 8, (size.y + 7) / 8, 1);
+        }
+#endif
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal void ResolveForward(CommandBuffer cmd, Vector2Int size, bool mergeDeferred,
+            RenderTargetIdentifier sourceAlbedo, RenderTargetIdentifier sourceSpecular, RenderTargetIdentifier sourceNormal, RenderTargetIdentifier sourceCoverage,
+            RenderTargetIdentifier albedo, RenderTargetIdentifier specular, RenderTargetIdentifier normal, RenderTargetIdentifier coverage)
+        {
+            int kernel = m_Shader.FindKernel(mergeDeferred ? "RRMergeForward" : "RRCopyForward");
+            cmd.SetComputeTextureParam(m_Shader, kernel, "_RRForwardAlbedo", sourceAlbedo);
+            cmd.SetComputeTextureParam(m_Shader, kernel, "_RRForwardSpecular", sourceSpecular);
+            cmd.SetComputeTextureParam(m_Shader, kernel, "_RRForwardNormal", sourceNormal);
+            cmd.SetComputeTextureParam(m_Shader, kernel, "_RRForwardCoverage", sourceCoverage);
+            cmd.SetComputeTextureParam(m_Shader, kernel, s_Albedo, albedo);
+            cmd.SetComputeTextureParam(m_Shader, kernel, s_Specular, specular);
+            cmd.SetComputeTextureParam(m_Shader, kernel, s_Normal, normal);
+            cmd.SetComputeTextureParam(m_Shader, kernel, "_RRCoverage", coverage);
+            cmd.DispatchCompute(m_Shader, kernel, (size.x + 7) / 8, (size.y + 7) / 8, 1);
+        }
+#endif
+
         internal void RecordDeferred(CommandBuffer cmd, Vector2Int size, Matrix4x4 view,
             RenderTargetIdentifier g0, RenderTargetIdentifier g1, RenderTargetIdentifier g2,
             RenderTargetIdentifier depth, RenderTargetIdentifier coverage, RenderTargetIdentifier albedo,

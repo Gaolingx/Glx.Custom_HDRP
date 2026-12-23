@@ -440,7 +440,7 @@ namespace UnityEditor.Rendering.HighDefinition.ShaderGraph
 
         #region Forward Only
 
-        public static PassDescriptor GenerateForwardOnlyPass(bool supportLighting, bool useVFX, bool useTessellation)
+        public static PassDescriptor GenerateForwardOnlyPass(bool supportLighting, bool useVFX, bool useTessellation, string fragmentInclude = null)
         {
             return new PassDescriptor
             {
@@ -484,10 +484,7 @@ namespace UnityEditor.Rendering.HighDefinition.ShaderGraph
                     includes.Add(CoreIncludes.kPostDecalsPlaceholder, IncludeLocation.Pregraph);
                 }
                 includes.Add(CoreIncludes.kShaderGraphFunctions, IncludeLocation.Pregraph);
-                if (supportLighting)
-                    includes.Add(CoreIncludes.kPassForward, IncludeLocation.Postgraph);
-                else
-                    includes.Add(CoreIncludes.kPassForwardUnlit, IncludeLocation.Postgraph);
+                includes.Add(fragmentInclude ?? (supportLighting ? CoreIncludes.kPassForward : CoreIncludes.kPassForwardUnlit), IncludeLocation.Postgraph);
 
                 return includes;
             }
