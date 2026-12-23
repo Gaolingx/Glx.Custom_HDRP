@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="6"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname=""
+	time="0"
+	timestamp="2026-12-23T14:02:18"
+	>
+	<testcase name="N2Offline" classname="N2Offline" time="0.0238495" status="run">
+		<properties/>
+		<system-out>PASS: N2 mapping, mock queries, dry-run rebuilds and disconnected events
+</system-out>
+	</testcase>
+	<testcase name="N3Offline" classname="N3Offline" time="0.0289191" status="run">
+		<properties/>
+		<system-out>N3 offline mock only: binding, order, restore, fallback and disconnected ABI passed
+</system-out>
+	</testcase>
+	<testcase name="N4SubmissionRing" classname="N4SubmissionRing" time="0.0087941" status="run">
+		<properties/>
+		<system-out>N4 submission ring: immutable payload, exhaustion, expiry, result rollover, and stop/resume passed (offline)
+N4 bootstrap: atomic capacity failure, extent/handle/reset, immutable pairing, recording dependency, failure handoff and expiry passed (offline)
+</system-out>
+	</testcase>
+	<testcase name="N3WarpResources" classname="N3WarpResources" time="0.0385828" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+Matched 10 bindings, HDR DXGI=10, SSS=0
+Matched 10 bindings, HDR DXGI=26, SSS=0
+Matched 11 bindings, HDR DXGI=10, SSS=1
+Matched 11 bindings, HDR DXGI=26, SSS=1
+Checking actual resource: wrong format
+Checking actual resource: wrong width
+Checking actual resource: wrong height
+Checking actual resource: texture array
+Checking actual resource: mip chain
+Checking actual resource: output without UAV flag
+Checking actual resource: multisampled input
+Checking actual resource: depth denied as shader input
+Checking actual resource: buffer instead of texture
+N3 WARP resource description only; no command list, queue, fence or Streamline invocation
+</system-out>
+	</testcase>
+	<testcase name="N3WarpFallback" classname="N3WarpFallback" time="0.0327785" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+WARP format=10 phase=0 pixels=2613 rowBytes=536 pitch=768 fence=1 trace=!012345&lt;X&gt;
+WARP format=10 phase=1 pixels=2613 rowBytes=536 pitch=768 fence=1 trace=TCOGE!012345&lt;X&gt;
+WARP format=10 phase=2 pixels=2613 rowBytes=536 pitch=768 fence=1 trace=TCOGE!012345
+WARP format=26 phase=0 pixels=2613 rowBytes=268 pitch=512 fence=1 trace=!012345&lt;X&gt;
+WARP format=26 phase=1 pixels=2613 rowBytes=268 pitch=512 fence=1 trace=TCOGE!012345&lt;X&gt;
+WARP format=26 phase=2 pixels=2613 rowBytes=268 pitch=512 fence=1 trace=TCOGE!012345
+</system-out>
+	</testcase>
+	<testcase name="N4WarpQueueLifetimes" classname="N4WarpQueueLifetimes" time="0.0281955" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+N4 two resource generations retained through independent D3D12 fence points (WARP, CPU fence signals)
+</system-out>
+	</testcase>
+</testsuite>

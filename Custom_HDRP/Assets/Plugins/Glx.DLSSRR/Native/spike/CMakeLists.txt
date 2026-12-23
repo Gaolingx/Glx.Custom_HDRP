@@ -14,6 +14,16 @@ if(MSVC)
 endif()
 set_target_properties(GlxDLSSRRN0Probe PROPERTIES OUTPUT_NAME "GlxDLSSRRN0Probe")
 
+option(GLX_RR_N3_UNITY_PREFLIGHT "Build the SDK-independent N3 Unity command-list preflight" OFF)
+if(GLX_RR_N3_UNITY_PREFLIGHT)
+    add_library(GlxDLSSRRN3Preflight SHARED N3UnityPreflight.cpp)
+    target_compile_features(GlxDLSSRRN3Preflight PRIVATE cxx_std_17)
+    target_include_directories(GlxDLSSRRN3Preflight PRIVATE "${UNITY_PLUGIN_API_DIR}")
+    if(MSVC)
+        target_compile_options(GlxDLSSRRN3Preflight PRIVATE /utf-8)
+    endif()
+endif()
+
 if(DEFINED STREAMLINE_INCLUDE_DIR)
     if(NOT EXISTS "${STREAMLINE_INCLUDE_DIR}/sl.h")
         message(FATAL_ERROR

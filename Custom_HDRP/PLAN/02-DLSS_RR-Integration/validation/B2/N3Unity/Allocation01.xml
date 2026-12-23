@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 05:24:20Z" end-time="2026-12-23 05:24:22Z" duration="1.7459008">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-23 05:24:20Z" end-time="2026-12-23 05:24:22Z" duration="1.745901" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1005" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/Build/N3UnityPreflight01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-23 05:24:20Z" end-time="2026-12-23 05:24:22Z" duration="1.736118" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="12324" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1006" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-23 05:24:20Z" end-time="2026-12-23 05:24:22Z" duration="1.735766" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1007" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-23 05:24:20Z" end-time="2026-12-23 05:24:22Z" duration="1.735604" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1008" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-23 05:24:20Z" end-time="2026-12-23 05:24:22Z" duration="1.735438" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1009" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-23 05:24:20Z" end-time="2026-12-23 05:24:22Z" duration="1.735253" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-23 05:24:20Z" end-time="2026-12-23 05:24:22Z" duration="1.734234" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1003" name="AllocatesSyntheticViewportAndFreesAfterUnityFence" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.AllocatesSyntheticViewportAndFreesAfterUnityFence" methodname="AllocatesSyntheticViewportAndFreesAfterUnityFence" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="26751350" result="Passed" start-time="2026-12-23 05:24:20Z" end-time="2026-12-23 05:24:21Z" duration="1.724789" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires local isolated authorization for allocation and subsequent RR VRAM query" />
+                    <property name="Category" value="N3UnityAllocation" />
+                  </properties>
+                  <output><![CDATA[[N3 allocation] init=0; device=0; support=0; optimal=0; upload=0x00000000; options=0; token0=0; constants=0; tags=0; allocate=0; VRAM=0/182557420 bytes; free=0; shutdown=0; evaluate NOT CALLED
+[N3 allocation] list=0x262f38d2580; fence target=31; observed at RELEASE=36; input=1280x720; textures=10
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

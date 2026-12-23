@@ -1,0 +1,7 @@
+sdk-shutdown-event thread=59616 generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0 shutdownThread=59616
+exiting-play-mode thread=14980 generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0 shutdownThread=59616
+application-quitting thread=14980 generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0 shutdownThread=59616
+entered-edit-mode thread=14980 generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0 shutdownThread=59616
+editor-quitting thread=14980 generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0 shutdownThread=59616
+unity-d3d12-device-shutdown thread=14980 generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0 shutdownThread=59616
+unity-d3d12-device-shutdown thread=14980 generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0 shutdownThread=59616

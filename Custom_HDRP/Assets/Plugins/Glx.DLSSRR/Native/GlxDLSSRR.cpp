@@ -16,6 +16,11 @@
 #include <cwchar>
 #include <string>
 #include <cmath>
+#include <array>
+#include <optional>
+#include <utility>
+#include <variant>
+#include <wrl/client.h>
 #include <sl.h>
 #include <sl_dlss_d.h>
 
@@ -235,6 +240,9 @@ Status start(const GlxRRInitDesc& d)
     p.engineVersion = s.engine;
     p.renderAPI = sl::RenderAPI::eD3D12;
     p.flags = sl::PreferenceFlags::eDisableCLStateTracking | sl::PreferenceFlags::eUseManualHooking;
+#if defined(GLX_RR_N3_UNITY_LIVE)
+    p.flags = p.flags | sl::PreferenceFlags::eUseFrameBasedResourceTagging;
+#endif
     auto result = classify(s.init(p, sl::kSDKVersion));
     s.initialized = result.code == GLX_RR_OK;
     return result;
@@ -558,12 +566,15 @@ Status snapshot(const Viewport& projected, const GlxRRFrameDesc& f, bool sss, ui
     return ok;
 }
 
-[[maybe_unused]] bool matchesSyntheticTexture(ID3D12Resource& retained, const GlxRRResourceDesc& declared)
+[[maybe_unused]] bool matchesSyntheticTexture(ID3D12Resource& retained, const GlxRRResourceDesc& declared,
+    bool allowTypelessOutput = false)
 {
     // The retained resource is authoritative; never dereference the submitted pointer.
     if (declared.nativeResource != reinterpret_cast<uintptr_t>(&retained)) return false;
     const auto actual = retained.GetDesc();
-    return actual.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && actual.Format == declared.dxgiFormat &&
+    const bool formatMatches = actual.Format == declared.dxgiFormat || (allowTypelessOutput && declared.semantic == output &&
+        actual.Format == DXGI_FORMAT_R16G16B16A16_TYPELESS && declared.dxgiFormat == DXGI_FORMAT_R16G16B16A16_FLOAT);
+    return actual.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && formatMatches &&
         actual.Width == declared.width && actual.Height == declared.height && actual.DepthOrArraySize == 1 &&
         actual.MipLevels == 1 && actual.SampleDesc.Count == 1 && actual.SampleDesc.Quality == 0 &&
         (declared.semantic != output || (actual.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS)) &&
@@ -650,6 +661,280 @@ Result execute(const Frame& f, Viewport& active, Sink& cmd)
     return {status, GLX_RR_OUTCOME_SPATIAL_FALLBACK};
 }
 } // namespace n3
+
+namespace n4 {
+using Microsoft::WRL::ComPtr;
+
+struct TextureSet {
+    uint64_t generation{};
+    bool sss{};
+    std::array<ComPtr<ID3D12Resource>, n3::fallback + 1> slots;
+};
+
+struct FrameWork {
+    n3::Frame frame;
+    TextureSet textures;
+};
+
+[[maybe_unused]] Status captureFrame(const Viewport& projected, const GlxRRFrameDesc& submitted,
+    const TextureSet& registered, FrameWork& captured, bool allowTypelessOutput = false)
+{
+    n3::Frame frame{};
+    auto status = n3::snapshot(projected, submitted, registered.sss, registered.generation, frame);
+    if (status.code != GLX_RR_OK) return status;
+    for (unsigned i = 1; i <= n3::fallback; ++i) {
+        const auto& owned = registered.slots[i];
+        const auto& declared = frame.slots[i];
+        if (static_cast<bool>(owned) != (declared.nativeResource != 0) ||
+            (owned && !n3::matchesSyntheticTexture(*owned.Get(), declared, allowTypelessOutput))) return n3::badResource;
+    }
+    captured = {frame, registered};
+    return ok;
+}
+
+struct BootstrapWork {
+    ViewportCommand allocate;
+    FrameWork firstFrame;
+};
+
+struct BootstrapIds { int32_t allocate{}, evaluate{}; };
+
+using Work = std::variant<ViewportCommand, FrameWork, BootstrapWork>;
+
+struct FencePoint {
+    ComPtr<ID3D12Fence> fence;
+    uint64_t value{};
+
+    bool valid() const { return fence ? value != 0 && value != UINT64_MAX : value == 0; }
+    GlxRRResult poll() const
+    {
+        const auto completed = fence->GetCompletedValue();
+        if (completed == UINT64_MAX) return GLX_RR_E_DEVICE;
+        return completed >= value ? GLX_RR_OK : GLX_RR_E_PENDING;
+    }
+};
+
+// The caller serializes ring operations. A claimed payload remains pinned until its one finish call.
+class SubmissionRing {
+public:
+    static constexpr unsigned capacity = 16, resultCapacity = 32;
+    SubmissionRing() = default;
+    SubmissionRing(const SubmissionRing&) = delete;
+    SubmissionRing& operator=(const SubmissionRing&) = delete;
+
+    GlxRRResult enqueue(uint64_t frameEpoch, const Work& work, int32_t& outId)
+    {
+        outId = 0;
+        const auto* command = std::get_if<ViewportCommand>(&work);
+        if (frameEpoch <= closedThrough || std::holds_alternative<BootstrapWork>(work) ||
+            (command && command->event != GLX_RR_EVENT_VIEWPORT_CREATE && command->event != GLX_RR_EVENT_VIEWPORT_RELEASE))
+            return GLX_RR_E_INVALID_ARG;
+        if (!accepting || lastIssued == INT32_MAX) return GLX_RR_E_UNAVAILABLE;
+        for (auto& slot : slots) {
+            if (slot.ticket) continue;
+            outId = ++lastIssued;
+            slot.ticket.emplace(Ticket{outId, frameEpoch, work});
+            return GLX_RR_OK;
+        }
+        return GLX_RR_E_UNAVAILABLE;
+    }
+
+    GlxRRResult enqueueBootstrap(uint64_t frameEpoch, const ViewportCommand& allocate, const FrameWork& first, BootstrapIds& ids)
+    {
+        ids = {};
+        const auto& v = allocate.viewport;
+        const auto& f = first.frame;
+        const auto& input = f.slots[GLX_RR_SEMANTIC_INPUT_COLOR];
+        const auto& output = f.slots[n3::output];
+        if (frameEpoch <= closedThrough || allocate.event != GLX_RR_EVENT_VIEWPORT_ALLOCATE ||
+            !v.handle || v.allocated || v.requiresRelease || !v.desc.viewportId ||
+            v.handle != f.handle || v.desc.viewportId != f.viewport || !f.index || !first.textures.generation ||
+            f.constants.reset != sl::Boolean::eTrue ||
+            input.resourceGeneration != first.textures.generation || output.resourceGeneration != first.textures.generation ||
+            input.width != v.desc.inputWidth || input.height != v.desc.inputHeight ||
+            output.width != v.desc.outputWidth || output.height != v.desc.outputHeight)
+            return GLX_RR_E_INVALID_ARG;
+        if (!accepting || lastIssued > INT32_MAX - 2) return GLX_RR_E_UNAVAILABLE;
+        Slot* firstFree{};
+        for (auto& slot : slots) {
+            if (slot.ticket) continue;
+            if (!firstFree) { firstFree = &slot; continue; }
+            ids = {lastIssued + 1, lastIssued + 2};
+            firstFree->ticket.emplace(Ticket{ids.allocate, frameEpoch, BootstrapWork{allocate, first}});
+            slot.ticket.emplace(Ticket{ids.evaluate, frameEpoch, first, ids.allocate});
+            lastIssued = ids.evaluate;
+            return GLX_RR_OK;
+        }
+        return GLX_RR_E_UNAVAILABLE;
+    }
+
+    // Commit before handing the command stream to Unity; cancellation must no longer race the callback.
+    bool commitEmissionBatch(const int32_t* ids, unsigned count)
+    {
+        if (!accepting || !count || count > capacity) return false;
+        std::array<Slot*, capacity> batch{};
+        for (unsigned i = 0; i < count; ++i) {
+            auto* slot = find(ids[i]);
+            if (!slot || slot->state != State::Reserved ||
+                (i && (slot->ticket->frameEpoch != batch[0]->ticket->frameEpoch || ids[i] <= ids[i - 1]))) return false;
+            if (slot->ticket->blockedBy && (!i || slot->ticket->blockedBy != ids[i - 1])) return false;
+            if (std::holds_alternative<BootstrapWork>(slot->ticket->work)) {
+                auto* next = i + 1 < count ? find(ids[i + 1]) : nullptr;
+                if (!next || next->ticket->blockedBy != ids[i]) return false;
+            }
+            batch[i] = slot;
+        }
+        for (unsigned i = 0; i < count; ++i) batch[i]->state = State::Emitted;
+        return true;
+    }
+
+    bool commitEmission(int32_t id, int32_t paired = 0)
+    {
+        const int32_t ids[]{id, paired};
+        return commitEmissionBatch(ids, paired ? 2 : 1);
+    }
+
+    const Work* claim(GlxRRRenderEventId event, int32_t id)
+    {
+        if (deviceLost) return nullptr;
+        auto* slot = find(id);
+        if (!slot || slot->state != State::Emitted || slot->ticket->blockedBy || eventOf(slot->ticket->work) != event)
+            return nullptr;
+        slot->state = State::Recording;
+        return &slot->ticket->work;
+    }
+
+    bool finish(int32_t id, n3::Result result, FencePoint recorded = {})
+    {
+        auto* slot = find(id);
+        if (!slot || slot->state != State::Recording || !recorded.valid() || result.code == GLX_RR_E_PENDING ||
+            result.outcome == GLX_RR_OUTCOME_QUEUED) return false;
+        const auto event = eventOf(slot->ticket->work);
+        if (!recorded.fence && (event == GLX_RR_EVENT_VIEWPORT_ALLOCATE || event == GLX_RR_EVENT_EVALUATE) &&
+            (result.outcome == GLX_RR_OUTCOME_SUCCESS || result.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK)) return false;
+        publish(id, result);
+        if (event == GLX_RR_EVENT_VIEWPORT_ALLOCATE) {
+            for (auto& next : slots)
+                if (next.ticket && next.ticket->blockedBy == id) next.ticket->blockedBy = 0;
+        }
+        if (!recorded.fence) *slot = {};
+        else {
+            slot->state = State::Retired;
+            slot->recorded = std::move(recorded);
+            slot->result = result;
+        }
+        return true;
+    }
+
+    GlxRRResult query(int32_t id, GlxRRExecutionOutcome& outcome, int32_t& failure) const
+    {
+        outcome = GLX_RR_OUTCOME_NOT_SUBMITTED;
+        if (id <= 0) return GLX_RR_E_INVALID_ARG;
+        for (const auto& slot : slots) {
+            if (!slot.ticket || slot.ticket->id != id) continue;
+            if (deviceLost) {
+                failure = GLX_RR_E_DEVICE;
+                return GLX_RR_E_DEVICE;
+            }
+            if (slot.state != State::Retired) {
+                outcome = GLX_RR_OUTCOME_QUEUED;
+                return GLX_RR_E_PENDING;
+            }
+            outcome = slot.result.outcome;
+            failure = slot.result.code;
+            return GLX_RR_OK;
+        }
+        for (const auto& result : results) {
+            if (result.id != id) continue;
+            outcome = result.value.outcome;
+            failure = result.value.code;
+            return GLX_RR_OK;
+        }
+        return GLX_RR_E_INVALID_ARG;
+    }
+
+    // The cutoff must be confirmed by the host; committed render events may still be waiting in Unity.
+    void discardUnemittedThrough(uint64_t confirmedFrameEpoch)
+    {
+        if (confirmedFrameEpoch > closedThrough) closedThrough = confirmedFrameEpoch;
+        for (auto& slot : slots) {
+            if (!slot.ticket || slot.state != State::Reserved || slot.ticket->frameEpoch > confirmedFrameEpoch) continue;
+            publish(slot.ticket->id, {GLX_RR_E_UNAVAILABLE, GLX_RR_OUTCOME_QUEUE_FAILED});
+            slot = {};
+        }
+    }
+
+    GlxRRResult reclaim()
+    {
+        if (deviceLost) return GLX_RR_E_DEVICE;
+        for (auto& slot : slots) {
+            if (slot.state != State::Retired) continue;
+            const auto result = slot.recorded.poll();
+            if (result == GLX_RR_E_DEVICE) {
+                markDeviceLost();
+                return result;
+            }
+            if (result == GLX_RR_OK) slot = {};
+        }
+        return GLX_RR_OK;
+    }
+
+    void stop() { accepting = false; }
+
+    void markDeviceLost()
+    {
+        // An invalidated queue cannot prove completion of its committed tickets.
+        deviceLost = true;
+        stop();
+    }
+
+    bool drained() const
+    {
+        for (const auto& slot : slots)
+            if (slot.ticket) return false;
+        return true;
+    }
+
+    bool resume()
+    {
+        if (deviceLost || !drained()) return false;
+        accepting = true;
+        return true;
+    }
+
+private:
+    enum class State { Reserved, Emitted, Recording, Retired };
+    struct Ticket { int32_t id; uint64_t frameEpoch; Work work; int32_t blockedBy{}; };
+    struct Slot { std::optional<Ticket> ticket; State state{}; FencePoint recorded; n3::Result result{}; };
+    struct Completed { int32_t id{}; n3::Result value{}; };
+    std::array<Slot, capacity> slots;
+    std::array<Completed, resultCapacity> results;
+    uint64_t closedThrough{};
+    unsigned nextResult{};
+    int32_t lastIssued{};
+    bool accepting{true}, deviceLost{};
+
+    static GlxRRRenderEventId eventOf(const Work& work)
+    {
+        if (const auto* command = std::get_if<ViewportCommand>(&work)) return command->event;
+        return std::holds_alternative<BootstrapWork>(work) ? GLX_RR_EVENT_VIEWPORT_ALLOCATE : GLX_RR_EVENT_EVALUATE;
+    }
+
+    Slot* find(int32_t id)
+    {
+        if (id > 0)
+            for (auto& slot : slots)
+                if (slot.ticket && slot.ticket->id == id) return &slot;
+        return nullptr;
+    }
+
+    void publish(int32_t id, n3::Result value)
+    {
+        results[nextResult] = {id, value};
+        nextResult = (nextResult + 1) % resultCapacity;
+    }
+};
+} // namespace n4
 
 GlxRRResult request(GlxRRRenderEventId event, uint32_t handle, const GlxRRViewportDesc* d, int32_t* id)
 {

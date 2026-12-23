@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 05:33:53Z" end-time="2026-12-23 05:33:55Z" duration="1.7659888">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-23 05:33:53Z" end-time="2026-12-23 05:33:55Z" duration="1.765989" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1006" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/Build/N3UnityPreflight01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-23 05:33:53Z" end-time="2026-12-23 05:33:55Z" duration="1.755647" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="23216" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1007" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-23 05:33:53Z" end-time="2026-12-23 05:33:55Z" duration="1.755219" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1008" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-23 05:33:53Z" end-time="2026-12-23 05:33:55Z" duration="1.755030" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1009" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-23 05:33:53Z" end-time="2026-12-23 05:33:55Z" duration="1.754849" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1010" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-23 05:33:53Z" end-time="2026-12-23 05:33:55Z" duration="1.754652" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-23 05:33:53Z" end-time="2026-12-23 05:33:55Z" duration="1.753625" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1005" name="EvaluatesOrFallsBackThenRunsUnityCommands" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.EvaluatesOrFallsBackThenRunsUnityCommands" methodname="EvaluatesOrFallsBackThenRunsUnityCommands" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="64182678" result="Passed" start-time="2026-12-23 05:33:53Z" end-time="2026-12-23 05:33:55Z" duration="1.744086" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires local isolated authorization for real RR evaluate on synthetic textures" />
+                    <property name="Category" value="N3UnityEvaluate" />
+                  </properties>
+                  <output><![CDATA[[N3 preflight] list before=0x231f3950600 after=0x231f3950600; fence before=28 after=28 completed=35; native=1
+[N3 evaluate] token1=0; constants=0; options=0; tags=0; sdk=20; rejectedViewport=20; fallbackCopy=1; readback=0x00000000
+[N3 evaluate] allocation stages=0,0,0,0,0,0,0,0,0,0,0,0,0; VRAM=182557420 bytes; fence target=28 observed at RELEASE=35
+[N3 command stream] draw mismatch=0/1024; dispatch=0x4d13aa79; textures=10; texture HRESULT=0x00000000
+[N3 output] 1920x1080; fallbackMismatch=0/2073600; sentinel=0; nonFinite=0; nonBlack=2073600
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

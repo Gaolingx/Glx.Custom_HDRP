@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 05:55:23Z" end-time="2026-12-23 05:55:23Z" duration="0.0967092">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-23 05:55:23Z" end-time="2026-12-23 05:55:23Z" duration="0.096709" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1007" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/Build/N3UnityPreflight01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-23 05:55:23Z" end-time="2026-12-23 05:55:23Z" duration="0.086057" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="13748" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1008" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-23 05:55:23Z" end-time="2026-12-23 05:55:23Z" duration="0.085655" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1009" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-23 05:55:23Z" end-time="2026-12-23 05:55:23Z" duration="0.085466" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1010" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-23 05:55:23Z" end-time="2026-12-23 05:55:23Z" duration="0.085291" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1011" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-23 05:55:23Z" end-time="2026-12-23 05:55:23Z" duration="0.085088" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-23 05:55:23Z" end-time="2026-12-23 05:55:23Z" duration="0.084055" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1005" name="DrawAndDispatchAfterNativeRasterStateChange" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.DrawAndDispatchAfterNativeRasterStateChange" methodname="DrawAndDispatchAfterNativeRasterStateChange" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="105885380" result="Passed" start-time="2026-12-23 05:55:23Z" end-time="2026-12-23 05:55:23Z" duration="0.074308" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Run once per process in an isolated Windows D3D12 Editor project without Streamline" />
+                    <property name="Category" value="N3UnityPreflight" />
+                  </properties>
+                  <output><![CDATA[[N3 preflight] list before=0x2ac7bc3e0b0 after=0x2ac7bc3e0b0; fence before=30 after=30 completed=33; native=1
+[N3 command stream] draw mismatch=0/1024; dispatch=0x4d13aa79; textures=10; texture HRESULT=0x00000000
+[N3 output] 960x540; fallbackMismatch=0/518400; sentinel=0; nonFinite=0; nonBlack=518400
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

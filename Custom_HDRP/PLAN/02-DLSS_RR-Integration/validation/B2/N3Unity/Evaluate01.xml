@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 05:30:23Z" end-time="2026-12-23 05:30:25Z" duration="1.8313336">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-12-23 05:30:23Z" end-time="2026-12-23 05:30:25Z" duration="1.831334" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1006" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/Build/N3UnityPreflight01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-12-23 05:30:23Z" end-time="2026-12-23 05:30:25Z" duration="1.820391" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="64884" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1007" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-12-23 05:30:23Z" end-time="2026-12-23 05:30:25Z" duration="1.819967" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1008" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-12-23 05:30:23Z" end-time="2026-12-23 05:30:25Z" duration="1.819768" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1009" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-12-23 05:30:23Z" end-time="2026-12-23 05:30:25Z" duration="1.819590" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1010" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-12-23 05:30:23Z" end-time="2026-12-23 05:30:25Z" duration="1.819391" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-12-23 05:30:23Z" end-time="2026-12-23 05:30:25Z" duration="1.818325" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1005" name="EvaluatesOrFallsBackThenRunsUnityCommands" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.EvaluatesOrFallsBackThenRunsUnityCommands" methodname="EvaluatesOrFallsBackThenRunsUnityCommands" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="782431732" result="Failed" start-time="2026-12-23 05:30:23Z" end-time="2026-12-23 05:30:25Z" duration="1.808459" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires local isolated authorization for real RR evaluate on synthetic textures" />
+                    <property name="Category" value="N3UnityEvaluate" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: 0
+  But was:  64
+]]></message>
+                    <stack-trace><![CDATA[at Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests+<RunCommandStream>d__28.MoveNext () [0x00b07] in E:\DLSSRR-Evidence\Build\N3UnityPreflight01\Unity\Assets\Plugins\Glx.DLSSRR\Tests\PlayMode\N3UnityPreflightTests.cs:315
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[N3 preflight] list before=0x1bdeda47130 after=0x1bdeda47130; fence before=32 after=32 completed=39; native=1
+[N3 evaluate] token1=0; constants=0; options=0; tags=0; sdk=0; rejectedViewport=20; fallbackCopy=0; readback=0x00000000
+[N3 evaluate] allocation stages=0,0,0,0,0,0,0,0,0,0,0,0,0; VRAM=182591423 bytes; fence target=32 observed at RELEASE=39
+[N3 command stream] draw mismatch=64/1024; dispatch=0x4d13aa79; textures=10; texture HRESULT=0x00000000
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

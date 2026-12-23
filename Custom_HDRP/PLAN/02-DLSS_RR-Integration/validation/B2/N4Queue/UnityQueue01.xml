@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 05:53:37Z" end-time="2026-12-23 05:53:37Z" duration="0.0660549">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-12-23 05:53:37Z" end-time="2026-12-23 05:53:37Z" duration="0.066055" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1007" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/Build/N3UnityPreflight01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-12-23 05:53:37Z" end-time="2026-12-23 05:53:37Z" duration="0.055933" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="20988" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1008" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-12-23 05:53:37Z" end-time="2026-12-23 05:53:37Z" duration="0.055580" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1009" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-12-23 05:53:37Z" end-time="2026-12-23 05:53:37Z" duration="0.055406" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1010" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-12-23 05:53:37Z" end-time="2026-12-23 05:53:37Z" duration="0.055241" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1011" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-12-23 05:53:37Z" end-time="2026-12-23 05:53:37Z" duration="0.055053" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-12-23 05:53:37Z" end-time="2026-12-23 05:53:37Z" duration="0.054058" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1004" name="DrainsQueuedFramesBeforeReleasingEachResourceGeneration" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.DrainsQueuedFramesBeforeReleasingEachResourceGeneration" methodname="DrainsQueuedFramesBeforeReleasingEachResourceGeneration" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="1934178149" result="Failed" start-time="2026-12-23 05:53:37Z" end-time="2026-12-23 05:53:37Z" duration="0.044610" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Run once per process in an isolated Windows D3D12 Editor project without Streamline" />
+                    <property name="Category" value="N4UnityQueue" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: not equal to 0 and not equal to 16556
+  But was:  16556
+]]></message>
+                    <stack-trace><![CDATA[at Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.VerifyQueueFrame (System.UInt32 generation, System.UInt32 frame, System.Int32 id, System.Int32 width, System.Int32 height, System.UInt32[] image, System.UInt64[] report, System.UInt64 previousTarget, System.String prefix) [0x00229] in E:\DLSSRR-Evidence\Build\N3UnityPreflight01\Unity\Assets\Plugins\Glx.DLSSRR\Tests\PlayMode\N3UnityPreflightTests.cs:319
+at Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests+<DrainsQueuedFramesBeforeReleasingEachResourceGeneration>d__30.MoveNext () [0x007c6] in E:\DLSSRR-Evidence\Build\N3UnityPreflight01\Unity\Assets\Plugins\Glx.DLSSRR\Tests\PlayMode\N3UnityPreflightTests.cs:247
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[N4 create] generation=1; hr=0x00000000; target=31; completed=31; streamlineLoaded=0
+[N4 blocked] generation=1; queued=1; blocked=1; released=0
+[N4 blocked] generation=1; lastRetired=2; blocked=2; released=0
+[N4 frame] id=1; frame=1; generation=1; list=0x22245fd9350; target=33; completedAtRecord=32; completedAtMap=34; submitThread=16556; renderThread=16556; output=96x54; mismatch=0/5184
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
