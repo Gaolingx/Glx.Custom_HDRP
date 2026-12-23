@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 08:43:07Z" end-time="2026-12-23 08:43:07Z" duration="0.0470812">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-23 08:43:07Z" end-time="2026-12-23 08:43:07Z" duration="0.047081" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1016" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/Build/N3UnityPreflight01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-23 08:43:07Z" end-time="2026-12-23 08:43:07Z" duration="0.035875" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="8128" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1017" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-23 08:43:07Z" end-time="2026-12-23 08:43:07Z" duration="0.035359" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1018" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-23 08:43:07Z" end-time="2026-12-23 08:43:07Z" duration="0.035058" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1019" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-23 08:43:07Z" end-time="2026-12-23 08:43:07Z" duration="0.034773" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1020" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-23 08:43:07Z" end-time="2026-12-23 08:43:07Z" duration="0.033992" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-23 08:43:07Z" end-time="2026-12-23 08:43:07Z" duration="0.032829" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1011" name="RefusesQueueWithoutD3D12" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.RefusesQueueWithoutD3D12" methodname="RefusesQueueWithoutD3D12" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="1264170218" result="Passed" start-time="2026-12-23 08:43:07Z" end-time="2026-12-23 08:43:07Z" duration="0.021940" asserts="0">
+                  <properties>
+                    <property name="_SKIPREASON" value="Run in an isolated Editor with -force-d3d11, without the SDK" />
+                    <property name="Category" value="N4UnityUnsupported" />
+                  </properties>
+                  <output><![CDATA[[N4 unsupported] api=Direct3D11; callback=null; tickets=0; releases=0; sdkLoaded=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

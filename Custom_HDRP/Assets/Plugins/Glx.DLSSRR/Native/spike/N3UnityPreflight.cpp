@@ -450,6 +450,7 @@ struct QueueWitness {
     uint64_t generation{}, completedWhenRecorded{};
     Sample sample;
     ComPtr<ID3D12Resource> readback;
+    std::array<ComPtr<ID3D12Resource>, 2> overlapScratch;
     EvaluationReport sdk;
     uint32_t sdkFrame{UINT32_MAX};
 };
@@ -463,7 +464,7 @@ struct QueueFixture {
     std::array<QueueWitness, 2> frames;
     HRESULT createResult{E_PENDING};
     uint32_t blocked{}, released{}, rejected{};
-    bool stopping{}, live{}, controlledFailure{}, reuseViewport{}, hostOutput{}, omitBootstrapTags{};
+    bool stopping{}, live{}, controlledFailure{}, reuseViewport{}, hostOutput{}, omitBootstrapTags{}, overlapLoad{};
     uint32_t generationCount{2}, hostReleaseThread{}, hostBindResult{};
     std::array<uint32_t, 6> sdkCalls{};
     uint64_t hostDesc{};
@@ -715,14 +716,22 @@ void queueRecord(int32_t id) noexcept
     auto& witness = q.frames[(ticket.frame.index - 1) % 2];
     witness.recordThread = GetCurrentThreadId();
     witness.sample = current();
-    witness.completedWhenRecorded = completedValue(witness.sample);
+    const auto completedAtEntry = completedValue(witness.sample);
     auto* device = graphics ? graphics->GetDevice() : nullptr;
-    if (!q.bootstrap.list || (ticket.frame.index % 2 && (q.bootstrap.list != witness.sample.list ||
-        q.bootstrap.fence.Get() != witness.sample.fence.Get() || q.bootstrap.target != witness.sample.target)) ||
+    if (!q.bootstrap.list || q.bootstrap.fence.Get() != witness.sample.fence.Get() ||
+        (ticket.frame.index % 2 && (q.bootstrap.list != witness.sample.list || q.bootstrap.target != witness.sample.target)) ||
         witness.id != id || !device || !witness.sample.list || !witness.sample.fence || !witness.sample.target ||
-        witness.completedWhenRecorded >= witness.sample.target ||
+        completedAtEntry >= witness.sample.target ||
         FAILED(makeBuffer(*device, outputFootprintBytes, D3D12_HEAP_TYPE_READBACK,
             D3D12_RESOURCE_STATE_COPY_DEST, witness.readback))) {
+        q.ring.finish(id, {GLX_RR_E_DEVICE, GLX_RR_OUTCOME_NOT_SUBMITTED});
+        return;
+    }
+    constexpr UINT64 scratchBytes = 32ull * 1024 * 1024;
+    const bool load = q.overlapLoad && ticket.frame.index % 2 != 0;
+    auto& scratch = witness.overlapScratch;
+    if (load && (FAILED(makeBuffer(*device, scratchBytes, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_STATE_COPY_SOURCE, scratch[0])) ||
+        FAILED(makeBuffer(*device, scratchBytes, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_STATE_COPY_DEST, scratch[1])))) {
         q.ring.finish(id, {GLX_RR_E_DEVICE, GLX_RR_OUTCOME_NOT_SUBMITTED});
         return;
     }
@@ -762,7 +771,17 @@ void queueRecord(int32_t id) noexcept
     list.CopyTextureRegion(&destination, 0, 0, 0, &targetLocation, nullptr);
     transition(list, target, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     if (q.hostOutput) queueGraphics->NotifyResourceState(&target, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, true);
+    if (load) {
+        for (unsigned i = 0; i < 128; ++i) {
+            auto& src = *scratch[i % 2].Get();
+            auto& dst = *scratch[(i + 1) % 2].Get();
+            list.CopyBufferRegion(&dst, 0, &src, 0, scratchBytes);
+            transition(list, src, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
+            transition(list, dst, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        }
+    }
     q.ring.finish(id, result, {witness.sample.fence, witness.sample.target});
+    witness.completedWhenRecorded = completedValue(witness.sample);
 }
 
 void queueRelease(uintptr_t receipt) noexcept
@@ -1049,7 +1068,8 @@ bool claimLive(const char* runtimePath, const char* logPath) noexcept
 
 extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_events(int32_t* ids)
 {
-    if (queueCreateId < 0 || claimed.exchange(true, std::memory_order_relaxed)) return nullptr;
+    QueueGuard lock;
+    if (!graphics || queueCreateId < 0 || claimed.exchange(true, std::memory_order_relaxed)) return nullptr;
     ids[0] = queueCreateId; ids[1] = queueFrameId; ids[2] = queueReleaseId;
     ids[3] = queueBootstrapId; ids[4] = queueBindOutputId; ids[5] = queueShutdownId;
     return record;
@@ -1058,13 +1078,14 @@ extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API
 extern "C" UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_live_queue_events(
     const char* runtimePath, const char* logPath, int32_t failure, int32_t reuseViewport, int32_t firstFrameMode, int32_t* ids)
 {
-    if (!claimLive(runtimePath, logPath)) return nullptr;
     QueueGuard lock;
+    if (!graphics || !claimLive(runtimePath, logPath)) return nullptr;
     queueFixture.live = true;
     queueFixture.controlledFailure = failure != 0;
     queueFixture.reuseViewport = reuseViewport != 0;
     queueFixture.omitBootstrapTags = firstFrameMode == 2;
-    queueFixture.generationCount = firstFrameMode ? 1 : 2;
+    queueFixture.overlapLoad = firstFrameMode == 3 || firstFrameMode == 4;
+    queueFixture.generationCount = firstFrameMode == 1 || firstFrameMode == 2 || firstFrameMode == 4 ? 1 : 2;
     ids[0] = queueCreateId; ids[1] = queueFrameId; ids[2] = queueReleaseId;
     ids[3] = queueBootstrapId; ids[4] = queueBindOutputId; ids[5] = queueShutdownId;
     return record;
@@ -1103,6 +1124,15 @@ extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_ack_host
     return true;
 }
 
+extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_reload_hold()
+{
+    QueueGuard lock;
+    const auto& q = queueFixture;
+    return q.registry.generation != 0 || !q.ring.drained() ||
+        (q.released != 0 && q.released != q.generationCount) ||
+        (q.releaseReceipt != 0 && q.shutdownResult != GLX_RR_OK);
+}
+
 extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_observe_exit(uint32_t event)
 {
     QueueGuard lock;
@@ -1113,6 +1143,13 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_observe_
     case 4: queueExitWitness("application-quitting"); break;
     case 5: queueExitWitness("entered-edit-mode"); break;
     case 6: queueExitWitness("after-assembly-reload"); break;
+    case 7: queueExitWitness("reload-requested-while-active"); break;
+    case 8: queueExitWitness("reload-unlock-after-retire"); break;
+    case 9: queueExitWitness("permanent-no-receipt-observed"); break;
+    case 10: queueExitWitness("device-removal-observed"); break;
+    case 11: queueExitWitness("unforced-reload-requested-while-active"); break;
+    case 12: queueExitWitness("host-lock-during-active"); break;
+    case 13: queueExitWitness("host-unlock-after-retire"); break;
     }
 }
 
@@ -1213,6 +1250,29 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_stop()
     QueueGuard lock;
     queueFixture.stopping = true;
     queueFixture.ring.stop();
+}
+
+extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_overlap(
+    int32_t first, int32_t second, uint64_t* firstTarget, uint64_t* secondCompleted)
+{
+    QueueGuard lock;
+    for (const auto& witness : queueFixture.frames) {
+        if (witness.id == first) *firstTarget = witness.sample.target;
+        if (witness.id == second) *secondCompleted = witness.completedWhenRecorded;
+    }
+    return *firstTarget != 0 && *secondCompleted != UINT64_MAX;
+}
+
+extern "C" int UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_force_device_removal()
+{
+    QueueGuard lock;
+    if (!graphics) return -1;
+    auto* device = graphics->GetDevice();
+    if (!device) return -2;
+    ComPtr<ID3D12Device5> removable;
+    if (FAILED(device->QueryInterface(IID_PPV_ARGS(removable.GetAddressOf()))) || !removable) return -3;
+    removable->RemoveDevice();
+    return 0;
 }
 
 extern "C" bool UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_queue_recorded(

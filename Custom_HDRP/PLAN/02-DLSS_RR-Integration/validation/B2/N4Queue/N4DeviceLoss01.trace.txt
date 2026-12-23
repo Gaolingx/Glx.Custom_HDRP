@@ -1,0 +1,5 @@
+device-removal-observed thread=52820 generation=1 drained=0 released=0 receipt=0 hostRetired=0 sdkLoaded=1 shutdown=-1 shutdownThread=0
+exiting-play-mode thread=52820 generation=1 drained=0 released=0 receipt=0 hostRetired=0 sdkLoaded=1 shutdown=-1 shutdownThread=0
+editor-quitting thread=52820 generation=1 drained=0 released=0 receipt=0 hostRetired=0 sdkLoaded=1 shutdown=-1 shutdownThread=0
+unity-d3d12-device-shutdown thread=52820 generation=1 drained=0 released=0 receipt=0 hostRetired=0 sdkLoaded=1 shutdown=-1 shutdownThread=0
+unity-d3d12-device-shutdown thread=52820 generation=1 drained=0 released=0 receipt=0 hostRetired=0 sdkLoaded=1 shutdown=-1 shutdownThread=0

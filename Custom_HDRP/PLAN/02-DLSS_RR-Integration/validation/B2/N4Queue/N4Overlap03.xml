@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 09:19:28Z" end-time="2026-12-23 09:19:31Z" duration="2.4193629">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-23 09:19:28Z" end-time="2026-12-23 09:19:31Z" duration="2.419363" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1017" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/Build/N3UnityPreflight01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-23 09:19:28Z" end-time="2026-12-23 09:19:31Z" duration="2.407975" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="40528" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1018" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-23 09:19:28Z" end-time="2026-12-23 09:19:31Z" duration="2.407461" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1019" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-23 09:19:28Z" end-time="2026-12-23 09:19:31Z" duration="2.407193" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1020" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-23 09:19:28Z" end-time="2026-12-23 09:19:31Z" duration="2.406936" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1021" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-23 09:19:28Z" end-time="2026-12-23 09:19:31Z" duration="2.406632" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-23 09:19:28Z" end-time="2026-12-23 09:19:31Z" duration="2.405600" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1010" name="ObservesTwoRecordedFramesBeforeTheirFenceTargets" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.ObservesTwoRecordedFramesBeforeTheirFenceTargets" methodname="ObservesTwoRecordedFramesBeforeTheirFenceTargets" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="325710182" result="Passed" start-time="2026-12-23 09:19:28Z" end-time="2026-12-23 09:19:31Z" duration="2.395485" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires two generations of isolated threaded D3D12 RR" />
+                    <property name="Category" value="N4UnityOverlap" />
+                  </properties>
+                  <output><![CDATA[[N4 overlap workload] bounded scratch copies; actual Unity fence, no CPU signals
+[N4 create] generation=1; hr=0x00000000; target=30; completed=36; streamlineLoaded=1
+[N4 SDK init] stages=0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1
+[N4 host descriptor] bind=1; DXGI=9; flags=0x5
+[N4 overlap] generation=1; first=2; second=3; completedAtSecondRecord=37; firstTarget=38; secondTarget=39; overlap=True
+[N4 host stop] generation=1; source=camera OnDestroy; outputAlive=True; recorded=True; target=38; completed=37
+[N4 Guide retain] generation=1; resourceGeneration=1; lease=1; handoffNotObservedByOwner=True; outputAlive=True
+[N4 blocked] generation=1; lastRetired=3; blocked=2; released=0
+[N4 frame] id=2; frame=1; generation=1; list=0x27cd72cb220; target=38; completedAtRecord=37; completedAtMap=38; submitThread=56364; renderThread=10972; bootstrapList=0x27cd72cb220; bootstrapTarget=38; output=1920x1080; mismatch=2073600/2073600
+[N4 SDK frame] viewport=42; tokenIndex=1; token=0; constants=0; options=0; tags=0; evaluate=0; fallback=0; outcome=2; failure=0; sentinel=0; nonFinite=0; nonBlack=2068265
+[N4 frame] id=3; frame=2; generation=1; list=0x27cd73bcca0; target=39; completedAtRecord=37; completedAtMap=45; submitThread=56364; renderThread=10972; bootstrapList=0x27cd72cb220; bootstrapTarget=38; output=1920x1080; mismatch=2073600/2073600
+[N4 SDK frame] viewport=42; tokenIndex=2; token=0; constants=0; options=0; tags=0; evaluate=0; fallback=0; outcome=2; failure=0; sentinel=0; nonFinite=0; nonBlack=2068265
+[N4 host readback] generation=1; mismatchWords=0/4147200
+[N4 SDK release] generation=1; stages=0,0,0,0,0,0,0,0,0,0,0,-1; completedAtFree=48; lastTarget=39
+[N4 Guide retire] generation=1; resourceGeneration=1; receipt=4294967299; outputDestroyed=True
+[N4 host retire] generation=1; nativeReleased=1; releaseThread=10972; outputAlive=False
+[N4 released] generations=1; blocked=2; rejected=0; drained=1; streamlineLoaded=1
+[N4 create] generation=2; hr=0x00000000; target=51; completed=58; streamlineLoaded=1
+[N4 SDK init] stages=0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1
+[N4 host descriptor] bind=1; DXGI=9; flags=0x5
+[N4 stale] id=3; activeGeneration=2; rejected=1
+[N4 overlap] generation=2; first=5; second=6; completedAtSecondRecord=60; firstTarget=61; secondTarget=62; overlap=True
+[N4 host stop] generation=2; source=SRP Dispose; outputAlive=True; recorded=True; target=61; completed=60
+[N4 Guide retain] generation=2; resourceGeneration=2; lease=1; handoffNotObservedByOwner=True; outputAlive=True
+[N4 blocked] generation=2; lastRetired=6; blocked=4; released=1
+[N4 frame] id=5; frame=3; generation=2; list=0x27c2102a1a0; target=61; completedAtRecord=60; completedAtMap=61; submitThread=56364; renderThread=10972; bootstrapList=0x27c2102a1a0; bootstrapTarget=61; output=1920x1080; mismatch=2073600/2073600
+[N4 SDK frame] viewport=42; tokenIndex=3; token=0; constants=0; options=0; tags=0; evaluate=0; fallback=0; outcome=2; failure=0; sentinel=0; nonFinite=0; nonBlack=2068265
+[N4 rebuild image] viewport=42; changed=2065696/2073600
+[N4 frame] id=6; frame=4; generation=2; list=0x27cd73bcca0; target=62; completedAtRecord=60; completedAtMap=68; submitThread=56364; renderThread=10972; bootstrapList=0x27c2102a1a0; bootstrapTarget=61; output=1920x1080; mismatch=2073600/2073600
+[N4 SDK frame] viewport=42; tokenIndex=4; token=0; constants=0; options=0; tags=0; evaluate=0; fallback=0; outcome=2; failure=0; sentinel=0; nonFinite=0; nonBlack=2068265
+[N4 host readback] generation=2; mismatchWords=0/4147200
+[N4 Guide stale receipt] received=4294967299; expected=8589934595; generation=2; rejected=True
+[N4 SDK release] generation=2; stages=0,0,0,0,0,0,0,0,0,0,0,-1; completedAtFree=72; lastTarget=62
+[N4 shutdown blocked] reason=unityOutputStillAlive; receipt=8589934595; outputAlive=True; sdkLoaded=1
+[N4 Guide retire] generation=2; resourceGeneration=2; receipt=8589934595; outputDestroyed=True
+[N4 host retire] generation=2; nativeReleased=2; releaseThread=10972; outputAlive=False
+[N4 host retirement ack] receipt=8589934595; outputAlive=False
+[N4 SDK shutdown] receipt=8589934595; blocked=1; result=0; renderThread=10972; sdkLoaded=0
+[N4 released] generations=2; blocked=5; rejected=1; drained=1; streamlineLoaded=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

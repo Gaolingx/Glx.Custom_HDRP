@@ -1,0 +1,3 @@
+unforced-reload-requested-while-active thread=40840 generation=2 drained=0 released=1 receipt=4294967299 hostRetired=0 sdkLoaded=1 shutdown=-1 shutdownThread=0
+before-assembly-reload thread=40840 generation=2 drained=0 released=1 receipt=4294967299 hostRetired=0 sdkLoaded=1 shutdown=-1 shutdownThread=0
+after-assembly-reload thread=40840 generation=2 drained=0 released=1 receipt=4294967299 hostRetired=0 sdkLoaded=1 shutdown=-1 shutdownThread=0

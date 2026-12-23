@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 10:05:07Z" end-time="2026-12-23 10:05:09Z" duration="2.1700987">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-23 10:05:07Z" end-time="2026-12-23 10:05:09Z" duration="2.170099" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1018" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/Build/N3UnityPreflight01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-23 10:05:07Z" end-time="2026-12-23 10:05:09Z" duration="2.158472" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="63244" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1019" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-23 10:05:07Z" end-time="2026-12-23 10:05:09Z" duration="2.157901" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1020" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-23 10:05:07Z" end-time="2026-12-23 10:05:09Z" duration="2.157609" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1021" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-23 10:05:07Z" end-time="2026-12-23 10:05:09Z" duration="2.156995" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1022" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-23 10:05:07Z" end-time="2026-12-23 10:05:09Z" duration="2.156498" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-23 10:05:07Z" end-time="2026-12-23 10:05:09Z" duration="2.154784" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1015" name="HoldsLeaseWithoutReleaseReceiptAtProcessBoundary" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.HoldsLeaseWithoutReleaseReceiptAtProcessBoundary" methodname="HoldsLeaseWithoutReleaseReceiptAtProcessBoundary" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="1171273097" result="Passed" start-time="2026-12-23 10:05:07Z" end-time="2026-12-23 10:05:09Z" duration="2.143395" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Requires the isolated fixture and a separate Editor process for permanent no-receipt boundary" />
+                    <property name="Category" value="N4UnityPermanentNoReceipt" />
+                  </properties>
+                  <output><![CDATA[[N4 frame] id=2; frame=1; generation=1; list=0x1ac4f8551f0; target=40; completedAtRecord=39; completedAtMap=47; submitThread=56372; renderThread=66284; bootstrapList=0x1ac4f8551f0; bootstrapTarget=40; output=1920x1080; mismatch=2073600/2073600
+[N4 SDK frame] viewport=42; tokenIndex=1; token=0; constants=0; options=0; tags=0; evaluate=0; fallback=0; outcome=2; failure=0; sentinel=0; nonFinite=0; nonBlack=2068265
+[N4 permanent no receipt] generation=1; frame=2; target=40; completed=47; released=0; shutdownBlocked=1; sdkLoaded=1; leaseAlive=True; noReceipt=True; processBoundary=holdWithoutSuccess
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

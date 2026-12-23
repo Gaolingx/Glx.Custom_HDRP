@@ -94,6 +94,37 @@ namespace Glx.DLSSRR.Tests.PlayMode
         [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
         private static extern void glx_n4_queue_observe_exit(uint stage);
 
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool glx_n4_queue_reload_hold();
+
+        private static bool s_ReloadHostLocked;
+
+        [InitializeOnLoadMethod]
+        private static void InstallReloadHost()
+        {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-glxN4ReloadHost") < 0) return;
+            EditorApplication.update -= TickReloadHost;
+            EditorApplication.update += TickReloadHost;
+        }
+
+        private static void TickReloadHost()
+        {
+            var hold = glx_n4_queue_reload_hold();
+            if (hold && !s_ReloadHostLocked)
+            {
+                EditorApplication.LockReloadAssemblies();
+                s_ReloadHostLocked = true;
+                glx_n4_queue_observe_exit(12);
+            }
+            else if (!hold && s_ReloadHostLocked)
+            {
+                s_ReloadHostLocked = false;
+                glx_n4_queue_observe_exit(13);
+                EditorApplication.UnlockReloadAssemblies();
+            }
+        }
+
         [InitializeOnLoadMethod]
         private static void ObserveEditorExit()
         {
@@ -131,6 +162,13 @@ namespace Glx.DLSSRR.Tests.PlayMode
         [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
         [return: MarshalAs(UnmanagedType.I1)]
         private static extern bool glx_n4_queue_recorded(int id, out ulong target, out ulong completed);
+
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool glx_n4_queue_overlap(int first, int second, out ulong firstTarget, out ulong secondCompleted);
+
+        [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
+        private static extern int glx_n4_queue_force_device_removal();
 
         [DllImport("GlxDLSSRRN3Live", CallingConvention = CallingConvention.StdCall)]
         private static extern int glx_n4_queue_read(int id, [Out] uint[] pixels, uint words, [Out] ulong[] values);
@@ -519,6 +557,28 @@ namespace Glx.DLSSRR.Tests.PlayMode
         [Category("N4UnityGuideLease")]
         public IEnumerator RetiresGuideLeaseOnlyAfterMatchingReleaseReceipt() => RunQueue(true, true, true, true);
 
+        [UnityTest, Explicit("Requires two generations of isolated threaded D3D12 RR")]
+        [Category("N4UnityOverlap")]
+        public IEnumerator ObservesTwoRecordedFramesBeforeTheirFenceTargets() => RunQueue(true, true, true, true, true);
+
+        [Test, Explicit("Run in an isolated Editor with -force-d3d11, without the SDK")]
+        [Category("N4UnityUnsupported")]
+        public void RefusesQueueWithoutD3D12()
+        {
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D11));
+            var ids = new[] { -1, -1, -1, -1, -1, -1 };
+            Assert.That(glx_n4_queue_events(ids), Is.EqualTo(IntPtr.Zero));
+            Assert.That(glx_n4_live_queue_events("", "", 0, 0, 0, ids), Is.EqualTo(IntPtr.Zero));
+            Assert.That(ids, Is.All.EqualTo(-1));
+            var queue = new ulong[16];
+            glx_n4_queue_status(queue);
+            var sdk = new uint[6];
+            glx_n4_queue_sdk_calls(sdk);
+            Assert.That(sdk, Is.All.Zero);
+            Assert.That(queue[0] | queue[5] | queue[8] | queue[9] | queue[15], Is.Zero);
+            Debug.Log($"[N4 unsupported] api={SystemInfo.graphicsDeviceType}; callback=null; tickets=0; releases={queue[5]}; sdkLoaded={queue[8]}");
+        }
+
         [UnityTest, Explicit("Run both controls in separate authorized isolated Editor processes")]
         [Category("N4UnityFirstFrameAllocate")]
         public IEnumerator FirstFrameAllocationControlsEvaluationAndFenceRetirement()
@@ -644,12 +704,278 @@ namespace Glx.DLSSRR.Tests.PlayMode
                 StringAssert.Contains("generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0", trace[i]);
             Debug.Log(trace[beforeReload] + "\n" + trace[afterReload]);
         }
+
+        [UnityTest, Explicit("Requires the isolated fixture in an Editor-only test assembly")]
+        [Category("N4UnityActiveDomainReload")]
+        public IEnumerator DelaysRequestedReloadUntilActiveTicketsAndGuideRetire()
+        {
+            yield return new EnterPlayMode();
+            Assert.That(Environment.GetEnvironmentVariable("GLX_RR_EXIT_TRACE"), Is.Not.Null.And.Not.Empty);
+            yield return RunQueue(true, true, true, true, requestReload: () =>
+            {
+                EditorApplication.LockReloadAssemblies();
+                glx_n4_queue_observe_exit(7);
+                EditorUtility.RequestScriptReload();
+            });
+            glx_n4_queue_observe_exit(8);
+            EditorApplication.UnlockReloadAssemblies();
+            yield return new WaitForDomainReload();
+            if (EditorApplication.isPlaying)
+                yield return new ExitPlayMode();
+
+            var trace = System.IO.File.ReadAllLines(Environment.GetEnvironmentVariable("GLX_RR_EXIT_TRACE"));
+            int Find(string name) => Array.FindIndex(trace, line => line.StartsWith(name + " ", StringComparison.Ordinal));
+            var requested = Find("reload-requested-while-active");
+            var shutdown = Find("sdk-shutdown-event");
+            var unlocked = Find("reload-unlock-after-retire");
+            var before = Find("before-assembly-reload");
+            var after = Find("after-assembly-reload");
+            Assert.That(requested, Is.GreaterThanOrEqualTo(0));
+            StringAssert.Contains("generation=2 drained=0 released=1", trace[requested]);
+            StringAssert.Contains("sdkLoaded=1 shutdown=-1", trace[requested]);
+            Assert.That(shutdown, Is.GreaterThan(requested));
+            Assert.That(unlocked, Is.GreaterThan(shutdown));
+            Assert.That(before, Is.GreaterThan(unlocked));
+            Assert.That(after, Is.GreaterThan(before));
+            StringAssert.Contains("generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0", trace[before]);
+            StringAssert.Contains("generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0", trace[after]);
+            Debug.Log(string.Join("\n", trace));
+        }
+
+        [UnityTest, Explicit("Requires the isolated fixture and a separate Editor process for an unforced active-ticket domain reload")]
+        [Category("N4UnityUnforcedDomainReload")]
+        public IEnumerator AttemptsUnforcedDomainReloadWhileTicketIsActive()
+        {
+            Assert.That(Array.IndexOf(Environment.GetCommandLineArgs(), "-glxN4UnforcedReload"), Is.GreaterThanOrEqualTo(0));
+            yield return new EnterPlayMode();
+            Assert.That(Environment.GetEnvironmentVariable("GLX_RR_EXIT_TRACE"), Is.Not.Null.And.Not.Empty);
+            yield return RunQueue(true, true, true, true, requestReload: () =>
+            {
+                glx_n4_queue_observe_exit(11);
+                EditorUtility.RequestScriptReload();
+            });
+            yield return new WaitForDomainReload();
+            Assert.Fail("Unforced reload did not interrupt active-ticket execution; inspect the exit trace.");
+        }
+
+        [UnityTest, Explicit("Requires the isolated fixture, reload host guard and a separate Editor process")]
+        [Category("N4UnityHostedDomainReload")]
+        public IEnumerator DefersUnforcedReloadThroughHostGuard()
+        {
+            Assert.That(Array.IndexOf(Environment.GetCommandLineArgs(), "-glxN4ReloadHost"), Is.GreaterThanOrEqualTo(0));
+            yield return new EnterPlayMode();
+            Assert.That(Environment.GetEnvironmentVariable("GLX_RR_EXIT_TRACE"), Is.Not.Null.And.Not.Empty);
+            yield return RunQueue(true, true, true, true, requestReload: () =>
+            {
+                glx_n4_queue_observe_exit(11);
+                EditorUtility.RequestScriptReload();
+            });
+            while (s_ReloadHostLocked) yield return null;
+            yield return new WaitForDomainReload();
+            if (EditorApplication.isPlaying)
+                yield return new ExitPlayMode();
+
+            var trace = System.IO.File.ReadAllLines(Environment.GetEnvironmentVariable("GLX_RR_EXIT_TRACE"));
+            int Find(string name) => Array.FindIndex(trace, line => line.StartsWith(name + " ", StringComparison.Ordinal));
+            var requested = Find("unforced-reload-requested-while-active");
+            var locked = Find("host-lock-during-active");
+            var unlocked = Find("host-unlock-after-retire");
+            var shutdown = Find("sdk-shutdown-event");
+            var before = Find("before-assembly-reload");
+            var after = Find("after-assembly-reload");
+            Assert.That(locked, Is.GreaterThanOrEqualTo(0));
+            Assert.That(requested, Is.GreaterThan(locked));
+            StringAssert.Contains("generation=2 drained=0 released=1", trace[requested]);
+            StringAssert.Contains("sdkLoaded=1 shutdown=-1", trace[requested]);
+            Assert.That(shutdown, Is.GreaterThan(requested));
+            Assert.That(unlocked, Is.GreaterThan(shutdown));
+            Assert.That(before, Is.GreaterThan(unlocked));
+            Assert.That(after, Is.GreaterThan(before));
+            StringAssert.Contains("generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0", trace[before]);
+            StringAssert.Contains("generation=0 drained=1 released=2 receipt=8589934595 hostRetired=8589934595 sdkLoaded=0 shutdown=0", trace[after]);
+            Debug.Log(string.Join("\n", trace));
+        }
+
+        private static RRGuideResources s_PermanentNoReceiptGuides;
+        private static RTHandle s_PermanentNoReceiptOutput;
+        private static ulong s_PermanentNoReceiptLease;
+
+        [UnityTest, Explicit("Requires the isolated fixture and a separate Editor process for permanent no-receipt boundary")]
+        [Category("N4UnityPermanentNoReceipt")]
+        public IEnumerator HoldsLeaseWithoutReleaseReceiptAtProcessBoundary()
+        {
+            Assert.That(Array.IndexOf(Environment.GetCommandLineArgs(), "-glxN4NoReceipt"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(Application.unityVersion, Is.EqualTo("2022.3.62f1"));
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D12));
+            Assert.That(GraphicsSettings.currentRenderPipeline, Is.Null);
+            const int pending = 8, unavailable = 1;
+            var args = Environment.GetCommandLineArgs();
+            var prefixArg = Array.IndexOf(args, "-glxN3ReadbackPrefix");
+            var prefix = prefixArg < 0 ? null : args[prefixArg + 1];
+            var (runtime, logs) = AuthorizedLivePaths();
+            var ids = new int[6];
+            var callback = glx_n4_live_queue_events(runtime, logs, 0, 0, 1, ids);
+            Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+            var queue = new ulong[16];
+            var stages = new int[12];
+            IssueLiveEvent(callback, ids[0], "N4 upload permanent-no-receipt generation", new IntPtr(1));
+            yield return WaitForQueue(true, queue, s => s[1] != 0x8000000a &&
+                (s[1] != 0 || (s[2] != 0 && s[3] >= s[2])), "permanent-no-receipt generation upload");
+            Assert.That(queue[1], Is.Zero);
+            Assert.That(queue[0], Is.EqualTo(1));
+            glx_n4_queue_lifecycle(stages, out _);
+            for (var i = 0; i < 4; i++) Assert.That(stages[i], Is.Zero, $"SDK init stage {i}");
+            Assert.That(queue[8], Is.EqualTo(1));
+
+            s_PermanentNoReceiptGuides = new RRGuideResources();
+            var layout = new RRInputCapture(new Vector2Int(1280, 720), new Vector2Int(1920, 1080),
+                GraphicsFormat.R16G16B16A16_SFloat, false);
+            Assert.That(s_PermanentNoReceiptGuides.TryAcquire(layout, out s_PermanentNoReceiptLease), Is.True);
+            s_PermanentNoReceiptOutput = s_PermanentNoReceiptGuides.Get(s_PermanentNoReceiptLease, GuideSlot.OutputColor);
+            var output = s_PermanentNoReceiptOutput.rt;
+            Assert.That(output.GetNativeTexturePtr(), Is.Not.EqualTo(IntPtr.Zero));
+            IssueLiveEvent(callback, ids[4], "N4 bind permanent-no-receipt output", output.GetNativeTexturePtr());
+            yield return WaitForQueue(true, queue, s => s[12] != 0, "permanent-no-receipt output registration");
+            Assert.That(queue[10], Is.EqualTo(1));
+
+            Assert.That(glx_n4_queue_submit(1, 1, out var firstId, out var allocateId), Is.Zero);
+            Assert.That(glx_n4_queue_commit(allocateId, firstId), Is.True);
+            var image = new uint[1920 * 1080 * 2];
+            var report = new ulong[22];
+            Assert.That(glx_n4_queue_read(firstId, image, (uint)image.Length, report), Is.EqualTo(pending));
+            var producer = new GameObject("N4 permanent-no-receipt owner", typeof(Camera));
+            producer.GetComponent<Camera>().enabled = false;
+            var stopped = false;
+            producer.AddComponent<CameraLifetime>().Stop = () => { stopped = true; glx_n4_queue_stop(); };
+            IssueFirstQueueFrame(callback, ids, allocateId, firstId);
+            GL.Flush();
+            ulong frameTarget = 0, frameCompleted = 0;
+            var deadline = Time.realtimeSinceStartupAsDouble + 15;
+            while (!glx_n4_queue_recorded(firstId, out frameTarget, out frameCompleted) ||
+                   frameCompleted < frameTarget || frameCompleted == ulong.MaxValue)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), "Permanent no-receipt frame did not reach a real Unity fence.");
+                yield return null;
+            }
+            UnityEngine.Object.DestroyImmediate(producer);
+            Assert.That(stopped, Is.True);
+            yield return ReadQueueFrame(firstId, pending, image, report);
+            VerifyQueueFrame(1, 1, firstId, 1920, 1080, image, report, 0, prefix, true, false, 42);
+            var releaseKey = ReleaseKey(1, 1);
+            Assert.That(glx_n4_queue_has_release_receipt(releaseKey), Is.False);
+            Assert.That(glx_n4_queue_ack_host_retired(releaseKey), Is.False);
+            Assert.That(glx_n4_queue_submit(1, 2, out _, out _), Is.EqualTo(unavailable));
+            IssueLiveEvent(callback, ids[5], "N4 shutdown must remain blocked with no matching RELEASE", EventData(releaseKey));
+            yield return WaitForQueue(true, queue, s => s[14] == 1, "shutdown blocked with permanent no-receipt hold");
+            Assert.That(queue[0], Is.EqualTo(1));
+            Assert.That(queue[5], Is.Zero);
+            Assert.That(queue[8], Is.EqualTo(1));
+            Assert.That(queue[15], Is.Zero);
+            glx_n4_queue_lifecycle(stages, out _);
+            Assert.That(stages[10], Is.EqualTo(-1));
+            Assert.That(stages[11], Is.EqualTo(-1));
+            Assert.That(output.IsCreated(), Is.True);
+            Assert.That(s_PermanentNoReceiptGuides.Get(s_PermanentNoReceiptLease, GuideSlot.OutputColor).rt, Is.SameAs(output));
+
+            for (var observation = 0; observation < 5; observation++)
+            {
+                yield return new WaitForSecondsRealtime(0.05f);
+                glx_n4_queue_status(queue);
+                Assert.That(queue[0], Is.EqualTo(1));
+                Assert.That(queue[5], Is.Zero);
+                Assert.That(queue[8], Is.EqualTo(1));
+                Assert.That(queue[15], Is.Zero);
+                Assert.That(glx_n4_queue_has_release_receipt(releaseKey), Is.False);
+                Assert.That(output.IsCreated(), Is.True);
+            }
+            glx_n4_queue_observe_exit(9);
+            Debug.Log($"[N4 permanent no receipt] generation={queue[0]}; frame={firstId}; target={frameTarget}; completed={frameCompleted}; " +
+                $"released={queue[5]}; shutdownBlocked={queue[14]}; sdkLoaded={queue[8]}; leaseAlive={output.IsCreated()}; " +
+                $"noReceipt=True; processBoundary=holdWithoutSuccess");
+        }
+
+        [UnityTest, Explicit("Requires the isolated fixture and a separate Editor process for Unity D3D12 device loss")]
+        [Category("N4UnityDeviceLoss")]
+        public IEnumerator FreezesActiveTicketOnUnityDeviceLoss()
+        {
+            const int pending = 8;
+            Assert.That(Array.IndexOf(Environment.GetCommandLineArgs(), "-glxN4DeviceLoss"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(Application.unityVersion, Is.EqualTo("2022.3.62f1"));
+            Assert.That(SystemInfo.graphicsDeviceType, Is.EqualTo(GraphicsDeviceType.Direct3D12));
+            Assert.That(GraphicsSettings.currentRenderPipeline, Is.Null);
+            var (runtime, logs) = AuthorizedLivePaths();
+            var ids = new int[6];
+            var callback = glx_n4_live_queue_events(runtime, logs, 0, 0, 4, ids);
+            Assert.That(callback, Is.Not.EqualTo(IntPtr.Zero));
+            var queue = new ulong[16];
+            var stages = new int[12];
+            IssueLiveEvent(callback, ids[0], "N4 upload device-loss generation", new IntPtr(1));
+            yield return WaitForQueue(true, queue, s => s[1] != 0x8000000a &&
+                (s[1] != 0 || (s[2] != 0 && s[3] >= s[2])), "device-loss generation upload");
+            Assert.That(queue[1], Is.Zero);
+            Assert.That(queue[0], Is.EqualTo(1));
+            glx_n4_queue_lifecycle(stages, out _);
+            for (var i = 0; i < 4; i++) Assert.That(stages[i], Is.Zero, $"SDK init stage {i}");
+            Assert.That(queue[8], Is.EqualTo(1));
+
+            var guides = new RRGuideResources();
+            var layout = new RRInputCapture(new Vector2Int(1280, 720), new Vector2Int(1920, 1080),
+                GraphicsFormat.R16G16B16A16_SFloat, false);
+            Assert.That(guides.TryAcquire(layout, out var lease), Is.True);
+            var output = guides.Get(lease, GuideSlot.OutputColor).rt;
+            IssueLiveEvent(callback, ids[4], "N4 bind device-loss output", output.GetNativeTexturePtr());
+            yield return WaitForQueue(true, queue, s => s[12] != 0, "device-loss output registration");
+            Assert.That(queue[10], Is.EqualTo(1));
+
+            Assert.That(glx_n4_queue_submit(1, 1, out var firstId, out var allocateId), Is.Zero);
+            Assert.That(glx_n4_queue_commit(allocateId, firstId), Is.True);
+            var image = new uint[1920 * 1080 * 2];
+            var report = new ulong[22];
+            Assert.That(glx_n4_queue_read(firstId, image, (uint)image.Length, report), Is.EqualTo(pending));
+            IssueFirstQueueFrame(callback, ids, allocateId, firstId);
+            GL.Flush();
+            ulong frameTarget = 0, frameCompleted = 0;
+            var deadline = Time.realtimeSinceStartupAsDouble + 15;
+            while (!glx_n4_queue_recorded(firstId, out frameTarget, out frameCompleted))
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), "Device-loss frame was not recorded.");
+                yield return null;
+            }
+            Assert.That(frameTarget, Is.Not.Zero);
+            var completedBefore = frameCompleted;
+            Assert.That(glx_n4_queue_force_device_removal(), Is.Zero);
+            glx_n4_queue_status(queue);
+            glx_n4_queue_lifecycle(stages, out var releaseCompleted);
+            var key = ReleaseKey(1, 1);
+            var submitAfter = glx_n4_queue_submit(1, 2, out _, out _);
+            var readAfter = glx_n4_queue_read(firstId, image, (uint)image.Length, report);
+            var receipt = glx_n4_queue_has_release_receipt(key);
+            var ack = glx_n4_queue_ack_host_retired(key);
+            glx_n4_queue_observe_exit(10);
+            Assert.That(queue[3], Is.EqualTo(ulong.MaxValue), "Removed Unity device did not expose UINT64_MAX fence.");
+            Assert.That(queue[0], Is.EqualTo(1));
+            Assert.That(queue[5], Is.Zero);
+            Assert.That(queue[8], Is.EqualTo(1));
+            Assert.That(queue[10], Is.EqualTo(1));
+            Assert.That(submitAfter, Is.EqualTo(5), "Device loss did not reject new submission with GLX_RR_E_DEVICE.");
+            Assert.That(readAfter, Is.EqualTo(5), "Device loss did not reject readback with GLX_RR_E_DEVICE.");
+            Assert.That(receipt, Is.False);
+            Assert.That(ack, Is.False);
+            Assert.That(stages[10], Is.EqualTo(-1));
+            Assert.That(stages[11], Is.EqualTo(-1));
+            Assert.That(releaseCompleted, Is.EqualTo(0));
+            Assert.That(output.IsCreated(), Is.True);
+            Debug.Log($"[N4 device loss] generation={queue[0]}; frame={firstId}; target={frameTarget}; completedBefore={completedBefore}; " +
+                $"fenceStatus={queue[3]}; released={queue[5]}; sdkLoaded={queue[8]}; submitAfter={submitAfter}; readAfter={readAfter}; " +
+                $"receipt={receipt}; hostRetired={ack}; sdkFree={stages[10]}; shutdown={stages[11]}; leaseAlive={output.IsCreated()}");
+        }
 #endif
 
         private static ulong ReleaseKey(uint generation, uint attempt) => ((ulong)generation << 32) | attempt;
         private static IntPtr EventData(ulong key) => new IntPtr((long)key);
 
-        private static IEnumerator RunQueue(bool live, bool hostLifecycle = false, bool destroyAfterRecord = false, bool guideLease = false)
+        private static IEnumerator RunQueue(bool live, bool hostLifecycle = false, bool destroyAfterRecord = false,
+            bool guideLease = false, bool requireOverlap = false, Action requestReload = null)
         {
             const int pending = 8, unavailable = 1, invalidArgument = 4;
             Assert.That(Application.unityVersion, Is.EqualTo("2022.3.62f1"));
@@ -663,7 +989,9 @@ namespace Glx.DLSSRR.Tests.PlayMode
             {
                 Assert.That(Array.IndexOf(args, "-glxN4ExecuteEvaluate"), Is.GreaterThanOrEqualTo(0));
                 var (runtime, logs) = AuthorizedLivePaths();
-                callback = glx_n4_live_queue_events(runtime, logs, controlledFailure ? 1 : 0, reuseViewport ? 1 : 0, 0, ids);
+                var overlapLoad = requireOverlap && Array.IndexOf(args, "-glxN4OverlapLoad") >= 0;
+                callback = glx_n4_live_queue_events(runtime, logs, controlledFailure ? 1 : 0, reuseViewport ? 1 : 0, overlapLoad ? 3 : 0, ids);
+                if (overlapLoad) Debug.Log("[N4 overlap workload] bounded scratch copies; actual Unity fence, no CPU signals");
             }
             else
                 callback = glx_n4_queue_events(ids);
@@ -682,6 +1010,7 @@ namespace Glx.DLSSRR.Tests.PlayMode
             ulong previousTarget = 0;
             ulong staleEvents = 0;
             uint[] firstGenerationImage = null;
+            var overlappingGenerations = 0;
             for (uint generation = 1; generation <= 2; generation++)
             {
                 var width = live ? 1920 : generation == 1 ? 96 : 128;
@@ -795,7 +1124,33 @@ namespace Glx.DLSSRR.Tests.PlayMode
                 Assert.That(glx_n4_queue_commit(allocateId, firstId), Is.True);
                 Assert.That(glx_n4_queue_commit(lastId, 0), Is.True);
                 var uncommittedId = 0;
-                if (destroyAfterRecord)
+                if (requireOverlap)
+                {
+                    stopWitnessId = firstId;
+                    IssueFirstQueueFrame(callback, ids, allocateId, firstId);
+                    yield return null;
+                    using (var second = new CommandBuffer { name = "N4 consume second in-flight frame" })
+                    {
+                        second.IssuePluginEventAndData(callback, ids[1], new IntPtr(lastId));
+                        Graphics.ExecuteCommandBuffer(second);
+                    }
+                    var overlapWait = System.Diagnostics.Stopwatch.StartNew();
+                    var firstRecorded = false;
+                    var secondRecorded = false;
+                    while (!(firstRecorded && secondRecorded))
+                    {
+                        firstRecorded = glx_n4_queue_recorded(firstId, out _, out _);
+                        secondRecorded = glx_n4_queue_recorded(lastId, out _, out _);
+                        Assert.That(overlapWait.Elapsed.TotalSeconds, Is.LessThan(10), "Overlapping RR events were not recorded.");
+                        if (!(firstRecorded && secondRecorded)) yield return null;
+                    }
+                    Assert.That(glx_n4_queue_overlap(firstId, lastId, out var firstTargetAtRecord, out var secondCompletedAtRecord), Is.True);
+                    Assert.That(glx_n4_queue_recorded(lastId, out var secondTargetAtRecord, out _), Is.True);
+                    var overlap = secondCompletedAtRecord < firstTargetAtRecord && secondTargetAtRecord > firstTargetAtRecord;
+                    if (overlap) overlappingGenerations++;
+                    Debug.Log($"[N4 overlap] generation={generation}; first={firstId}; second={lastId}; completedAtSecondRecord={secondCompletedAtRecord}; firstTarget={firstTargetAtRecord}; secondTarget={secondTargetAtRecord}; overlap={overlap}");
+                }
+                else if (destroyAfterRecord)
                 {
                     Assert.That(glx_n4_queue_reserve_expiry(generation, firstFrame + 1, out uncommittedId), Is.Zero);
                     Assert.That(uncommittedId, Is.GreaterThan(lastId));
@@ -842,7 +1197,7 @@ namespace Glx.DLSSRR.Tests.PlayMode
 #endif
                     Debug.Log($"[N4 host stop] generation={generation}; source={(generation == 1 ? "camera OnDestroy" : "SRP Dispose")}; " +
                         $"outputAlive={hostOutput.IsCreated()}; recorded={recordedAtStop}; target={targetAtStop}; completed={completedAtStop}");
-                    if (destroyAfterRecord)
+                    if (destroyAfterRecord && !requireOverlap)
                     {
                         Assert.That(recordedAtStop, Is.True);
                         Assert.That(completedAtStop, Is.LessThan(targetAtStop), "Frame fence completed before owner destruction.");
@@ -853,7 +1208,8 @@ namespace Glx.DLSSRR.Tests.PlayMode
                         Assert.That(glx_n4_queue_commit(uncommittedId, 0), Is.False);
                         IssueLiveEvent(callback, ids[1], "N4 reject cancelled reservation", new IntPtr(uncommittedId));
                         staleEvents++;
-                        yield return WaitForQueue(live, queue, s => s[6] == staleEvents, "cancelled reservation replay rejection");
+                        if (!requireOverlap)
+                            yield return WaitForQueue(live, queue, s => s[6] == staleEvents, "cancelled reservation replay rejection");
                         Debug.Log($"[N4 cutoff] through={firstFrame + 1}; clearedBeforeExecute={uncommittedId}; retained={lastId}; rejected={queue[6]}");
                     }
                 }
@@ -863,17 +1219,25 @@ namespace Glx.DLSSRR.Tests.PlayMode
                 var queuedReleaseKey = ReleaseKey(generation, 1);
                 IssueLiveEvent(callback, ids[2], "N4 RELEASE while a ticket is queued", EventData(queuedReleaseKey));
                 var blockedQueued = generation * 2 - 1;
-                yield return WaitForQueue(live, queue, s => s[4] == blockedQueued, "queued RELEASE rejection");
-                Assert.That(glx_n4_queue_has_release_receipt(queuedReleaseKey), Is.False);
-                Assert.That(queue[0], Is.EqualTo(generation));
-                Assert.That(queue[5], Is.EqualTo(generation - 1));
-                Assert.That(queue[7], Is.Zero);
-                Debug.Log($"[N4 blocked] generation={queue[0]}; queued={(destroyAfterRecord ? lastId : firstId)}; blocked={queue[4]}; released={queue[5]}");
-                if (guideLease && generation == 2)
+                if (requireOverlap)
+                {
+                    yield return null;
+                }
+                else
+                {
+                    yield return WaitForQueue(live, queue, s => s[4] == blockedQueued, "queued RELEASE rejection");
+                    Assert.That(glx_n4_queue_has_release_receipt(queuedReleaseKey), Is.False);
+                    Assert.That(queue[0], Is.EqualTo(generation));
+                    Assert.That(queue[5], Is.EqualTo(generation - 1));
+                    Assert.That(queue[7], Is.Zero);
+                    Debug.Log($"[N4 blocked] generation={queue[0]}; queued={(destroyAfterRecord ? lastId : firstId)}; blocked={queue[4]}; released={queue[5]}");
+                }
+                if (guideLease && generation == 2 && !requireOverlap)
                 {
                     Assert.That(glx_n4_queue_ack_host_retired(releaseKey), Is.False);
                     IssueLiveEvent(callback, ids[5], "N4 reject shutdown without a RELEASE receipt", EventData(releaseKey));
                     yield return WaitForQueue(live, queue, s => s[14] == 1, "shutdown blocked while work is unresolved");
+                    requestReload?.Invoke();
                     for (var i = 0; i < 3; i++)
                     {
                         yield return null;
@@ -901,7 +1265,8 @@ namespace Glx.DLSSRR.Tests.PlayMode
                 var inFlightReleaseKey = ReleaseKey(generation, 2);
                 using (var cmd = new CommandBuffer { name = "N4 consume final ticket then try RELEASE on the same list" })
                 {
-                    cmd.IssuePluginEventAndData(callback, ids[1], new IntPtr(lastId));
+                    if (!requireOverlap)
+                        cmd.IssuePluginEventAndData(callback, ids[1], new IntPtr(lastId));
                     cmd.IssuePluginEventAndData(callback, ids[2], EventData(inFlightReleaseKey));
                     Graphics.ExecuteCommandBuffer(cmd);
                     cmd.Clear();
@@ -918,6 +1283,7 @@ namespace Glx.DLSSRR.Tests.PlayMode
 #endif
                 yield return WaitForQueue(live, queue, s => s[4] == blockedQueued + 1, "in-flight RELEASE rejection after Execute/Clear");
                 Assert.That(glx_n4_queue_has_release_receipt(inFlightReleaseKey), Is.False);
+                Assert.That(glx_n4_queue_has_release_receipt(queuedReleaseKey), Is.False);
                 Assert.That(queue[0], Is.EqualTo(generation));
                 Assert.That(queue[5], Is.EqualTo(generation - 1));
                 Debug.Log($"[N4 blocked] generation={queue[0]}; lastRetired={lastId}; blocked={queue[4]}; released={queue[5]}");
@@ -994,7 +1360,7 @@ namespace Glx.DLSSRR.Tests.PlayMode
                 {
                     Assert.That(glx_n4_queue_ack_host_retired(ReleaseKey(generation - 1, 3)), Is.False);
                     IssueLiveEvent(callback, ids[5], "N4 reject shutdown while Unity still owns the output", EventData(releaseKey));
-                    yield return WaitForQueue(live, queue, s => s[14] == 2, "shutdown blocked before host retirement");
+                    yield return WaitForQueue(live, queue, s => s[14] == (requireOverlap ? 1u : 2u), "shutdown blocked before host retirement");
                     Assert.That(queue[8], Is.EqualTo(1));
                     Assert.That(queue[15], Is.Zero);
                     Assert.That(glx_n4_queue_has_release_receipt(releaseKey), Is.True);
@@ -1046,6 +1412,8 @@ namespace Glx.DLSSRR.Tests.PlayMode
                 previousId = lastId;
                 Debug.Log($"[N4 released] generations={queue[5]}; blocked={queue[4]}; rejected={queue[6]}; drained={queue[7]}; streamlineLoaded={queue[8]}");
             }
+            if (requireOverlap)
+                Assert.That(overlappingGenerations, Is.GreaterThan(0), "Neither generation had two recorded frames with distinct unfinished fence targets.");
         }
 
         private static void IssueFirstQueueFrame(IntPtr callback, int[] ids, int allocate, int evaluate)
@@ -1055,6 +1423,7 @@ namespace Glx.DLSSRR.Tests.PlayMode
             cmd.IssuePluginEventAndData(callback, ids[1], new IntPtr(evaluate));
             Graphics.ExecuteCommandBuffer(cmd);
         }
+
 
         private static IEnumerator WaitForQueue(bool live, ulong[] values, Func<ulong[], bool> ready, string phase)
         {
