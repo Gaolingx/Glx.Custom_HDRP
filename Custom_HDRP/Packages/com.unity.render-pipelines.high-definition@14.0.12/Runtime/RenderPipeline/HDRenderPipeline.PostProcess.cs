@@ -1006,33 +1006,51 @@ namespace UnityEngine.Rendering.HighDefinition
             return m_DebugImageHistogramBuffer;
         }
 
+        static Vector4 GetFixedExposureParameters(Camera camera, Exposure exposure, float debugCompensation, out bool physical)
+        {
+#if UNITY_EDITOR
+            if (HDAdditionalSceneViewSettings.sceneExposureOverriden && camera.cameraType == CameraType.SceneView)
+            {
+                physical = false;
+                return new Vector4(0f, HDAdditionalSceneViewSettings.sceneExposure, 0f, 0f);
+            }
+#endif
+            physical = exposure.mode.value != ExposureMode.Fixed;
+            float compensation = exposure.compensation.value + debugCompensation;
+            return physical ? new Vector4(compensation, camera.aperture, camera.shutterSpeed, camera.iso)
+                : new Vector4(compensation, exposure.fixedExposure.value, 0f, 0f);
+        }
+
+        internal bool TryGetRRFixedExposure(HDCamera camera, out float preExposure, out float ev100)
+        {
+            preExposure = ev100 = 0f;
+            var source = camera.currentExposureTextures;
+            if (camera.camera.cameraType != CameraType.Game || !camera.exposureControlFS ||
+                !source.useCurrentCamera || source.current == null)
+                return false;
+
+            var exposure = camera.volumeStack.GetComponent<Exposure>();
+            if (exposure.mode.value != ExposureMode.Fixed && exposure.mode.value != ExposureMode.UsePhysicalCamera)
+                return false;
+
+            var parameters = GetFixedExposureParameters(camera.camera, exposure,
+                m_CurrentDebugDisplaySettings.data.lightingDebugSettings.debugExposure, out bool physical);
+            float effectiveEv = (physical ? ColorUtils.ComputeEV100(parameters.y, parameters.z, parameters.w) : parameters.y) - parameters.x;
+            float multiplier = ColorUtils.ConvertEV100ToExposure(effectiveEv);
+            if (!(multiplier > 0f) || float.IsInfinity(multiplier) || float.IsNaN(effectiveEv) || float.IsInfinity(effectiveEv))
+                return false;
+
+            preExposure = multiplier;
+            ev100 = effectiveEv;
+            return true;
+        }
+
         void DoFixedExposure(HDCamera hdCamera, CommandBuffer cmd)
         {
             ComputeShader cs = defaultResources.shaders.exposureCS;
-            int kernel = 0;
-            Vector4 exposureParams;
+            Vector4 exposureParams = GetFixedExposureParameters(hdCamera.camera, m_Exposure, m_DebugExposureCompensation, out bool physical);
+            int kernel = cs.FindKernel(physical ? "KManualCameraExposure" : "KFixedExposure");
             Vector4 exposureParams2 = new Vector4(0.0f, 0.0f, ColorUtils.lensImperfectionExposureScale, ColorUtils.s_LightMeterCalibrationConstant);
-            if (m_Exposure.mode.value == ExposureMode.Fixed
-#if UNITY_EDITOR
-                || HDAdditionalSceneViewSettings.sceneExposureOverriden && hdCamera.camera.cameraType == CameraType.SceneView
-#endif
-            )
-            {
-                kernel = cs.FindKernel("KFixedExposure");
-                exposureParams = new Vector4(m_Exposure.compensation.value + m_DebugExposureCompensation, m_Exposure.fixedExposure.value, 0f, 0f);
-#if UNITY_EDITOR
-                if (HDAdditionalSceneViewSettings.sceneExposureOverriden && hdCamera.camera.cameraType == CameraType.SceneView)
-                {
-                    exposureParams = new Vector4(0.0f, HDAdditionalSceneViewSettings.sceneExposure, 0f, 0f);
-                }
-#endif
-            }
-            else // ExposureMode.UsePhysicalCamera
-            {
-                kernel = cs.FindKernel("KManualCameraExposure");
-                exposureParams = new Vector4(m_Exposure.compensation.value + m_DebugExposureCompensation, hdCamera.camera.aperture, hdCamera.camera.shutterSpeed, hdCamera.camera.iso);
-            }
-
             cmd.SetComputeVectorParam(cs, HDShaderIDs._ExposureParams, exposureParams);
             cmd.SetComputeVectorParam(cs, HDShaderIDs._ExposureParams2, exposureParams2);
 

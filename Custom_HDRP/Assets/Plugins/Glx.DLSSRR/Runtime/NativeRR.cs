@@ -78,6 +78,19 @@ namespace Glx.DLSSRR.Runtime
         public NativeRRResourceDesc fallbackColor, rrOutput;
     }
 
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct NativeRRGenerationKey
+    {
+        public ulong deviceGeneration, resourceGeneration;
+        public uint viewportId, reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct NativeRRReleaseReceipt
+    {
+        public ulong lastWorkTarget, releaseTarget, completed;
+    }
+
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     internal delegate void NativeRRRenderEventFunc(int eventId, IntPtr data);
 
@@ -116,6 +129,16 @@ namespace Glx.DLSSRR.Runtime
         internal static extern RRResult glx_rr_get_submission_result(int id, out DlssRRExecutionOutcome outcome, out int failureCode);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_get_last_error(IntPtr buffer, uint size);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_get_host_device_generation(out ulong generation);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_begin_retirement(in NativeRRGenerationKey key, uint handle);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_prepare_release(in NativeRRGenerationKey key, uint handle, out int releaseTicket);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_get_release_receipt(in NativeRRGenerationKey key, uint handle, int releaseTicket, out NativeRRReleaseReceipt receipt);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_ack_host_retired(in NativeRRGenerationKey key, uint handle, int releaseTicket);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.FunctionPtr)]
         internal static extern NativeRRRenderEventFunc glx_rr_get_render_event_func();

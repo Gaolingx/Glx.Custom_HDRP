@@ -758,8 +758,8 @@ void warpGenerationHost()
     CHECK(host.claim(dg, GLX_RR_EVENT_EVALUATE, reuse));
     signal(2);
     CHECK(host.finish(dg, reuse, success, {completion, 2}));
-    CHECK(!host.beginRetirement(dg, handle + 1, 5));
-    CHECK(host.beginRetirement(dg, handle, 5));
+    CHECK(host.beginRetirement(dg, handle + 1, 5) == GLX_RR_E_INVALID_ARG);
+    CHECK(host.beginRetirement(dg, handle, 5) == GLX_RR_OK);
     CHECK(host.destroy(dg, handle, 5, next) == GLX_RR_E_PENDING && !next);
     drain(1);
     CHECK(host.destroy(dg, handle, 5, next) == GLX_RR_E_PENDING && !next);
@@ -786,11 +786,11 @@ void warpGenerationHost()
     x.f.constants.reset = 1;
     CHECK(host.prepareFirst(dg, 6, view, x.f, handle, first) == GLX_RR_OK && handle != firstHandle && first.create == 6);
     CHECK(!host.claim(dg, GLX_RR_EVENT_EVALUATE, reuse));
-    CHECK(!host.beginRetirement(dg, firstHandle, 6));
+    CHECK(host.beginRetirement(dg, firstHandle, 6) == GLX_RR_E_INVALID_ARG);
     int32_t cancelled[]{first.create, first.allocate, first.evaluate};
     CHECK(host.cancel(dg, cancelled, 3) && !host.cancel(dg, cancelled, 3));
     CHECK(host.result(dg, first.evaluate, outcome, failure) == GLX_RR_OK && outcome == GLX_RR_OUTCOME_QUEUE_FAILED);
-    CHECK(host.beginRetirement(dg, handle, 6));
+    CHECK(host.beginRetirement(dg, handle, 6) == GLX_RR_OK);
     CHECK(host.destroy(dg, handle, 6, next) == GLX_RR_OK && next == 9);
     CHECK(host.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next));
     signal(4);
@@ -801,7 +801,7 @@ void warpGenerationHost()
     std::printf("generation=6 handle=%u DLAA resized; exact never-handed cancellation=6,7,8; logical RELEASE=9 fence=4\n", handle);
 
     registerSet(7, 40, 30, 80, 60, GLX_RR_MODE_PERFORMANCE);
-    CHECK(host.beginRetirement(dg, 0, 7));
+    CHECK(host.beginRetirement(dg, 0, 7) == GLX_RR_OK);
     CHECK(host.destroy(dg, 0, 7, next) == GLX_RR_OK && next == 10);
     CHECK(host.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next));
     CHECK(!host.finish(dg, next, success, {foreign, 5}));
@@ -823,7 +823,7 @@ void warpGenerationHost()
     CHECK(noFree.finish(dg, first.allocate, {GLX_RR_E_STREAMLINE, GLX_RR_OUTCOME_NOT_SUBMITTED}, {completion, 5}));
     CHECK(noFree.claim(dg, GLX_RR_EVENT_EVALUATE, first.evaluate));
     CHECK(noFree.finish(dg, first.evaluate, {GLX_RR_E_STREAMLINE, GLX_RR_OUTCOME_SPATIAL_FALLBACK}, {completion, 5}));
-    CHECK(noFree.beginRetirement(dg, handle, 7));
+    CHECK(noFree.beginRetirement(dg, handle, 7) == GLX_RR_OK);
     drain(5);
     CHECK(noFree.destroy(dg, handle, 7, next) == GLX_RR_OK);
     CHECK(noFree.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next) && noFree.needsSdkFree(dg, next));
@@ -847,6 +847,69 @@ void warpGenerationHost()
         outcome == GLX_RR_OUTCOME_NOT_SUBMITTED && failure == GLX_RR_E_STREAMLINE);
     CHECK(closing.registerGeneration(dg, 8, view, false, descs, trusted) == GLX_RR_E_UNAVAILABLE);
     std::puts("Simulated allocation failure without confirmed free: no receipt/ack/shutdown; failed shutdown ticket no replay or reuse");
+
+    n4::GenerationHost allocationOnly;
+    CHECK(allocationOnly.bind(dg, *device.Get(), *completion.Get()) == GLX_RR_OK);
+    CHECK(allocationOnly.registerGeneration(dg, 7, view, false, descs, trusted) == GLX_RR_OK);
+    CHECK(allocationOnly.prepareAllocationOnly(dg, 6, view, x.f, handle, first) == GLX_RR_E_INVALID_ARG);
+    CHECK(!handle && !first.create && !first.allocate && !first.evaluate);
+    CHECK(allocationOnly.prepareAllocationOnly(dg, 7, view, x.f, handle, first) == GLX_RR_OK);
+    CHECK(handle && first.create == 1 && first.allocate == 2 && !first.evaluate);
+    const int32_t pair[]{first.create, first.allocate};
+    CHECK(!allocationOnly.cancel(dg, pair, 1));
+    CHECK(!allocationOnly.claim(dg, GLX_RR_EVENT_VIEWPORT_ALLOCATE, first.allocate));
+    CHECK(!allocationOnly.claim(dg, GLX_RR_EVENT_EVALUATE, first.allocate + 1));
+    signal(7);
+    CHECK(allocationOnly.claim(dg, GLX_RR_EVENT_VIEWPORT_CREATE, first.create));
+    CHECK(allocationOnly.finish(dg, first.create, success, {completion, 7}));
+    CHECK(!allocationOnly.cancel(dg, pair, 2));
+    CHECK(allocationOnly.claim(dg, GLX_RR_EVENT_VIEWPORT_ALLOCATE, first.allocate));
+    CHECK(allocationOnly.noteAllocationAttempt(dg, first.allocate));
+    CHECK(allocationOnly.finish(dg, first.allocate, success, {completion, 7}));
+    CHECK(allocationOnly.result(dg, first.allocate + 1, outcome, failure) == GLX_RR_E_INVALID_ARG);
+    uint32_t upgradeHandle{};
+    n4::BootstrapIds upgrade{};
+    CHECK(allocationOnly.prepareFirst(dg, 7, view, x.f, upgradeHandle, upgrade) == GLX_RR_E_INVALID_ARG);
+    CHECK(!upgradeHandle && !upgrade.create && !upgrade.allocate && !upgrade.evaluate);
+    ++x.f.frameIndex;
+    CHECK(allocationOnly.submit(dg, handle, 7, x.f, next) == GLX_RR_E_INVALID_ARG && !next);
+    CHECK(allocationOnly.beginRetirement(dg, handle, 7) == GLX_RR_OK);
+    CHECK(allocationOnly.destroy(dg, handle, 7, next) == GLX_RR_E_PENDING && !next);
+    drain(7);
+    CHECK(allocationOnly.destroy(dg, handle, 7, next) == GLX_RR_OK && next == 3);
+    CHECK(allocationOnly.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next));
+    CHECK(allocationOnly.needsSdkFree(dg, next) && allocationOnly.noteSdkFreed(dg, next));
+    signal(8);
+    CHECK(allocationOnly.finish(dg, next, success, {completion, 8}));
+    n4::ReleaseFenceEvidence receipt{1, 1, 1};
+    CHECK(allocationOnly.receipt(dg, handle, 7, next, &receipt) == GLX_RR_E_PENDING);
+    CHECK(!receipt.lastWorkTarget && !receipt.releaseTarget && !receipt.completed);
+    drain(8);
+    CHECK(allocationOnly.receipt(dg, handle, 8, next, &receipt) == GLX_RR_E_INVALID_ARG);
+    CHECK(!receipt.lastWorkTarget && !receipt.releaseTarget && !receipt.completed);
+    CHECK(allocationOnly.receipt(dg, handle, 7, next, &receipt) == GLX_RR_OK);
+    CHECK(receipt.lastWorkTarget == 7 && receipt.releaseTarget == 8 && receipt.completed == 8);
+    CHECK(allocationOnly.acknowledge(dg, handle, 7, next));
+    CHECK(allocationOnly.receipt(dg, handle, 7, next, &receipt) == GLX_RR_E_INVALID_ARG);
+    CHECK(!receipt.lastWorkTarget && !receipt.releaseTarget && !receipt.completed);
+    CHECK(allocationOnly.prepareShutdown(dg, next) == GLX_RR_OK && next == 4);
+    CHECK(allocationOnly.claimShutdown(dg, next) && allocationOnly.finishShutdown(dg, next, GLX_RR_OK));
+
+    n4::GenerationHost unhanded;
+    CHECK(unhanded.bind(dg, *device.Get(), *completion.Get()) == GLX_RR_OK);
+    CHECK(unhanded.registerGeneration(dg, 7, view, false, descs, trusted) == GLX_RR_OK);
+    CHECK(unhanded.prepareAllocationOnly(dg, 7, view, x.f, handle, first) == GLX_RR_OK);
+    CHECK(first.create == pair[0] && first.allocate == pair[1] && !first.evaluate);
+    CHECK(unhanded.cancel(dg, pair, 2) && !unhanded.cancel(dg, pair, 2));
+    CHECK(!unhanded.claim(dg, GLX_RR_EVENT_VIEWPORT_CREATE, first.create));
+    CHECK(unhanded.beginRetirement(dg, handle, 7) == GLX_RR_OK);
+    CHECK(unhanded.destroy(dg, handle, 7, next) == GLX_RR_OK && next == 3);
+    CHECK(unhanded.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next) && !unhanded.needsSdkFree(dg, next));
+    signal(9);
+    CHECK(unhanded.finish(dg, next, success, {completion, 9}));
+    drain(9);
+    CHECK(unhanded.receipt(dg, handle, 7, next) == GLX_RR_OK && unhanded.acknowledge(dg, handle, 7, next));
+    std::puts("Allocation-only CREATE/ALLOCATE=1,2; no EVALUATE ID or upgrade; RELEASE=3 waits on WARP fence; exact pair cancellation has no SDK free obligation");
 }
 
 void warpOrderedRelease()

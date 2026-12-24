@@ -1292,7 +1292,7 @@ extern "C" int32_t UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API glx_n4_allocation_
         uint64_t mismatches{};
         const auto readback = allocationFallbackMismatches(a, mismatches);
         if (readback != GLX_RR_OK) return readback;
-        if (mismatches || !a.host.beginRetirement(1, a.handle, 1)) return GLX_RR_E_INTERNAL;
+        if (mismatches || a.host.beginRetirement(1, a.handle, 1) != GLX_RR_OK) return GLX_RR_E_INTERNAL;
         a.readbackVerified = true;
     }
     return a.host.destroy(1, a.handle, 1, *ticket);

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="10"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname=""
+	time="0"
+	timestamp="2026-12-24T04:10:37"
+	>
+	<testcase name="N2Offline" classname="N2Offline" time="0.0235358" status="run">
+		<properties/>
+		<system-out>PASS: N2 mapping, mock queries, dry-run rebuilds and disconnected events
+</system-out>
+	</testcase>
+	<testcase name="N3Offline" classname="N3Offline" time="0.0255023" status="run">
+		<properties/>
+		<system-out>N3 offline mock only: binding, order, restore, fallback and disconnected ABI passed
+</system-out>
+	</testcase>
+	<testcase name="N4SubmissionRing" classname="N4SubmissionRing" time="0.0090666" status="run">
+		<properties/>
+		<system-out>N4 submission ring: immutable payload, exhaustion, expiry, result rollover, and stop/resume passed (offline)
+N4 bootstrap: immutable pairing, atomic whole-frame reservation/commit, exact unhanded cancellation and ordered recording passed (offline)
+</system-out>
+	</testcase>
+	<testcase name="N3WarpResources" classname="N3WarpResources" time="0.0424924" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+Matched 10 bindings, HDR DXGI=10, SSS=0
+Matched 10 bindings, HDR DXGI=26, SSS=0
+Matched 11 bindings, HDR DXGI=10, SSS=1
+Matched 11 bindings, HDR DXGI=26, SSS=1
+Checking actual resource: wrong format
+Checking actual resource: wrong width
+Checking actual resource: wrong height
+Checking actual resource: texture array
+Checking actual resource: mip chain
+Checking actual resource: output without UAV flag
+Checking actual resource: multisampled input
+Checking actual resource: depth denied as shader input
+Checking actual resource: buffer instead of texture
+N3 WARP resource description only; no command list, queue, fence or Streamline invocation
+</system-out>
+	</testcase>
+	<testcase name="N3WarpFallback" classname="N3WarpFallback" time="0.0329776" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+WARP format=10 phase=0 pixels=2613 rowBytes=536 pitch=768 fence=1 trace=!012345&lt;X&gt;
+WARP format=10 phase=1 pixels=2613 rowBytes=536 pitch=768 fence=1 trace=TCOGE!012345&lt;X&gt;
+WARP format=10 phase=2 pixels=2613 rowBytes=536 pitch=768 fence=1 trace=TCOGE!012345
+WARP format=26 phase=0 pixels=2613 rowBytes=268 pitch=512 fence=1 trace=!012345&lt;X&gt;
+WARP format=26 phase=1 pixels=2613 rowBytes=268 pitch=512 fence=1 trace=TCOGE!012345&lt;X&gt;
+WARP format=26 phase=2 pixels=2613 rowBytes=268 pitch=512 fence=1 trace=TCOGE!012345
+</system-out>
+	</testcase>
+	<testcase name="N4WarpQueueLifetimes" classname="N4WarpQueueLifetimes" time="0.0237818" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+N4 two resource generations retained through independent D3D12 fence points (WARP, CPU fence signals)
+</system-out>
+	</testcase>
+	<testcase name="W2bWarpOrderedRelease" classname="W2bWarpOrderedRelease" time="0.0233356" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+WARP old fence=1; RELEASE fence=2; matched generation=7 ticket=2; ack then reuse
+WARP RELEASE failure or removal at fence=3: no host ack, no shutdown, no reuse; no SDK invoked
+</system-out>
+	</testcase>
+	<testcase name="W2bWarpRegisteredGeneration" classname="W2bWarpRegisteredGeneration" time="0.170192" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+Foreign device control: WARP textures rejected by a distinct hardware device
+WARP resource registry: atomic validation, matching retirement, stale frame rejected and diagnostic registration cannot capture
+</system-out>
+	</testcase>
+	<testcase name="W2bWarpGenerationHost" classname="W2bWarpGenerationHost" time="0.0269924" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+generation=5 handle=1 tickets=1,2,3,4; frames fence=1,2; RELEASE=5 fence=3; receipt then ack
+generation=6 handle=2 DLAA resized; exact never-handed cancellation=6,7,8; logical RELEASE=9 fence=4
+generation=7 pre-first-frame retirement; foreign fence rejected, isolated without receipt or reuse; all results simulated, no SDK calls
+Simulated allocation failure without confirmed free: no receipt/ack/shutdown; failed shutdown ticket no replay or reuse
+Allocation-only CREATE/ALLOCATE=1,2; no EVALUATE ID or upgrade; RELEASE=3 waits on WARP fence; exact pair cancellation has no SDK free obligation
+</system-out>
+	</testcase>
+	<testcase name="N4WarpDeviceRemoval" classname="N4WarpDeviceRemoval" time="0.0242906" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+WARP removed device HRESULT=0x887a0005, fence target=2 completed=18446744073709551615
+Device loss latches the ring, preserves recorded and emitted tickets, expires only the confirmed reservation, and blocks reuse
+</system-out>
+	</testcase>
+</testsuite>

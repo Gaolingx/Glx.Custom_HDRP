@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-23 20:11:45Z" end-time="2026-12-23 20:11:46Z" duration="0.0745324">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-23 20:11:45Z" end-time="2026-12-23 20:11:46Z" duration="0.074532" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1031" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/B2-W2b-AllocationOnly01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-23 20:11:45Z" end-time="2026-12-23 20:11:46Z" duration="0.063588" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="55700" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1032" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-23 20:11:45Z" end-time="2026-12-23 20:11:46Z" duration="0.063001" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1033" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-23 20:11:45Z" end-time="2026-12-23 20:11:46Z" duration="0.062659" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1034" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-23 20:11:45Z" end-time="2026-12-23 20:11:46Z" duration="0.062310" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1035" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-23 20:11:45Z" end-time="2026-12-23 20:11:46Z" duration="0.061950" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-23 20:11:45Z" end-time="2026-12-23 20:11:46Z" duration="0.060838" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1015" name="ForeignReleaseFenceKeepsNativeOwnedGuideLeaseIsolated" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.ForeignReleaseFenceKeepsNativeOwnedGuideLeaseIsolated" methodname="ForeignReleaseFenceKeepsNativeOwnedGuideLeaseIsolated" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="1695874821" result="Passed" start-time="2026-12-23 20:11:45Z" end-time="2026-12-23 20:11:46Z" duration="0.047792" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Isolated process; intentionally retains the faulted lease until Editor exit" />
+                    <property name="Category" value="W2bUnityNativeLeaseFault" />
+                  </properties>
+                  <output><![CDATA[[W2b Native lease ABI fault] generation=1; release=1; realUnityFence=29/29; foreignCompleted=18446744073709551614; receipt=5; releases=1; retry=0; ack=0; reuse=0; textureKept=1; SDK=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

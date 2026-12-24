@@ -39,6 +39,11 @@ namespace UnityEngine.Rendering.HighDefinition
                     (hdCamera.IsSSREnabled() || hdCamera.IsSSREnabled(true)) &&
                     ScreenSpaceReflection.RayTracingActive(reflections) && UsesQualityRTR(reflections)
             };
+            if (TryGetRRFixedExposure(hdCamera, out var preExposure, out _))
+            {
+                inputs.preExposure = preExposure;
+                inputs.exposureScale = 1f;
+            }
             var service = DlssRRServiceRegistry.Service;
             bool sss = hdCamera.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering);
             bool rtSss = sss && hdCamera.frameSettings.IsEnabled(FrameSettingsField.RayTracing) &&

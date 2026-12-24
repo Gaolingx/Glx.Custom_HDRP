@@ -1194,7 +1194,7 @@ D1–D8、D11–D12 的技术取舍源自 rev4 基线，并由 rev5 B0 owner 于
 
 ## C-ABI-01 宿主扩展审查稿
 
-**2026-12-23 owner 已签收本稿的 W2b 非 evaluate 宿主 ABI 范围；尚未实现或导出。** 签收不包含 Present 认证、生产宿主放行、SDK 运行授权或后续 evaluate 接口与执行授权。owner 确认暂无锁定版本的官方 Present 支持依据；见下方 Present 门禁，生产宿主继续关闭。
+**2026-12-23 owner 已签收本稿的 W2b 非 evaluate 宿主 ABI 范围。** 设备世代查询、开始退役、准备 RELEASE、回执和退役确认已导出；目前仅 SDK-free witness 构建接入观察与退役控制器，普通构建没有可用世代或活动控制器。其余宿主扩展尚未实现或导出。签收不包含 Present 认证、生产宿主放行、SDK 运行授权或后续 evaluate 接口与执行授权。owner 确认暂无锁定版本的官方 Present 支持依据；见下方 Present 门禁，生产宿主继续关闭。
 
 rev7 的逐票入口不足以表达 C-LIFE-01 的原子首帧、取消和宿主退役。本节不修改 rev7 生效 ABI、Contracts C0 或 SDK 授权；测试 `glx_n4_*` 不作为生产入口。
 
@@ -1238,4 +1238,4 @@ rev7 的逐票入口不足以表达 C-LIFE-01 的原子首帧、取消和宿主�
 
 **锁版范围核对。** 官方 `streamline-sdk-v2.14.16` ZIP 内的 Manual Hooking、DLSS-RR 两份指南及 `sl_core_api.h`、`sl_core_types.h` 的 SHA-256 均与 tag `v2.14.16`（`625db07d`）对应文件一致。Manual Hooking §2 警告的条件是 “When `PreferenceFlag::eUseManualHooking` is set”，未限定 DLSS-G/Reflex，也未豁免 RR-only 或仅分配会话。[RR §7](https://github.com/NVIDIA-RTX/Streamline/blob/625db07d4bca5abc67d781c42af7e7fb0761f1b6/docs/ProgrammingGuideDLSS_RR.md#L435-L455) 的 evaluate 签名不接收交换链；`ResourceLifecycle` 对 DLSS-G 的举例只说明单个 tag 的有效期。两者都不能解除 common 要求。common 的帧计数、GPU 资源延迟回收及池回收不以 FG/Reflex 启用为条件；其 [缺 Present 诊断](https://github.com/NVIDIA-RTX/Streamline/blob/625db07d4bca5abc67d781c42af7e7fb0761f1b6/source/plugins/sl.common/commonInterface.cpp#L528-L539) 在超过 60 次 evaluate 后才记错，不使该次调用直接失败，因此短跑成功或仅分配无告警都不是帧维护证据。
 
-**已知偏离 · 仅本地开发（owner 已批准非 evaluate 观测）。** 不发工单，也不把等待厂商确认作为开发验证的前置条件。仅在锁定 Editor 的受控副本中进行 RR-only、无 DLSS-G、无 Reflex、无交换链的非 evaluate 重复 resize／回收观测；不使用 detour。该路径偏离通用 Manual Hooking 指南，标记为 `unsupported configuration`，不宣称官方支持。后续若验证，仅使用受控副本，保留实际 GPU fence、匹配 RELEASE、RTHandle 退役与 host ack，并独立观察多帧推进、重复 resize/rebuild 后的延迟回收、内存趋势和有序关闭。`Submit`、夹具通过或显式 free 成功均不能替代 common 帧维护证据。只有实测显示需要时才另审独立 D3D12 Player 的隔离呈现验证，再考虑 Editor hook；两者均不构成 Player RR 放行或生产接入。此偏离不关闭原 B2 Present 门，不放行生产宿主或 Guide，不授权真实 evaluate、发布或再分发。
+**已知偏离 · 仅本机开发（2026-12-24 owner 签收本地 B2 Present 子项）。** 允许在外置 Unity 2022.3.62f1 D3D12 Editor 副本中，使用锁定的签名开发版 Streamline 2.14.16，仅将已辨识目标浮动窗口的原有 `Present1` 与 `ResizeBuffers` 路径接到该版 `sl.common` 内部回调。默认关闭、RR-only、无 DLSS-G/Reflex，不额外 Present，不接管或替换 Unity 交换链，不把 `Submit` 当作 Present。回归目标 HWND、交换链身份、线程或入口发生变化时停用偏离并保留原生呈现；不以该 PoC 推断交换链重建已支持。[实测与限制](../validation/B2/RunSummary.md#present-dev-only-unity-editor-target-window-poc)包括 late-init 警告；此路径仍是 `unsupported configuration`，不等于官方支持。签收仅关闭外置本机开发的 Present 子项；不改变上文生产路径、Guide 或独立 evaluate 门，不放行 Player RR、发布或再分发。后续本地 HDRP 非 evaluate 接线仍须证明实际 Unity fence → 匹配 RELEASE → RTHandle 退役 → host ack，并在变更后的宿主验证目标路径与有序关闭。
