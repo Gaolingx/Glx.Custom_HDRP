@@ -4,12 +4,12 @@
 
 ## `a1bc939` 后续交付核对（非验收）
 
-工作区新增的 21 份 B2 XML 已逐份与外置对应原件比对 SHA-256 并解析用例结果，21/21 一致，含失败对照；这只证明归档完整，不证明生产门禁通过。HEAD 仍为 `a1bc939`，暂存区为空。未改动已有用户 ProjectSettings，不暂存、提交、推送或发布。具体原始目录见 [RunSummary](RunSummary.md) 与 [G8 报告](WP-G/G8-GuideContract.md)。
+工作区新增的 21 份 B2 XML 已逐份与外置对应原件比对 SHA-256 并解析用例结果，21/21 一致，含失败对照；这只证明归档完整，不证明生产门禁通过。该轮归档基线为 `a1bc939`；当前 HEAD/工作区以[停靠复核](../../docs/HANDOFF.md#L13)为准。保留已有用户 ProjectSettings，不暂存、提交、推送或发布。具体原始目录见 [RunSummary](RunSummary.md) 与 [G8 报告](WP-G/G8-GuideContract.md)。
 
 | 交付项 | 已核对的证据 | 未完成或阻塞 |
 |---|---|---|
 | 生产 HDRP 默认关闭、复用 Classic/SR | [D3D12 3/3、D3D11 1/1、隔离真实 NVIDIA SR 1/1](RunSummary.md#production-hdrp-asset-gate-without-rr--2026-12-23)。受控资产副本验证旧资产、Off、后端缺失、不支持平台及资产切回；无 RR 初始化或 viewport/帧提交。配置字段只表达意图。 | 这是关闭路径证据，不覆盖生产 RR active 或宿主生命周期。 |
-| W2b/C3 real：ABI、Present、真实宿主、唯一整帧交接 | owner 已签收 [C-ABI-01 草案的 W2b 非 evaluate 范围](../../docs/DESIGN.md#c-abi-01-宿主扩展审查稿)；[冷 ABI](W2bHost/ColdAbi.xml)、[宿主入口](W2bHost/NativeUnityHost03.xml)和[三态整批交接](RunSummary.md#w2b-internal-generation-host-on-the-actual-unity-queue)均为隔离证据。 | 扩展未实现/导出；[锁定版本实际 Present/无交换链契约](../../docs/DESIGN.md#streamline-手动挂钩-present未接通)无确认，生产 backend 和 callback 继续关闭；夹具和 `Submit` 均不计入。 |
+| W2b/C3 real：ABI、Present、真实宿主、唯一整帧交接 | owner 已签收 [C-ABI-01 草案的 W2b 非 evaluate 范围](../../docs/DESIGN.md#c-abi-01-宿主扩展审查稿)；[设备世代与退役五个 ABI 入口](RunSummary.md#w2b-release-receipt-c-abi)和[Unity 背板两票回退](RunSummary.md#w2b-unity-owned-allocation-only-backing-and-fallback)已做隔离验证。 | 资源注册、两票分配、取消和 Shutdown 的普通宿主 ABI 仍未接入；[仅本机 Present 偏离](../../docs/DESIGN.md#streamline-手动挂钩-present未接通)不等于生产支持。生产 backend 和 callback 保持关闭；`Submit` 不计作 Present。 |
 | C4/R1b：活会话尺寸、切换、重建、故障、退役 | [隔离真实 OptimalSettings](W2bHost/R1bLive.xml)与 [HDRP 模拟尺寸/恢复](RunSummary.md#w2b-hdrp-fixed-size-switch-and-classic-drs-restoration)彼此独立；[Unity fallback](RunSummary.md#w2b-actual-gpu-fallback-with-a-frame-fence-identity-fault)、[Unity backing 退役对照](RunSummary.md#w2b-unity-backing-references-at-matching-release-receipt)、[合成资源真实 allocate/free/shutdown](RunSummary.md#w2b-isolated-real-allocation-disposition-and-ordered-shutdown)、[隔离真实设备移除](N4Queue/N4DeviceLoss01.xml)分开留证。 | 仍缺生产 Native→HDRP pin、实际 resize/SR↔RR↔Off、相机/SRP/SRV/设备故障，以及实际 Unity fence → 匹配 RELEASE → RTHandle 退役 → host ack → 重建/单次 reset 的同链证据。 |
 | G3b 与内容认证 | [Classic 同帧相机与物体运动](WP-G/CombinedMVEnabled.xml)及[透明深度/MV](WP-G/TransparentDepthMotion.xml)有 GPU 证据；[Sponza 启动及 help 交互盘点](WP-G/G8-GuideContract.md#L33)不是认证。 | 缺生产同帧资源与 SRV/barrier、完整动态范围和 owner 认证；17 个纹理引用、65 个特殊槽和 `ScreenshotCameras` 缺失脚本仍需处置或确认。 |
 | R5a → C5 → V4b/G8 → R5b | [R5a 算术](R5aExposureReference.xml)、[Classic 固定曝光与自动 reset](WP-G/AutoResetExposureColorDomain.xml)、[C5 预检拒绝空间回退](C5SpatialFallback.xml)已核对；[SDK 来源审查](../../docs/DESIGN.md#81-options-dlssdoptions)未证实纹理可替代标量。 | C5 生产主链、不可变票据前的同帧曝光、V4a/V4b/G8 均未验收；owner 未独立授权 W2.5。不得跑 R5b 或记为 D10 runtime 验收。 |
@@ -23,18 +23,33 @@
 | Gate | 已有对照或证据缺口 | 验收仍缺 |
 |---|---|---|
 | 1 · 当前帧带噪 HDR | [B6 旁路与历史审查](WP-B/B6-Audit.md)包含 SSGI 上一帧反馈反例。 | 同帧、无降噪/历史混入的真实生产 RR 输入。 |
-| 2 · tonemap/UI/post/DOF 顺序 | [Classic 预检拒绝回退](C5SpatialFallback.xml)只观测输出恢复后的 post/Final Pass。 | 生产 BeforePost RR、之后的 DOF/post 和独立 UI 合成。 |
-| 3 · Guide 同帧尺寸、格式、默认值与状态 | [G8 报告](WP-G/G8-GuideContract.md)只有分项诊断及缺口。 | 完整生产资源集合、匹配帧/尺寸、天空/默认值和实际 barrier。 |
-| 4 · 相机和物体同动、MV 与 jitter | [Classic 同动 raw MV 对照](WP-G/CombinedMVEnabled.xml)。 | 生产 RR 中的单位、符号、`mvecScale`、jitter 与带噪 color/guides 一致性。 |
-| 5 · 失败状态与后续帧 | [托管 fake](W2bHost/LifecycleFiltered.xml)及[隔离 GPU 回退](RunSummary.md#w2b-actual-gpu-fallback-with-a-frame-fence-identity-fault)。 | 生产 preflight/queue/evaluate 失败各自的状态、全帧回退和下一帧 Off/latch。 |
+| 2 · tonemap/UI/post/DOF 顺序 | [Classic 预检拒绝回退](C5SpatialFallback.xml)及[外置 Sponza 原生回退 → 实际 HDRP DoF/Neutral tonemap/Final](RunSummary.md#sponza-live-size-pin-and-allocation-fallback-through-hdrp-post)。 | 同链真实 RR 输出、独立 UI 合成及生产 BeforePost/post 恢复。 |
+| 3 · Guide 同帧尺寸、格式、默认值与状态 | [18 个原始 LayeredLit 槽实际 Deferred Guide 对照](RunSummary.md#sponza-原始-layeredlit-三路-surface-guide-实材质对照)逐像素验证实际生产三路数值、surface applicability 和精确天空默认值；[全 217 Renderer 同帧 Guide/coverage 对照](RunSummary.md#sponza-原相机-217-renderer-同帧-guidecoverage-参考)覆盖原相机实际 Deferred Guide、stencil/depth 与同帧 producer mask。它仍非完整 draw completeness/under-layer 语义；active RR 同链的状态绑定与 full inventory/owner 认证仍缺。仍缺[外置双尺寸逐位复核](RunSummary.md#sponza-two-size-encoded-guide-audit)验证默认值；[SDK-free 实际 GPU 捕获](RunSummary.md#sponza-d3d12-gpu-capture-controls)验证 11 个 backing/typed views 与相关 SRV/UAV/COPY 转换。 | 生产完整集合、独立来源与语义参考，以及同一 SDK 链的实际状态和绑定。 |
+| 4 · 相机和物体同动、MV 与 jitter | [Classic 同动 raw MV](WP-G/CombinedMVEnabled.xml)及[外置同帧 Guide→SDK 分配](RunSummary.md#sponza-moving-allocation-only-guide-control)覆盖纯平移；[外置 SDK-free 候选态](RunSummary.md#sponza-rr-candidate-jitter-and-camera-cut-sdk-free)实测旋转、两探针 GPU MV、32 相位和显式切镜重启，Active RR 保持 Off。 | 生产 RR 时序、旋转/cut 及 sizing 切换下的 jitter、reset 与完整输入一致性，含 Streamline 符号及 overlay。 |
+| 5 · 失败状态与后续帧 | [托管 fake](W2bHost/LifecycleFiltered.xml)、[隔离 GPU 回退](RunSummary.md#w2b-actual-gpu-fallback-with-a-frame-fence-identity-fault)及[外置 Sponza 真实 SDK 分配拒绝 → 同帧完整回退 → 后续 Classic](RunSummary.md#sponza-sdk-allocation-rejection-and-subsequent-classic-frame)。 | 生产 preflight/queue/evaluate 失败各自的状态、全帧回退和下一帧 Off/latch。 |
 | 6 · RR 与 SR 互斥 | [关闭路径真实 SR](W2bHost/AssetGateSR.xml)。 | 实际 RR active 帧无 SR 执行，以及往返切换。 |
-| 7 · 固定 DRS、resize/rebuild/reset | [尺寸查询](W2bHost/R1bLive.xml)与[模拟尺寸回放](RunSummary.md#w2b-hdrp-fixed-size-switch-and-classic-drs-restoration)。 | 活会话 pin、实际 resize/切换、匹配旧世代回执及新世代 reset。 |
-| 8 · evaluate 后恢复与安全释放 | [N3 隔离命令流](N3Unity/Evaluate04.xml)和 [N4 隔离退出](N4Queue/EditorExit01.xml)。 | 生产命令列表/状态恢复后 post/UI 正常，匹配 fence/RELEASE/退役/ack 及安全关闭。 |
-| 9 · 确定性 Noisy/Classic/RR 定量对照 | 无获授权且符合 C-VAL-01 的生产捕获。 | 同场景、相机、曝光和帧号的捕获与逐指标证据。 |
-| 10 · CoverageReport 与两条回退 | [G8 覆盖缺口](WP-G/G8-GuideContract.md)及 Classic/隔离回退不是生产消费对照。 | bypass 前真实报告与拒绝路径，后续读到完整 `rrOutput`，两条回退的 D3D12 状态/顺序。 |
-| 11 · V4a/V4b/G8 → R5b | [Guide 契约报告](WP-G/G8-GuideContract.md)及 [Classic GPU 曝光](WP-G/AutoResetExposureColorDomain.xml)。 | C-RT-01..10 全部通过、独立 owner 授权、W2.5 最小真实 evaluate 与 R5b/D10 结果。 |
+| 7 · 固定 DRS、resize/rebuild/reset | [外置同会话双尺寸重建](RunSummary.md#sponza-two-size-rebuild-negative-controls)通过实际 SDK 查询、HDRP pin、匹配退役及新世代首票 reset；[固定输出的 SDK-free 对照](RunSummary.md#sponza-same-output-size-pin-and-classic-drs-restore-sdk-free)实测候选双向变尺寸及解除 pin；[ABI 暂存复测](RunSummary.md#sponza-resize-reset-into-managed-abi-staging-sdk-free)验证 resize reset 在模拟未交接后保留，不依赖 HDRP post reset。 | 生产 active RR 下的 resize/reset、真实票据交接及 SDK 消费、SR/Off 往返切换及恢复。 |
+| 8 · evaluate 后恢复与安全释放 | [实际分配链 Debug Layer 对照](RunSummary.md#sponza-native-d3d12-state-assertions-and-heap-restore)：Unity D3D12 flush 将 post 隔离到同帧 fence 覆盖的另一 DIRECT list，ID 708 从 197 降到 0；双尺寸重建和缺标签回退复核均零消息。 | 外置零 evaluate 对照不签收生产边界；仍缺同链真实 evaluate 后状态恢复、post/UI 与安全关闭。 |
+| 9 · 确定性 Noisy/Classic/RR 定量对照 | [外置静态双路](RunSummary.md#sponza-static-noisy-and-classic-baseline-sdk-free)各采 60 帧；[配对运动双路](RunSummary.md#sponza-moving-noisy-and-classic-baseline-sdk-free)各采 120 帧，核对曝光、轨迹和实际 MV；[深度与 MV 对照](RunSummary.md#sponza-depth-confirmed-disocclusion-window-sdk-free)确认 Unity 36–43 为夹具遮挡解除窗口。均无 SDK、AA 或 active RR。 | 缺真实 RR 同条件静态/运动捕获、其它契约场景、窗口内 RR vs Classic 鬼影判定与完整 C-VAL-01 三路校准。 |
+| 10 · CoverageReport 与两条回退 | [外置真实 C-COV-01 缺 profile 对照](RunSummary.md#sponza-c-cov-01-missing-profile-preflight-control)：通过实际 SDK 能力/尺寸门、Resize 后而旁路前，帧 14 两项 unknown 为 `uint.MaxValue`、required `0x5f`、ready `0`、失败 `3`；同帧 Off/NotSubmitted、Classic RTR 降噪调度一次、零 RR 帧票据。缺 tags 分配失败是另一对照；[内容签收候选清单](WP-G/G8-GuideContract.md#sponza-内容签收候选清单2026-12-24)追溯缺失资产到 164 个材质槽；[实际预检与帧末对照](WP-G/G8-GuideContract.md#sponza-真实预检同帧内容对照)匹配 217 槽，不是可见性证明或动态白名单。 | 仍缺 owner 认证正例、完成生产者就绪验证、两条回退的 D3D12 状态/顺序及完整 `rrOutput` 的后续消费。 |
+| 11 · V4a/V4b/G8 → R5b | [Guide 契约报告](WP-G/G8-GuideContract.md)补入[外置屏幕空间 SSS 同帧公式与关闭省略](RunSummary.md#sponza-screen-space-sss-formula-and-omission)；[Classic GPU 曝光](WP-G/AutoResetExposureColorDomain.xml)是独立诊断。 | C-RT-01..10 全部通过、独立 owner 授权、W2.5 最小真实 evaluate 与 R5b/D10 结果。 |
 
-**恢复首步：** [已签收开发偏离的非 evaluate 观测](RunSummary.md#present-dev-only-repeated-no-evaluate-allocation-and-resize-negative-common-reclamation-evidence)已验证无交换链配置在会话内未回收所观测的 common 延迟资源。[独立 D3D12 代理正对照](RunSummary.md#present-dev-only-standalone-d3d12-proxy-positive-control)已实测真实 Present、resize 与会话内回收；两项结果均不关闭生产 Present 门，也不作为上述 11 项硬门的通过证据。生产接线仍须有受支持的实际 Present/common（含 resize）或无交换链契约及对应实测；随后才在已签收 ABI 范围内将 G3b、R1b、整帧交接及退役接成同一条生产证据链，再按原顺序推进 C5/Guide/R5b/B2。
+**恢复首步：** [Unity Editor 目标窗口 Present PoC](RunSummary.md#present-dev-only-unity-editor-target-window-poc)已通过，owner 已签收[仅本机开发偏离](../../docs/DESIGN.md#streamline-手动挂钩-present未接通)。[Sponza 首图](RunSummary.md#sponza-first-look-isolated-real-guide-allocation-and-retirement)的 32 次 evaluate 已用完批准额度，隔离预览不计 R5b 或 B2 验收。[非 evaluate 两票控制](RunSummary.md#w2b-allocation-only-two-ticket-control)已补内部 CREATE/ALLOCATE 路径；继续在外置副本接已签收的 W2b ABI，贯通 G3b、R1b、整帧交接及退役。仅本机开发的签收不关闭生产 Present 或上述 11 项硬门；生产路径仍需受支持的实际 Present/common 或正式无交换链契约及对应实测。
+
+## C-VAL-01 最终 Sponza 对照交付核对
+
+当前**没有可验收的 Noisy/Classic/RR 三路 Run**。现有双路是 `640×360 → 640×360`、固定 `EV100=10`、零 jitter；[隔离 RR 首图](RunSummary.md#sponza-first-look-isolated-real-guide-allocation-and-retirement)是 `1280×720 → 1920×1080`、固定单机位、有 jitter、旁路输出且用了仅展示的色调映射，不能拼接为第三路。正式 Run 应在同一已记录的场景、轨迹、帧号、尺寸、曝光与 ROI 下重采；Noisy 使用 C-JIT-01 规定的 HDRP jitter 且无 evaluate，Classic 保留原始路径。下表仅定位证据与缺口，判据以 [DESIGN C-VAL-01](../../docs/DESIGN.md#L1061) 为准。
+
+| C-VAL-01 | 可复用对照 | 最终交付尚缺 |
+|---|---|---|
+| 1 · 静态闪烁 | [SDK-free 30 暖机 + 60 帧](RunSummary.md#sponza-static-noisy-and-classic-baseline-sdk-free)，含超阈直方图和差值图。 | 同条件三路原始帧、逐帧平均亮度/MAD、非有限计数及阈值判定。 |
+| 2 · 运动及锐度 | [120 对帧、轨迹、Laplacian 与 MAD](RunSummary.md#sponza-moving-noisy-and-classic-baseline-sdk-free)，只比较 Noisy 和 Classic。 | 三路同轨迹最终 LDR；用 Classic 为分母的逐帧和序列指标及基线校准。 |
+| 3 · 遮挡解除 | [深度/MV 确认的 Unity 36–43 窗口](RunSummary.md#sponza-depth-confirmed-disocclusion-window-sdk-free)，可复用探针与窗口判定方法。 | 在正式三路输入下重新确认窗口，测 RR vs Classic 整帧 MAD、超阈比例与连续帧数。 |
+| 4 · Guide 默认值及适用范围 | [G8 逐路数值与覆盖诊断](WP-G/G8-GuideContract.md)，有真实 Deferred 数据及天空/SSS 对照。 | 同链 C-RT-01..10 编码后的 raw、适用集合、逐字段默认值、独立 producer 覆盖及状态；不以诊断 mask 代替内容签收。 |
+| 5 · 透明、粒子及 SSS | [Classic 玻璃/粒子混合](WP-G/G8-GuideContract.md#透明玻璃和粒子混合诊断w2a)和 [SSS 同帧公式/关闭省略](RunSummary.md#sponza-screen-space-sss-formula-and-omission)。 | 三路同 ROI 贡献 mask、面积差/保留率及拖影判定，SSS 肤色对比以及 Forward/特殊材质覆盖与 C-COV-01 一致性。 |
+| 6 · 输出与日志 | [隔离 32 次预览](RunSummary.md#sponza-first-look-isolated-real-guide-allocation-and-retirement)有真实 SDK 成功、围栏和非哨兵读回；[零 evaluate 分配/状态对照](RunSummary.md#sponza-native-d3d12-state-assertions-and-heap-restore)独立留证。 | 同一实际 RR→post/UI 链的全帧非有限/全黑计数、完整状态/jitter/故障日志、零 D3D12 验证错误。 |
+| 7 · Run 归档 | [运行索引](RunSummary.md)已分别引用诊断与失败对照的 raw、哈希与实测日志。 | 正式三路 Run 的统一 Summary、逐场景帧和 Guide dump、测试 XML/明确 N/A、日志与 SHA-256。 |
+| 8 · 曝光 R5b/D10 | [Classic 固定/物理的预检与 GPU 同帧对照](RunSummary.md#sponza-same-frame-c5-exposure-witness-classic)和自动曝光不可预判负例；不是原生有效 payload。 | C5/V4a/V4b/G8 先通过；独立授权后验证实际 RR vs Classic 的 fixed/auto 亮度比及 reset/cut，并回填 D10。 |
 
 ## 分项证据索引
 

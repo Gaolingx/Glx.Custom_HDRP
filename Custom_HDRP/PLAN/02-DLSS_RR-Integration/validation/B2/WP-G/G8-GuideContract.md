@@ -30,6 +30,51 @@ Deferred 相机不等于 StackLit 写入光栅 GBuffer。随后 [V5/Run-01](../.
 
 未解析项有 11 个 `_DetailMap`、5 个 `_HeightMap`、1 个 `_SubsurfaceMaskMap`。17 项均由当前 shader 声明，但 `Material.GetTexture` 为空，对应 HDRP 材质关键字均关闭。这证明当前隔离导入未绑定这些纹理，不证明 owner 有意留空、目标 Player 变体行为或运行时替换后的覆盖。复核拒绝了篡改纹理 local ID、删减属性记录、把空槽伪报为已绑定、同材质跨槽记录不一致和伪报内容认证五类反例。待签收事项仍包括上述引用的预期处置、缺失脚本与完整动态清单；G8/V4a 不放行。
 
+### Sponza 内容签收候选清单（2026-12-24）
+
+[签收候选清单](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentOwnerReview01/OwnerLedger.Checked.json#L41)将 17 条纹理引用展开为 200 条“引用 × 槽”关系、164 个去重槽；逐条记录 scene GUID、层级路径、组件/槽序号、材质 GUID/local ID、源行、着色器关键字和数值属性。外置当前场景及 24 份材质与工作区源文件逐字节相同；静态、D3D12 启动两个时点和控制台 `help` 样本的 217 槽按身份和材质配置逐项一致。它不证明预检第 14 帧的实际绘制、动态来源完整或内容已签收。
+
+[来源搜索](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentOwnerReview01/OwnerLedger.Checked.json#L3322)在外置 `Assets`/`Packages` 的 3,176 个 `.meta` 以及本地可达的 96 个提交中均未找到六个纹理 GUID 与 `ScreenshotCameras` 脚本 GUID 的定义；已知材质 GUID 在两套搜索里均命中。范围不含上游、未导入资产包或缓存，不能据此恢复替代资产，也不能推断有意留空。
+
+- `_DetailMap` 同一 GUID 跨 11 个材质、144 槽，先按单一源资产确认保留当前无绑定状态还是恢复真实原件。
+- `_HeightMap` 涉及四个 GUID；Lion Head/Shield 的 5 槽仍有 `_PIXEL_DISPLACEMENT`，但没有 `_HEIGHTMAP`。[Lit 位移路径](file:///E:/DLSSRR-Evidence/B2-SponzaPreview01/Project/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/Material/Lit/LitDataDisplacement.hlsl#L89)同时要求两者。恢复贴图会改变可走的着色路径，不能用当前样本签收恢复后的几何/Guide。
+- `Vase_Round_Plants` 的 8 槽缺 `_SubsurfaceMaskMap`，仍是双面镂空透射。[Lit 表面数据](file:///E:/DLSSRR-Evidence/B2-SponzaPreview01/Project/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/Material/Lit/LitDataIndividualLayer.hlsl#L267)显示 subsurface 与 transmission 分开取值；不能把一张未绑定的图等同于关闭透射。
+- [场景孤立脚本](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentOwnerReview01/OwnerLedger.Checked.json#L3315)保留为 unknown。owner 需给出原件或认可排除并锁定复现场景；动态键保持 unknown，不能填 `[]`。未创建或绑定认证 Profile，也不改材质或场景。
+
+动态来源的源码复核只收窄范围：[Build Settings](../../../../../ProjectSettings/EditorBuildSettings.asset#L8)仅启用 `Sponza_2`；[场景灯的发光网格开关](../../../../../Assets/Art/ClassicSponza/Scenes/Sponza_2.unity#L514)为关，[HDRP 生成分支](../../../../../Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/Lighting/Light/HDAdditionalLightData.cs#L2988)只在面光并显式开启时生成子 Renderer。[控制台场景回调](../../../../../Assets/ThirdParty/UnityIngameDebugConsole/Plugins/IngameDebugConsole/Scripts/EventSystemHandler.cs#L29)只切换内置 EventSystem；[Compositor](../../../../../Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/Compositor/CompositionManager.cs#L485)确有运行时注入 Custom Pass 的入口，但未找到当前场景启用它的链接。以上均不是完整的运行时白名单。同帧实测见下；缺失脚本单列，不把观察不到的生产者记为 ready。
+
+[封存校验](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentOwnerReview01/Evidence.sha256#L1) SHA-256 `f7269cbca9e08c1c97a887d6ad1fb4aabc703ea331ae4a675d09899bddcf2d98`；`BuildOwnerLedger.py` 使用证据根目录、外置 Unity 项目、当前仓库根目录三个实参，重建结果逐字节一致。未启动 Unity 或 SDK，无新增 evaluate。
+
+### Sponza 真实预检同帧内容对照
+
+[ContentPreflight02](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentPreflight02/Verified.txt#L1) 在外置 D3D12 主 Game 相机 `33976` 的第 14 帧，在 `Resize` 后的 C-COV-01 拒绝点与同一相机 `endCameraRendering` 分别快照。读取的有效配置一致：Deferred、实际 `1280×720`/输出 `1920×1080`、culling/volume mask 均 `FFFFFFFF`、性能 RTR 与 Classic 降噪开启；夹具禁用 Custom Pass，因此未计算 overlap，另直接核查注册集合为零。运行时仅见 `Sponza_2` 与 `DontDestroyOnLoad` 两个非预览场景，分别有 7 和 66 个活动 MonoBehaviour；后者包含控制台/UI 与 Rendering Debugger，无 Renderer/DecalProjector。活动 `ScreenshotCameras` 仍有缺失脚本，动态内容不得据此认证为空。
+
+相对旧 D3D12 编辑器样本，[材质身份、队列、数值属性、关键字和绑定逐项匹配](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentPreflight02/VerifyContent.py#L82)，217 个 Renderer/材质槽无换槽、额外 Renderer、Decal 或 MPB；164 个槽上的 200 项未解析绑定仍未绑定。194 个 `RenderType` 从空变为 `HDLitShader`，指定 `FindPass` 查询由 false 变 true；导入 Pass 索引和启用提示不变。初始校验拒绝该差异，修订校验只接受计数与方向明确的查询差异，不把它当作真实 draw/变体或 GPU Guide 证据。篡改材质 GUID、加入 MPB、伪造纹理已绑定、抹去缺失脚本和错帧五类反例均被拒绝。
+
+[首轮](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentPreflight01/Failure.txt#L1)因导出器定位到错误的 Editor 程序集而无清单，但 Native 已按 fence 正常关闭；第二轮仅修正观察器程序集，用原能力查询 Native DLL。实际 SDK init `72/73`、shutdown `78/80`，未提交 RR 票据、分配或 evaluate；同帧继续 Off/NotSubmitted。原始资料及复核器在[封存清单](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentPreflight02/Evidence.sha256#L1)，SHA-256 `eb68a8f87a3688eb722946ce008ef6c4809ae0583cd272a053d56b45e748b639`。两次快照不能证明中间无变更、剔除/绘制可见性、其他相机配置、完整动态白名单或 owner 认证。Gate 10/G8 仍开放。
+
+### Sponza 原始 LayeredLit 三路 Guide 参考
+
+[LayeredOriginal02](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredOriginal02/Verified.txt#L1)以原场景里的 18 个 LayeredLit 槽逐个启用实际 Renderer，在 18 帧、`640×360` Deferred D3D12 Editor 夹具上逐像素记录 GBuffer0/1/2、stencil、物理深度、Coverage 以及三路 production RR Guide。场景中其他 Renderer 强制关闭，只用于隔离原材质/网格，不代表整场可见性。
+
+外部 Python 从相同 GBuffer 重建标准 GBuffer2 清漆/feature 编码、GBuffer1 八位 2×12-bit oct normal 与 perceptual roughness，并按实际 HDRP `pixelCoordToViewDirWS` 矩阵恢复半像素世界视线，CPU 重算 HDRP `EnvBRDFApprox2` specular。三路适用像素：614,268；非适用天空像素：3,532,932，深度、Deferred stencil 与 Coverage 三者逐像素一致；三路天空默认值逐位精确。Albedo 在 614,268 个适用像素与独立 GPU float32 原始 SRV 采样读回后半精度转码逐位一致；182 个可见 sRGB byte 的读回均单调。理想 IEC sRGB CPU 公式与实际 D3D SRV 解码最大差 `0.000966541013`，所以报告不再对这一路伪造更强的理想公式判据。Specular/normal-roughness 最大绝对差约 `0.000489`，全部落在明确的 FP16 ULP 界内。纹理格式、尺寸、文件哈希和[首轮拒绝原因](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredOriginal01/Rejected.txt#L1)均保留。
+
+[18 槽清单](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredOriginal02/LayeredAudit.tsv#L1)逐条绑定场景 sibling 路径、组件序号、槽、材质 GUID/local ID、原 Mesh 顶点数、GBuffer 格式和实际 producer mask。第二轮与第一轮 162 个原始读回逐字节相同；[封存清单](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredOriginal02/Evidence.sha256#L1) SHA-256 `00636a1a8ed3a1d3a9301df1a7c0d14956a2592fb4ad53d534e18987501c11d1`。独立复核使用锁定前的 [GPU 侧 SRV 采样实现](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredOriginal02/RRGuideUnpack.compute#L32)仅作只读精度诊断，不修改 production shader 默认路径。此项提高了 G8 的真实原材质输入覆盖，但没有签收 LayeredLit 混合权重/主层开关的生产语义、真实相机合并场景或 active RR；V4a/V4b/G8 仍未闭合。
+
+### Sponza 同帧全 Renderer Guide 值与覆盖对照
+
+[LayeredCombined03](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredCombined03/Verified.txt#L1)恢复 Sponza 原相机位姿，在一个 `640×360` Deferred 帧启用全部 217 Renderer（含 18 个原 LayeredLit 槽），不逐 Renderer 移动相机或拼接隔离截图。同帧读取 GBuffer0/1/2、stencil、深度、最终 capture coverage、三路 Guide 和 producer mask `0x0b`（BeforeTransparency + DepthMotion + Deferred）；Forward capture callback 为 `0`。全屏 230,400 像素均有 opaque stencil/depth/Guide mask。单独检查 Guide alpha=1 后，230,400 个 Albedo RGB 均与 GBuffer 的 GPU sRGB SRV 解码值逐位相等。GBuffer2 alpha 原始 byte 分布为 `0:230017, 64:274, 96:109`，非零值只按 raw code 保留，不推断为 owner 材质类别；230,017 个 Standard/zero coat 像素的独立 CPU specular 与 normal/roughness 公式在 FP16 ULP 界内通过。
+
+[校验器与 raw manifest](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredCombined03/Evidence.sha256#L1) SHA-256 `d064c39a46759f91f9db62af1f3147ae3b075f81b80ae473db320bc0556abb95`。此观测没有外部 SDK、ticket/evaluate 或 profile；证明这一固定相机帧上实际 Deferred Guide 与同帧 GBuffer 的数值关系，不证明全项目 draw completeness、每个被遮挡的 under-layer guide 语义、所有材质的逐类像素、其它相机/帧或 owner 内容认证；不得据此把 DynamicKeys unknown 改成空。
+
+[LayeredFeatureAudit01](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredFeatureAudit01/Verified.txt#L5) 在不改动 Combined03 原件的前提下，按锁定 HDRP 14.0.12 的 `UnpackFloatInt8bit` 与 Lit feature 常量离线解码：`64 → 2 (Transmission)`，274 像素、Diffusion Profile 槽位 0；`96 → 3 (Transmission+SSS)`，109 像素、槽位 1。两者均为零清漆，383 像素的 NormalRoughness 通过独立 CPU FP16 ULP 检查，最大绝对误差分别为 `0.000488146068` 和 `0.000483406594`，将同帧 NormalRoughness 参考覆盖补足至 230,400 像素。两路非 Standard SpecularAlbedo 仅验证 RGB 逐位同值、alpha 精确为 1；独立 F0 数值参考需要实际绑定的同帧 `_TransmissionTintsAndFresnel0`，原始读回未捕获，不以 Guide 反算 F0 作为真值。这里的 feature 和槽位是像素编码，不是 renderer/材质资产归属或 owner 签收。[补充 manifest](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredFeatureAudit01/Evidence.sha256#L1) SHA-256 `560c0d93d98fb40386087a8213a5f42c7d3dccebac9b7340c9e50388f798c759`。
+
+[LayeredFresnel01](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredFresnel01/Verified.txt#L5) 在 D3D12 Editor 原相机帧 4 的同一 Deferred Guide 命令序列，从 GPU 直接读取当前 `_TransmissionTintsAndFresnel0[*].a`。相机/producer 元数据一致，10 份原始纹理与视线矩阵共 11 份文件与 Combined03 逐字节相同。槽位 0、1 实测 F0 均为 0；以同帧 GBuffer1/2、矩阵及 GPU 常量独立重算，274 个 Transmission 与 109 个 Transmission+SSS 的 SpecularAlbedo 最大绝对误差为 0，故意代入 F0=1 的负例拒绝全部 383 像素。三路 Guide 的同帧数值参考现覆盖该固定取景的 230,400 像素，但非 Standard SpecularAlbedo 本帧只有零 F0 数据；未验证非零 profile F0 的传递与区分，也未核对同帧 CPU 上传值或 owner 期望值。无 SDK/ticket/evaluate，无场景、项目设置或生产默认变动。[原件清单](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredFresnel01/Evidence.sha256#L1) SHA-256 `22ac30db52387a611682e70287d9650dc6db43341f8505da66d77b42c19d9a28`；G8 与 Gate 3/10 状态不变。
+
+[LayeredProfileBinding01](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredProfileBinding01/Verified.txt#L5) 进一步在同一相机、同一 raw/view 基线中记录了 CPU 上传前和 Deferred Guide pass GPU 读回的完整 profile 表：profile count=2、extent `640×360`、SSS=0，槽位 0/1 的 F0 均为 0，CPU/GPU 逐项相等。此结果说明当前 Sponza 的 `defaultDiffusionProfile` 与 `SSSSettings 3` 均为 IOR=1 的零 F0 输入，而非 Guide pass 丢失常量；Transmission 与 Transmission+SSS 的 383 个像素分别通过 CPU/GPU 同值重算。随后单变量打开 Transmission 后仍观察到两个 profile IOR=1、enabled/disabled/upload F0 均为 0，[该对照](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredProfileTransmission01/Verified.txt#L5)未形成非零 F0 控制。两轮均无 SDK/ticket/evaluate，不能替代 owner 期望 profile 内容签收或非零 profile 验证；G8/Gate 3/10 不变。
+
+[LayeredProfileNonzero01](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredProfileNonzero01/Verified.txt#L5) 只在外置 Editor 目标帧上传前将槽 0/1 的 F0 分别置为 `0.04/0.16`，不改 profile 资产；同一相机、producer 与 10 份非 SpecularAlbedo raw/view 输出不变。CPU/GPU 常量逐位相等；274 个 Transmission 像素与 109 个 Transmission+SSS 像素独立重算通过，最大绝对误差分别为 `0.000242134113` 和 `0.000235983439`。用交换槽位或零 F0 的参考皆拒绝全部 383 像素，其他 230,017 个 SpecularAlbedo 像素保持逐字节一致。此对照验证已编码槽位的选择及由上传到 Guide 的非零数值传递，不验证 profile 资产创作、owner 内容、完整生产绑定或 active RR。[原件清单](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/LayeredProfileNonzero01/Evidence.sha256#L1) SHA-256 `6074ea4dc53cd9b989310bdb8b94a63eea584494d9c0808785d96410168b9771`；无 SDK、ticket 或 evaluate，G8 与 Gate 3/10 仍未关闭。
+
 ### Sponza 运行时启动样本（D3D12 Editor）
 
 [PlayMode 1/1](SponzaRuntimeInventory.xml#L2)：Unity 2022.3.62f1、RTX 5060 Ti，以受控 HDRP Asset 副本关闭 RT/SR/RR。一次 additive 启动，`sceneLoaded` 帧 1430 与启动后第 30 帧（1460）各采集一次。按场景 GUID、层级 sibling 路径、组件序号/类型和材质槽序号与 ContentInventory04 逐项对照：217 个 MeshRenderer 与 217 个材质槽全部匹配，24 个材质 GUID/local ID 不变，均 active/enabled/未强制隐藏，无 MaterialPropertyBlock；没有新增、删除或换槽。测试场景和 DontDestroyOnLoad 均无记录到的 Renderer 或 DecalProjector。`/1:ScreenshotCameras` 的组件 1 仍是缺失脚本。
@@ -84,6 +129,37 @@ Editor D3D12，Sponza_2，640×480，Performance RTR 全分辨率。下表计数
 | C-RT-08 | SpecularHitDistance，R32F | 283817 命中，23383 个 FP32_MAX | 命中判定来自同一生产路径，非独立几何真值 |
 | C-RT-09 | ColorBeforeTransparency，B10G11R11_UFloatPack32 | 307200 | 与 C-RT-01 的透明差异和曝光一致性 |
 | C-RT-10 | SubsurfaceScattering，R16F | stencil 312，非零 299，其余区域精确零 | 生产旁路、负差及曝光对照 |
+
+## Sponza 双尺寸同帧 raw 复核（零 evaluate）
+
+复核 [Run03 帧 13](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/Run03/FrameInputs.csv#L1) 和 [Rebuild03 第二世代帧 20](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/Rebuild03/Size2/FrameInputs.csv#L1) 中已封存的真实 HDRP 分配链读回。脚本先核对参与计算的 raw、mask 和 FrameInputs 的 SHA-256，再按目标编码比较默认值；两个帧分别判定，不将不同世代的缺项互相补齐。
+
+| 检查 | 1280×720 → 1920×1080 | 1024×576 → 1536×864 |
+|---|---:|---:|
+| C-RT-03 设备深度范围；正深度与共用表面 mask 在本场景零分歧 | [0, 0.161074162] | [0, 0.16101855] |
+| C-RT-04 RG16F 全帧写入；分量在 [-1,1]，哨兵实测计数 | 0（未覆盖） | 0（未覆盖） |
+| C-RT-05/06/07 表面 / 默认像素；非表面按三图各自默认位型零不符 | 908,901 / 12,699 | 581,724 / 8,100 |
+| C-RT-07 有效表面 FP16 法线最大长度误差（诊断阈值 0.001）；粗糙度在 [0,1] | 0.000813723 | 0.000834107 |
+| C-RT-08 正有限距离 / 精确 FP32_MAX | 869,739 / 51,861 | 556,688 / 33,136 |
+| C-RT-10 SSS stencil / Guide 非零；stencil 外逐位为零 | 678 / 678 | 433 / 347 |
+| C-RT-01/09 FP16 mask 全帧有效；两张图 RGB 不同位型的像素数 | 918,473 | 589,761 |
+| C-RT-02 分配输出逐位等于空间回退（不是 RR 输出） | 2,073,600 | 1,327,104 |
+
+深度是采样导出值，三张表面图共用 producer mask；法线长度/粗糙度范围不能替代独立世界空间方向或 BRDF 参考，距离 mask 也不是独立几何真值。SSS 非零样本均为正，两帧未同时读回 SSS 合成前后的 HDR 源，不能验算 signed luminance 公式或证明关闭时省略。颜色差异不是独立透明/粒子覆盖证明，也不验证当前帧噪声和曝光域。没有实际 SRV/UAV/COPY barrier 轨迹、生产 CoverageReport 或 RR 写入。此复核补充第 3/11 项的外置分配证据，不关闭 C-RT、V4a/V4b/G8 或 B2。复现命令和哈希见[运行记录](../RunSummary.md#sponza-two-size-encoded-guide-audit)。
+
+## Sponza 屏幕空间 SSS 公式与关闭对照（SDK-free）
+
+[Sss02 复核](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/Sss02/Verified.txt#L1)：1280×720 帧 10，从实际 SSS 合成同帧读回 FP16 HDR 前后颜色和独立 stencil 值，另以 R32F 读回同一次 Guide draw 写入 R16F 之前的着色器结果。921,600 像素以 Core 14.0.12 的线性亮度权重验算 `after − before`，FP32 最大绝对误差 `0.000407565331`、无超出浮点运算误差界；678 个 stencil 适用像素与 producer mask 完全一致，实际贡献均为正。R16F 与本配置观察到的向零编码逐位一致；stencil 外的 Guide 精确为正零，不使用 ULP 放宽。帧 11 关闭 SSS 后，布局、RenderGraph import、producer、Guide/mask 和颜色读回均不存在；两个帧均读回实际 MV，排除捕获本身未执行。
+
+[Sss01](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/Sss01/Evidence.sha256#L1) 保留 CPU 最近偶数舍入假设下的 340 个一 ULP 不一致。Sss02 用同一次 draw 的 FP32/R16F 读回定位到目标格式转换，不修改 C-RT-10 或 C-VAL-01 默认位型判据。该控制未覆盖实际负贡献、RTSSS、生产旁路、RR 曝光及后续 SDK 消费；[复现与归档](../RunSummary.md#sponza-screen-space-sss-formula-and-omission)不作为 V4a/V4b/G8 或 B2 通过。
+
+## Sponza 实际 D3D12 资源和回退状态对照（SDK-free）
+
+[GpuState03](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/GpuState03/Verified.txt#L3) 用捕获的实际分配和 Typed Descriptor 验证 11 个资源：9 个输入 1280×720，输出及 fallback 1920×1080。DXGI backing / view 为 RGBA16 `9/10`，MV `33/34`，深度 `39/DSV 40 + SRV 41`，RTR 距离 `39/41`，SSS `53/54`。这些是 Unity 资源和 view，不将 typeless backing 伪报成 typed，也不据此推断 SDK 使用的 view。
+
+[实际 Copy 与 barrier](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/GpuState03/Structured.xml#L2166724)：提交先执行 preamble list 3211，随后执行 list 947。后者记录 Depth `DEPTH_WRITE→SRV`、三张表面图 `RTV→UAV→COPY_SOURCE`、InputColor `COPY_SOURCE→COPY_SOURCE|SRV`。Unity fallback 和输出分别转入 `COPY_SOURCE/COPY_DEST`，全资源复制后输出转 `COPY_SOURCE` 并在 DoF 前读回；1920×1080 RGB 逐位等于 fallback，DoF 与 Uber 确认执行。Captured descriptor 的存在不等于每个视图均已绑定。本次使用 Unity CopyTexture 对照，不是 Native 交接路径；未验证 SDK tag/evaluate 使用和恢复、两条生产回退的顺序或 D3D12 验证零告警。见[正负例和归档](../RunSummary.md#sponza-d3d12-gpu-capture-controls)。
+
+[真实零 evaluate SDK 分配链的 Debug Layer 对照](../RunSummary.md#sponza-native-d3d12-state-assertions-and-heap-restore)补测了同一票据的 Native Copy 操作数与 `tag` 前/`allocate` 后的 SRV/UAV 状态，共 22/22 个断言通过；之后的 Unity 命令仍报 descriptor heap 错误。资源状态断言不等于堆/根绑定恢复，也不放行第 3 或第 8 项。
 
 ## 混合负例与当前复核入口
 
