@@ -226,6 +226,7 @@ namespace UnityEngine.Rendering.HighDefinition
             RayTracedReflections,
             VolumetricClouds,
             RayTracedAmbientOcclusion,
+            RayTracedSubSurface,
             Count
         }
 

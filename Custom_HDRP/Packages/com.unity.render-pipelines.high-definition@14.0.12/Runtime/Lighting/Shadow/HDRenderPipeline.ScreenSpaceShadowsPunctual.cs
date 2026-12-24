@@ -78,14 +78,22 @@ namespace UnityEngine.Rendering.HighDefinition
                 velocityBuffer,
                 shadowHistoryValidityArray,
                 lightData.screenSpaceShadowIndex / 4, m_ShadowChannelMask0, m_ShadowChannelMask0,
-                additionalLightData.distanceBasedFiltering, true, historyValidity);
+                additionalLightData.distanceBasedFiltering, true, historyValidity
+#if UNITY_EDITOR
+                , RRBranchProbe.For(hdCamera, "PunctualShadow")
+#endif
+                );
 
             // Spatial denoising
             HDDiffuseShadowDenoiser shadowDenoiser = GetDiffuseShadowDenoiser();
             TextureHandle denoisedBuffer = shadowDenoiser.DenoiseBufferSphere(renderGraph, hdCamera,
                 depthBuffer, normalBuffer,
                 temporalFilterResult.outputSignal, temporalFilterResult.outputSignalDistance,
-                properties);
+                properties
+#if UNITY_EDITOR
+                , RRBranchProbe.For(hdCamera, "PunctualShadow")
+#endif
+                );
 
             // Now that we have overridden this history, mark is as used by this light
             hdCamera.PropagateShadowHistory(additionalLightData, lightData.screenSpaceShadowIndex, lightData.lightType);
@@ -316,7 +324,11 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             // Write the result texture to the screen space shadow buffer
-            WriteScreenSpaceShadow(renderGraph, hdCamera, pointShadowBuffer, screenSpaceShadowArray, lightData.screenSpaceShadowIndex, ScreenSpaceShadowType.GrayScale);
+            WriteScreenSpaceShadow(renderGraph, hdCamera, pointShadowBuffer, screenSpaceShadowArray, lightData.screenSpaceShadowIndex, ScreenSpaceShadowType.GrayScale
+#if UNITY_EDITOR
+                , RRBranchProbe.For(hdCamera, "PunctualShadow")
+#endif
+                );
         }
     }
 }

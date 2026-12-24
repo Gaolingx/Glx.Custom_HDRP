@@ -45,6 +45,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class ReflectionDenoiserPassData
         {
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
             // Camera Properties
             public int texWidth;
             public int texHeight;
@@ -92,6 +95,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.texWidth = fullResolution ? hdCamera.actualWidth : (hdCamera.actualWidth / 2);
                 passData.texHeight = fullResolution ? hdCamera.actualHeight : (hdCamera.actualHeight / 2);
                 passData.viewCount = hdCamera.viewCount;
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "RTR");
+#endif
 
                 // De-noising parameters
                 passData.historyValidity = historyValidity;
@@ -154,6 +160,9 @@ namespace UnityEngine.Rendering.HighDefinition
                     // Do the temporal accumulation
                     using (new ProfilingScope(ctx.cmd, s_TemporalAccumulation))
                         ctx.cmd.DispatchCompute(data.reflectionDenoiserCS, data.temporalAccumulationKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                    if (data.probe != null) ++data.probe.rtrTemporalDispatches;
+#endif
 
                     // Copy the accumulated signal into the history buffer
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.copyHistoryKernel, HDShaderIDs._DenoiseInputTexture, data.intermediateBuffer0);
@@ -161,6 +170,9 @@ namespace UnityEngine.Rendering.HighDefinition
                     ctx.cmd.SetComputeTextureParam(data.reflectionDenoiserCS, data.copyHistoryKernel, HDShaderIDs._SampleCountTextureRW, data.intermediateBuffer1);
                     using (new ProfilingScope(ctx.cmd, s_CopyHistory))
                         ctx.cmd.DispatchCompute(data.reflectionDenoiserCS, data.copyHistoryKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                    if (data.probe != null) ++data.probe.rtrHistoryCopyDispatches;
+#endif
 
                     // Horizontal pass of the bilateral filter
                     ctx.cmd.SetComputeIntParam(data.reflectionDenoiserCS, HDShaderIDs._DenoiserFilterRadius, data.maxKernelSize);

@@ -115,6 +115,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class DeferredLightingRTRPassData
         {
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
             public DeferredLightingRTParameters parameters;
 
             // Prepass textures
@@ -229,10 +232,17 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle directionBuffer,
             in PrepassOutput prepassOutput,
             Texture skyTexture,
-            TextureHandle rayCountTexture, TextureHandle rrDistance = default)
+            TextureHandle rayCountTexture, TextureHandle rrDistance = default
+#if UNITY_EDITOR
+            , RRBranchProbe probe = null
+#endif
+        )
         {
             using (var builder = renderGraph.AddRenderPass<DeferredLightingRTRPassData>("Deferred Lighting Ray Tracing", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingDeferredLighting)))
             {
+#if UNITY_EDITOR
+                passData.probe = probe;
+#endif
                 builder.EnableAsyncCompute(false);
 
                 passData.parameters = parameters;
@@ -298,6 +308,14 @@ namespace UnityEngine.Rendering.HighDefinition
                         if (data.parameters.mixedTracing)
                         {
                             RayMarchGBuffer(ctx.cmd, data, texWidth, texHeight);
+#if UNITY_EDITOR
+                            if (data.probe != null)
+                            {
+                                data.probe.rtgiMarchDispatches++;
+                                if (data.probe.rtgiMarchDistance != null)
+                                    ctx.cmd.RequestAsyncReadback((Texture)data.distanceBuffer, 0, data.probe.rtgiMarchDistance);
+                            }
+#endif
                         }
 
                         if (data.parameters.rayBinning)
@@ -375,6 +393,9 @@ namespace UnityEngine.Rendering.HighDefinition
                                 ctx.cmd.DispatchRays(data.parameters.gBufferRaytracingRT, m_RayGenGBuffer, widthResolution, heightResolution, (uint)data.parameters.viewCount);
                         }
 
+#if UNITY_EDITOR
+                        if (data.probe != null) data.probe.rtgiTraceDispatches++;
+#endif
                         CoreUtils.SetKeyword(ctx.cmd, "MINIMAL_GBUFFER", false);
 
                         // Now let's do the deferred shading pass on the samples
@@ -405,6 +426,14 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Compute the texture
                         using (new ProfilingScope(ctx.cmd, s_RTDeferredShading))
                             ctx.cmd.DispatchCompute(data.parameters.deferredRaytracingCS, currentKernel, numTilesXHR, numTilesYHR, data.parameters.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe != null)
+                        {
+                            data.probe.rtgiLightDispatches++;
+                            if (data.probe.rtgiRawLight != null)
+                                ctx.cmd.RequestAsyncReadback((Texture)data.litBuffer, 0, data.probe.rtgiRawLight);
+                        }
+#endif
                     });
 
                 return passData.litBuffer;

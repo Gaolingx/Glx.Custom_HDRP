@@ -167,7 +167,7 @@ owner 依据封存 217 槽静态清单与[真实预检快照](file:///E:/DLSSRR-
 |---|---|---|
 | `profileId` / `version` / `producerVersion` | `1` / `1` / `1` | 首份正式声明，`RRGuideCoverageBuilder.ProducerVersion` |
 | `supportedClasses` | `DeferredLit\|AlphaTest\|Transparent\|Sss`（`0xB1`） | 217 槽清单：152 Lit 不透明、19 Lit 不透明透射镂空、18 LayeredLit、16 Lit 位移、8 Lit SSS、4 Lit 透明镂空（23 AlphaTest 已由 owner 要求生产支持） |
-| `transparencyPolicy` | `ColorBeforeTransparency` | 4 个透明镂空槽经 Deferred stencil 走透明前颜色 |
+| `transparencyPolicy` | `ColorBeforeTransparency` | 4 个透明镂空槽在透明阶段贡献颜色；该组不写不透明 Deferred stencil，透明前颜色由合成前快照提供 |
 | `sssGuideExpected` | `true` | 8 个 SSS 槽与预检 `SubsurfaceScattering=True` |
 | `rtSssGuideExpected` | `false` | 预检 `pathTracing=False`，`Forward` 不在必需生产者内 |
 | `specularHitDistanceExpected` | `true` | 必需生产者含 `HitDistance` |
@@ -300,6 +300,8 @@ Editor D3D12，Sponza_2，640×480，Performance RTR 全分辨率。下表计数
 [Contribution02](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ColorNoTransparency01/Contribution02/Verified.txt#L1) 在同一 `640×360` Sponza 相机逐次采集原始透明材质、无透明对象、单玻璃片、单真实 `ParticleSystemRenderer` 和两者同时五个用例。mask 定义为同一次渲染的 `RenderTransparency` 前后 RGBA16F 资源中实际改变的 RGB 像素，不用两张 Guide 或跨帧相减。实际 `AfterTransparency → StopNaNs` 前后 → `InputColor` 全部有限且逐位相同；`ColorBeforeTransparency` 与实际透明前源逐位相同。禁用曝光、AA、低分辨率透明、畸变和透明深度 pre/postpass；未启用 RR/SR、SDK、票据或 evaluate。
 
 原材质组中[四个 Vase_Hanging_Chain Renderer](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ColorNoTransparency01/Contribution02/OriginalRenderers.tsv#L2) 在该镜位合计有 `42` 个 RGB 变化像素，不按 Renderer 分摊；临时排除它们后无对象对照为 `0`。不相交的玻璃和粒子分别为 `3,600`（`1.5625%`），合并为 `7,200`（`3.125%`），实测 mask 逐像素匹配独立投影的两个 `60×60` 矩形；探针的 50% 混色与 FP16 参考差 `0 ULP`。五份 mask 按 1 byte/pixel 保存，原场景与材质不落盘修改。首轮[编译失败](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ColorNoTransparency01/Contribution01/Editor.log#L997)未采样。[封存清单](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ColorNoTransparency01/Contribution02/Evidence.sha256#L1) SHA-256 `e509d6ab8de757a1f25d3162f2d52f294af96fe06e876b6f801001e931c4bfda`。此结果建立固定镜位的 pre-post RGB 贡献观察与分析口径，不签收内容清单，不证明所有 alpha coverage、折射、其它帧或三路最终面积保留率；C-VAL-01 第 5 项仍待正式对照。
+
+[签收 Profile 同帧对照 1/1](C5SponzaTransparencyGeometry01.xml#L23)：原 `Sponza_2 / Camera_1`、原 4 个 AlphaTest 挂链槽，固定曝光，`320×240`。在 `RenderTransparency` 前及透明 MV resolve 后独立读回 HDR、深度、运动；两个 HDR 源分别与生产 `ColorBeforeTransparency` / `InputColor` 全帧逐位相同。4 个有限 RGB 变化像素均保留非零的不透明深度；全帧 76,800 个深度和 MV 在边界前后逐位不变，且匹配稍后的 resolved 源和持久 Guide（无 MV 哨兵）。原材质的透明 depth pre/postpass、ZWrite 和 motion 写入均关闭。组级对照，不将 4 个像素分配给各槽；不覆盖折射、移动相机、透明写深度/MV 或真实 RR，V4a/V4b/G8 未关闭。`Off/NotSubmitted`，零真实 evaluate；[12 份 raw、mask、独立复核与日志](file:///E:/DLSSRR-Evidence/B2-C5SponzaTransparencyGeometry01/Evidence.sha256)已封存。
 
 ## C-RT-08：真实 DXR 的独立几何距离参考（SDK-free）
 

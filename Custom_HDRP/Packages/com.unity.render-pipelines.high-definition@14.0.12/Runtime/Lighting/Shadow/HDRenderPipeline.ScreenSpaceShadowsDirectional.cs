@@ -58,14 +58,22 @@ namespace UnityEngine.Rendering.HighDefinition
                 velocityBuffer,
                 shadowHistoryValidityArray,
                 dirShadowIndex / 4, m_ShadowChannelMask0, m_ShadowChannelMask1,
-                true, !m_CurrentSunLightAdditionalLightData.colorShadow, historyValidity);
+                true, !m_CurrentSunLightAdditionalLightData.colorShadow, historyValidity
+#if UNITY_EDITOR
+                , RRBranchProbe.For(hdCamera, "Shadow")
+#endif
+                );
 
             // Apply the spatial denoiser
             HDDiffuseShadowDenoiser shadowDenoiser = GetDiffuseShadowDenoiser();
             TextureHandle denoisedBuffer = shadowDenoiser.DenoiseBufferDirectional(renderGraph, hdCamera,
                 depthBuffer, normalBuffer,
                 temporalFilterResult.outputSignal, temporalFilterResult.outputSignalDistance,
-                m_CurrentSunLightAdditionalLightData.filterSizeTraced, m_CurrentSunLightAdditionalLightData.angularDiameter * 0.5f, !m_CurrentSunLightAdditionalLightData.colorShadow);
+                m_CurrentSunLightAdditionalLightData.filterSizeTraced, m_CurrentSunLightAdditionalLightData.angularDiameter * 0.5f, !m_CurrentSunLightAdditionalLightData.colorShadow
+#if UNITY_EDITOR
+                , RRBranchProbe.For(hdCamera, "Shadow")
+#endif
+                );
 
             // Now that we have overriden this history, mark is as used by this light
             hdCamera.PropagateShadowHistory(m_CurrentSunLightAdditionalLightData, dirShadowIndex, GPULightType.Directional);
@@ -284,7 +292,11 @@ namespace UnityEngine.Rendering.HighDefinition
             ScreenSpaceShadowType shadowType = m_CurrentSunLightAdditionalLightData.colorShadow ? ScreenSpaceShadowType.Color : ScreenSpaceShadowType.GrayScale;
 
             // Write the result texture to the screen space shadow buffer
-            WriteScreenSpaceShadow(renderGraph, hdCamera, directionalShadow, screenSpaceShadowArray, dirShadowIndex, shadowType);
+            WriteScreenSpaceShadow(renderGraph, hdCamera, directionalShadow, screenSpaceShadowArray, dirShadowIndex, shadowType
+#if UNITY_EDITOR
+                , RRBranchProbe.For(hdCamera, "Shadow")
+#endif
+                );
         }
 
         class SSSDirectionalTracePassData

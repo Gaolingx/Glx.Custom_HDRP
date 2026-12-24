@@ -1,5 +1,7 @@
 using System;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Glx.DLSSRR.Runtime")]
+
 namespace Glx.DLSSRR.Contracts
 {
     public enum DlssRRRequestedMode
@@ -285,6 +287,50 @@ namespace Glx.DLSSRR.Contracts
             FallbackColor = fallbackColor;
             RrOutput = rrOutput;
         }
+
+        internal bool MatchesResourceTopology(uint inputWidth, uint inputHeight, uint outputWidth, uint outputHeight)
+        {
+            ulong generation = RrOutput.ResourceGeneration;
+            uint hdr = RrOutput.DxgiFormat;
+            if (Resources == null || (Resources.Length != 8 && Resources.Length != 9) || generation == 0 ||
+                inputWidth == 0 || inputHeight == 0 || inputWidth > outputWidth || inputHeight > outputHeight ||
+                (hdr != 10 && hdr != 26) || RrOutput.Semantic != DlssRRResourceSemantic.OutputColor ||
+                FallbackColor.Semantic != DlssRRResourceSemantic.FallbackColor || RrOutput.NativeResource == FallbackColor.NativeResource ||
+                !Matches(RrOutput, outputWidth, outputHeight, hdr) || !Matches(FallbackColor, outputWidth, outputHeight, hdr))
+                return false;
+
+            var last = Resources.Length == 9 ? DlssRRResourceSemantic.SubsurfaceScattering : DlssRRResourceSemantic.ColorBeforeTransparency;
+            int seen = 0;
+            for (int i = 0; i < Resources.Length; i++)
+            {
+                var resource = Resources[i];
+                var slot = resource.Semantic;
+                if (slot < DlssRRResourceSemantic.InputColor || slot > last || slot == DlssRRResourceSemantic.OutputColor ||
+                    resource.NativeResource == RrOutput.NativeResource || resource.NativeResource == FallbackColor.NativeResource)
+                    return false;
+                int bit = 1 << (int)slot;
+                if ((seen & bit) != 0) return false;
+                seen |= bit;
+                for (int j = 0; j < i; j++)
+                    if (resource.NativeResource == Resources[j].NativeResource) return false;
+                uint format = slot switch
+                {
+                    DlssRRResourceSemantic.InputColor or DlssRRResourceSemantic.ColorBeforeTransparency => hdr,
+                    DlssRRResourceSemantic.Depth => 40u,
+                    DlssRRResourceSemantic.MotionVectors => 34u,
+                    DlssRRResourceSemantic.SpecularHitDistance => 41u,
+                    DlssRRResourceSemantic.SubsurfaceScattering => 54u,
+                    _ => 10u
+                };
+                if (!Matches(resource, inputWidth, inputHeight, format)) return false;
+            }
+            return true;
+
+            bool Matches(in DlssRRResourceDesc resource, uint width, uint height, uint format) =>
+                resource.NativeResource != IntPtr.Zero && resource.ResourceGeneration == generation &&
+                resource.Width == width && resource.Height == height && resource.DxgiFormat == format &&
+                resource.Lifetime == DlssRRResourceLifetime.ValidUntilPresent && !resource.Optional;
+        }
     }
 
     public readonly struct DlssRRRenderEventTicket
@@ -301,6 +347,87 @@ namespace Glx.DLSSRR.Contracts
             SubmissionId = submissionId;
             FrameIndex = frameIndex;
         }
+    }
+
+    public sealed class DlssRRFrameBatchRequest
+    {
+        readonly DlssRRViewportDesc viewport;
+        readonly DlssRRFrameSubmission frame;
+        public ulong DeviceGeneration { get; }
+        public ulong ResourceGeneration => frame.RrOutput.ResourceGeneration;
+        public uint ViewportId => viewport.ViewportId;
+        public uint FrameIndex => frame.FrameIndex;
+        public bool FirstFrame { get; }
+        public bool Reset => frame.Constants.Reset;
+
+        public DlssRRFrameBatchRequest(ulong deviceGeneration, in DlssRRViewportDesc viewport, in DlssRRFrameSubmission frame, bool firstFrame)
+            : this(deviceGeneration, viewport, frame, firstFrame, frame.Constants.Reset)
+        {
+        }
+
+        DlssRRFrameBatchRequest(ulong deviceGeneration, in DlssRRViewportDesc viewport, in DlssRRFrameSubmission frame, bool firstFrame, bool reset)
+        {
+            DeviceGeneration = deviceGeneration;
+            FirstFrame = firstFrame;
+            this.viewport = CopyViewport(viewport);
+            this.frame = CopyFrame(frame, reset);
+        }
+
+        public DlssRRFrameBatchRequest WithReset() => Reset ? this : new DlssRRFrameBatchRequest(DeviceGeneration, viewport, frame, FirstFrame, true);
+
+        public bool MatchesFrameResources() => DeviceGeneration != 0 && ViewportId != 0 && FrameIndex != 0 &&
+            frame.ViewportId == ViewportId && (!FirstFrame || frame.Constants.Reset) &&
+            frame.PreExposure > 0f && !float.IsInfinity(frame.PreExposure) && frame.ExposureScale == 1f &&
+            frame.MatchesResourceTopology(viewport.InputWidth, viewport.InputHeight, viewport.OutputWidth, viewport.OutputHeight);
+
+        public bool MatchesViewportOptions(in DlssRRViewportDesc other) => viewport.ViewportId == other.ViewportId &&
+            viewport.InputWidth == other.InputWidth && viewport.InputHeight == other.InputHeight &&
+            viewport.OutputWidth == other.OutputWidth && viewport.OutputHeight == other.OutputHeight &&
+            viewport.QualityMode == other.QualityMode && viewport.Preset == other.Preset &&
+            viewport.PackedNormalRoughness == other.PackedNormalRoughness && viewport.ColorBuffersHdr == other.ColorBuffersHdr &&
+            viewport.AlphaUpscaling == other.AlphaUpscaling;
+
+        public DlssRRViewportDesc CopyViewport() => CopyViewport(viewport);
+        public DlssRRFrameSubmission CopyFrame() => CopyFrame(frame, Reset);
+
+        static T[] Copy<T>(T[] values) => values == null ? null : (T[])values.Clone();
+
+        static DlssRRViewportDesc CopyViewport(in DlssRRViewportDesc v) => new DlssRRViewportDesc(v.ViewportId,
+            v.InputWidth, v.InputHeight, v.OutputWidth, v.OutputHeight, v.QualityMode, v.Preset, v.PackedNormalRoughness,
+            v.ColorBuffersHdr, v.AlphaUpscaling, Copy(v.WorldToCameraView), Copy(v.CameraViewToWorld));
+
+        static DlssRRFrameSubmission CopyFrame(in DlssRRFrameSubmission f, bool reset)
+        {
+            var c = f.Constants;
+            var constants = new DlssRRConstants(Copy(c.CameraViewToClip), Copy(c.ClipToCameraView), Copy(c.PrevClipToClip),
+                Copy(c.ClipToPrevClip), Copy(c.CameraViewToClipPrev), c.JitterOffsetX, c.JitterOffsetY, c.MvecScaleX,
+                c.MvecScaleY, Copy(c.CameraPos), Copy(c.CameraUp), Copy(c.CameraRight), Copy(c.CameraForward),
+                c.CameraNear, c.CameraFar, c.CameraFov, c.AspectRatio, c.DepthInverted, c.MotionVectorsJittered, reset);
+            return new DlssRRFrameSubmission(f.ViewportId, f.FrameIndex, f.PreExposure, f.ExposureScale, constants,
+                Copy(f.Resources), f.FallbackColor, f.RrOutput);
+        }
+    }
+
+    public sealed class DlssRRFrameBatch
+    {
+        public readonly DlssRRFrameBatchRequest Request;
+        public readonly DlssRRRenderEventTicket Create, Allocate, Evaluate;
+
+        public DlssRRFrameBatch(DlssRRFrameBatchRequest request, DlssRRRenderEventTicket create,
+            DlssRRRenderEventTicket allocate, DlssRRRenderEventTicket evaluate)
+        {
+            Request = request;
+            Create = create;
+            Allocate = allocate;
+            Evaluate = evaluate;
+        }
+    }
+
+    public interface IDlssRRFrameBatchBackend : IDlssRRBackend
+    {
+        // A false return commits nothing; the exact committed batch is the only cancellation unit.
+        bool TryCommitFrameBatch(DlssRRFrameBatchRequest request, out DlssRRFrameBatch batch, out int failureCode, out string reason);
+        bool TryCancelUnhandedFrameBatch(DlssRRFrameBatch batch);
     }
 
     public readonly struct DlssRRServiceSnapshot

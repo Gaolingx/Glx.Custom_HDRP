@@ -186,7 +186,8 @@ namespace UnityEngine.Rendering.HighDefinition
         TextureHandle DenoiseAO(RenderGraph renderGraph, HDCamera hdCamera, TraceAmbientOcclusionResult traceAOResult, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle motionVectorBuffer, TextureHandle historyValidationBuffer)
         {
 #if UNITY_EDITOR
-            if (RRBranchProbe.For(hdCamera, "RTAO") is RRBranchProbe probe) probe.denoiseCalls++;
+            var probe = RRBranchProbe.For(hdCamera, "RTAO");
+            if (probe != null) probe.denoiseCalls++;
 #endif
             var aoSettings = hdCamera.volumeStack.GetComponent<ScreenSpaceAmbientOcclusion>();
             if (aoSettings.denoise)
@@ -207,7 +208,11 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 TextureHandle denoisedRTAO = GetTemporalFilter().Denoise(renderGraph, hdCamera, filterParams,
                     traceAOResult.signalBuffer, traceAOResult.velocityBuffer, historyBuffer,
-                    depthBuffer, normalBuffer, motionVectorBuffer, historyValidationBuffer);
+                    depthBuffer, normalBuffer, motionVectorBuffer, historyValidationBuffer
+#if UNITY_EDITOR
+                    , probe
+#endif
+                );
 
                 // Apply the diffuse denoiser
                 HDDiffuseDenoiser diffuseDenoiser = GetDiffuseDenoiser();
@@ -217,7 +222,12 @@ namespace UnityEngine.Rendering.HighDefinition
                 ddParams.halfResolutionFilter = false;
                 ddParams.jitterFilter = false;
                 ddParams.resolutionMultiplier = 1.0f;
-                TextureHandle result = diffuseDenoiser.Denoise(renderGraph, hdCamera, ddParams, denoisedRTAO, depthBuffer, normalBuffer, traceAOResult.signalBuffer);
+                TextureHandle result = diffuseDenoiser.Denoise(renderGraph, hdCamera, ddParams, denoisedRTAO, depthBuffer, normalBuffer,
+                    traceAOResult.signalBuffer
+#if UNITY_EDITOR
+                    , probe
+#endif
+                );
                 PropagateRayTracedAmbientOcclusionHistoryValidity(hdCamera);
                 return result;
             }
@@ -227,6 +237,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class ComposeRTAOPassData
         {
+#if UNITY_EDITOR
+            internal RRBranchProbe probe;
+#endif
             // Generic attributes
             public float intensity;
 
@@ -252,6 +265,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 var aoSettings = hdCamera.volumeStack.GetComponent<ScreenSpaceAmbientOcclusion>();
 
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "RTAO");
+#endif
                 passData.intensity = aoSettings.intensity.value;
                 passData.actualWidth = hdCamera.actualWidth;
                 passData.actualHeight = hdCamera.actualHeight;
@@ -272,6 +288,14 @@ namespace UnityEngine.Rendering.HighDefinition
                         int numTilesYHR = (texHeight + (areaTileSize - 1)) / areaTileSize;
                         using (new ProfilingScope(ctx.cmd, s_RTAOApplyIntensity))
                             ctx.cmd.DispatchCompute(data.aoShaderCS, data.intensityKernel, numTilesXHR, numTilesYHR, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe != null)
+                        {
+                            data.probe.rtaoComposeDispatches++;
+                            if (data.probe.rtaoComposed != null)
+                                ctx.cmd.RequestAsyncReadback((Texture)data.outputTexture, 0, data.probe.rtaoComposed);
+                        }
+#endif
                     });
 
                 return passData.outputTexture;

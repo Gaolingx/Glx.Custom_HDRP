@@ -1,8 +1,10 @@
+using System;
+using System.Collections.Generic;
 using Glx.DLSSRR.Contracts;
 
 namespace Glx.DLSSRR.Tests.Fakes
 {
-    public sealed class FakeDlssRRBackend : IDlssRRBackend
+    public sealed class FakeDlssRRBackend : IDlssRRFrameBatchBackend
     {
         public bool InitializeSucceeds { get; set; } = true;
         public bool SupportQuerySucceeds { get; set; } = true;
@@ -14,6 +16,15 @@ namespace Glx.DLSSRR.Tests.Fakes
         public DlssRRExecutionOutcome SubmissionOutcome { get; set; } = DlssRRExecutionOutcome.Queued;
         public int FailureCode { get; set; }
         public string FailureReason { get; set; } = string.Empty;
+
+        readonly HashSet<DlssRRFrameBatch> reservedBatches = new HashSet<DlssRRFrameBatch>();
+        readonly HashSet<int> recordedTickets = new HashSet<int>();
+        int issuedBatchTickets;
+        public int BatchCapacity { get; set; }
+        public int BatchAttempts { get; private set; }
+        public int BatchCancellations { get; private set; }
+        public int ReservedBatchTickets { get; private set; }
+        public int IssuedBatchTickets => issuedBatchTickets;
 
         public int InitializationAttempts { get; private set; }
         public int ViewportAttempts { get; private set; }
@@ -63,8 +74,53 @@ namespace Glx.DLSSRR.Tests.Fakes
             return Complete(QueueSucceeds, out failureCode, out reason);
         }
 
+        public bool TryCommitFrameBatch(DlssRRFrameBatchRequest request, out DlssRRFrameBatch batch, out int failureCode, out string reason)
+        {
+            BatchAttempts++;
+            int count = request.FirstFrame ? 3 : 1;
+            batch = null;
+            if (BatchCapacity - ReservedBatchTickets < count)
+            {
+                failureCode = -1;
+                reason = "Fake RR frame batch capacity exhausted.";
+                return false;
+            }
+            batch = new DlssRRFrameBatch(request, request.FirstFrame ? MakeTicket(1) : default,
+                request.FirstFrame ? MakeTicket(3) : default, MakeTicket(5));
+            reservedBatches.Add(batch);
+            ReservedBatchTickets += count;
+            return Complete(true, out failureCode, out reason);
+
+            DlssRRRenderEventTicket MakeTicket(int kind) => new DlssRRRenderEventTicket(new IntPtr(1), kind, ++issuedBatchTickets, request.FrameIndex);
+        }
+
+        public bool TryCancelUnhandedFrameBatch(DlssRRFrameBatch batch)
+        {
+            BatchCancellations++;
+            if (!reservedBatches.Remove(batch)) return false;
+            ReservedBatchTickets -= batch.Request.FirstFrame ? 3 : 1;
+            return true;
+        }
+
+        public void SimulateRecordedBatch(DlssRRFrameBatch batch)
+        {
+            if (!reservedBatches.Remove(batch)) throw new InvalidOperationException("Batch is not reserved.");
+            ReservedBatchTickets -= batch.Request.FirstFrame ? 3 : 1;
+            if (batch.Request.FirstFrame)
+            {
+                recordedTickets.Add(batch.Create.SubmissionId);
+                recordedTickets.Add(batch.Allocate.SubmissionId);
+            }
+            recordedTickets.Add(batch.Evaluate.SubmissionId);
+        }
+
         public bool TryGetSubmissionResult(int submissionId, out DlssRRExecutionOutcome outcome, out int failureCode, out string reason)
         {
+            if (recordedTickets.Remove(submissionId))
+            {
+                outcome = DlssRRExecutionOutcome.Success;
+                return Complete(true, out failureCode, out reason);
+            }
             outcome = SubmissionOutcome;
             var success = submissionId == Ticket.SubmissionId;
             return Complete(success, out failureCode, out reason);

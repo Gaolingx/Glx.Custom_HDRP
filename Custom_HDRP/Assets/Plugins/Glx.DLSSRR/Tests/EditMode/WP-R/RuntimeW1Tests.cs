@@ -573,6 +573,280 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.AreEqual(DlssRRExecutionOutcome.QueueFailed, service.GetCameraSnapshot(1).LastExecutionOutcome);
         }
 
+        [Test, Category("C5AtomicBatch")]
+        public void BatchRequestFreezesCallerArraysAndReuseNeedsRecordedBootstrap()
+        {
+            fake.BatchCapacity = 3;
+            var matrix = new float[16];
+            matrix[0] = 1;
+            var resources = FrameInputs(7);
+            var initial = FrameBatch(12, true, true, 3, 7, matrix, resources);
+            matrix[0] = 5;
+            resources[0] = default;
+            initial.CopyFrame().Constants.CameraViewToClip[0] = 9;
+            initial.CopyFrame().Resources[0] = default;
+            initial.CopyViewport().WorldToCameraView[0] = 9;
+            Assert.AreEqual(1f, initial.CopyFrame().Constants.CameraViewToClip[0]);
+            Assert.AreEqual(1f, initial.CopyViewport().WorldToCameraView[0]);
+            Assert.AreEqual(new IntPtr(1), initial.CopyFrame().Resources[0].NativeResource);
+
+            Assert.True(service.TryCommitFrameBatch(1, initial, out var bootstrap, out _, out _));
+            Assert.AreEqual(new[] { (int)RREvent.Create, (int)RREvent.Allocate, (int)RREvent.Evaluate },
+                new[] { bootstrap.Create.EventId, bootstrap.Allocate.EventId, bootstrap.Evaluate.EventId });
+            var reuse = FrameBatch(13, false, false, 3, 7);
+            Assert.False(service.TryCommitFrameBatch(1, reuse, out var pending, out _, out _));
+            Assert.IsNull(pending);
+            Assert.AreEqual(1, fake.BatchAttempts);
+            fake.SimulateRecordedBatch(bootstrap);
+            Assert.True(service.TryGetSubmissionResult(bootstrap.Create.SubmissionId, out _, out _, out _));
+            Assert.True(service.TryGetSubmissionResult(bootstrap.Allocate.SubmissionId, out _, out _, out _));
+            Assert.True(service.TryGetSubmissionResult(bootstrap.Evaluate.SubmissionId, out var outcome, out _, out _));
+            Assert.AreEqual(DlssRRExecutionOutcome.Success, outcome);
+            Assert.False(service.TryCancelUnhandedFrameBatch(bootstrap));
+            Assert.False(service.TryCommitFrameBatch(1, FrameBatch(12, false, false, 3, 7), out _, out _, out _));
+            Assert.False(service.TryCommitFrameBatch(1, FrameBatch(13, false, false, 4, 7), out _, out _, out _));
+            Assert.False(service.TryCommitFrameBatch(1, FrameBatch(13, false, false, 3, 8), out _, out _, out _));
+            Assert.False(service.TryCommitFrameBatch(1, FrameBatch(13, false, false, 3, 7, preset: DlssRRPreset.D), out _, out _, out _));
+            Assert.AreEqual(1, fake.BatchAttempts);
+            Assert.True(service.TryCommitFrameBatch(1, reuse, out var next, out _, out _));
+            Assert.Zero(next.Create.SubmissionId);
+            Assert.Zero(next.Allocate.SubmissionId);
+            Assert.AreEqual(4, next.Evaluate.SubmissionId);
+            Assert.AreEqual(13u, next.Evaluate.FrameIndex);
+        }
+
+        [Test, Category("C5AtomicBatch")]
+        public void BatchCapacityFailurePublishesNothingAndCannotReuseCancelledGeneration()
+        {
+            fake.BatchCapacity = 2;
+            Assert.False(service.TryCommitFrameBatch(1, FrameBatch(0, true, true, 3, 7), out _, out _, out _));
+            Assert.False(service.TryCommitFrameBatch(1, FrameBatch(12, true, false, 3, 7), out _, out _, out _));
+            Assert.Zero(fake.BatchAttempts);
+            var request = FrameBatch(12, true, true, 3, 7);
+            Assert.False(service.TryCommitFrameBatch(1, request, out var rejected, out _, out _));
+            Assert.IsNull(rejected);
+            Assert.Zero(fake.ReservedBatchTickets);
+            Assert.Zero(fake.IssuedBatchTickets);
+            Assert.AreEqual(DlssRRExecutionOutcome.QueueFailed, service.GetCameraSnapshot(1).LastExecutionOutcome);
+
+            fake.BatchCapacity = 3;
+            service.RequestRetry(1);
+            Assert.True(service.TryCommitFrameBatch(1, request, out var batch, out _, out _));
+            Assert.AreEqual(1, batch.Create.SubmissionId);
+            Assert.False(service.TryCancelUnhandedFrameBatch(new DlssRRFrameBatch(request, batch.Create, batch.Evaluate, batch.Allocate)));
+            Assert.Zero(fake.BatchCancellations);
+            Assert.True(service.TryCancelUnhandedFrameBatch(batch));
+            Assert.False(service.TryCancelUnhandedFrameBatch(batch));
+            Assert.AreEqual(1, fake.BatchCancellations);
+            Assert.Zero(fake.ReservedBatchTickets);
+            Assert.False(service.TryGetSubmissionResult(batch.Evaluate.SubmissionId, out _, out _, out _));
+            service.RequestRetry(1);
+            Assert.False(service.TryCommitFrameBatch(1, FrameBatch(13, true, true, 3, 8), out _, out _, out _));
+            Assert.AreEqual(2, fake.BatchAttempts);
+        }
+
+        [Test, Category("C5ResetLifecycle")]
+        public void FrameResetWaitsForTheMatchingEvaluateAndPreservesANewerRequest()
+        {
+            fake.BatchCapacity = 3;
+            service.StageFrameReset(1);
+            var bootstrap = Commit(12, true);
+            fake.SimulateRecordedBatch(bootstrap);
+            Assert.True(service.TryGetSubmissionResult(bootstrap.Create.SubmissionId, out _, out _, out _));
+            Assert.True(service.TryGetSubmissionResult(bootstrap.Allocate.SubmissionId, out _, out _, out _));
+            Assert.True(service.HasPendingFrameReset(1));
+            Record(bootstrap);
+            Assert.False(service.HasPendingFrameReset(1));
+
+            service.RequestResetHistory(1);
+            var request = FrameBatch(13, false, false, 3, 7);
+            Assert.True(service.TryCommitFrameBatch(1, request, out var firstReset, out _, out _));
+            Assert.False(request.CopyFrame().Constants.Reset);
+            Assert.True(firstReset.Request.CopyFrame().Constants.Reset);
+            Assert.False(service.TryGetSubmissionResult(firstReset.Evaluate.SubmissionId, out var outcome, out _, out _));
+            Assert.AreEqual(DlssRRExecutionOutcome.Queued, outcome);
+            service.StageFrameReset(1);
+            service.StageFrameReset(1);
+            Assert.False(service.TryCommitFrameBatch(1, FrameBatch(14, false, false, 3, 7), out _, out int code, out _));
+            Assert.AreEqual((int)RRResult.Pending, code);
+            Assert.AreEqual(2, fake.BatchAttempts);
+
+            fake.SimulateRecordedBatch(firstReset);
+            Record(firstReset);
+            Assert.True(service.HasPendingFrameReset(1));
+            var secondReset = Commit(14);
+            Assert.True(secondReset.Request.CopyFrame().Constants.Reset);
+            fake.SimulateRecordedBatch(secondReset);
+            Record(secondReset);
+            Assert.False(service.HasPendingFrameReset(1));
+            Assert.False(Commit(15).Request.CopyFrame().Constants.Reset);
+
+            DlssRRFrameBatch Commit(uint index, bool first = false)
+            {
+                Assert.True(service.TryCommitFrameBatch(1, FrameBatch(index, first, first, 3, 7), out var batch, out _, out var reason), reason);
+                return batch;
+            }
+
+            void Record(DlssRRFrameBatch batch)
+            {
+                Assert.True(service.TryGetSubmissionResult(batch.Evaluate.SubmissionId, out var result, out int failure, out _));
+                Assert.AreEqual(DlssRRExecutionOutcome.Success, result);
+                Assert.Zero(failure);
+            }
+        }
+
+        [Test, Category("C5ResetLifecycle")]
+        public void FrameResetSurvivesCapacityRejectionAndConfirmedCancellation()
+        {
+            fake.BatchCapacity = 2;
+            service.StageFrameReset(1);
+            Assert.False(service.TryCommitFrameBatch(1, FrameBatch(12, true, false, 3, 7), out _, out _, out _));
+            Assert.Zero(fake.BatchAttempts);
+            Assert.True(service.HasPendingFrameReset(1));
+            var request = FrameBatch(12, true, true, 3, 7);
+            Assert.False(service.TryCommitFrameBatch(1, request, out _, out _, out _));
+            Assert.Zero(fake.IssuedBatchTickets);
+            Assert.True(service.HasPendingFrameReset(1));
+            fake.BatchCapacity = 3;
+            service.RequestRetry(1);
+            Assert.True(service.TryCommitFrameBatch(1, request, out var batch, out _, out _));
+            Assert.True(service.TryCancelUnhandedFrameBatch(batch));
+            Assert.False(service.TryGetSubmissionResult(batch.Evaluate.SubmissionId, out _, out _, out _));
+            Assert.True(service.HasPendingFrameReset(1));
+        }
+
+        [TestCase(false), TestCase(true), Category("C5ResetLifecycle")]
+        public void FrameResetSurvivesWrongEpochOrFallbackReceipt(bool stale)
+        {
+            fake.BatchCapacity = 3;
+            service.StageFrameReset(1);
+            Assert.True(service.TryCommitFrameBatch(1, FrameBatch(12, true, true, 3, 7), out var batch, out _, out _));
+            if (stale)
+            {
+                service.RequestRetry(1);
+                fake.SimulateRecordedBatch(batch);
+            }
+            else
+            {
+                fake.Ticket = batch.Evaluate;
+                fake.SubmissionOutcome = DlssRRExecutionOutcome.SpatialFallback;
+            }
+            Assert.True(service.TryGetSubmissionResult(batch.Evaluate.SubmissionId, out var outcome, out _, out _));
+            Assert.AreEqual(stale ? DlssRRExecutionOutcome.Success : DlssRRExecutionOutcome.SpatialFallback, outcome);
+            Assert.True(service.HasPendingFrameReset(1));
+        }
+
+        [Test, Category("C5ResetLifecycle")]
+        public void UnknownResetReceiptBlocksFurtherBatchesWithoutConsumingReset()
+        {
+            fake.BatchCapacity = 3;
+            Assert.True(service.TryCommitFrameBatch(1, FrameBatch(12, true, true, 3, 7), out var bootstrap, out _, out _));
+            fake.SimulateRecordedBatch(bootstrap);
+            Assert.True(service.TryGetSubmissionResult(bootstrap.Evaluate.SubmissionId, out _, out _, out _));
+            service.StageFrameReset(1);
+            Assert.True(service.TryCommitFrameBatch(1, FrameBatch(13, false, false, 3, 7), out var batch, out _, out _));
+            fake.FailureCode = (int)RRResult.Internal;
+            Assert.False(service.TryGetSubmissionResult(batch.Evaluate.SubmissionId, out var outcome, out int code, out _));
+            Assert.AreEqual(DlssRRExecutionOutcome.Queued, outcome);
+            Assert.AreEqual((int)RRResult.Internal, code);
+            Assert.True(service.HasPendingFrameReset(1));
+            service.RequestRetry(1);
+            Assert.False(service.TryCommitFrameBatch(1, FrameBatch(14, false, false, 3, 7), out _, out _, out _));
+            Assert.AreEqual(2, fake.BatchAttempts);
+        }
+
+        static DlssRRFrameBatchRequest FrameBatch(uint index, bool first, bool reset, ulong device, ulong generation,
+            float[] matrix = null, DlssRRResourceDesc[] resources = null, DlssRRPreset preset = DlssRRPreset.F)
+        {
+            var viewport = new DlssRRViewportDesc(1, 320, 240, 640, 480, DlssRRQualityMode.Quality, preset,
+                true, true, false, matrix, matrix);
+            var zero = new float[16];
+            var vector = new float[3];
+            var constants = new DlssRRConstants(matrix ?? zero, zero, zero, zero, zero, 0, 0, 1, 1, vector, vector, vector, vector,
+                .1f, 100, 1, 4f / 3f, true, false, reset);
+            var frame = new DlssRRFrameSubmission(1, index, 1, 1, constants,
+                resources ?? FrameInputs(generation),
+                Resource(DlssRRResourceSemantic.FallbackColor, 2, generation, 640, 480),
+                Resource(DlssRRResourceSemantic.OutputColor, 3, generation, 640, 480));
+            return new DlssRRFrameBatchRequest(device, viewport, frame, first);
+        }
+
+        static DlssRRResourceDesc[] FrameInputs(ulong generation, bool sss = false)
+        {
+            var inputs = new[]
+            {
+                Resource(DlssRRResourceSemantic.InputColor, 1, generation),
+                Resource(DlssRRResourceSemantic.Depth, 4, generation, format: 40),
+                Resource(DlssRRResourceSemantic.MotionVectors, 5, generation, format: 34),
+                Resource(DlssRRResourceSemantic.Albedo, 6, generation),
+                Resource(DlssRRResourceSemantic.SpecularAlbedo, 7, generation),
+                Resource(DlssRRResourceSemantic.NormalRoughness, 8, generation),
+                Resource(DlssRRResourceSemantic.SpecularHitDistance, 9, generation, format: 41),
+                Resource(DlssRRResourceSemantic.ColorBeforeTransparency, 10, generation)
+            };
+            return sss ? inputs.Append(Resource(DlssRRResourceSemantic.SubsurfaceScattering, 11, generation, format: 54)).ToArray() : inputs;
+        }
+
+        static DlssRRResourceDesc Resource(DlssRRResourceSemantic semantic, int pointer, ulong generation,
+            uint width = 320, uint height = 240, uint format = 10) =>
+            new DlssRRResourceDesc(new IntPtr(pointer), generation, width, height, format, semantic, 0, DlssRRResourceLifetime.ValidUntilPresent, false);
+
+        [TestCase(false), TestCase(true)]
+        public unsafe void CompactFrameInputsMarshalWithoutAliasingOutputOrFallback(bool sss)
+        {
+            var inputs = FrameInputs(7, sss);
+            Array.Reverse(inputs);
+            var request = FrameBatch(12, true, true, 3, 7, resources: inputs);
+            var frame = request.CopyFrame();
+            var scratch = stackalloc NativeRRResourceDesc[9];
+            Assert.IsTrue(request.MatchesFrameResources());
+            Assert.IsTrue(NativeRRConvert.Frame(frame, scratch, 9, out var native));
+            Assert.AreEqual(sss ? 9u : 8u, native.resourceCount);
+            Assert.IsTrue(native.resources == scratch);
+            Assert.AreEqual(2UL, native.fallbackColor.nativeResource);
+            Assert.AreEqual(3UL, native.rrOutput.nativeResource);
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                Assert.AreEqual((uint)inputs[i].Semantic, scratch[i].semantic);
+                Assert.AreEqual((ulong)inputs[i].NativeResource.ToInt64(), scratch[i].nativeResource);
+                Assert.AreEqual(7UL, scratch[i].resourceGeneration);
+            }
+        }
+
+        [TestCase("missing"), TestCase("output slot"), TestCase("fallback slot"), TestCase("duplicate guide"),
+         TestCase("aliased output"), TestCase("aliased fallback"), TestCase("aliased guide"),
+         TestCase("stale generation"), TestCase("wrong dimensions"), TestCase("wrong format")]
+        public unsafe void InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(string fault)
+        {
+            var inputs = FrameInputs(7);
+            switch (fault)
+            {
+                case "missing": Array.Resize(ref inputs, 7); break;
+                case "output slot": inputs[1] = Resource(DlssRRResourceSemantic.OutputColor, 4, 7); break;
+                case "fallback slot": inputs[1] = Resource(DlssRRResourceSemantic.FallbackColor, 4, 7); break;
+                case "duplicate guide": inputs[4] = Resource(DlssRRResourceSemantic.Albedo, 7, 7); break;
+                case "aliased output": inputs[1] = Resource(DlssRRResourceSemantic.Depth, 3, 7, format: 40); break;
+                case "aliased fallback": inputs[1] = Resource(DlssRRResourceSemantic.Depth, 2, 7, format: 40); break;
+                case "aliased guide": inputs[1] = Resource(DlssRRResourceSemantic.Depth, 5, 7, format: 40); break;
+                case "stale generation": inputs[1] = Resource(DlssRRResourceSemantic.Depth, 4, 8, format: 40); break;
+                case "wrong dimensions": inputs[1] = Resource(DlssRRResourceSemantic.Depth, 4, 7, width: 640, format: 40); break;
+                case "wrong format": inputs[1] = Resource(DlssRRResourceSemantic.Depth, 4, 7, format: 41); break;
+                default: Assert.Fail(fault); break;
+            }
+            var request = FrameBatch(12, true, true, 3, 7, resources: inputs);
+            fake.BatchCapacity = 3;
+            Assert.False(service.TryCommitFrameBatch(1, request, out var batch, out int code, out _));
+            Assert.IsNull(batch);
+            Assert.AreEqual((int)RRResult.InvalidArg, code);
+            Assert.Zero(fake.BatchAttempts + fake.IssuedBatchTickets + fake.ReservedBatchTickets);
+            Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, service.GetCameraSnapshot(1).LastExecutionOutcome);
+            var scratch = stackalloc NativeRRResourceDesc[9];
+            Assert.IsFalse(NativeRRConvert.Frame(request.CopyFrame(), scratch, 9, out var native));
+            Assert.Zero(native.structSize);
+            Assert.Zero(native.resourceCount);
+            Assert.IsTrue(native.resources == null);
+        }
+
         [Test]
         public void StopKeepsViewportReservedThroughReleaseRecording()
         {

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 21:52:04Z" end-time="2026-12-24 21:52:06Z" duration="2.7643335">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="203" result="Passed" start-time="2026-12-24 21:52:04Z" end-time="2026-12-24 21:52:06Z" duration="2.764334" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1069" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-24 21:52:04Z" end-time="2026-12-24 21:52:06Z" duration="2.753725" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="64780" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1070" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-24 21:52:04Z" end-time="2026-12-24 21:52:06Z" duration="2.752263" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1071" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-24 21:52:04Z" end-time="2026-12-24 21:52:06Z" duration="2.751022" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1072" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-24 21:52:04Z" end-time="2026-12-24 21:52:06Z" duration="2.749679" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1073" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-24 21:52:04Z" end-time="2026-12-24 21:52:06Z" duration="2.748360" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1075" name="WPG" fullname="Glx.DLSSRR.Tests.PlayMode.WPG" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-24 21:52:04Z" end-time="2026-12-24 21:52:06Z" duration="2.746921" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="ProductionGuideCaptureTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-24 21:52:04Z" end-time="2026-12-24 21:52:06Z" duration="2.745450" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1033" name="SponzaNeverHandedBatchCancelsBeforeCopyingFallback" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.SponzaNeverHandedBatchCancelsBeforeCopyingFallback" methodname="SponzaNeverHandedBatchCancelsBeforeCopyingFallback" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="873525997" result="Passed" start-time="2026-12-24 21:52:04Z" end-time="2026-12-24 21:52:06Z" duration="1.904019" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5AtomicBatch" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+[P1 production setup] ssr=True tracing=RayTracing mode=Performance full=True rtField=True ssrField=True sssField=True
+[Glx.DLSSRR] camera=31272 -1: RR fallback copy/state restore not validated.
+[Glx.DLSSRR] QueueFailed submission=3 code=7: RR committed batch cancelled before Unity handoff.
+[P1 production] frame=1453 scheduled=5F depth=D32_SFloat_S8_UInt motion=R16G16_SFloat exposure=0.2083333 scale=1 resolved=True reset=True code=7 reason=RR committed batch cancelled before Unity handoff.
+[C5 atomic batch] frame=1453 capacity=3 issued=3 cancelled=1 outcome=QueueFailed; no Unity events handed off
+[C5 managed fallback] frame=1453, (320, 240) -> (640, 480); 307200 matched pixels; viewport/frame attempts=0
+]]></output>
+                  </test-case>
+                  <test-case id="1042" name="SponzaRejectedAutoExposureRetainsRROnlyResetWhenFixedReturns" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.SponzaRejectedAutoExposureRetainsRROnlyResetWhenFixedReturns" methodname="SponzaRejectedAutoExposureRetainsRROnlyResetWhenFixedReturns" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="782875985" result="Passed" start-time="2026-12-24 21:52:06Z" end-time="2026-12-24 21:52:06Z" duration="0.181109" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5ResetLifecycle" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[P1 production setup] ssr=True tracing=RayTracing mode=Performance full=True rtField=True ssrField=True sssField=True
+[Glx.DLSSRR] camera=34204 -1: RR fallback copy/state restore not validated.
+[C5 reset lifecycle] candidate warmup: frame=1471 resolved=True preflightReset=True pendingRRReset=True hdrpResetAfterPost=False Off/Queued
+[Glx.DLSSRR] camera=34204 -1: RR fallback copy/state restore not validated.
+[C5 reset lifecycle] fixed baseline: frame=1472 resolved=True preflightReset=False pendingRRReset=False hdrpResetAfterPost=False Off/NotSubmitted
+[Glx.DLSSRR] camera=34204 -1: RR current-frame exposure unavailable or invalid.
+[C5 reset lifecycle] automatic rejected: frame=1473 resolved=False preflightReset=True pendingRRReset=True hdrpResetAfterPost=False Off/NotSubmitted
+[Glx.DLSSRR] camera=34204 -1: RR fallback copy/state restore not validated.
+[C5 reset lifecycle] fixed restored: frame=1474 resolved=True preflightReset=False pendingRRReset=True hdrpResetAfterPost=False Off/NotSubmitted
+[Glx.DLSSRR] camera=34204 -1: RR fallback copy/state restore not validated.
+[C5 reset lifecycle] explicit HDRP reset: frame=1475 resolved=True preflightReset=True pendingRRReset=True hdrpResetAfterPost=False Off/NotSubmitted
+]]></output>
+                  </test-case>
+                  <test-case id="1032" name="SponzaRejectedBatchCopiesFallbackWithoutPartialTickets" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.SponzaRejectedBatchCopiesFallbackWithoutPartialTickets" methodname="SponzaRejectedBatchCopiesFallbackWithoutPartialTickets" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="746223971" result="Passed" start-time="2026-12-24 21:52:06Z" end-time="2026-12-24 21:52:06Z" duration="0.647186" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5AtomicBatch" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[P1 production setup] ssr=True tracing=RayTracing mode=Performance full=True rtField=True ssrField=True sssField=True
+[Glx.DLSSRR] camera=34358 -1: RR fallback copy/state restore not validated.
+[Glx.DLSSRR] QueueFailed submission=0 code=-1: Fake RR frame batch capacity exhausted.
+[P1 production] frame=1485 scheduled=5F depth=D32_SFloat_S8_UInt motion=R16G16_SFloat exposure=0.2083333 scale=1 resolved=True reset=True code=-1 reason=Fake RR frame batch capacity exhausted.
+[C5 atomic batch] frame=1485 capacity=2 issued=0 cancelled=0 outcome=QueueFailed; no Unity events handed off
+[C5 managed fallback] frame=1485, (320, 240) -> (640, 480); 307200 matched pixels; viewport/frame attempts=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

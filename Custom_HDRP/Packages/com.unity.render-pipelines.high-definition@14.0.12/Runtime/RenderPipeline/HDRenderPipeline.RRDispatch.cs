@@ -23,10 +23,17 @@ namespace UnityEngine.Rendering.HighDefinition
 
         private DlssRRActiveMode FinalizeRRPreflight(HDCamera hdCamera, DecalSystem.CullResult decals)
         {
+            var camera = hdCamera.camera;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (m_RRGuideProductionCamera == camera.GetInstanceID())
+                RetireRRGuideProductionLease();
+#endif
             if (!hdCamera.RRRequestedCandidate)
                 return DlssRRActiveMode.Off;
-
-            var camera = hdCamera.camera;
+#if UNITY_EDITOR
+            if (RRPreflight.IndirectDiffuseObserved != null)
+                RRPreflight.IndirectDiffuseObserved(hdCamera, GetIndirectDiffuseMode(hdCamera), GetIndirectDiffuseMode(hdCamera, true));
+#endif
             var reflections = hdCamera.volumeStack.GetComponent<ScreenSpaceReflection>();
             var inputs = new RRPreflightInputs
             {
@@ -53,6 +60,8 @@ namespace UnityEngine.Rendering.HighDefinition
             RRPreflight.ExposureObserved?.Invoke(inputs.cameraId, inputs.preExposure, inputs.exposureScale, exposureResolved, inputs.exposureReset);
 #endif
             var service = DlssRRServiceRegistry.Service;
+            if (inputs.exposureReset && service is DLSSRRRuntimeService runtime)
+                runtime.StageFrameReset(inputs.cameraId);
             bool sss = hdCamera.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering);
             bool rtSss = sss && hdCamera.frameSettings.IsEnabled(FrameSettingsField.RayTracing) &&
                 hdCamera.volumeStack.GetComponent<SubSurfaceScattering>().rayTracing.value && GetRayTracingState();
@@ -69,7 +78,8 @@ namespace UnityEngine.Rendering.HighDefinition
             ready = RRProductionProducerMask(hdCamera, inputs.postProcess, rayTracedReflection, sss, rtSss);
 #endif
             var coverage = RRGuideCoverageBuilder.Build(service, inputs.cameraId, inputs.frameIndex,
-                hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors), sss, rtSss, ready, customPass, decalProjector);
+                hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors), sss, rtSss, ready, customPass, decalProjector,
+                hdCamera.frameSettings.litShaderMode);
             if (coverage.FailureCode == 0)
             {
                 inputs.viewport = CreateRRViewport(hdCamera, inputs, service);
@@ -77,6 +87,11 @@ namespace UnityEngine.Rendering.HighDefinition
                 inputs.descriptorsValid = PrepareRRProductionCapture(hdCamera, GetColorBufferFormat());
 #endif
             }
+#if UNITY_EDITOR
+            var witness = RRGuideCapture.ProductionBatchWitness;
+            if (witness != null && RRGuideCapture.ProductionBatchWitnessCamera == camera)
+                return RRPreflight.Evaluate(service, inputs, coverage, () => ObserveRRBatchCandidate(hdCamera, inputs, witness));
+#endif
             return RRPreflight.Evaluate(service, inputs, coverage);
         }
 
@@ -98,12 +113,15 @@ namespace UnityEngine.Rendering.HighDefinition
                 out preExposure, out exposureScale, out reset);
         }
 
+        static readonly Matrix4x4 s_RRViewAxis = Matrix4x4.Scale(new Vector3(1, 1, -1));
+
         static float[] RRRowMajorMatrix(Matrix4x4 matrix)
         {
             var values = new float[16];
+            // Unity transforms column vectors; Streamline composes row-vector transforms.
             for (int row = 0; row < 4; ++row)
                 for (int column = 0; column < 4; ++column)
-                    values[row * 4 + column] = matrix[row, column];
+                    values[row * 4 + column] = matrix[column, row];
             return values;
         }
 
@@ -113,8 +131,29 @@ namespace UnityEngine.Rendering.HighDefinition
             return new DlssRRViewportDesc(unchecked((uint)inputs.cameraId),
                 (uint)inputs.target.x, (uint)inputs.target.y, (uint)inputs.output.x, (uint)inputs.output.y,
                 service.RequestedQuality, service.RequestedPreset, true, true, false,
-                RRRowMajorMatrix(camera.worldToCameraMatrix), RRRowMajorMatrix(camera.cameraToWorldMatrix));
+                RRRowMajorMatrix(s_RRViewAxis * camera.worldToCameraMatrix), RRRowMajorMatrix(camera.cameraToWorldMatrix * s_RRViewAxis));
         }
+
+#if UNITY_EDITOR
+        static DlssRRConstants CreateRRFrameConstants(HDCamera hdCamera, bool reset)
+        {
+            var camera = hdCamera.camera;
+            var view = hdCamera.mainViewConstants;
+            var projection = view.nonJitteredViewProjMatrix * view.invViewMatrix;
+            var viewToClip = projection * s_RRViewAxis;
+            var clipToPrevClip = view.prevViewProjMatrix * view.nonJitteredViewProjMatrix.inverse;
+            var cameraToWorld = camera.cameraToWorldMatrix * s_RRViewAxis;
+            var jitter = hdCamera.taaJitter;
+            return new DlssRRConstants(RRRowMajorMatrix(viewToClip), RRRowMajorMatrix(viewToClip.inverse),
+                RRRowMajorMatrix(clipToPrevClip.inverse), RRRowMajorMatrix(clipToPrevClip), new float[16],
+                jitter.x, jitter.y, 1f, 1f, XYZ(cameraToWorld.GetColumn(3)), XYZ(cameraToWorld.GetColumn(1)),
+                XYZ(cameraToWorld.GetColumn(0)), XYZ(cameraToWorld.GetColumn(2)), camera.nearClipPlane, camera.farClipPlane,
+                2f * Mathf.Atan(1f / Mathf.Abs(projection.m11)), Mathf.Abs(projection.m11 / projection.m00),
+                SystemInfo.usesReversedZBuffer, false, reset);
+        }
+
+        static float[] XYZ(Vector4 value) => new[] { value.x, value.y, value.z };
+#endif
     }
 
     // Keep policy independent of HDRenderPipeline's native profiler/static initialization.
@@ -122,10 +161,13 @@ namespace UnityEngine.Rendering.HighDefinition
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal static Action<int, float, float, bool, bool> ExposureObserved;
+#if UNITY_EDITOR
+        internal static Action<HDCamera, IndirectDiffuseMode, IndirectDiffuseMode> IndirectDiffuseObserved;
+#endif
 #endif
 
         internal static DlssRRActiveMode Evaluate(IDlssRRRuntimeService service,
-            in HDRenderPipeline.RRPreflightInputs input, DlssRRGuideCoverageReport? coverage)
+            in HDRenderPipeline.RRPreflightInputs input, DlssRRGuideCoverageReport? coverage, Action fallbackWitness = null)
         {
             // Leave early rejections and Classic/SR snapshots untouched.
             if (input.target == Vector2Int.zero || service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
@@ -174,7 +216,13 @@ namespace UnityEngine.Rendering.HighDefinition
             if (!(input.preExposure > 0) || float.IsInfinity(input.preExposure) || input.exposureScale != 1)
                 return adapter.Reject("RR current-frame exposure unavailable or invalid.", availability: DlssRRAvailability.WaitingForResources);
             if (!input.queueFallbackValidated || !input.nativeFallbackValidated)
-                return adapter.Reject("RR fallback copy/state restore not validated.");
+            {
+                var result = adapter.Reject("RR fallback copy/state restore not validated.");
+#if UNITY_EDITOR
+                fallbackWitness?.Invoke();
+#endif
+                return result;
+            }
             return adapter.SelectRR();
         }
 

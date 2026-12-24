@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Passed" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.0717091">
+  <test-suite type="TestSuite" id="1538" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="390" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.071709" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1611" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.058097" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="51572" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1612" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.057265" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1613" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.056666" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1614" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.053377" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1615" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.049284" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1617" name="WPR" fullname="Glx.DLSSRR.Tests.EditMode.WPR" runstate="Runnable" testcasecount="55" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.045799" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1543" name="RuntimeW1Tests" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="46" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.041770" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1565" name="FrameResetSurvivesCapacityRejectionAndConfirmedCancellation" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.FrameResetSurvivesCapacityRejectionAndConfirmedCancellation" methodname="FrameResetSurvivesCapacityRejectionAndConfirmedCancellation" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="935070961" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.023536" asserts="0">
+                    <properties>
+                      <property name="Category" value="C5ResetLifecycle" />
+                    </properties>
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1568" name="FrameResetSurvivesWrongEpochOrFallbackReceipt" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.FrameResetSurvivesWrongEpochOrFallbackReceipt" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.003496" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties>
+                      <property name="Category" value="C5ResetLifecycle" />
+                    </properties>
+                    <test-case id="1566" name="FrameResetSurvivesWrongEpochOrFallbackReceipt(False)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.FrameResetSurvivesWrongEpochOrFallbackReceipt(False)" methodname="FrameResetSurvivesWrongEpochOrFallbackReceipt" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="339117302" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.001563" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1567" name="FrameResetSurvivesWrongEpochOrFallbackReceipt(True)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.FrameResetSurvivesWrongEpochOrFallbackReceipt(True)" methodname="FrameResetSurvivesWrongEpochOrFallbackReceipt" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1945760541" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.000270" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1564" name="FrameResetWaitsForTheMatchingEvaluateAndPreservesANewerRequest" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.FrameResetWaitsForTheMatchingEvaluateAndPreservesANewerRequest" methodname="FrameResetWaitsForTheMatchingEvaluateAndPreservesANewerRequest" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1349382298" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.000958" asserts="0">
+                    <properties>
+                      <property name="Category" value="C5ResetLifecycle" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1569" name="UnknownResetReceiptBlocksFurtherBatchesWithoutConsumingReset" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.UnknownResetReceiptBlocksFurtherBatchesWithoutConsumingReset" methodname="UnknownResetReceiptBlocksFurtherBatchesWithoutConsumingReset" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1453028336" result="Passed" start-time="2026-12-24 20:33:00Z" end-time="2026-12-24 20:33:00Z" duration="0.000356" asserts="0">
+                    <properties>
+                      <property name="Category" value="C5ResetLifecycle" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

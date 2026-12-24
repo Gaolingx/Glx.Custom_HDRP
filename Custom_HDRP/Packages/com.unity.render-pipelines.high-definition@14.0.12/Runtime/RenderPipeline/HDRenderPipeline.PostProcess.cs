@@ -523,16 +523,25 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 source = DynamicExposurePass(renderGraph, hdCamera, source);
 
+                TextureHandle rrOutput = default;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (m_RRGuideCapture != null && hdCamera.RRRequestedCandidate)
                 {
-                    m_RRGuideCapture.CaptureInput(renderGraph, source);
 #if UNITY_EDITOR
+                    rrOutput = m_RRGuideCapture.RRBeforePostPass(renderGraph, source, m_AfterDynamicResUpscaleRes);
                     m_RRGuideCapture.CaptureExposure(renderGraph, renderGraph.ImportTexture(GetExposureTexture(hdCamera)));
 #endif
+                    if (!rrOutput.IsValid())
+                        m_RRGuideCapture.CaptureInput(renderGraph, source);
                 }
 #endif
-                source = BeforePostSpatialFallbackPass(renderGraph, hdCamera, source);
+                if (rrOutput.IsValid())
+                {
+                    source = rrOutput;
+                    SetCurrentResolutionGroup(renderGraph, hdCamera, ResolutionGroup.AfterDynamicResUpscale);
+                }
+                else
+                    source = BeforePostSpatialFallbackPass(renderGraph, hdCamera, source);
                 source = DoDLSSPasses(renderGraph, hdCamera, DynamicResolutionHandler.UpsamplerScheduleType.BeforePost, source, depthBuffer, motionVectors);
 
                 source = CustomPostProcessPass(renderGraph, hdCamera, source, depthBuffer, normalBuffer, motionVectors, m_GlobalSettings.beforeTAACustomPostProcesses, HDProfileId.CustomPostProcessBeforeTAA);

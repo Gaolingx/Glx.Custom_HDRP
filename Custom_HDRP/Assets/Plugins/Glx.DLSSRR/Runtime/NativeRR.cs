@@ -262,11 +262,12 @@ namespace Glx.DLSSRR.Runtime
             result = default;
             NativeRRFrameDesc d = default;
             if (scratch == null || f.Resources == null || f.Resources.Length == 0 || f.Resources.Length > capacity ||
-                !DlssRRExposure.Valid(f.PreExposure) || f.ExposureScale != 1 || !Constants(f.Constants, out d.constants) ||
-                f.FallbackColor.Semantic != DlssRRResourceSemantic.FallbackColor || f.RrOutput.Semantic != DlssRRResourceSemantic.OutputColor ||
+                f.ViewportId == 0 || f.FrameIndex == 0 || !DlssRRExposure.Valid(f.PreExposure) || f.ExposureScale != 1 ||
+                !f.MatchesResourceTopology(f.Resources[0].Width, f.Resources[0].Height, f.RrOutput.Width, f.RrOutput.Height) ||
+                !Constants(f.Constants, out d.constants) ||
                 !Resource(f.FallbackColor, out d.fallbackColor) || !Resource(f.RrOutput, out d.rrOutput)) return false;
             for (int i = 0; i < f.Resources.Length; ++i)
-                if (f.Resources[i].Semantic == DlssRRResourceSemantic.FallbackColor || !Resource(f.Resources[i], out scratch[i])) return false;
+                if (!Resource(f.Resources[i], out scratch[i])) return false;
             d.structSize = (uint)sizeof(NativeRRFrameDesc);
             d.viewportId = f.ViewportId;
             d.frameIndex = f.FrameIndex;

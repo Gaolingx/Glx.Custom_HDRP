@@ -23,34 +23,36 @@ namespace UnityEngine.Rendering.HighDefinition
         // C0 carries no exact rejected counts: uint.MaxValue denotes unknown, not zero.
         internal static DlssRRGuideCoverageReport Build(IDlssRRRuntimeService service, int cameraId,
             uint frame, bool motionVectors, bool sss, bool rtSss, RRProducer ready, bool customPass = false,
-            bool decalProjector = false)
+            bool decalProjector = false, LitShaderMode litMode = LitShaderMode.Deferred)
         {
             string reason = "Missing RR service";
             int code = -1;
             if (service == null || !service.TryGetCoverageProfile(cameraId, out var p, out code, out reason))
                 return new DlssRRGuideCoverageReport(0, 0, frame, 0, 0, uint.MaxValue, uint.MaxValue,
-                    (uint)Required(sss, rtSss), 0, code == 0 ? -1 : code,
+                    (uint)Required(sss, rtSss, litMode), 0, code == 0 ? -1 : code,
                     string.IsNullOrEmpty(reason) ? "Uncertified RR content or dynamic registration" : reason);
 
             // Caller supplies only producers wired on the current production path.
-            return Evaluate(p, frame, motionVectors, sss, rtSss, ready, customPass, decalProjector);
+            return Evaluate(p, frame, motionVectors, sss, rtSss, ready, customPass, decalProjector, litMode);
         }
 
-        static RRProducer Required(bool sss, bool rtSss) => RRProducer.DepthMotion | RRProducer.Deferred |
+        static RRProducer Required(bool sss, bool rtSss, LitShaderMode litMode) => RRProducer.DepthMotion |
+            (litMode == LitShaderMode.Forward ? RRProducer.Forward : RRProducer.Deferred) |
             RRProducer.HitDistance | RRProducer.BeforeTransparency | RRProducer.Input |
             (sss ? (rtSss ? RRProducer.RtSss : RRProducer.Sss) : 0);
 
         internal static DlssRRGuideCoverageReport Evaluate(in DlssRRContentProfileSnapshot p, uint frame,
             bool motionVectors, bool sss, bool rtSss, RRProducer ready, bool customPass = false,
-            bool decalProjector = false)
+            bool decalProjector = false, LitShaderMode litMode = LitShaderMode.Deferred)
         {
-            var required = Required(sss, rtSss);
+            var required = Required(sss, rtSss, litMode);
             if (!motionVectors) ready &= ~RRProducer.DepthMotion;
             var classes = p.SupportedClasses | (customPass ? Class.Custom : 0) | (decalProjector ? Class.Decal : 0);
-            // Deferred alpha-tested surfaces keep deferred-lighting stencil coverage: surviving
-            // fragments are written, cut pixels stay uncovered and keep the guide defaults.
-            var unsupported = classes & ~(Class.DeferredLit | Class.AlphaTest | Class.Sss | Class.RtSss | Class.Transparent | Class.Particle);
-            if ((classes & (Class.ForwardLit | Class.Unlit | Class.StackLit | Class.Custom)) != 0)
+            // Forward Lit has its own guide pass, but Deferred cutout certification does not cover it.
+            var supported = litMode == LitShaderMode.Forward ? Class.ForwardLit :
+                Class.DeferredLit | Class.AlphaTest | Class.Sss | Class.RtSss | Class.Transparent | Class.Particle;
+            var unsupported = classes & ~supported;
+            if (litMode == LitShaderMode.Deferred && (classes & (Class.ForwardLit | Class.Unlit | Class.StackLit | Class.Custom)) != 0)
                 required |= RRProducer.Forward;
             if (p.TransparencyPolicy != DlssRRTransparencyPolicy.ColorBeforeTransparency || (classes & Class.Transparent) == 0)
                 unsupported |= classes & (Class.Transparent | Class.Particle);

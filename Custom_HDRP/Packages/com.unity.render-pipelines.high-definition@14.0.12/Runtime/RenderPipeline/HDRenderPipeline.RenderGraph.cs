@@ -213,6 +213,10 @@ namespace UnityEngine.Rendering.HighDefinition
                     RenderForwardOpaque(m_RenderGraph, hdCamera, colorBuffer, lightingBuffers, gpuLightListOutput, prepassOutput, vtFeedbackBuffer, shadowResult, cullingResults);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                     m_RRGuideCapture?.ResolveDeferred(m_RenderGraph, prepassOutput.depthBuffer);
+#if UNITY_EDITOR
+                    if (m_RRGuideCapture != null && RRGuideCapture.Request == null)
+                        RRGuideCapture.ProductionOpaqueWitness?.Invoke(hdCamera, m_RenderGraph, m_RRGuideCapture, prepassOutput.depthBuffer);
+#endif
                     if (m_RRGuideCapture != null && hdCamera.frameSettings.IsEnabled(FrameSettingsField.OpaqueObjects))
                     {
                         if (hdCamera.frameSettings.litShaderMode == LitShaderMode.Forward)
@@ -248,9 +252,18 @@ namespace UnityEngine.Rendering.HighDefinition
                     // No need for old stencil values here since from transparent on different features are tagged
                     ClearStencilBuffer(m_RenderGraph, hdCamera, prepassOutput.depthBuffer);
                     m_RRGuideCapture?.BeforeTransparency(m_RenderGraph, colorBuffer);
+#if UNITY_EDITOR
+                    if (RRGuideCapture.ProductionTransparencyGeometryCamera == hdCamera.camera && RRGuideCapture.Request == null)
+                        m_RRGuideCapture?.ReadTransparencyReference(m_RenderGraph, prepassOutput.resolvedDepthBuffer,
+                            prepassOutput.resolvedMotionVectorsBuffer, colorBuffer, before: true);
+#endif
 
                     colorBuffer = RenderTransparency(m_RenderGraph, hdCamera, colorBuffer, prepassOutput.resolvedNormalBuffer, vtFeedbackBuffer, currentColorPyramid, volumetricLighting, rayCountTexture, m_SkyManager.GetSkyReflection(hdCamera), gpuLightListOutput, ref prepassOutput,
                         shadowResult, cullingResults, customPassCullingResults, aovRequest, aovCustomPassBuffers);
+#if UNITY_EDITOR
+                    if (m_RRGuideCapture != null && RRGuideCapture.Request == null)
+                        RRGuideCapture.ProductionTransparencyWitness?.Invoke(hdCamera, m_RenderGraph, m_RRGuideCapture, colorBuffer);
+#endif
 
                     uiBuffer = RenderTransparentUI(m_RenderGraph, hdCamera);
 
@@ -258,6 +271,12 @@ namespace UnityEngine.Rendering.HighDefinition
                     {
                         prepassOutput.resolvedMotionVectorsBuffer = ResolveMotionVector(m_RenderGraph, hdCamera, prepassOutput.motionVectorsBuffer);
                     }
+
+#if UNITY_EDITOR
+                    if (RRGuideCapture.ProductionTransparencyGeometryCamera == hdCamera.camera && RRGuideCapture.Request == null)
+                        m_RRGuideCapture?.ReadTransparencyReference(m_RenderGraph, prepassOutput.resolvedDepthBuffer,
+                            prepassOutput.resolvedMotionVectorsBuffer, colorBuffer, before: false);
+#endif
 
                     // We push the motion vector debug texture here as transparent object can overwrite the motion vector texture content.
                     if (m_Asset.currentPlatformRenderPipelineSettings.supportMotionVectors)

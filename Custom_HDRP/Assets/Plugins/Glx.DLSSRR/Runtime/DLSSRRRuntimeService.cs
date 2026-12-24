@@ -4,6 +4,8 @@ using Glx.DLSSRR.Contracts;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Glx.DLSSRR.PlayModeTests")]
+
 namespace Glx.DLSSRR.Runtime
 {
     // Optional W1 capability input. C0 optimal settings has no preset or range arguments.
@@ -46,6 +48,8 @@ namespace Glx.DLSSRR.Runtime
             public DlssRRAvailability Availability = DlssRRAvailability.Initializing;
             public DlssRRExecutionOutcome Outcome;
             public uint Completed, Revision, Epoch;
+            public ulong ResetRequested, ResetRecorded, ResetInFlight;
+            public int ResetTicket;
             public int Code, Submission;
             public string Reason;
             public ulong Vram;
@@ -114,7 +118,22 @@ namespace Glx.DLSSRR.Runtime
             foreach (var state in cameras.Values) Invalidate(state);
         }
 
-        public void RequestResetHistory(int cameraId) => Camera(cameraId).Revision = ++revision;
+        public void RequestResetHistory(int cameraId)
+        {
+            Camera(cameraId).Revision = ++revision;
+            StageFrameReset(cameraId);
+        }
+
+        public void StageFrameReset(int cameraId)
+        {
+            var state = Camera(cameraId);
+            if (state.ResetRequested == state.ResetRecorded ||
+                (state.ResetTicket != 0 && state.ResetRequested == state.ResetInFlight))
+                ++state.ResetRequested;
+        }
+
+        internal bool HasPendingFrameReset(int cameraId) =>
+            cameras.TryGetValue(cameraId, out var state) && state.ResetRequested != state.ResetRecorded;
 
         public void RequestRetry(int cameraId)
         {

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 20:51:09Z" end-time="2026-12-24 20:51:25Z" duration="15.7023681">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="196" result="Passed" start-time="2026-12-24 20:51:09Z" end-time="2026-12-24 20:51:25Z" duration="15.702368" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1064" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="56" result="Passed" start-time="2026-12-24 20:51:09Z" end-time="2026-12-24 20:51:25Z" duration="15.693624" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="4580" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1065" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="56" result="Passed" start-time="2026-12-24 20:51:09Z" end-time="2026-12-24 20:51:25Z" duration="15.692535" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1066" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="56" result="Passed" start-time="2026-12-24 20:51:09Z" end-time="2026-12-24 20:51:25Z" duration="15.691656" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1067" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="56" result="Passed" start-time="2026-12-24 20:51:09Z" end-time="2026-12-24 20:51:25Z" duration="15.690638" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1068" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="56" result="Passed" start-time="2026-12-24 20:51:09Z" end-time="2026-12-24 20:51:25Z" duration="15.689671" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1070" name="WPG" fullname="Glx.DLSSRR.Tests.PlayMode.WPG" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-24 20:51:09Z" end-time="2026-12-24 20:51:25Z" duration="15.688906" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="ProductionGuideCaptureTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-24 20:51:09Z" end-time="2026-12-24 20:51:25Z" duration="15.687711" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1042" name="SponzaQualityRtgiReturnsRawLightingWithoutUpdatingHistory" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.SponzaQualityRtgiReturnsRawLightingWithoutUpdatingHistory" methodname="SponzaQualityRtgiReturnsRawLightingWithoutUpdatingHistory" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="904040443" result="Passed" start-time="2026-12-24 20:51:09Z" end-time="2026-12-24 20:51:25Z" duration="15.676549" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5FreshNoisyQualityRTGI" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+[P1 production setup] ssr=True tracing=RayTracing mode=Performance full=True rtField=True ssrField=True sssField=True
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 RTGI witness] Quality step=0 frame=1477 320x240 samples=2 bounces=2 dir/march/trace/light/upscale/temporal/copy/diffuse=0/0/1/0/0/2/2/2 validity=1 lit=75427 screenHits=0 Off/NotSubmitted evaluate=0 dir=E:/DLSSRR-Evidence/B2-C5FreshNoisyQualityRTGI01\SponzaRTGI_Quality_88a094e5390848f4bc29ad8161fe6630
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 RTGI witness] Quality step=1 frame=1478 320x240 samples=2 bounces=2 dir/march/trace/light/upscale/temporal/copy/diffuse=0/0/1/0/0/0/0/0 validity=0 lit=75394 screenHits=0 Off/NotSubmitted evaluate=0 dir=E:/DLSSRR-Evidence/B2-C5FreshNoisyQualityRTGI01\SponzaRTGI_Quality_88a094e5390848f4bc29ad8161fe6630
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 RTGI witness] Quality step=2 frame=1479 320x240 samples=2 bounces=2 dir/march/trace/light/upscale/temporal/copy/diffuse=0/0/1/0/0/2/2/2 validity=0 lit=75375 screenHits=0 Off/NotSubmitted evaluate=0 dir=E:/DLSSRR-Evidence/B2-C5FreshNoisyQualityRTGI01\SponzaRTGI_Quality_88a094e5390848f4bc29ad8161fe6630
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

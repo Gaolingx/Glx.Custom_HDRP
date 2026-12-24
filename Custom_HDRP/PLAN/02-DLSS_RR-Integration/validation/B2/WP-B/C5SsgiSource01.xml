@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 20:24:49Z" end-time="2026-12-24 20:24:51Z" duration="2.0171955">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="191" result="Passed" start-time="2026-12-24 20:24:49Z" end-time="2026-12-24 20:24:51Z" duration="2.017196" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1059" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-24 20:24:49Z" end-time="2026-12-24 20:24:51Z" duration="2.007674" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="63860" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1060" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-24 20:24:49Z" end-time="2026-12-24 20:24:51Z" duration="2.006592" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1061" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-24 20:24:49Z" end-time="2026-12-24 20:24:51Z" duration="2.005712" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1062" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-24 20:24:49Z" end-time="2026-12-24 20:24:51Z" duration="2.004725" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1063" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-24 20:24:49Z" end-time="2026-12-24 20:24:51Z" duration="2.003824" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1065" name="WPG" fullname="Glx.DLSSRR.Tests.PlayMode.WPG" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-24 20:24:49Z" end-time="2026-12-24 20:24:51Z" duration="2.003060" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="ProductionGuideCaptureTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-24 20:24:49Z" end-time="2026-12-24 20:24:51Z" duration="2.001848" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1037" name="SponzaColdAndDxrFallbackExposeSsgiHistoryDependency" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.SponzaColdAndDxrFallbackExposeSsgiHistoryDependency" methodname="SponzaColdAndDxrFallbackExposeSsgiHistoryDependency" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="2119496335" result="Passed" start-time="2026-12-24 20:24:49Z" end-time="2026-12-24 20:24:51Z" duration="1.990515" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5SsgiSource" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+[P1 production setup] ssr=True tracing=RayTracing mode=Performance full=True rtField=True ssrField=True sssField=True
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 SSGI source] cold SSGI frame=1420 actual=Off withValidHistory=ScreenSpace screenSpaceDispatch=0 active=Off evaluate=0
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 SSGI source] warm SSGI frame=1421 actual=ScreenSpace withValidHistory=ScreenSpace screenSpaceDispatch=1 active=Off evaluate=0
+[Glx.DLSSRR] camera=31278 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C5 SSGI source] cold DXR fallback frame=1422 actual=Off withValidHistory=ScreenSpace screenSpaceDispatch=0 active=Off evaluate=0
+[Glx.DLSSRR] camera=31278 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C5 SSGI source] warm DXR fallback frame=1423 actual=ScreenSpace withValidHistory=ScreenSpace screenSpaceDispatch=1 active=Off evaluate=0
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 SSGI source] DXR restored frame=1424 actual=RayTraced withValidHistory=RayTraced screenSpaceDispatch=0 active=Off evaluate=0
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 SSGI source] GI disabled frame=1425 actual=Off withValidHistory=Off screenSpaceDispatch=0 active=Off evaluate=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

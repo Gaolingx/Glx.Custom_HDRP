@@ -204,6 +204,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class UpscaleRTGIPassData
         {
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -226,10 +229,14 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle depthPyramid, TextureHandle normalBuffer, TextureHandle indirectDiffuseBuffer, TextureHandle directionBuffer, bool fullResolution)
         {
 #if UNITY_EDITOR
-            if (RRBranchProbe.For(hdCamera, "RTGI") is RRBranchProbe probe) probe.upscaleCalls++;
+            var probe = RRBranchProbe.For(hdCamera, "RTGI");
+            if (probe != null) probe.upscaleCalls++;
 #endif
             using (var builder = renderGraph.AddRenderPass<UpscaleRTGIPassData>("Upscale the RTGI result", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingIndirectDiffuseUpscale)))
             {
+#if UNITY_EDITOR
+                passData.probe = probe;
+#endif
                 builder.EnableAsyncCompute(false);
 
                 // Set the camera parameters
@@ -278,6 +285,9 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Compute the texture
                         using (new ProfilingScope(ctx.cmd, s_RTGIUpscale))
                             ctx.cmd.DispatchCompute(data.upscaleCS, data.upscaleKernel, numTilesXHR, numTilesYHR, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe != null) data.probe.rtgiUpscaleDispatches++;
+#endif
                     });
 
                 return passData.outputBuffer;
@@ -305,7 +315,8 @@ namespace UnityEngine.Rendering.HighDefinition
             // Evaluate if the effect runs in full res
             bool rrActive = hdCamera.IsDLSSRREnabled();
 #if UNITY_EDITOR
-            rrActive |= RRBranchProbe.For(hdCamera, "RTGI")?.noisy == true;
+            var probe = RRBranchProbe.For(hdCamera, "RTGI");
+            rrActive |= probe?.noisy == true;
 #endif
             bool fullResolution = rrActive || settings.fullResolution || !RayTracingHalfResAllowed();
 
@@ -314,7 +325,11 @@ namespace UnityEngine.Rendering.HighDefinition
 
             // Trace the rays and evaluate the lighting
             DeferredLightingRTParameters deferredParamters = PrepareIndirectDiffuseDeferredLightingRTParameters(hdCamera, fullResolution);
-            TextureHandle lightingBuffer = DeferredLightingRT(renderGraph, in deferredParamters, directionBuffer, prepassOutput, skyTexture, rayCountTexture);
+            TextureHandle lightingBuffer = DeferredLightingRT(renderGraph, in deferredParamters, directionBuffer, prepassOutput, skyTexture, rayCountTexture
+#if UNITY_EDITOR
+                , probe: probe
+#endif
+            );
 
             if (rrActive)
                 return lightingBuffer;
@@ -327,8 +342,14 @@ namespace UnityEngine.Rendering.HighDefinition
             return rtgiResult;
         }
 
+        static readonly int s_RRQualityGISampleFrame = Shader.PropertyToID("_RRQualityGISampleFrame");
+
         class TraceQualityRTGIPassData
         {
+            public int rrSampleFrame;
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -358,10 +379,13 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle outputBuffer;
         }
 
-        TextureHandle QualityRTGI(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthStencilBuffer, TextureHandle normalBuffer, TextureHandle rayCountTexture)
+        TextureHandle QualityRTGI(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthStencilBuffer, TextureHandle normalBuffer, TextureHandle rayCountTexture, int rrSampleFrame)
         {
             using (var builder = renderGraph.AddRenderPass<TraceQualityRTGIPassData>("Quality RT Indirect Diffuse", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingIndirectDiffuseEvaluation)))
             {
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "RTGI");
+#endif
                 builder.EnableAsyncCompute(false);
 
                 var settings = hdCamera.volumeStack.GetComponent<GlobalIllumination>();
@@ -374,6 +398,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 // Evaluation parameters
                 passData.rayLength = settings.rayLength;
                 passData.sampleCount = settings.sampleCount.value;
+                passData.rrSampleFrame = rrSampleFrame;
                 passData.clampValue = settings.clampValue;
                 passData.bounceCount = settings.bounceCount.value;
                 passData.lodBias = settings.textureLodBias.value;
@@ -460,9 +485,18 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Only use the shader variant that has multi bounce if the bounce count > 1
                         CoreUtils.SetKeyword(ctx.cmd, "MULTI_BOUNCE_INDIRECT", data.bounceCount > 1);
 
-                        // Run the computation
+                        ctx.cmd.SetRayTracingIntParam(data.indirectDiffuseRT, s_RRQualityGISampleFrame, data.rrSampleFrame);
                         using (new ProfilingScope(ctx.cmd, s_RTGITrace))
                             ctx.cmd.DispatchRays(data.indirectDiffuseRT, m_RayGenIndirectDiffuseIntegrationName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe != null)
+                        {
+                            data.probe.rtgiTraceDispatches++;
+                            data.probe.rtgiQualitySampleFrame = data.rrSampleFrame;
+                            if (data.probe.rtgiRawLight != null)
+                                ctx.cmd.RequestAsyncReadback((Texture)data.outputBuffer, 0, data.probe.rtgiRawLight);
+                        }
+#endif
 
                         // Disable the keywords we do not need anymore
                         CoreUtils.SetKeyword(ctx.cmd, "MULTI_BOUNCE_INDIRECT", false);
@@ -477,11 +511,13 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle rayCountTexture, Texture skyTexture,
             ShaderVariablesRaytracing shaderVariablesRaytracing)
         {
-            // Evaluate the signal
-            TextureHandle rtgiResult = QualityRTGI(renderGraph, hdCamera, depthStencilBuffer, normalBuffer, rayCountTexture);
-
-            // Denoise if required
-            if (!hdCamera.IsDLSSRREnabled())
+            bool rrActive = hdCamera.IsDLSSRREnabled();
+#if UNITY_EDITOR
+            rrActive |= RRBranchProbe.For(hdCamera, "RTGI")?.noisy == true;
+#endif
+            int rrSampleFrame = rrActive ? (int)(hdCamera.GetCameraFrameCount() & 0x03ffffff) : -1;
+            TextureHandle rtgiResult = QualityRTGI(renderGraph, hdCamera, depthStencilBuffer, normalBuffer, rayCountTexture, rrSampleFrame);
+            if (!rrActive)
                 rtgiResult = DenoiseRTGI(renderGraph, hdCamera, rtgiResult, depthStencilBuffer, normalBuffer, motionVectors, historyValidationTexture, true);
 
             return rtgiResult;
@@ -504,7 +540,8 @@ namespace UnityEngine.Rendering.HighDefinition
         TextureHandle DenoiseRTGI(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle rtGIBuffer, TextureHandle depthStencilBuffer, TextureHandle normalBuffer, TextureHandle motionVectorBuffer, TextureHandle historyValidationTexture, bool fullResolution)
         {
 #if UNITY_EDITOR
-            if (RRBranchProbe.For(hdCamera, "RTGI") is RRBranchProbe probe) probe.denoiseCalls++;
+            var probe = RRBranchProbe.For(hdCamera, "RTGI");
+            if (probe != null) probe.denoiseCalls++;
 #endif
             var giSettings = hdCamera.volumeStack.GetComponent<GlobalIllumination>();
             if (giSettings.denoise)
@@ -528,7 +565,11 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 TextureHandle denoisedRTGI = temporalFilter.Denoise(renderGraph, hdCamera, filterParams,
                     rtGIBuffer, renderGraph.defaultResources.blackTextureXR, historyBufferHF,
-                    depthStencilBuffer, normalBuffer, motionVectorBuffer, historyValidationTexture);
+                    depthStencilBuffer, normalBuffer, motionVectorBuffer, historyValidationTexture
+#if UNITY_EDITOR
+                    , probe
+#endif
+                );
 
                 // Apply the diffuse denoiser
                 HDDiffuseDenoiser.DiffuseDenoiserParameters ddParams;
@@ -537,7 +578,11 @@ namespace UnityEngine.Rendering.HighDefinition
                 ddParams.halfResolutionFilter = giSettings.halfResolutionDenoiser;
                 ddParams.jitterFilter = giSettings.secondDenoiserPass;
                 ddParams.resolutionMultiplier = 1.0f;
-                rtGIBuffer = diffuseDenoiser.Denoise(renderGraph, hdCamera, ddParams, denoisedRTGI, depthStencilBuffer, normalBuffer, rtGIBuffer);
+                rtGIBuffer = diffuseDenoiser.Denoise(renderGraph, hdCamera, ddParams, denoisedRTGI, depthStencilBuffer, normalBuffer, rtGIBuffer
+#if UNITY_EDITOR
+                    , probe
+#endif
+                );
 
                 // If the second pass is requested, do it otherwise blit
                 if (giSettings.secondDenoiserPass)
@@ -553,7 +598,11 @@ namespace UnityEngine.Rendering.HighDefinition
                     filterParams.exposureControl = true;
                     denoisedRTGI = temporalFilter.Denoise(renderGraph, hdCamera, filterParams,
                         rtGIBuffer, renderGraph.defaultResources.blackTextureXR, historyBufferLF,
-                        depthStencilBuffer, normalBuffer, motionVectorBuffer, historyValidationTexture);
+                        depthStencilBuffer, normalBuffer, motionVectorBuffer, historyValidationTexture
+#if UNITY_EDITOR
+                    , probe
+#endif
+                );
 
                     // Apply the second diffuse filter
                     ddParams.singleChannel = false;
@@ -561,7 +610,11 @@ namespace UnityEngine.Rendering.HighDefinition
                     ddParams.halfResolutionFilter = giSettings.halfResolutionDenoiser;
                     ddParams.jitterFilter = false;
                     ddParams.resolutionMultiplier = 1.0f;
-                    rtGIBuffer = diffuseDenoiser.Denoise(renderGraph, hdCamera, ddParams, denoisedRTGI, depthStencilBuffer, normalBuffer, rtGIBuffer);
+                    rtGIBuffer = diffuseDenoiser.Denoise(renderGraph, hdCamera, ddParams, denoisedRTGI, depthStencilBuffer, normalBuffer, rtGIBuffer
+#if UNITY_EDITOR
+                    , probe
+#endif
+                );
 
                     // Propagate the history validity for the second buffer
                     PropagateIndirectDiffuseHistoryValidity1(hdCamera, fullResolution, true);
@@ -604,7 +657,27 @@ namespace UnityEngine.Rendering.HighDefinition
                     rayCountTexture, skyTexture,
                     shaderVariablesRaytracing);
 
+#if UNITY_EDITOR
+            var resolved = RRBranchProbe.For(hdCamera, "RTGI")?.rtgiResolvedLight;
+            if (resolved != null)
+            {
+                using var builder = renderGraph.AddRenderPass<RTGIReadbackData>("RR diagnostic resolved RTGI", out var data);
+                data.source = builder.ReadTexture(rtreflResult);
+                data.callback = resolved;
+                builder.AllowPassCulling(false);
+                builder.SetRenderFunc((RTGIReadbackData pass, RenderGraphContext ctx) =>
+                    ctx.cmd.RequestAsyncReadback((Texture)pass.source, 0, pass.callback));
+            }
+#endif
             return rtreflResult;
         }
+
+#if UNITY_EDITOR
+        class RTGIReadbackData
+        {
+            public TextureHandle source;
+            public System.Action<AsyncGPUReadbackRequest> callback;
+        }
+#endif
     }
 }

@@ -173,6 +173,16 @@ namespace Glx.DLSSRR.Runtime
             return true;
         }
 
+        static bool SupportsStandardForwardGuide(Material material) => material.shader.name == "HDRP/Lit" &&
+            material.renderQueue >= (int)UnityEngine.Rendering.RenderQueue.Background &&
+            material.renderQueue <= (int)UnityEngine.Rendering.RenderQueue.GeometryLast &&
+            material.GetFloat("_SurfaceType") == 0 && material.GetFloat("_AlphaCutoffEnable") == 0 &&
+            material.GetFloat("_MaterialID") == 1 && material.GetFloat("_DisplacementMode") == 0 &&
+            material.GetFloat("_CoatMask") == 0 && material.GetFloat("_DoubleSidedEnable") == 0 &&
+            !material.IsKeywordEnabled("_MATERIAL_FEATURE_CLEAR_COAT") && !material.IsKeywordEnabled("_DOUBLESIDED_ON") &&
+            !material.IsKeywordEnabled("_ALPHATEST_ON") && !material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") &&
+            material.FindPass("RRForwardGuide") >= 0 && material.GetShaderPassEnabled("RRForwardGuide");
+
         bool ValidateBinding(Binding binding, out string reason)
         {
             reason = "Missing or changed RR camera binding";
@@ -213,6 +223,11 @@ namespace Glx.DLSSRR.Runtime
                 dynamicMaterials.Clear();
                 if (!unchanged || !item.Material || !item.Material.shader || !item.Material.shader.isSupported ||
                     unchecked((uint)item.Material.ComputeCRC()) != item.MaterialCrc) return false;
+                if ((item.Classes & DlssRRRenderableClass.ForwardLit) != 0 && !SupportsStandardForwardGuide(item.Material))
+                {
+                    reason = "Dynamic ForwardLit slot lacks a supported standard opaque Lit RRForwardGuide";
+                    return false;
+                }
             }
             reason = string.Empty;
             return true;

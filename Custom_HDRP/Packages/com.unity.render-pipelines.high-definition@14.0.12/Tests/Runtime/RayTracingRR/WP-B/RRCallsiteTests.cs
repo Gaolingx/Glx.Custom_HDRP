@@ -155,7 +155,15 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                 "rrActive ? traceResult.signalBuffer", ": DenoiseAO(", "return ComposeAO(renderGraph, hdCamera, ao)");
             Ordered(Source(rt + "IndirectDiffuse"), "= hdCamera.IsDLSSRREnabled();", "fullResolution = rrActive ||", "= DirGenRTGI(",
                 "lightingBuffer = DeferredLightingRT(", "if (rrActive)", "return lightingBuffer;", "= UpscaleRTGI(", "= DenoiseRTGI(",
-                "= QualityRTGI(", "if (!hdCamera.IsDLSSRREnabled())", "= DenoiseRTGI(");
+                "TextureHandle RenderIndirectDiffuseQuality(", "bool rrActive = hdCamera.IsDLSSRREnabled();", "int rrSampleFrame = rrActive ?",
+                "= QualityRTGI(", "if (!rrActive)", "= DenoiseRTGI(");
+            Ordered(Source(rt + "IndirectDiffuse"), "class TraceQualityRTGIPassData", "passData.rrSampleFrame = rrSampleFrame;",
+                "SetRayTracingIntParam(data.indirectDiffuseRT, s_RRQualityGISampleFrame, data.rrSampleFrame);", "DispatchRays(");
+            Ordered(RuntimeFile("RenderPipeline/Raytracing/Shaders/IndirectDiffuse/RayTracingIndirectDiffuse.hlsl"),
+                "PackRRQualityGISample(", "IndirectRayDirectionSample(currentCoord, globalSampleIndex, 0u)", "rayIntersection.sampleIndex = globalSampleIndex;");
+            Ordered(RuntimeFile("RenderPipeline/ShaderPass/ShaderPassRaytracingIndirect.hlsl"),
+                "IndirectRayDirectionSample(rayIntersection.pixelCoord, rayIntersection.sampleIndex, rayIntersection.remainingDepth)",
+                "reflectedIntersection.sampleIndex = rayIntersection.sampleIndex;", "TraceRay(");
             Ordered(Source(rt + "Reflection"), "= hdCamera.IsDLSSRREnabled();", "fullResolution = rrActive ||", "= DirGenRTR(",
                 "= AdjustWeightRTR(", "if (!rrActive && settings.denoise && !transparent)", "= DenoiseReflection(",
                 "if (!fullResolution)", "= UpscaleRTR(", "TextureHandle RenderReflectionsQuality(", "if (settings.denoise && !transparent)", "= DenoiseReflection(");

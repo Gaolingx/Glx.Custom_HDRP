@@ -185,6 +185,9 @@ namespace UnityEngine.Rendering.HighDefinition
                             // Run the computation
                             using (new ProfilingScope(ctx.cmd, s_RTSSSTrace))
                                 ctx.cmd.DispatchRays(data.rayTracingSubSurfaceRT, m_RayGenSubSurfaceShaderName, (uint)data.texWidth, (uint)data.texHeight, (uint)data.viewCount);
+#if UNITY_EDITOR
+                            if (data.probe != null) data.probe.rtsssTraceDispatches++;
+#endif
 
                             // Now let's do the deferred shading pass on the samples
                             // Bind the lightLoop data
@@ -217,9 +220,12 @@ namespace UnityEngine.Rendering.HighDefinition
         TextureHandle DenoiseRTSSS(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle rayTracedSSS, TextureHandle depthPyramid, TextureHandle normalBuffer, TextureHandle motionVectorBuffer, TextureHandle historyValidationTexture)
         {
 #if UNITY_EDITOR
-            if (RRBranchProbe.For(hdCamera, "RTSSS") is RRBranchProbe probe) probe.denoiseCalls++;
+            var probe = RRBranchProbe.For(hdCamera, "RTSSS");
+            if (probe != null) probe.denoiseCalls++;
 #endif
-            float historyValidity = HDRenderPipeline.EvaluateHistoryValidity(hdCamera);
+            const HDCamera.HistoryEffectSlot slot = HDCamera.HistoryEffectSlot.RayTracedSubSurface;
+            const int flags = (int)HDCamera.HistoryEffectFlags.RayTraced;
+            float historyValidity = hdCamera.EffectHistoryValidity(slot, flags) ? EvaluateHistoryValidity(hdCamera) : 0f;
 
             // Run the temporal denoiser
             TextureHandle historyBuffer = renderGraph.ImportTexture(RequestRayTracedSSSHistoryTexture(hdCamera));
@@ -232,13 +238,22 @@ namespace UnityEngine.Rendering.HighDefinition
             filterParams.resolutionMultiplier = 1.0f;
             filterParams.historyResolutionMultiplier = 1.0f;
 
-            return GetTemporalFilter().Denoise(renderGraph, hdCamera, filterParams,
+            var result = GetTemporalFilter().Denoise(renderGraph, hdCamera, filterParams,
                 rayTracedSSS, renderGraph.defaultResources.blackTextureXR, historyBuffer,
-                depthPyramid, normalBuffer, motionVectorBuffer, historyValidationTexture);
+                depthPyramid, normalBuffer, motionVectorBuffer, historyValidationTexture
+#if UNITY_EDITOR
+                , probe
+#endif
+            );
+            hdCamera.PropagateEffectHistoryValidity(slot, flags);
+            return result;
         }
 
         class ComposeRTSSSPassData
         {
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -266,6 +281,9 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             using (var builder = renderGraph.AddRenderPass<ComposeRTSSSPassData>("Composing the result of RTSSS", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingSSSCompose)))
             {
+#if UNITY_EDITOR
+                passData.probe = RRBranchProbe.For(hdCamera, "RTSSS");
+#endif
                 builder.EnableAsyncCompute(false);
 
                 // Camera parameters
@@ -304,10 +322,21 @@ namespace UnityEngine.Rendering.HighDefinition
                             ctx.cmd.SetComputeTextureParam(data.rayTracingSubSurfaceCS, data.combineSSSKernel, HDShaderIDs._IndirectDiffuseLightingBuffer, data.ssgiBuffer);
                         using (new ProfilingScope(ctx.cmd, s_RTSSSCombine))
                             ctx.cmd.DispatchCompute(data.rayTracingSubSurfaceCS, data.combineSSSKernel, numTilesXHR, numTilesYHR, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe != null)
+                        {
+                            data.probe.rtsssCombineDispatches++;
+                            if (data.probe.rtsssComposeInput != null)
+                                ctx.cmd.RequestAsyncReadback((Texture)data.subsurfaceBuffer, 0, data.probe.rtsssComposeInput);
+                        }
+#endif
 
                         // Combine it with the rest of the lighting
                         data.combineLightingMat.SetTexture(HDShaderIDs._IrradianceSource, data.diffuseLightingBuffer);
                         HDUtils.DrawFullScreen(ctx.cmd, data.combineLightingMat, data.colorBuffer, data.depthStencilBuffer, shaderPassId: 1);
+#if UNITY_EDITOR
+                        if (data.probe != null) data.probe.rtsssCompositeDraws++;
+#endif
                     });
 
                 return passData.colorBuffer;

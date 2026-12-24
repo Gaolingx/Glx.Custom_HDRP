@@ -36,7 +36,10 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
         // This is shared between SSGI and RTGI
-        IndirectDiffuseMode GetIndirectDiffuseMode(HDCamera hdCamera)
+        IndirectDiffuseMode GetIndirectDiffuseMode(HDCamera hdCamera) =>
+            GetIndirectDiffuseMode(hdCamera, hdCamera.colorPyramidHistoryIsValid && !hdCamera.isFirstFrame);
+
+        IndirectDiffuseMode GetIndirectDiffuseMode(HDCamera hdCamera, bool allowSsgi)
         {
             IndirectDiffuseMode mode = IndirectDiffuseMode.Off;
 
@@ -45,8 +48,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 var settings = hdCamera.volumeStack.GetComponent<GlobalIllumination>();
                 if (settings.enable.value)
                 {
-                    bool allowSsgi = hdCamera.colorPyramidHistoryIsValid && !hdCamera.isFirstFrame;
-
                     // We can use the ray tracing version of the effect if:
                     // - It is enabled in the frame settings
                     // - It is enabled in the volume

@@ -94,4 +94,21 @@ float GetBNDSequenceSample(uint2 pixelCoord, uint sampleIndex, uint sampleDimens
     return (scramblingValue + value) / 256.0;
 }
 
+static const uint RR_QUALITY_GI_SAMPLE_BIT = 0x80000000u;
+static const uint RR_QUALITY_GI_FRAME_MASK = 0x03ffffffu;
+
+// Preserve the shared ray payload layout: bit 31 tags RR, with 26 frame bits and five sample-ordinal bits (Quality GI supports up to 32 samples).
+uint PackRRQualityGISample(uint frame, uint ordinal)
+{
+    return RR_QUALITY_GI_SAMPLE_BIT | ((frame & RR_QUALITY_GI_FRAME_MASK) << 5u) | (ordinal & 31u);
+}
+
+float2 IndirectRayDirectionSample(uint2 pixel, uint index, uint depth)
+{
+    [branch] if ((index & RR_QUALITY_GI_SAMPLE_BIT) != 0u)
+        return RRDirectionSample(pixel, (index >> 5u) & RR_QUALITY_GI_FRAME_MASK, 0x47495152u, index & 31u, depth);
+
+    return float2(GetBNDSequenceSample(pixel, index, depth * 2u), GetBNDSequenceSample(pixel, index, depth * 2u + 1u));
+}
+
 #endif // UNITY_RAYTRACING_SAMPLING_INCLUDED

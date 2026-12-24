@@ -74,12 +74,19 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle noisyBuffer;
             public TextureHandle intermediateBuffer;
             public TextureHandle outputBuffer;
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
         }
 
         public TextureHandle DenoiseBufferDirectional(RenderGraph renderGraph, HDCamera hdCamera,
             TextureHandle depthBuffer, TextureHandle normalBuffer,
             TextureHandle noisyBuffer, TextureHandle distanceBuffer,
-            int kernelSize, float angularDiameter, bool singleChannel = true)
+            int kernelSize, float angularDiameter, bool singleChannel = true
+#if UNITY_EDITOR
+            , RRBranchProbe probe = null
+#endif
+            )
         {
             using (var builder = renderGraph.AddRenderPass<DiffuseShadowDenoiserDirectionalPassData>("TemporalDenoiser", out var passData, ProfilingSampler.Get(HDProfileId.DiffuseFilter)))
             {
@@ -91,6 +98,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.texWidth = hdCamera.actualWidth;
                 passData.texHeight = hdCamera.actualHeight;
                 passData.viewCount = hdCamera.viewCount;
+#if UNITY_EDITOR
+                passData.probe = probe;
+#endif
 
                 // Evaluation parameters
                 passData.cameraFov = hdCamera.camera.fieldOfView * Mathf.PI / 180.0f;
@@ -161,6 +171,9 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Do the Vertical pass
                         using (new ProfilingScope(ctx.cmd, s_BilateralFilterV))
                             ctx.cmd.DispatchCompute(data.diffuseShadowDenoiserCS, data.bilateralVKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe is RRBranchProbe probe) probe.diffuseDispatches += 2;
+#endif
 
                         CoreUtils.SetKeyword(ctx.cmd, "DISTANCE_BASED_DENOISER", false);
                     });
@@ -192,12 +205,19 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle noisyBuffer;
             public TextureHandle intermediateBuffer;
             public TextureHandle outputBuffer;
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
         }
 
         public TextureHandle DenoiseBufferSphere(RenderGraph renderGraph, HDCamera hdCamera,
             TextureHandle depthBuffer, TextureHandle normalBuffer,
             TextureHandle noisyBuffer, TextureHandle distanceBuffer,
-            PunctualShadowProperties properties)
+            PunctualShadowProperties properties
+#if UNITY_EDITOR
+            , RRBranchProbe probe = null
+#endif
+            )
         {
             using (var builder = renderGraph.AddRenderPass<DiffuseShadowDenoiserSpherePassData>("DiffuseDenoiser", out var passData, ProfilingSampler.Get(HDProfileId.DiffuseFilter)))
             {
@@ -208,6 +228,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.texWidth = hdCamera.actualWidth;
                 passData.texHeight = hdCamera.actualHeight;
                 passData.viewCount = hdCamera.viewCount;
+#if UNITY_EDITOR
+                passData.probe = probe;
+#endif
 
                 // Evaluation parameters
                 passData.cameraFov = hdCamera.camera.fieldOfView * Mathf.PI / 180.0f;
@@ -285,6 +308,9 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Do the Vertical pass
                         using (new ProfilingScope(ctx.cmd, s_BilateralFilterV))
                             ctx.cmd.DispatchCompute(data.diffuseShadowDenoiserCS, data.bilateralVKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe is RRBranchProbe probe) probe.diffuseDispatches += 2;
+#endif
 
                         CoreUtils.SetKeyword(ctx.cmd, "DISTANCE_BASED_DENOISER", false);
                     });

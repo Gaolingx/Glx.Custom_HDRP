@@ -22,13 +22,352 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
     public sealed class ProductionGuideCaptureTests
     {
         [UnityTest, Category("C5CoveragePreflight")]
-        public IEnumerator SponzaProductionGuideCaptureWritesSameFrameGuidesWithoutEvaluate()
+        public IEnumerator SponzaProductionGuideCaptureWritesSameFrameGuidesWithoutEvaluate() => CaptureSponza(false);
+
+        [UnityTest, Category("C5FallbackOutput")]
+        public IEnumerator SponzaBeforePostCopiesEveryFallbackPixelToOutputWithoutEvaluate() => CaptureSponza(true);
+
+        [UnityTest, Category("C5AtomicBatch")]
+        public IEnumerator SponzaRejectedBatchCopiesFallbackWithoutPartialTickets() => CaptureSponza(true, 2);
+
+        [UnityTest, Category("C5AtomicBatch")]
+        public IEnumerator SponzaNeverHandedBatchCancelsBeforeCopyingFallback() => CaptureSponza(true, 3);
+
+        [UnityTest, Category("C5FreshNoisyRTR")]
+        public IEnumerator SponzaProductionInputTracksClassicAndNoisyRTRHistory() => CaptureSponza(false, rtrWitness: true);
+
+        [UnityTest, Category("C5ForwardCoverage")]
+        public IEnumerator CertifiedStandardForwardLitWritesProductionSurfaceGuides() => CaptureForwardFixture(false);
+
+        [UnityTest, Category("C5ForwardMaterialGate")]
+        public IEnumerator DeclaredForwardLitCannotCertifyUnsupportedMaterialOrDisabledProducer() => CaptureForwardFixture(true);
+
+        static IEnumerator CaptureForwardFixture(bool materialGate)
+        {
+#if !UNITY_EDITOR
+            Assert.Ignore("Production guide capture requires the Editor.");
+            yield break;
+#else
+            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            var production = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>("Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset");
+            Assert.IsFalse(production.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction);
+            var asset = UnityEngine.Object.Instantiate(production);
+            var settings = asset.currentPlatformRenderPipelineSettings;
+            settings.allowDLSSRayReconstruction = true;
+            settings.supportedLitShaderMode = RenderPipelineSettings.SupportedLitShaderMode.ForwardOnly;
+            asset.currentPlatformRenderPipelineSettings = settings;
+
+            var oldAsset = QualitySettings.renderPipeline;
+            var oldService = DlssRRServiceRegistry.Service;
+            var backend = new FakeDlssRRBackend { RenderWidth = 160, RenderHeight = 120 };
+            var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
+            using var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
+            var previous = SceneManager.GetActiveScene();
+            var fixture = SceneManager.CreateScene("RR certified Forward fixture");
+            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var target = new RenderTexture(320, 240, 24);
+            var material = new Material(production.defaultMaterial);
+            VolumeProfile reflectionProfile = null;
+            AsyncOperation unload = null;
+            try
+            {
+                if (oldService != null) DlssRRServiceRegistry.Unregister(oldService);
+                service.Register();
+                QualitySettings.renderPipeline = asset;
+                SceneManager.SetActiveScene(fixture);
+                var rig = new GameObject("Forward witness camera") { tag = "MainCamera" };
+                var camera = rig.AddComponent<Camera>();
+                camera.targetTexture = target;
+                camera.stereoTargetEye = StereoTargetEyeMask.None;
+                camera.orthographic = true;
+                camera.orthographicSize = 2f;
+                camera.nearClipPlane = .3f;
+                camera.farClipPlane = 20f;
+                const int layer = 28;
+                camera.cullingMask = 1 << layer;
+                camera.enabled = false;
+                var hd = rig.AddComponent<HDAdditionalCameraData>();
+                hd.xrRendering = false;
+                hd.allowDeepLearningSuperSampling = false;
+                hd.customRenderingSettings = true;
+                hd.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
+                foreach (var field in new[] { FrameSettingsField.OpaqueObjects, FrameSettingsField.MotionVectors,
+                    FrameSettingsField.ObjectMotionVectors, FrameSettingsField.RayTracing, FrameSettingsField.SSR, FrameSettingsField.Postprocess })
+                {
+                    hd.renderingPathCustomFrameSettings.SetEnabled(field, true);
+                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                }
+                foreach (var field in new[] { FrameSettingsField.SubsurfaceScattering, FrameSettingsField.TransparentObjects,
+                    FrameSettingsField.ExposureControl, FrameSettingsField.SSGI })
+                {
+                    hd.renderingPathCustomFrameSettings.SetEnabled(field, false);
+                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                }
+
+                var sample = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                sample.layer = layer;
+                sample.transform.position = new Vector3(0f, 0f, 3f);
+                sample.transform.localScale = new Vector3(2f, 1.5f, .1f);
+                var renderer = sample.GetComponent<MeshRenderer>();
+                Assert.AreEqual("HDRP/Lit", material.shader.name);
+                material.SetColor("_BaseColor", Color.green);
+                material.SetFloat("_Metallic", 0);
+                material.SetFloat("_Smoothness", .5f);
+                LitAPI.ValidateMaterial(material);
+                Assert.IsFalse(material.IsKeywordEnabled("_ALPHATEST_ON"));
+                renderer.sharedMaterial = material;
+
+                var volume = new GameObject("Forward witness RTR").AddComponent<Volume>();
+                volume.isGlobal = true;
+                volume.priority = 10000;
+                reflectionProfile = volume.profile;
+                var reflections = reflectionProfile.Add<ScreenSpaceReflection>(true);
+                reflections.enabled.Override(true);
+                reflections.tracing.Override(RayCastingMode.RayTracing);
+                reflections.mode.Override(UnityEngine.Rendering.HighDefinition.RayTracingMode.Performance);
+                reflections.quality.levelAndOverride = (0, true);
+                reflections.fullResolution = true;
+                reflections.layerMask.Override(1 << layer);
+
+                profile.certified = true;
+                profile.profileId = 77;
+                profile.version = 1;
+                profile.producerVersion = RRGuideCoverageBuilder.ProducerVersion;
+                profile.supportedClasses = DlssRRRenderableClass.ForwardLit;
+                profile.specularHitDistanceExpected = true;
+                var binding = rig.AddComponent<DlssRRCameraBinding>();
+                binding.profile = profile;
+                binding.Rebind();
+                int id = camera.GetInstanceID();
+                RRGuideCapture capture = null;
+                int captureFrame = -1;
+                var raw = new Dictionary<Slot, byte[]>();
+                uint[] mask = null;
+                string error = null;
+                RRGuideCapture.ProductionObserved = (current, observed) =>
+                {
+                    if (current.camera != camera) return;
+                    capture = observed;
+                    captureFrame = Time.frameCount;
+                };
+                RRGuideCapture.ProductionReadback = (slot, request) =>
+                {
+                    if (slot != Slot.Albedo && slot != Slot.SpecularAlbedo && slot != Slot.NormalRoughness && slot != Slot.Depth) return;
+                    if (request.hasError || raw.ContainsKey(slot)) error = slot.ToString();
+                    else raw.Add(slot, request.GetData<byte>().ToArray());
+                };
+                RRGuideCapture.ProductionCoverage = (slot, request) =>
+                {
+                    if (slot != Slot.Albedo) return;
+                    if (request.hasError || mask != null) error = "Forward surface mask";
+                    else mask = request.GetData<uint>().ToArray();
+                };
+
+                DlssRRServiceSnapshot Render()
+                {
+                    service.RequestRetry(id);
+                    camera.enabled = true;
+                    try
+                    {
+                        Assert.AreSame(camera, Camera.main);
+                        camera.Render();
+                    }
+                    finally { camera.enabled = false; }
+                    var state = service.GetCameraSnapshot(id);
+                    Assert.AreEqual(DlssRRActiveMode.Off, state.ActiveMode);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome);
+                    Assert.Zero(backend.BatchAttempts + backend.ViewportAttempts + backend.FrameAttempts);
+                    return state;
+                }
+
+                yield return null;
+                Render();
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                StringAssert.Contains("owner certification required", Render().FailureReason);
+                Assert.IsNull(capture);
+                var keys = new[] { 1UL };
+                bool Register() => service.RegisterDynamic(id, keys[0], renderer, 0, DlssRRRenderableClass.ForwardLit, true);
+                Assert.IsTrue(Register());
+                Assert.IsTrue(binding.CertifyContent(keys));
+                if (materialGate)
+                {
+                    const string supported = "RR fallback copy/state restore not validated.";
+                    const string unsupported = "Dynamic ForwardLit slot lacks a supported standard opaque Lit RRForwardGuide";
+                    Assert.AreEqual(supported, Render().FailureReason);
+                    Assert.IsNotNull(capture);
+                    AsyncGPUReadback.WaitAllRequests();
+                    int sameFrame = Time.frameCount;
+                    RRGuideCapture.ProductionReadback = null;
+                    RRGuideCapture.ProductionCoverage = null;
+
+                    material.SetShaderPassEnabled("RRForwardGuide", false);
+                    Reject("disabled guide");
+                    material.SetShaderPassEnabled("RRForwardGuide", true);
+                    material.SetFloat("_AlphaCutoffEnable", 1f);
+                    LitAPI.ValidateMaterial(material);
+                    Reject("alpha cutout");
+                    material.SetFloat("_AlphaCutoffEnable", 0f);
+                    material.SetFloat("_MaterialID", 2f);
+                    LitAPI.ValidateMaterial(material);
+                    Reject("anisotropy");
+                    material.SetFloat("_MaterialID", 1f);
+                    LitAPI.ValidateMaterial(material);
+
+                    var shader = Shader.Find("HDRP/LayeredLit");
+                    Assert.IsNotNull(shader);
+                    var layered = new Material(shader);
+                    try
+                    {
+                        renderer.sharedMaterial = layered;
+                        Reject("LayeredLit relabelled ForwardLit");
+                    }
+                    finally
+                    {
+                        renderer.sharedMaterial = material;
+                        UnityEngine.Object.Destroy(layered);
+                    }
+                    Assert.IsTrue(Register());
+                    Assert.IsTrue(binding.CertifyContent(keys));
+                    Assert.AreEqual(supported, Render().FailureReason);
+                    Assert.IsNotNull(capture);
+                    Debug.Log($"[C5 Forward material gate] restored frame={Time.frameCount} Off/NotSubmitted evaluate=0");
+
+                    void Reject(string phase)
+                    {
+                        Assert.IsTrue(Register(), phase);
+                        Assert.IsFalse(binding.CertifyContent(keys), phase);
+                        capture = null;
+                        var result = Render();
+                        Assert.AreEqual(sameFrame, Time.frameCount, phase);
+                        Assert.AreEqual(3, result.FailureCode, phase);
+                        Assert.AreEqual(unsupported, result.FailureReason, phase);
+                        Assert.IsNull(capture, phase);
+                        Debug.Log($"[C5 Forward material gate] {phase} frame={Time.frameCount} code={result.FailureCode} Off/NotSubmitted evaluate=0");
+                    }
+                }
+                else
+                {
+                    int frame = Time.frameCount;
+                    var positive = Render();
+                    Assert.AreEqual("RR fallback copy/state restore not validated.", positive.FailureReason);
+                    Assert.AreEqual(LitShaderMode.Forward, HDCamera.GetOrCreate(camera).frameSettings.litShaderMode);
+                    Assert.AreEqual(frame, captureFrame);
+                    Assert.IsNotNull(capture);
+                    const RRProducer required = RRProducer.DepthMotion | RRProducer.Forward | RRProducer.HitDistance |
+                        RRProducer.BeforeTransparency | RRProducer.Input;
+                    Assert.AreEqual(required, capture.scheduled);
+                    Assert.AreEqual(new Vector2Int(160, 120), capture.Layout.input);
+                    for (int i = 0; i < 480 && error == null && (mask == null || raw.Count != 4); ++i)
+                        yield return null;
+                    Assert.IsNull(error);
+                    Assert.IsNotNull(mask);
+                    Assert.AreEqual(160 * 120, mask.Length);
+                    var albedo = raw[Slot.Albedo];
+                    var specular = raw[Slot.SpecularAlbedo];
+                    var normal = raw[Slot.NormalRoughness];
+                    var depth = raw[Slot.Depth];
+                    Assert.AreEqual(mask.Length * 4, depth.Length);
+                    Assert.AreEqual(mask.Length * 8, albedo.Length);
+                    Assert.AreEqual(albedo.Length, specular.Length);
+                    Assert.AreEqual(albedo.Length, normal.Length);
+                    int litPixels = 0;
+                    float Channel(byte[] bytes, int pixel, int channel) => Mathf.HalfToFloat(BitConverter.ToUInt16(bytes, pixel * 8 + channel * 2));
+                    for (int i = 0; i < mask.Length; ++i)
+                    {
+                        float z = BitConverter.ToSingle(depth, i * 4);
+                        if (z > 0)
+                        {
+                            ++litPixels;
+                            if (mask[i] != 3 || Channel(albedo, i, 1) < .99f || Channel(albedo, i, 0) != 0 || Channel(albedo, i, 2) != 0 ||
+                                !(Channel(specular, i, 0) > 0) || !(Channel(normal, i, 3) > 0))
+                                Assert.Fail($"Opaque Forward pixel {i} is missing a valid guide (depth {z}, mask {mask[i]}).");
+                        }
+                        else if (mask[i] != 2 || Channel(albedo, i, 0) != .5f || Channel(albedo, i, 1) != .5f || Channel(albedo, i, 2) != .5f ||
+                            Channel(albedo, i, 3) != 1f || BitConverter.ToUInt64(specular, i * 8) != 0x3c00000000000000UL || BitConverter.ToUInt64(normal, i * 8) != 0)
+                            Assert.Fail($"Sky pixel {i} does not match its guide defaults (depth {z}, mask {mask[i]}).");
+                    }
+                    Assert.Greater(litPixels, 100);
+                    Assert.Less(litPixels, mask.Length);
+                    var root = Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR") ?? Application.temporaryCachePath;
+                    var dir = System.IO.Path.Combine(root, $"Forward_{id}_{frame}_{Guid.NewGuid():N}");
+                    System.IO.Directory.CreateDirectory(dir);
+                    foreach (var slot in raw) System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"{slot.Key}.raw"), slot.Value);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "SurfaceMask.raw"), Array.ConvertAll(mask, value => checked((byte)value)));
+                    Debug.Log($"[C5 Forward] frame={frame} scheduled={(uint)required:X} covered={litPixels} defaults={mask.Length - litPixels} evaluate=0 dir={dir}");
+
+                    binding.InvalidateContent();
+                    material.SetShaderPassEnabled("RRForwardGuide", false);
+                    capture = null;
+                    StringAssert.Contains("owner certification required", Render().FailureReason);
+                    Assert.IsNull(capture);
+                }
+            }
+            finally
+            {
+                RRGuideCapture.ProductionObserved = null;
+                RRGuideCapture.ProductionReadback = null;
+                RRGuideCapture.ProductionCoverage = null;
+                service.Dispose();
+                if (oldService != null) DlssRRServiceRegistry.Register(oldService);
+                SceneManager.SetActiveScene(previous);
+                foreach (var go in fixture.GetRootGameObjects()) go.SetActive(false);
+                unload = SceneManager.UnloadSceneAsync(fixture);
+                QualitySettings.renderPipeline = oldAsset;
+                UnityEngine.Object.Destroy(asset);
+                UnityEngine.Object.Destroy(profile);
+                UnityEngine.Object.Destroy(material);
+                UnityEngine.Object.Destroy(target);
+                if (reflectionProfile != null) UnityEngine.Object.Destroy(reflectionProfile);
+            }
+            yield return unload;
+#endif
+        }
+
+        [UnityTest, Category("C5SponzaAlphaTest")]
+        public IEnumerator SponzaAlphaTestGroupsUseDistinctProductionGuidePaths() => CaptureSponza(false, alphaWitness: true);
+
+        [UnityTest, Category("C5FrameDescriptorTopology")]
+        public IEnumerator SponzaBatchCandidateUsesCompactInputArrayAndSeparateDestinations() => CaptureSponza(false, descriptorWitness: true);
+
+        [UnityTest, Category("C5FrameCameraConstants")]
+        public IEnumerator SponzaBatchCandidateCameraConstantsReprojectAsymmetricMovingView() => CaptureSponza(false, cameraConstantsWitness: true);
+
+        [UnityTest, Category("C5SponzaTransparencyGeometry")]
+        public IEnumerator SponzaChainCompositesColorWithoutChangingDepthOrMotion() => CaptureSponza(false, transparencyGeometry: true);
+
+        [UnityTest, Category("C5SsgiSource")]
+        public IEnumerator SponzaColdAndDxrFallbackExposeSsgiHistoryDependency() => CaptureSponza(false, ssgiWitness: true);
+
+        [UnityTest, Category("C5ResetLifecycle")]
+        public IEnumerator SponzaRejectedAutoExposureRetainsRROnlyResetWhenFixedReturns() => CaptureSponza(false, resetWitness: true);
+
+        [UnityTest, Category("C5FreshNoisyRTAO")]
+        public IEnumerator SponzaNoisyRTAOComposesCurrentTraceWithoutUpdatingClassicHistory() => CaptureSponza(false, aoWitness: true);
+
+        [UnityTest, Category("C5FreshNoisyRTGI")]
+        public IEnumerator SponzaPerformanceRtgiReturnsRawLightingWithoutUpdatingHistory() => CaptureSponza(false, giWitness: RayCastingMode.RayTracing);
+
+        [UnityTest, Category("C5FreshNoisyRTGI")]
+        public IEnumerator SponzaMixedRtgiUsesScreenHitsAndReturnsRawLightingWithoutUpdatingHistory() => CaptureSponza(false, giWitness: RayCastingMode.Mixed);
+
+        [UnityTest, Category("C5FreshNoisyQualityRTGI")]
+        public IEnumerator SponzaQualityRtgiReturnsRawLightingWithoutUpdatingHistory() =>
+            CaptureSponza(false, giWitness: RayCastingMode.RayTracing, qualityGi: true);
+
+        [UnityTest, Category("C5FreshNoisyRTSSS")]
+        public IEnumerator SponzaRtsssComposesCurrentLightAndRejectsHistoryAcrossBypass() => CaptureSponza(false, rtsssWitness: true);
+
+        static IEnumerator CaptureSponza(bool fallbackOutput, int batchCapacity = 0, bool rtrWitness = false, bool alphaWitness = false,
+            bool ssgiWitness = false, bool resetWitness = false, bool aoWitness = false, RayCastingMode? giWitness = null,
+            bool qualityGi = false, bool rtsssWitness = false, bool transparencyGeometry = false, bool descriptorWitness = false,
+            bool cameraConstantsWitness = false)
         {
 #if !UNITY_EDITOR
             Assert.Ignore("Production guide shader assets are loaded from the Editor package path in this wiring.");
             yield break;
 #else
             const string assetPath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset";
+            const float fixedEv2Multiplier = 1f / (1.2f * 4f);
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var profile = AssetDatabase.LoadAssetAtPath<DlssRRContentProfile>(assetPath);
             Assert.IsNotNull(profile);
@@ -47,13 +386,15 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             settings.allowDLSSRayReconstruction = true;
             asset.currentPlatformRenderPipelineSettings = settings;
 
-            var backend = new FakeDlssRRBackend();
+            var backend = new FakeDlssRRBackend { BatchCapacity = batchCapacity };
+            int batchFrame = -1;
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
             Scene scene = default;
             AsyncOperation unload = null;
             GameObject volumeObject = null;
             VolumeProfile volumeProfile = null;
+            DlssRRContentProfile rtsssProfile = null;
             var raw = new Dictionary<Slot, byte[]>();
             var masks = new Dictionary<Slot, byte[]>();
             var references = new Dictionary<string, byte[]>();
@@ -136,8 +477,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 volume.priority = 10000;
                 volumeProfile = volume.profile;
                 var sss = volumeProfile.Add<SubSurfaceScattering>(true);
-                sss.rayTracing.Override(false);
+                sss.rayTracing.Override(rtsssWitness);
                 sss.sampleCount.Override(1);
+                if (rtsssWitness) data.hasPersistentHistory = true;
                 var reflections = volumeProfile.Add<ScreenSpaceReflection>(true);
                 reflections.enabled.Override(true);
                 reflections.tracing.Override(RayCastingMode.RayTracing);
@@ -148,6 +490,39 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 reflections.smoothnessFadeStart = .05f;
                 reflections.rayLength = 100f;
                 reflections.layerMask.Override(-1);
+                if (giWitness.HasValue)
+                {
+                    data.hasPersistentHistory = true;
+                    data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.SSGI, true);
+                    data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.SSGI] = true;
+                    var gi = volumeProfile.Add<GlobalIllumination>(true);
+                    gi.enable.Override(true);
+                    gi.tracing.Override(giWitness.Value);
+                    gi.mode.Override(qualityGi ? UnityEngine.Rendering.HighDefinition.RayTracingMode.Quality
+                        : UnityEngine.Rendering.HighDefinition.RayTracingMode.Performance);
+                    if (qualityGi)
+                    {
+                        gi.sampleCount.Override(2);
+                        gi.bounceCount.Override(2);
+                    }
+                    gi.quality.levelAndOverride = (0, true);
+                    gi.fullResolution = true;
+                    gi.denoise = true;
+                    gi.secondDenoiserPass = true;
+                    gi.halfResolutionDenoiser = false;
+                }
+                if (aoWitness)
+                {
+                    data.hasPersistentHistory = true;
+                    data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.SSAO, true);
+                    data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.SSAO] = true;
+                    var ao = volumeProfile.Add<ScreenSpaceAmbientOcclusion>(true);
+                    ao.rayTracing.Override(true);
+                    ao.intensity.Override(2f);
+                    ao.quality.levelAndOverride = (0, true);
+                    ao.denoise = true;
+                    ao.sampleCount = 2;
+                }
                 exposureOverride = volumeProfile.Add<Exposure>(true);
                 exposureOverride.mode.Override(ExposureMode.Fixed);
                 exposureOverride.fixedExposure.Override(2f);
@@ -169,15 +544,84 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 var binding = camera.GetComponent<DlssRRCameraBinding>();
                 Assert.IsNotNull(binding);
                 Assert.AreSame(profile, binding.profile);
+                if (rtsssWitness)
+                {
+                    rtsssProfile = UnityEngine.Object.Instantiate(profile);
+                    rtsssProfile.profileId = 805;
+                    rtsssProfile.supportedClasses |= DlssRRRenderableClass.RtSss;
+                    rtsssProfile.rtSssGuideExpected = true;
+                    binding.profile = rtsssProfile;
+                    binding.Rebind();
+                }
                 Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
                 Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int profileCode, out _));
                 Assert.AreEqual(0, profileCode);
-                Assert.AreEqual(0xB1UL, (ulong)bound.SupportedClasses);
+                Assert.AreEqual(rtsssWitness ? 0x1B1UL : 0xB1UL, (ulong)bound.SupportedClasses);
 
                 camera.enabled = false;
+                if (ssgiWitness)
+                    yield return VerifySsgiSource(camera, cameraId, data);
+                else if (alphaWitness)
+                    yield return VerifyAlphaWitness(camera, cameraId);
+                else if (transparencyGeometry)
+                    yield return VerifyTransparencyGeometry(camera, cameraId);
+                else if (cameraConstantsWitness)
+                    yield return VerifyCameraConstants(camera, cameraId);
+                else if (rtrWitness)
+                    yield return VerifyRtrWitness(camera, cameraId);
+                else if (resetWitness)
+                    yield return VerifyResetLifecycle(camera, cameraId);
+                else if (aoWitness)
+                    yield return VerifyRtaoWitness(camera, cameraId);
+                else if (giWitness.HasValue)
+                    yield return VerifyRtgiWitness(camera, cameraId, giWitness.Value, qualityGi);
+                else if (rtsssWitness)
+                    yield return VerifyRtsssWitness(camera, cameraId);
+                else
+                    yield return VerifyExistingCapture(camera, cameraId);
+            }
+            finally
+            {
+                RRGuideCapture.ProductionFallbackWitnessCamera = null;
+                RRGuideCapture.ProductionBatchWitnessCamera = null;
+                RRGuideCapture.ProductionBatchWitness = null;
+                RRGuideCapture.ProductionOpaqueWitness = null;
+                RRGuideCapture.ProductionTransparencyWitness = null;
+                RRGuideCapture.ProductionTransparencyGeometryCamera = null;
+                RRPreflight.ExposureObserved = null;
+                RRPreflight.IndirectDiffuseObserved = null;
+                RRGuideCapture.ProductionReadback = null;
+                RRGuideCapture.ProductionCoverage = null;
+                RRGuideCapture.ProductionReference = null;
+                RRGuideCapture.ProductionObserved = null;
+                service.Dispose();
+                if (oldService != null) DlssRRServiceRegistry.Register(oldService);
+                SceneManager.SetActiveScene(previous);
+                if (scene.IsValid())
+                {
+                    foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
+                    unload = SceneManager.UnloadSceneAsync(scene);
+                }
+                UnityEngine.Object.Destroy(volumeObject);
+                if (volumeProfile != null) UnityEngine.Object.Destroy(volumeProfile);
+                if (rtsssProfile != null) UnityEngine.Object.Destroy(rtsssProfile);
+                QualitySettings.renderPipeline = oldQualityAsset;
+                UnityEngine.Object.Destroy(asset);
+            }
+            Assert.NotNull(unload);
+            yield return unload;
+            Assert.IsFalse(scene.isLoaded);
+
+            IEnumerator VerifyExistingCapture(Camera camera, int cameraId)
+            {
                 RRGuideCapture.ProductionReadback = OnRaw;
-                RRGuideCapture.ProductionCoverage = OnCoverage;
-                RRGuideCapture.ProductionReference = OnReference;
+                if (fallbackOutput)
+                    RRGuideCapture.ProductionFallbackWitnessCamera = camera;
+                else
+                {
+                    RRGuideCapture.ProductionCoverage = OnCoverage;
+                    RRGuideCapture.ProductionReference = OnReference;
+                }
                 RRGuideCapture.ProductionObserved = (hd, capture) =>
                 {
                     if (hd.camera != camera) return;
@@ -195,6 +639,48 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     observedExposureReset = reset;
                 };
 
+                if (descriptorWitness || batchCapacity > 0)
+                {
+                    RRGuideCapture.ProductionBatchWitnessCamera = camera;
+                    RRGuideCapture.ProductionBatchWitness = (hd, viewport, frame) =>
+                    {
+                        Assert.AreSame(camera, hd.camera);
+                        Assert.AreEqual(-1, batchFrame);
+                        batchFrame = (int)frame.FrameIndex;
+                        var constants = new DlssRRConstants(null, null, null, null, null, 0, 0, 1, 1,
+                            null, null, null, null, 0, 0, 0, 0, true, false, true);
+                        var fakeFrame = new DlssRRFrameSubmission(frame.ViewportId, frame.FrameIndex, frame.PreExposure,
+                            frame.ExposureScale, constants, frame.Resources, frame.FallbackColor, frame.RrOutput);
+                        var request = new DlssRRFrameBatchRequest(1, viewport, fakeFrame, true);
+                        if (descriptorWitness)
+                        {
+                            Assert.IsTrue(request.MatchesFrameResources());
+                            Assert.AreEqual(9, frame.Resources.Length);
+                            Assert.IsTrue(frame.Resources.Any(resource => resource.Semantic == Slot.SubsurfaceScattering));
+                            Assert.IsFalse(frame.Resources.Any(resource => resource.Semantic == Slot.OutputColor || resource.Semantic == Slot.FallbackColor));
+                            var slots = frame.Resources.Select(resource => resource.Semantic);
+                            Debug.Log($"[C5 descriptor topology] frame={batchFrame} inputs={string.Join(",", slots)} output={frame.RrOutput.Width}x{frame.RrOutput.Height}; no Native handoff");
+                            return;
+                        }
+                        bool committed = service.TryCommitFrameBatch(cameraId, request, out var batch, out _, out var reason);
+                        if (batchCapacity == 2)
+                        {
+                            Assert.IsFalse(committed, reason);
+                            Assert.IsNull(batch);
+                            Assert.Zero(backend.IssuedBatchTickets);
+                            return;
+                        }
+
+                        Assert.IsTrue(committed, reason);
+                        Assert.AreEqual(3, backend.ReservedBatchTickets);
+                        using var handoff = new RRCommandBufferHandoff("RR managed-only cancellation witness");
+                        Assert.IsTrue(handoff.TryCancelNeverHanded(() => service.TryCancelUnhandedFrameBatch(batch)));
+                        Assert.AreEqual(RRHandoffState.NeverHanded, handoff.State);
+                        Assert.IsFalse(handoff.EnteredUnity);
+                        Assert.IsFalse(service.TryCancelUnhandedFrameBatch(batch));
+                    };
+                }
+
                 camera.enabled = true;
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
                 service.RequestRetry(cameraId);
@@ -207,26 +693,1056 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     $"exposure={observedExposure} scale={observedExposureScale} resolved={observedExposureResolved} reset={observedExposureReset} " +
                     $"code={snapshot.FailureCode} reason={snapshot.FailureReason}");
 
-                const float fixedEv2Multiplier = 1f / (1.2f * 4f);
+                if (descriptorWitness)
+                {
+                    Assert.AreEqual(captureFrame, batchFrame);
+                    Assert.AreEqual(0x5Fu, (uint)observed.scheduled);
+                    Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome);
+                    Assert.AreEqual("RR fallback copy/state restore not validated.", snapshot.FailureReason);
+                    Assert.Zero(backend.BatchAttempts + backend.ViewportAttempts + backend.FrameAttempts);
+                    AsyncGPUReadback.WaitAllRequests();
+                    yield break;
+                }
                 Assert.AreEqual(cameraId, observedExposureCamera);
                 Assert.IsTrue(observedExposureResolved);
                 Assert.AreEqual(1f, observedExposureScale);
                 Assert.That(Mathf.Abs(observedExposure - fixedEv2Multiplier), Is.LessThan(1e-4f));
-                Assert.AreEqual(-1, snapshot.FailureCode);
-                Assert.AreEqual("RR fallback copy/state restore not validated.", snapshot.FailureReason);
+                if (batchCapacity > 0)
+                {
+                    Assert.AreEqual(captureFrame, batchFrame);
+                    Assert.AreEqual(1, backend.BatchAttempts);
+                    Assert.AreEqual(batchCapacity == 3 ? 3 : 0, backend.IssuedBatchTickets);
+                    Assert.AreEqual(batchCapacity == 3 ? 1 : 0, backend.BatchCancellations);
+                    Assert.Zero(backend.ReservedBatchTickets);
+                    Assert.AreEqual(DlssRRAvailability.Faulted, snapshot.Availability);
+                    Debug.Log($"[C5 atomic batch] frame={batchFrame} capacity={batchCapacity} issued={backend.IssuedBatchTickets} " +
+                        $"cancelled={backend.BatchCancellations} outcome={snapshot.LastExecutionOutcome}; no Unity events handed off");
+                }
+                else
+                {
+                    Assert.AreEqual(-1, snapshot.FailureCode);
+                    Assert.AreEqual("RR fallback copy/state restore not validated.", snapshot.FailureReason);
+                }
 
                 const RRProducer required = RRProducer.DepthMotion | RRProducer.Deferred | RRProducer.HitDistance |
                     RRProducer.BeforeTransparency | RRProducer.Sss | RRProducer.Input;
                 Assert.AreEqual(required, observed.scheduled);
                 Assert.AreEqual(RRProducer.Sss, observed.scheduled & (RRProducer.Sss | RRProducer.RtSss));
                 Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode);
-                Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome);
+                Assert.AreEqual(batchCapacity > 0 ? DlssRRExecutionOutcome.QueueFailed : DlssRRExecutionOutcome.NotSubmitted,
+                    snapshot.LastExecutionOutcome);
+                Assert.Zero(snapshot.LastCompletedFrame);
                 Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts);
                 Assert.AreEqual(new Vector2Int((int)backend.RenderWidth, (int)backend.RenderHeight), layout.input);
                 Assert.AreEqual(new Vector2Int(camera.pixelWidth, camera.pixelHeight), layout.output);
                 Assert.IsTrue(layout.valid);
                 Assert.IsTrue(layout.sss);
 
+                if (fallbackOutput)
+                {
+                    var colorSlots = new[] { Slot.InputColor, Slot.FallbackColor, Slot.OutputColor };
+                    for (int i = 0; i < 480 && error == null && !colorSlots.All(raw.ContainsKey); ++i)
+                        yield return null;
+                    Assert.IsNull(error);
+                    foreach (var slot in colorSlots)
+                        Assert.IsTrue(raw.ContainsKey(slot), $"Missing readback: {slot}.");
+                    var postSize = HDCamera.GetOrCreate(camera).postProcessScreenSize;
+                    Assert.AreEqual(layout.output, new Vector2Int((int)postSize.x, (int)postSize.y));
+                    Assert.AreEqual(layout.input * 2, layout.output);
+                    int bytesPerPixel = (int)GraphicsFormatUtility.GetBlockSize(layout.color);
+                    Assert.AreEqual(layout.input.x * layout.input.y * bytesPerPixel, raw[Slot.InputColor].Length);
+                    Assert.AreEqual(layout.output.x * layout.output.y * bytesPerPixel, raw[Slot.OutputColor].Length);
+                    CollectionAssert.AreEqual(raw[Slot.FallbackColor], raw[Slot.OutputColor]);
+                    var input = raw[Slot.InputColor];
+                    var output = raw[Slot.OutputColor];
+                    bool varies = false;
+                    for (int y = 0; y < layout.output.y; ++y)
+                    for (int x = 0; x < layout.output.x; ++x)
+                    {
+                        int src = (y / 2 * layout.input.x + x / 2) * bytesPerPixel;
+                        int dst = (y * layout.output.x + x) * bytesPerPixel;
+                        for (int b = 0; b < bytesPerPixel; ++b)
+                        {
+                            if (input[src + b] != output[dst + b])
+                                Assert.Fail($"Fallback sampling mismatch at ({x}, {y}), packed byte {b}.");
+                            varies |= output[dst + b] != output[b];
+                        }
+                    }
+                    Assert.IsTrue(varies, "The output must not be a uniform clear or sentinel image.");
+                    Debug.Log($"[C5 managed fallback] frame={captureFrame}, {layout.input} -> {layout.output}; " +
+                        $"{layout.output.x * layout.output.y} matched pixels; viewport/frame attempts=0");
+                }
+                else
+                    yield return VerifyGuideAndExposure(camera, cameraId);
+            }
+
+            IEnumerator VerifyResetLifecycle(Camera camera, int id)
+            {
+                int observations = 0;
+                RRPreflight.ExposureObserved = (cameraId, pre, scale, resolved, reset) =>
+                {
+                    if (cameraId != id) return;
+                    ++observations;
+                    observedExposureResolved = resolved;
+                    observedExposureReset = reset;
+                };
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                var hd = HDCamera.GetOrCreate(camera);
+                const string fallback = "RR fallback copy/state restore not validated.";
+                DlssRRFrameBatch warmup = null;
+                backend.BatchCapacity = 3;
+                RRGuideCapture.ProductionFallbackWitnessCamera = camera;
+                RRGuideCapture.ProductionBatchWitnessCamera = camera;
+                RRGuideCapture.ProductionBatchWitness = (candidate, viewport, frame) =>
+                {
+                    Assert.AreSame(camera, candidate.camera);
+                    var request = new DlssRRFrameBatchRequest(1, viewport, frame, true).WithReset();
+                    Assert.True(service.TryCommitFrameBatch(id, request, out warmup, out _, out var reason), reason);
+                    RRGuideCapture.ProductionFallbackWitnessCamera = null;
+                    RRGuideCapture.ProductionBatchWitnessCamera = null;
+                    RRGuideCapture.ProductionBatchWitness = null;
+                };
+                Render("candidate warmup", true, true, true, fallback, DlssRRExecutionOutcome.Queued);
+                Assert.NotNull(warmup);
+                backend.SimulateRecordedBatch(warmup);
+                foreach (var ticket in new[] { warmup.Create, warmup.Allocate, warmup.Evaluate })
+                {
+                    Assert.True(service.TryGetSubmissionResult(ticket.SubmissionId, out var result, out _, out _));
+                    Assert.AreEqual(DlssRRExecutionOutcome.Success, result);
+                }
+                Assert.False(service.HasPendingFrameReset(id));
+                yield return null;
+                Render("fixed baseline", true, false, false, fallback);
+                yield return null;
+                exposureOverride.mode.Override(ExposureMode.AutomaticHistogram);
+                Render("automatic rejected", false, true, true, "RR current-frame exposure unavailable or invalid.");
+                yield return null;
+                exposureOverride.mode.Override(ExposureMode.Fixed);
+                Render("fixed restored", true, false, true, fallback);
+                yield return null;
+                hd.resetPostProcessingHistory = true;
+                Render("explicit HDRP reset", true, true, true, fallback);
+                Assert.AreEqual(1, backend.BatchAttempts, "Only the fake warmup may reserve a batch.");
+                Assert.AreEqual(3, backend.IssuedBatchTickets);
+                Assert.Zero(backend.ReservedBatchTickets);
+                Assert.Zero(backend.ViewportAttempts);
+                Assert.Zero(backend.FrameAttempts);
+
+                void Render(string phase, bool resolved, bool preflightReset, bool rrReset, string reason,
+                    DlssRRExecutionOutcome expectedOutcome = DlssRRExecutionOutcome.NotSubmitted)
+                {
+                    int previousObservations = observations;
+                    service.RequestRetry(id);
+                    camera.enabled = true;
+                    camera.Render();
+                    camera.enabled = false;
+                    Assert.AreEqual(previousObservations + 1, observations, phase);
+                    Assert.AreEqual(resolved, observedExposureResolved, phase);
+                    Assert.AreEqual(preflightReset, observedExposureReset, phase);
+                    Assert.AreEqual(rrReset, service.HasPendingFrameReset(id), phase);
+                    Assert.IsFalse(hd.resetPostProcessingHistory, phase);
+                    var snapshot = service.GetCameraSnapshot(id);
+                    Assert.AreEqual(reason, snapshot.FailureReason, phase);
+                    Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode, phase);
+                    Assert.AreEqual(expectedOutcome, snapshot.LastExecutionOutcome, phase);
+                    Debug.Log($"[C5 reset lifecycle] {phase}: frame={Time.frameCount} resolved={resolved} preflightReset={preflightReset} " +
+                        $"pendingRRReset={rrReset} hdrpResetAfterPost={hd.resetPostProcessingHistory} {snapshot.ActiveMode}/{snapshot.LastExecutionOutcome}");
+                }
+            }
+
+            IEnumerator VerifySsgiSource(Camera camera, int id, HDAdditionalCameraData data)
+            {
+                var gi = volumeProfile.Add<GlobalIllumination>(true);
+                gi.enable.Override(true);
+                gi.mode.Override(UnityEngine.Rendering.HighDefinition.RayTracingMode.Performance);
+                gi.fullResolutionSS.Override(true);
+                data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.SSGI] = true;
+                data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.SSGI, true);
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                foreach (var phase in SsgiPhases())
+                {
+                    yield return null;
+                    gi.tracing.Override(phase.tracing);
+                    gi.enable.Override(phase.enabled);
+                    data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing, phase.dxr);
+                    if (phase.cold)
+                        HDCamera.GetOrCreate(camera).colorPyramidHistoryIsValid = false;
+                    int observedFrame = -1;
+                    IndirectDiffuseMode actual = IndirectDiffuseMode.Off, withHistory = IndirectDiffuseMode.Off;
+                    RRPreflight.IndirectDiffuseObserved = (hd, mode, predicted) =>
+                    {
+                        if (hd.camera != camera) return;
+                        observedFrame = Time.frameCount;
+                        actual = mode;
+                        withHistory = predicted;
+                    };
+                    var probe = new RRBranchProbe { camera = camera, branch = "SSGI" };
+                    var oldProbe = RRBranchProbe.current;
+                    try
+                    {
+                        RRBranchProbe.current = probe;
+                        service.RequestRetry(id);
+                        camera.enabled = true;
+                        camera.Render();
+                    }
+                    finally
+                    {
+                        camera.enabled = false;
+                        RRBranchProbe.current = oldProbe;
+                    }
+                    Assert.AreEqual(Time.frameCount, observedFrame, phase.name);
+                    Assert.AreEqual(phase.actual, actual, phase.name);
+                    Assert.AreEqual(phase.withHistory, withHistory, phase.name);
+                    Assert.AreEqual(actual == IndirectDiffuseMode.ScreenSpace ? 1 : 0, probe.dispatches, phase.name);
+                    var snapshot = service.GetCameraSnapshot(id);
+                    Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode, phase.name);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome, phase.name);
+                    Assert.Zero(backend.BatchAttempts + backend.ViewportAttempts + backend.FrameAttempts);
+                    Debug.Log($"[C5 SSGI source] {phase.name} frame={observedFrame} actual={actual} withValidHistory={withHistory} " +
+                        $"screenSpaceDispatch={probe.dispatches} active={snapshot.ActiveMode} evaluate=0");
+                    AsyncGPUReadback.WaitAllRequests();
+                }
+            }
+
+            static IEnumerable<(string name, bool enabled, RayCastingMode tracing, bool dxr, bool cold,
+                IndirectDiffuseMode actual, IndirectDiffuseMode withHistory)> SsgiPhases()
+            {
+                yield return ("cold SSGI", true, RayCastingMode.RayMarching, true, true, IndirectDiffuseMode.Off, IndirectDiffuseMode.ScreenSpace);
+                yield return ("warm SSGI", true, RayCastingMode.RayMarching, true, false, IndirectDiffuseMode.ScreenSpace, IndirectDiffuseMode.ScreenSpace);
+                yield return ("cold DXR fallback", true, RayCastingMode.RayTracing, false, true, IndirectDiffuseMode.Off, IndirectDiffuseMode.ScreenSpace);
+                yield return ("warm DXR fallback", true, RayCastingMode.RayTracing, false, false, IndirectDiffuseMode.ScreenSpace, IndirectDiffuseMode.ScreenSpace);
+                yield return ("DXR restored", true, RayCastingMode.RayTracing, true, false, IndirectDiffuseMode.RayTraced, IndirectDiffuseMode.RayTraced);
+                yield return ("GI disabled", false, RayCastingMode.RayMarching, true, false, IndirectDiffuseMode.Off, IndirectDiffuseMode.Off);
+            }
+
+            IEnumerator VerifyAlphaWitness(Camera camera, int cameraId)
+            {
+                var slots = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Renderer>())
+                    .Where(renderer => renderer.enabled && !renderer.forceRenderingOff && (camera.cullingMask & (1 << renderer.gameObject.layer)) != 0)
+                    .SelectMany(renderer => renderer.sharedMaterials.Where(material => material).Select(material => (renderer, material))).ToArray();
+                var groups = new[] { "Ivy", "Vase_Round_Plants" }.Select(name => slots.Where(slot => slot.material.name == name).ToArray()).ToArray();
+                var transparent = slots.Where(slot => slot.material.renderQueue >= (int)RenderQueue.Transparent).ToArray();
+                Assert.AreEqual(11, groups[0].Length);
+                Assert.AreEqual(8, groups[1].Length);
+                Assert.AreEqual(4, transparent.Length);
+                foreach (var slot in transparent)
+                {
+                    Assert.AreEqual("Vase_Hanging_Chain", slot.material.name);
+                    Assert.IsTrue(slot.material.IsKeywordEnabled("_ALPHATEST_ON"));
+                }
+                foreach (var group in groups)
+                    foreach (var slot in group)
+                    {
+                        Assert.IsTrue(slot.material.IsKeywordEnabled("_ALPHATEST_ON"));
+                        Assert.AreEqual(1, slot.renderer.sharedMaterials.Length);
+                        Assert.AreSame(group[0].material, slot.material);
+                    }
+
+                var groupNames = new[] { "ivy", "plants" };
+                RRGuideCapture.ProductionOpaqueWitness = (hd, graph, capture, depth) =>
+                {
+                    if (hd.camera != camera) return;
+                    for (int i = 0; i < groups.Length; ++i)
+                    {
+                        var group = groups[i];
+                        var name = groupNames[i];
+                        var material = group[0].material;
+                        int pass = material.FindPass("RRForwardGuide");
+                        Assert.GreaterOrEqual(pass, 0, name);
+                        capture.ReadCutoutSurfaceReference(graph, depth, group.Select(slot => slot.renderer).ToArray(),
+                            material, pass, result => OnReference(name, result));
+                    }
+                };
+                RRGuideCapture.ProductionTransparencyWitness = (hd, graph, capture, color) =>
+                {
+                    if (hd.camera == camera)
+                        capture.ReadColorReference(graph, color, "RR cutout post-transparency reference", result => OnReference("afterTransparency", result));
+                };
+                RRGuideCapture.ProductionReadback = OnRaw;
+                RRGuideCapture.ProductionCoverage = OnCoverage;
+                RRGuideCapture.ProductionReference = OnReference;
+                RRGuideCapture.ProductionObserved = (hd, capture) =>
+                {
+                    if (hd.camera != camera) return;
+                    observed = capture;
+                    captureFrame = Time.frameCount;
+                    layout = capture.Layout;
+                };
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                service.RequestRetry(cameraId);
+                int frame = Time.frameCount;
+                camera.enabled = true;
+                try { camera.Render(); }
+                finally { camera.enabled = false; }
+                Assert.AreEqual(frame, captureFrame);
+                Assert.NotNull(observed);
+                Assert.AreEqual(0x5Fu, (uint)observed.scheduled);
+                var state = service.GetCameraSnapshot(cameraId);
+                Assert.AreEqual(DlssRRActiveMode.Off, state.ActiveMode);
+                Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome);
+                Assert.AreEqual("RR fallback copy/state restore not validated.", state.FailureReason);
+                Assert.Zero(backend.BatchAttempts + backend.ViewportAttempts + backend.FrameAttempts);
+                var names = new[] { "ivy", "plants", "stencil", "afterTransparency" };
+                var requiredSlots = new[] { Slot.Albedo, Slot.SpecularAlbedo, Slot.NormalRoughness, Slot.Depth, Slot.ColorBeforeTransparency };
+                for (int i = 0; i < 480 && error == null &&
+                    (!names.All(references.ContainsKey) || !requiredSlots.All(raw.ContainsKey) || !masks.ContainsKey(Slot.Albedo)); ++i)
+                    yield return null;
+                Assert.IsNull(error);
+                foreach (var name in names) Assert.IsTrue(references.ContainsKey(name), name);
+                foreach (var slot in requiredSlots) Assert.IsTrue(raw.ContainsKey(slot), slot.ToString());
+                Assert.IsTrue(masks.ContainsKey(Slot.Albedo));
+                int pixels = layout.input.x * layout.input.y;
+                var counts = new int[2];
+                var surface = masks[Slot.Albedo];
+                var stencil = references["stencil"];
+                var depthRaw = raw[Slot.Depth];
+                var normals = raw[Slot.NormalRoughness];
+                Assert.AreEqual(pixels, surface.Length);
+                Assert.AreEqual(pixels * 4, stencil.Length);
+                Assert.AreEqual(pixels * 4, depthRaw.Length);
+                Assert.AreEqual(pixels * 8, normals.Length);
+                for (int group = 0; group < counts.Length; ++group)
+                {
+                    var identity = references[groupNames[group]];
+                    Assert.AreEqual(pixels * 4, identity.Length);
+                    for (int i = 0; i < pixels; ++i)
+                    {
+                        if (BitConverter.ToUInt32(identity, i * 4) != 3) continue;
+                        ++counts[group];
+                        if (surface[i] != 3 || (BitConverter.ToUInt32(stencil, i * 4) & (uint)StencilUsage.RequiresDeferredLighting) == 0 ||
+                            !(BitConverter.ToSingle(depthRaw, i * 4) > 0) || BitConverter.ToUInt64(normals, i * 8) == 0)
+                            Assert.Fail($"{groupNames[group]} visible cutout pixel {i} lacks Deferred Guide coverage.");
+                    }
+                }
+                Assert.Greater(counts.Sum(), 0, "At least one opaque group must be visible at Camera_1.");
+                Assert.AreEqual(GraphicsFormat.B10G11R11_UFloatPack32, layout.color);
+                var before = raw[Slot.ColorBeforeTransparency];
+                var after = references["afterTransparency"];
+                Assert.AreEqual(pixels * 4, before.Length);
+                Assert.AreEqual(before.Length, after.Length);
+                int changed = 0;
+                var difference = new byte[pixels];
+                for (int i = 0; i < pixels; ++i)
+                    if (BitConverter.ToUInt32(before, i * 4) != BitConverter.ToUInt32(after, i * 4))
+                    {
+                        ++changed;
+                        difference[i] = 1;
+                    }
+                Assert.Greater(changed, 0, "The original transparent group must contribute to the composited image.");
+
+                var root = Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR") ?? Application.temporaryCachePath;
+                var dir = System.IO.Path.Combine(root, $"SponzaAlpha_{frame}_{Guid.NewGuid():N}");
+                System.IO.Directory.CreateDirectory(dir);
+                foreach (var slot in requiredSlots) System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"{slot}.raw"), raw[slot]);
+                foreach (var name in names) System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, $"{name}.raw"), references[name]);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "surface.mask"), surface);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "transparentDelta.mask"), difference);
+                Debug.Log($"[C5 Sponza AlphaTest] frame={frame} input={layout.input}; ivy={counts[0]}/11 slots, " +
+                    $"plants={counts[1]}/8 slots (visible pixel counts); transparent RGB delta={changed} for 4 chain slots; evaluate=0; dir={dir}");
+            }
+
+            IEnumerator VerifyCameraConstants(Camera camera, int cameraId)
+            {
+                var data = camera.GetComponent<HDAdditionalCameraData>();
+                data.hasPersistentHistory = true;
+                var projection = camera.projectionMatrix;
+                projection.m02 += .13f;
+                projection.m12 -= .07f;
+                camera.projectionMatrix = projection;
+                var gpuProjection = GL.GetGPUProjectionMatrix(projection, true);
+                var position = camera.transform.position;
+                var rotation = camera.transform.rotation;
+                DlssRRFrameSubmission previous = default;
+                Matrix4x4 previousVP = default;
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                RRGuideCapture.ProductionBatchWitnessCamera = camera;
+                for (int phase = 0; phase < 3; phase++)
+                {
+                    yield return null;
+                    camera.transform.SetPositionAndRotation(position + rotation * new Vector3(.23f * phase, .11f * phase, .07f * phase),
+                        rotation * Quaternion.Euler(1.5f * phase, -3f * phase, .5f * phase));
+                    var currentVP = gpuProjection * camera.worldToCameraMatrix;
+                    int seen = 0;
+                    var testWorld = camera.transform.TransformPoint(new Vector3(.31f, -.22f, 4f));
+                    var world = new Vector4(testWorld.x, testWorld.y, testWorld.z, 1f);
+                    var clip = currentVP * world;
+                    float clipError = 0f, historyError = 0f;
+                    RRGuideCapture.ProductionBatchWitness = (hd, viewport, frame) =>
+                    {
+                        Assert.AreSame(camera, hd.camera);
+                        Assert.AreEqual((uint)Time.frameCount, frame.FrameIndex);
+                        seen++;
+                        var c = frame.Constants;
+                        var view = Apply(viewport.WorldToCameraView, world);
+                        AssertVector(new Vector4(.31f, -.22f, 4f, 1f), view, "Positive-forward view");
+                        AssertVector(world, Apply(viewport.CameraViewToWorld, view), "World roundtrip");
+                        clipError = (Apply(c.CameraViewToClip, view) - clip).magnitude;
+                        Assert.Less(clipError, 0.0002f, "Unjittered asymmetric clip");
+                        AssertVector(view, Apply(c.ClipToCameraView, clip), "Projection roundtrip");
+                        Assert.AreEqual(hd.taaJitter.x, c.JitterOffsetX);
+                        Assert.AreEqual(hd.taaJitter.y, c.JitterOffsetY);
+                        Assert.AreEqual(1f, c.MvecScaleX);
+                        Assert.AreEqual(1f, c.MvecScaleY);
+                        Assert.IsFalse(c.MotionVectorsJittered);
+                        Assert.IsTrue(c.DepthInverted);
+                        Assert.IsTrue(c.CameraViewToClipPrev.All(v => v == 0));
+                        Assert.AreEqual(camera.nearClipPlane, c.CameraNear);
+                        Assert.AreEqual(camera.farClipPlane, c.CameraFar);
+                        Assert.AreEqual(camera.fieldOfView * Mathf.Deg2Rad, c.CameraFov, .0001f);
+                        Assert.AreEqual(camera.aspect, c.AspectRatio, .0001f);
+                        var cameraPosition = camera.transform.position;
+                        AssertVector(new Vector4(cameraPosition.x, cameraPosition.y, cameraPosition.z, 1f), V(c.CameraPos, 1f), "Position");
+                        AssertVector(camera.transform.forward, V(c.CameraForward), "Forward");
+                        AssertVector(camera.transform.right, V(c.CameraRight), "Right");
+                        AssertVector(camera.transform.up, V(c.CameraUp), "Up");
+                        if (phase == 2)
+                        {
+                            Assert.IsFalse(c.Reset);
+                            var prevClip = previousVP * world;
+                            Assert.Greater((prevClip - clip).magnitude, .05f);
+                            historyError = (Apply(c.ClipToPrevClip, clip) - prevClip).magnitude;
+                            Assert.Less(historyError, .0002f, "Current clip to previous clip");
+                            AssertVector(clip, Apply(c.PrevClipToClip, prevClip), "Previous clip to current clip");
+                            Assert.AreNotEqual(new Vector2(previous.Constants.JitterOffsetX, previous.Constants.JitterOffsetY),
+                                new Vector2(c.JitterOffsetX, c.JitterOffsetY));
+                        }
+                        previous = new DlssRRFrameBatchRequest(1, viewport, frame, false).CopyFrame();
+                    };
+                    service.RequestRetry(cameraId);
+                    camera.enabled = true;
+                    try { camera.Render(); }
+                    finally { camera.enabled = false; }
+                    Assert.AreEqual(1, seen);
+                    var state = service.GetCameraSnapshot(cameraId);
+                    Assert.AreEqual(DlssRRActiveMode.Off, state.ActiveMode);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome);
+                    Assert.Zero(backend.BatchAttempts + backend.ViewportAttempts + backend.FrameAttempts);
+                    Debug.Log($"[C5 camera constants] phase={phase} frame={previous.FrameIndex} clipError={clipError:R} historyError={historyError:R} " +
+                        $"jitter={previous.Constants.JitterOffsetX:R},{previous.Constants.JitterOffsetY:R} reset={previous.Constants.Reset} evaluate=0");
+                    previousVP = currentVP;
+                }
+
+                static Vector4 V(float[] values, float w = 0f) => new Vector4(values[0], values[1], values[2], w);
+                static Vector4 Apply(float[] m, Vector4 v) => new Vector4(
+                    v.x * m[0] + v.y * m[4] + v.z * m[8] + v.w * m[12],
+                    v.x * m[1] + v.y * m[5] + v.z * m[9] + v.w * m[13],
+                    v.x * m[2] + v.y * m[6] + v.z * m[10] + v.w * m[14],
+                    v.x * m[3] + v.y * m[7] + v.z * m[11] + v.w * m[15]);
+                static void AssertVector(Vector4 expected, Vector4 actual, string label) =>
+                    Assert.Less((actual - expected).magnitude, .0002f, label);
+            }
+
+            IEnumerator VerifyTransparencyGeometry(Camera camera, int cameraId)
+            {
+                var transparent = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Renderer>())
+                    .Where(renderer => renderer.enabled && !renderer.forceRenderingOff && (camera.cullingMask & (1 << renderer.gameObject.layer)) != 0)
+                    .SelectMany(renderer => renderer.sharedMaterials)
+                    .Where(material => material && material.renderQueue >= (int)RenderQueue.Transparent).ToArray();
+                Assert.AreEqual(4, transparent.Length);
+                foreach (var material in transparent.Distinct())
+                {
+                    Assert.AreEqual("Vase_Hanging_Chain", material.name);
+                    Assert.IsTrue(material.IsKeywordEnabled("_ALPHATEST_ON"));
+                    foreach (var property in new[] { "_TransparentDepthPrepassEnable", "_TransparentDepthPostpassEnable", "_TransparentZWrite", "_TransparentWritingMotionVec", "_ZWrite" })
+                    {
+                        Assert.IsTrue(material.HasProperty(property), property);
+                        Assert.Zero(material.GetFloat(property), property);
+                    }
+                }
+                RRGuideCapture.ProductionTransparencyGeometryCamera = camera;
+                RRGuideCapture.ProductionReadback = OnRaw;
+                RRGuideCapture.ProductionReference = OnReference;
+                RRGuideCapture.ProductionObserved = (hd, capture) =>
+                {
+                    if (hd.camera != camera) return;
+                    observed = capture;
+                    captureFrame = Time.frameCount;
+                    layout = capture.Layout;
+                };
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                service.RequestRetry(cameraId);
+                int frame = Time.frameCount;
+                camera.enabled = true;
+                try { camera.Render(); }
+                finally { camera.enabled = false; }
+                Assert.AreEqual(frame, captureFrame);
+                Assert.NotNull(observed);
+                Assert.AreEqual(0x5Fu, (uint)observed.scheduled);
+                Assert.AreEqual(GraphicsFormat.B10G11R11_UFloatPack32, layout.color);
+                Assert.AreEqual(GraphicsFormat.R16G16_SFloat, observed.sourceMotionFormat);
+                var state = service.GetCameraSnapshot(cameraId);
+                Assert.AreEqual(DlssRRActiveMode.Off, state.ActiveMode);
+                Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome);
+                Assert.AreEqual("RR fallback copy/state restore not validated.", state.FailureReason);
+                Assert.Zero(backend.BatchAttempts + backend.ViewportAttempts + backend.FrameAttempts);
+
+                var names = new[] { "beforeTransparencyColor", "afterTransparencyColor", "beforeTransparencyDepth", "afterTransparencyDepth",
+                    "beforeTransparencyMotion", "afterTransparencyMotion", "sourceDepthRaw", "resolvedMotion" };
+                var required = new[] { Slot.ColorBeforeTransparency, Slot.InputColor, Slot.Depth, Slot.MotionVectors };
+                for (int i = 0; i < 480 && error == null && (!names.All(references.ContainsKey) || !required.All(raw.ContainsKey)); ++i)
+                    yield return null;
+                Assert.IsNull(error);
+                int pixels = layout.input.x * layout.input.y;
+                var root = Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR") ?? Application.temporaryCachePath;
+                var dir = System.IO.Path.Combine(root, $"SponzaTransparencyGeometry_{frame}_{Guid.NewGuid():N}");
+                System.IO.Directory.CreateDirectory(dir);
+                foreach (var name in names)
+                {
+                    Assert.IsTrue(references.ContainsKey(name), name);
+                    Assert.AreEqual(pixels * 4, references[name].Length, name);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, name + ".raw"), references[name]);
+                }
+                foreach (var slot in required)
+                {
+                    Assert.IsTrue(raw.ContainsKey(slot), slot.ToString());
+                    Assert.AreEqual(pixels * 4, raw[slot].Length, slot.ToString());
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, slot + ".raw"), raw[slot]);
+                }
+                var colorBefore = references["beforeTransparencyColor"];
+                var colorAfter = references["afterTransparencyColor"];
+                var depthAfter = references["afterTransparencyDepth"];
+                var motionAfter = references["afterTransparencyMotion"];
+                var difference = new byte[pixels];
+                int changed = 0, foreground = 0, motionSentinels = 0;
+                for (int i = 0; i < pixels; ++i)
+                {
+                    int offset = i * 4;
+                    if (BitConverter.ToUInt32(colorBefore, offset) != BitConverter.ToUInt32(colorAfter, offset))
+                    {
+                        difference[i] = 1;
+                        ++changed;
+                        if (BitConverter.ToSingle(depthAfter, offset) > 0f) ++foreground;
+                    }
+                    bool sentinel = Mathf.HalfToFloat(BitConverter.ToUInt16(motionAfter, offset)) > 1f;
+                    if (sentinel) ++motionSentinels;
+                    uint expected = sentinel ? 0u : BitConverter.ToUInt32(motionAfter, offset);
+                    if (expected != BitConverter.ToUInt32(raw[Slot.MotionVectors], offset)) Assert.Fail($"Motion Guide mismatch at pixel {i}.");
+                }
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "transparentDelta.mask"), difference);
+                Assert.Greater(changed, 0, "The actual transparent group must affect HDR color.");
+                Assert.AreEqual(changed, foreground, "Changed pixels must retain opaque depth.");
+                CollectionAssert.AreEqual(colorBefore, raw[Slot.ColorBeforeTransparency], "Production pre-transparency guide");
+                CollectionAssert.AreEqual(colorAfter, raw[Slot.InputColor], "Post-transparency HDR must reach the production input");
+                CollectionAssert.AreEqual(references["beforeTransparencyDepth"], depthAfter, "Transparent chain changed depth");
+                CollectionAssert.AreEqual(references["beforeTransparencyMotion"], motionAfter, "Transparent chain changed motion");
+                CollectionAssert.AreEqual(depthAfter, references["sourceDepthRaw"], "Later resolved depth differs from transparency output");
+                CollectionAssert.AreEqual(motionAfter, references["resolvedMotion"], "Later resolved motion differs from transparency output");
+                CollectionAssert.AreEqual(depthAfter, raw[Slot.Depth], "Production depth guide");
+                Debug.Log($"[C5 Sponza transparency] frame={frame} input={layout.input} slots={transparent.Length} RGB delta={changed} opaque depth={foreground} " +
+                    $"depth and motion unchanged={pixels} motion sentinels={motionSentinels} active={state.ActiveMode} evaluate=0 dir={dir}");
+            }
+
+            IEnumerator VerifyRtsssWitness(Camera camera, int cameraId)
+            {
+                int width = (int)backend.RenderWidth, height = (int)backend.RenderHeight;
+                int pixels = width * height;
+                byte[] classicHistory = null;
+                var root = Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR") ?? Application.temporaryCachePath;
+                var directory = System.IO.Path.Combine(root, $"SponzaRTSSS_{Guid.NewGuid():N}");
+                System.IO.Directory.CreateDirectory(directory);
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                for (int step = 0; step < 4; ++step)
+                {
+                    bool noisy = step == 1;
+                    int frame = Time.frameCount, guideFrame = -1;
+                    byte[] trace = null, merge = null, before = null, after = null, guide = null, input = null, mask = null;
+                    var probe = new RRBranchProbe { camera = camera, branch = "RTSSS", noisy = noisy };
+                    probe.sample = r => trace = Copy(r, 8);
+                    probe.rtsssComposeInput = r => merge = Copy(r, 8);
+                    RRGuideCapture.ProductionReference = (name, r) =>
+                    {
+                        if (name == "beforeSssSource") before = Copy(r, 4);
+                        if (name == "sssAfterSource") after = Copy(r, 4);
+                    };
+                    RRGuideCapture.ProductionReadback = (slot, r) =>
+                    {
+                        if (slot == Slot.SubsurfaceScattering) guide = Copy(r, 2);
+                        if (slot == Slot.InputColor) input = Copy(r, 4);
+                    };
+                    RRGuideCapture.ProductionCoverage = (slot, r) =>
+                    {
+                        if (slot == Slot.SubsurfaceScattering && !r.hasError)
+                            mask = Array.ConvertAll(r.GetData<uint>().ToArray(), x => checked((byte)x));
+                    };
+                    RRGuideCapture.ProductionObserved = (hdCamera, capture) =>
+                    {
+                        if (hdCamera.camera != camera) return;
+                        guideFrame = Time.frameCount;
+                        Assert.AreEqual(RRProducer.RtSss, capture.scheduled & (RRProducer.Sss | RRProducer.RtSss));
+                        Assert.AreEqual(GraphicsFormat.B10G11R11_UFloatPack32, capture.Layout.color);
+                    };
+                    var previous = RRBranchProbe.current;
+                    try
+                    {
+                        RRBranchProbe.current = probe;
+                        service.RequestRetry(cameraId);
+                        camera.enabled = true;
+                        camera.Render();
+                    }
+                    finally
+                    {
+                        RRBranchProbe.current = previous;
+                        camera.enabled = false;
+                    }
+                    Assert.AreEqual(frame, guideFrame);
+                    Assert.AreEqual(new Vector2Int(width, height), probe.groups);
+                    Assert.AreEqual(1, probe.rtsssTraceDispatches);
+                    Assert.AreEqual(1, probe.dispatches);
+                    Assert.AreEqual(1, probe.rtsssCombineDispatches);
+                    Assert.AreEqual(1, probe.rtsssCompositeDraws);
+                    Assert.AreEqual(noisy ? 0 : 1, probe.temporalDispatches);
+                    Assert.AreEqual(noisy ? 0 : 1, probe.historyCopyDispatches);
+                    var hd = HDCamera.GetOrCreate(camera);
+                    var history = hd.GetCurrentFrameRT((int)HDCameraFrameHistoryType.RayTracedSubSurface)?.rt;
+                    Assert.IsNotNull(history);
+                    var historyRequest = AsyncGPUReadback.Request(history);
+                    AsyncGPUReadback.WaitAllRequests();
+                    var historyBytes = Copy(historyRequest, 8);
+                    Assert.AreEqual(pixels * 8, historyBytes?.Length);
+                    Assert.AreEqual(pixels * 8, trace?.Length);
+                    Assert.AreEqual(pixels * 8, merge?.Length);
+                    Assert.AreEqual(pixels * 4, before?.Length);
+                    Assert.AreEqual(pixels * 4, after?.Length);
+                    Assert.AreEqual(pixels * 4, input?.Length);
+                    Assert.AreEqual(pixels * 2, guide?.Length);
+                    Assert.AreEqual(pixels, mask?.Length);
+                    if (step == 0) classicHistory = historyBytes;
+                    if (noisy)
+                    {
+                        CollectionAssert.AreEqual(classicHistory, historyBytes);
+                        CollectionAssert.AreEqual(trace, merge);
+                    }
+                    int delta = 0;
+                    for (int i = 0; i < pixels; ++i)
+                    {
+                        Assert.IsTrue(mask[i] == 2 || mask[i] == 3);
+                        var value = BitConverter.ToUInt16(guide, i * 2);
+                        Assert.AreNotEqual(0x7c00, value & 0x7c00);
+                        if (mask[i] == 2) Assert.Zero(value);
+                        else if (BitConverter.ToUInt32(before, i * 4) != BitConverter.ToUInt32(after, i * 4)) ++delta;
+                    }
+                    Assert.Greater(delta, 0, "No RTSSS contribution reached the opaque HDR color.");
+                    var status = service.GetCameraSnapshot(cameraId);
+                    Assert.AreEqual(DlssRRActiveMode.Off, status.ActiveMode);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, status.LastExecutionOutcome);
+                    Assert.AreEqual("RR fallback copy/state restore not validated.", status.FailureReason);
+                    Assert.Zero(backend.BatchAttempts + backend.FrameAttempts + backend.ViewportAttempts);
+                    var prefix = System.IO.Path.Combine(directory, $"{step}_{frame}");
+                    foreach (var (name, bytes) in new[] { ("Trace", trace), ("MergeInput", merge), ("Before", before), ("After", after),
+                        ("Guide", guide), ("Mask", mask), ("InputColor", input), ("History", historyBytes) })
+                        System.IO.File.WriteAllBytes($"{prefix}_{name}.raw", bytes);
+                    Debug.Log($"[C5 RTSSS witness] step={step} frame={frame} {width}x{height} trace/deferred/temporal/copy/combine/draw=" +
+                        $"{probe.rtsssTraceDispatches}/{probe.dispatches}/{probe.temporalDispatches}/{probe.historyCopyDispatches}/" +
+                        $"{probe.rtsssCombineDispatches}/{probe.rtsssCompositeDraws} validity={probe.maxTemporalValidity} " +
+                        $"changedSss={delta} Off/NotSubmitted evaluate=0 dir={directory}");
+                    Assert.AreEqual(step == 0 || step == 3 ? 1f : 0f, probe.maxTemporalValidity,
+                        "Classic RTSSS must only reuse history from a continuous filtered frame.");
+                    yield return null;
+                }
+
+                byte[] Copy(AsyncGPUReadbackRequest request, int stride)
+                {
+                    if (request.hasError || request.width < width || request.height < height) return null;
+                    var result = new byte[pixels * stride];
+                    var source = request.GetData<byte>();
+                    for (int row = 0; row < height; ++row)
+                        Unity.Collections.NativeArray<byte>.Copy(source, row * request.width * stride, result, row * width * stride, width * stride);
+                    return result;
+                }
+            }
+
+            IEnumerator VerifyRtgiWitness(Camera camera, int cameraId, RayCastingMode mode, bool quality)
+            {
+                var root = Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR") ?? Application.temporaryCachePath;
+                string route = quality ? "Quality" : mode.ToString();
+                var directory = System.IO.Path.Combine(root, $"SponzaRTGI_{route}_{Guid.NewGuid():N}");
+                System.IO.Directory.CreateDirectory(directory);
+                int width = (int)backend.RenderWidth, height = (int)backend.RenderHeight;
+                bool mixed = mode == RayCastingMode.Mixed;
+                byte[] baselineHF = null, baselineLF = null;
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                for (int step = 0; step < 3; ++step)
+                {
+                    bool noisy = step == 1;
+                    int frame = Time.frameCount, guideFrame = -1;
+                    byte[] trace = null, resolved = null, march = null, hdr = null;
+                    var probe = new RRBranchProbe { camera = camera, branch = "RTGI", noisy = noisy };
+                    probe.rtgiRawLight = r => trace = Crop(r, 8);
+                    probe.rtgiResolvedLight = r => resolved = Crop(r, 8);
+                    if (mixed) probe.rtgiMarchDistance = r => march = Crop(r, 4);
+                    RRGuideCapture.ProductionObserved = (hd, capture) =>
+                    {
+                        if (hd.camera != camera) return;
+                        guideFrame = Time.frameCount;
+                        Assert.AreEqual(new Vector2Int(width, height), capture.Layout.input);
+                        Assert.AreEqual(RRProducer.Input, capture.scheduled & RRProducer.Input);
+                    };
+                    RRGuideCapture.ProductionReadback = (slot, r) =>
+                    {
+                        if (slot == Slot.InputColor && !r.hasError) hdr = r.GetData<byte>().ToArray();
+                    };
+                    var oldProbe = RRBranchProbe.current;
+                    try
+                    {
+                        RRBranchProbe.current = probe;
+                        service.RequestRetry(cameraId);
+                        camera.enabled = true;
+                        camera.Render();
+                    }
+                    finally
+                    {
+                        RRBranchProbe.current = oldProbe;
+                        camera.enabled = false;
+                    }
+
+                    var hdCamera = HDCamera.GetOrCreate(camera);
+                    var gi = hdCamera.volumeStack.GetComponent<GlobalIllumination>();
+                    Assert.IsTrue(gi.denoise && gi.secondDenoiserPass && gi.fullResolution);
+                    Assert.AreEqual(mode, gi.tracing.value);
+                    if (quality)
+                    {
+                        Assert.AreEqual(UnityEngine.Rendering.HighDefinition.RayTracingMode.Quality, gi.mode.value);
+                        Assert.AreEqual(2, gi.sampleCount.value);
+                        Assert.AreEqual(2, gi.bounceCount.value);
+                        int sampleFrame = noisy ? (int)(hdCamera.GetCameraFrameCount() & 0x03ffffff) : -1;
+                        Assert.AreEqual(sampleFrame, probe.rtgiQualitySampleFrame);
+                    }
+                    Assert.AreEqual(frame, guideFrame);
+                    if (!quality) Assert.AreEqual(probe.expected, probe.groups);
+                    Assert.AreEqual(quality ? 0 : 1, probe.dispatches);
+                    Assert.AreEqual(mixed ? 1 : 0, probe.rtgiMarchDispatches);
+                    Assert.AreEqual(1, probe.rtgiTraceDispatches);
+                    Assert.AreEqual(quality ? 0 : 1, probe.rtgiLightDispatches);
+                    Assert.AreEqual(quality || noisy ? 0 : 1, probe.rtgiUpscaleDispatches);
+                    Assert.AreEqual(noisy ? 0 : 2, probe.temporalDispatches);
+                    Assert.AreEqual(noisy ? 0 : 2, probe.historyCopyDispatches);
+                    Assert.AreEqual(noisy ? 0 : 2, probe.diffuseDispatches);
+                    if (step == 2) Assert.Zero(probe.maxTemporalValidity);
+
+                    var historyHF = ReadHistory(hdCamera, HDCameraFrameHistoryType.RaytracedIndirectDiffuseHF);
+                    var historyLF = ReadHistory(hdCamera, HDCameraFrameHistoryType.RaytracedIndirectDiffuseLF);
+                    AsyncGPUReadback.WaitAllRequests();
+                    Assert.IsTrue(historyHF.done && !historyHF.hasError && historyLF.done && !historyLF.hasError);
+                    var hf = Crop(historyHF, 8);
+                    var lf = Crop(historyLF, 8);
+                    Assert.IsNotNull(hf);
+                    Assert.IsNotNull(lf);
+                    Assert.AreEqual(width * height * 8, trace?.Length);
+                    Assert.AreEqual(width * height * 8, resolved?.Length);
+                    Assert.IsNotNull(hdr);
+                    if (mixed) Assert.AreEqual(width * height * sizeof(float), march?.Length);
+                    int lit = 0, screenHits = 0;
+                    for (int offset = 0; offset < trace.Length; offset += 8)
+                    {
+                        bool positive = false;
+                        for (int channel = 0; channel < 6; channel += 2)
+                        {
+                            ushort bits = BitConverter.ToUInt16(trace, offset + channel);
+                            Assert.AreNotEqual(0x7c00, bits & 0x7c00, "Nonfinite RTGI RGB.");
+                            positive |= Mathf.HalfToFloat(bits) > 0f;
+                        }
+                        if (positive) ++lit;
+                        if (mixed && BitConverter.ToSingle(march, offset / 2) > 0f) ++screenHits;
+                    }
+                    Assert.Greater(lit, 0);
+                    if (mixed)
+                    {
+                        Assert.Greater(screenHits, 0);
+                        Assert.Less(screenHits, width * height);
+                    }
+                    if (noisy)
+                    {
+                        CollectionAssert.AreEqual(trace, resolved);
+                        CollectionAssert.AreEqual(baselineHF, hf);
+                        CollectionAssert.AreEqual(baselineLF, lf);
+                    }
+                    else
+                    {
+                        Assert.IsFalse(trace.SequenceEqual(resolved), "The Classic full-resolution filters must change the raw light.");
+                        if (step == 0) { baselineHF = hf; baselineLF = lf; }
+                    }
+                    var state = service.GetCameraSnapshot(cameraId);
+                    Assert.AreEqual(DlssRRActiveMode.Off, state.ActiveMode);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome);
+                    Assert.AreEqual("RR fallback copy/state restore not validated.", state.FailureReason);
+                    Assert.Zero(backend.BatchAttempts + backend.FrameAttempts + backend.ViewportAttempts);
+                    var prefix = System.IO.Path.Combine(directory, $"{step}_{frame}");
+                    Save("RawLight", trace);
+                    Save("ResolvedLight", resolved);
+                    Save("HistoryHF", hf);
+                    Save("HistoryLF", lf);
+                    Save("InputColor", hdr);
+                    if (mixed) Save("ScreenDistance", march);
+                    Debug.Log($"[C5 RTGI witness] {route} step={step} frame={frame} {width}x{height} samples={gi.sampleCount.value} bounces={gi.bounceCount.value} " +
+                        (quality ? $"sampleFrame={probe.rtgiQualitySampleFrame} " : string.Empty) +
+                        $"dir/march/trace/light/upscale/temporal/copy/diffuse={probe.dispatches}/{probe.rtgiMarchDispatches}/{probe.rtgiTraceDispatches}/" +
+                        $"{probe.rtgiLightDispatches}/{probe.rtgiUpscaleDispatches}/{probe.temporalDispatches}/{probe.historyCopyDispatches}/{probe.diffuseDispatches} " +
+                        $"validity={probe.maxTemporalValidity} lit={lit} screenHits={screenHits} Off/NotSubmitted evaluate=0 dir={directory}");
+                    yield return null;
+
+                    void Save(string name, byte[] bytes) => System.IO.File.WriteAllBytes($"{prefix}_{name}.raw", bytes);
+                }
+
+                byte[] Crop(AsyncGPUReadbackRequest request, int stride)
+                {
+                    if (request.hasError || request.width < width || request.height < height) return null;
+                    var pixels = new byte[width * height * stride];
+                    var source = request.GetData<byte>();
+                    for (int row = 0; row < height; ++row)
+                        Unity.Collections.NativeArray<byte>.Copy(source, row * request.width * stride, pixels, row * width * stride, width * stride);
+                    return pixels;
+                }
+
+                static AsyncGPUReadbackRequest ReadHistory(HDCamera camera, HDCameraFrameHistoryType kind)
+                {
+                    var rt = camera.GetCurrentFrameRT((int)kind)?.rt;
+                    Assert.IsNotNull(rt);
+                    Assert.AreEqual(GraphicsFormat.R16G16B16A16_SFloat, rt.graphicsFormat);
+                    return AsyncGPUReadback.Request(rt);
+                }
+            }
+
+            IEnumerator VerifyRtaoWitness(Camera camera, int cameraId)
+            {
+                var root = Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR") ?? Application.temporaryCachePath;
+                var directory = System.IO.Path.Combine(root, $"SponzaRTAO_{Guid.NewGuid():N}");
+                System.IO.Directory.CreateDirectory(directory);
+                int width = (int)backend.RenderWidth, height = (int)backend.RenderHeight;
+                byte[] priorHistory = null;
+                RenderTexture historyTexture = null;
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                for (int step = 0; step < 3; ++step)
+                {
+                    bool noisy = step == 1;
+                    string phase = noisy ? "Noisy" : step == 0 ? "Classic" : "ClassicRestored";
+                    byte[] trace = null, composed = null, input = null;
+                    int frame = Time.frameCount, guideFrame = -1;
+                    RRInputCapture frameLayout = default;
+                    var probe = new RRBranchProbe { camera = camera, branch = "RTAO", noisy = noisy };
+                    probe.sample = request => trace = CropAO(request);
+                    probe.rtaoComposed = request => composed = CropAO(request);
+                    RRGuideCapture.ProductionReadback = (slot, request) =>
+                    {
+                        if (slot == Slot.InputColor && !request.hasError) input = request.GetData<byte>().ToArray();
+                    };
+                    RRGuideCapture.ProductionObserved = (hdCamera, capture) =>
+                    {
+                        if (hdCamera.camera != camera) return;
+                        guideFrame = Time.frameCount;
+                        frameLayout = capture.Layout;
+                        Assert.AreEqual(RRProducer.Input, capture.scheduled & RRProducer.Input);
+                    };
+                    var oldProbe = RRBranchProbe.current;
+                    try
+                    {
+                        RRBranchProbe.current = probe;
+                        service.RequestRetry(cameraId);
+                        camera.enabled = true;
+                        camera.Render();
+                    }
+                    finally
+                    {
+                        camera.enabled = false;
+                        RRBranchProbe.current = oldProbe;
+                    }
+
+                    var hd = HDCamera.GetOrCreate(camera);
+                    var ao = hd.volumeStack.GetComponent<ScreenSpaceAmbientOcclusion>();
+                    Assert.IsTrue(ao.rayTracing.value && ao.denoise, phase);
+                    Assert.AreEqual(2f, ao.intensity.value, phase);
+                    Assert.AreEqual(frame, guideFrame, phase);
+                    Assert.AreEqual(new Vector2Int(width, height), frameLayout.input);
+                    Assert.AreEqual(frameLayout.input, probe.groups);
+                    Assert.AreEqual(1, probe.dispatches, phase);
+                    Assert.AreEqual(1, probe.rtaoComposeDispatches, phase);
+                    Assert.AreEqual(noisy ? 0 : 1, probe.temporalDispatches, phase);
+                    Assert.AreEqual(noisy ? 0 : 1, probe.historyCopyDispatches, phase);
+                    Assert.AreEqual(noisy ? 0 : 1, probe.diffuseDispatches, phase);
+                    if (step == 2) Assert.Zero(probe.maxTemporalValidity, "Recovery must reject AO history from before the gap.");
+
+                    var history = hd.GetCurrentFrameRT((int)HDCameraFrameHistoryType.RaytracedAmbientOcclusion)?.rt;
+                    Assert.IsNotNull(history);
+                    Assert.AreEqual(GraphicsFormat.R16G16_SFloat, history.graphicsFormat);
+                    var historyRead = AsyncGPUReadback.Request(history);
+                    AsyncGPUReadback.WaitAllRequests();
+                    Assert.IsTrue(historyRead.done && !historyRead.hasError, phase);
+                    var historyBytes = historyRead.GetData<byte>().ToArray();
+                    if (step == 0)
+                    {
+                        historyTexture = history;
+                        priorHistory = historyBytes;
+                    }
+                    else if (noisy)
+                    {
+                        Assert.AreSame(historyTexture, history);
+                        CollectionAssert.AreEqual(priorHistory, historyBytes, "Noisy RTAO wrote Classic history.");
+                    }
+
+                    Assert.AreEqual(1, probe.readbacks, phase);
+                    Assert.AreEqual(width * height, trace?.Length, phase);
+                    Assert.AreEqual(width * height, composed?.Length, phase);
+                    Assert.AreEqual(width * height * GraphicsFormatUtility.GetBlockSize(frameLayout.color), input?.Length, phase);
+                    int nontrivial = 0, maxError = 0;
+                    if (noisy)
+                    {
+                        for (int i = 0; i < trace.Length; ++i)
+                        {
+                            float visibility = trace[i] / 255f;
+                            int reference = Mathf.RoundToInt(255f * (1f - visibility * visibility));
+                            if (trace[i] > 0 && trace[i] < 255) ++nontrivial;
+                            maxError = Math.Max(maxError, Math.Abs(reference - composed[i]));
+                        }
+                        Assert.Greater(nontrivial, 0, "The intensity check requires partial-occlusion pixels.");
+                        Assert.LessOrEqual(maxError, 1, "ComposeAO must use this frame's unfiltered trace.");
+                    }
+
+                    var state = service.GetCameraSnapshot(cameraId);
+                    Assert.AreEqual(DlssRRActiveMode.Off, state.ActiveMode);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome);
+                    Assert.AreEqual("RR fallback copy/state restore not validated.", state.FailureReason);
+                    Assert.Zero(backend.BatchAttempts + backend.FrameAttempts + backend.ViewportAttempts);
+                    var prefix = System.IO.Path.Combine(directory, $"{frame}_{phase}");
+                    System.IO.File.WriteAllBytes(prefix + "_TraceAO.raw", trace);
+                    System.IO.File.WriteAllBytes(prefix + "_ComposedAO.raw", composed);
+                    System.IO.File.WriteAllBytes(prefix + "_ClassicHistory.raw", historyBytes);
+                    System.IO.File.WriteAllBytes(prefix + "_InputColor.raw", input);
+                    Debug.Log($"[C5 RTAO witness] {phase}: frame={frame} input={width}x{height} format={frameLayout.color} " +
+                        $"trace/temporal/copy/diffuse/compose={probe.dispatches}/{probe.temporalDispatches}/{probe.historyCopyDispatches}/" +
+                        $"{probe.diffuseDispatches}/{probe.rtaoComposeDispatches} validity={probe.maxTemporalValidity} " +
+                        $"partialPixels={nontrivial} maxR8Error={maxError} historySize={history.width}x{history.height}x{history.volumeDepth} " +
+                        $"{state.ActiveMode}/{state.LastExecutionOutcome} evaluate=0 dir={directory}");
+                    yield return null;
+                }
+
+                byte[] CropAO(AsyncGPUReadbackRequest request)
+                {
+                    if (request.hasError || request.width < width || request.height < height) return null;
+                    var data = request.GetData<byte>();
+                    var pixels = new byte[width * height];
+                    for (int y = 0; y < height; ++y)
+                        Unity.Collections.NativeArray<byte>.Copy(data, y * request.width, pixels, y * width, width);
+                    return pixels;
+                }
+            }
+
+            IEnumerator VerifyRtrWitness(Camera camera, int cameraId)
+            {
+                var root = Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR") ?? Application.temporaryCachePath;
+                var directory = System.IO.Path.Combine(root, $"SponzaRTR_{Guid.NewGuid():N}");
+                System.IO.Directory.CreateDirectory(directory);
+                RenderTexture classicHistory = null;
+                byte[] classicHistoryBytes = null;
+                int priorFrame = -1;
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                for (int step = 0; step < 3; ++step)
+                {
+                    bool noisy = step == 1;
+                    string phase = noisy ? "Noisy" : step == 0 ? "Classic" : "ClassicRestored";
+                    byte[] input = null, adjusted = null, hitDistance = null;
+                    string readbackError = null;
+                    int guideFrame = -1;
+                    RRInputCapture frameLayout = default;
+                    var probe = new RRBranchProbe { camera = camera, branch = "RTR", noisy = noisy };
+                    byte[] Copy(AsyncGPUReadbackRequest request, string name)
+                    {
+                        if (!request.hasError) return request.GetData<byte>().ToArray();
+                        readbackError = name;
+                        return null;
+                    }
+                    RRGuideCapture.ProductionReadback = (slot, request) =>
+                    {
+                        if (slot == Slot.InputColor) input = Copy(request, "InputColor");
+                        if (slot == Slot.SpecularHitDistance) hitDistance = Copy(request, "SpecularHitDistance");
+                    };
+                    RRGuideCapture.ProductionObserved = (hdCamera, capture) =>
+                    {
+                        if (hdCamera.camera != camera) return;
+                        guideFrame = Time.frameCount;
+                        frameLayout = capture.Layout;
+                        Assert.AreEqual(RRProducer.Input | RRProducer.HitDistance, capture.scheduled & (RRProducer.Input | RRProducer.HitDistance));
+                    };
+                    probe.rtrAdjustedColor = request => adjusted = Copy(request, "AdjustWeight");
+                    var oldProbe = RRBranchProbe.current;
+                    int renderFrame = Time.frameCount;
+                    try
+                    {
+                        RRBranchProbe.current = probe;
+                        service.RequestRetry(cameraId);
+                        camera.enabled = true;
+                        camera.Render();
+                    }
+                    finally
+                    {
+                        camera.enabled = false;
+                        RRBranchProbe.current = oldProbe;
+                    }
+
+                    Assert.Greater(renderFrame, priorFrame);
+                    Assert.AreEqual(renderFrame, guideFrame);
+                    priorFrame = renderFrame;
+                    Assert.AreEqual(new Vector2Int((int)backend.RenderWidth, (int)backend.RenderHeight), frameLayout.input);
+                    var hd = HDCamera.GetOrCreate(camera);
+                    var rtr = hd.volumeStack.GetComponent<ScreenSpaceReflection>();
+                    Assert.IsTrue(rtr.fullResolution && rtr.denoise, "Classic RTR filters must be enabled in the volume for this witness.");
+                    var state = service.GetCameraSnapshot(cameraId);
+                    Assert.AreEqual(DlssRRActiveMode.Off, state.ActiveMode);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome);
+                    Assert.AreEqual("RR fallback copy/state restore not validated.", state.FailureReason);
+                    Assert.Zero(backend.BatchAttempts + backend.FrameAttempts + backend.ViewportAttempts);
+                    Assert.AreEqual(1, probe.dispatches, phase);
+                    Assert.AreEqual(probe.expected, probe.groups, phase);
+                    Assert.AreEqual(1, probe.rtrAdjustWeightDispatches, phase);
+                    Assert.AreEqual(noisy ? 0 : 1, probe.rtrTemporalDispatches, phase);
+                    Assert.AreEqual(noisy ? 0 : 1, probe.rtrHistoryCopyDispatches, phase);
+                    Assert.Zero(probe.rtrUpscaleDispatches, phase);
+
+                    var history = hd.GetCurrentFrameRT((int)HDCameraFrameHistoryType.RaytracedReflection)?.rt;
+                    Assert.IsNotNull(history);
+                    var historyReadback = AsyncGPUReadback.Request(history);
+                    for (int i = 0; i < 480 && readbackError == null &&
+                        (input == null || adjusted == null || hitDistance == null || !historyReadback.done); ++i)
+                        yield return null;
+                    Assert.IsNull(readbackError);
+                    Assert.IsTrue(historyReadback.done && !historyReadback.hasError);
+                    var historyBytes = historyReadback.GetData<byte>().ToArray();
+                    if (step == 0)
+                    {
+                        classicHistory = history;
+                        classicHistoryBytes = historyBytes;
+                    }
+                    else if (noisy)
+                    {
+                        Assert.AreSame(classicHistory, history);
+                        CollectionAssert.AreEqual(classicHistoryBytes, historyBytes, "Noisy RTR modified Classic reflection history.");
+                    }
+
+                    int pixels = frameLayout.input.x * frameLayout.input.y;
+                    Assert.AreEqual(pixels * GraphicsFormatUtility.GetBlockSize(frameLayout.color), input?.Length);
+                    Assert.AreEqual(pixels * 8, adjusted?.Length);
+                    Assert.AreEqual(pixels * sizeof(float), hitDistance?.Length);
+                    Assert.IsTrue(Enumerable.Range(0, pixels).Any(i =>
+                    {
+                        float distance = BitConverter.ToSingle(hitDistance, i * sizeof(float));
+                        return distance > 0 && distance < float.MaxValue;
+                    }), "Real RTR hit distances must be present in the same frame.");
+                    Assert.IsTrue(Enumerable.Range(0, pixels).Any(i =>
+                        BitConverter.ToUInt16(adjusted, i * 8) != 0 || BitConverter.ToUInt16(adjusted, i * 8 + 2) != 0 ||
+                        BitConverter.ToUInt16(adjusted, i * 8 + 4) != 0), "Adjusted reflections must contain RGB signal.");
+                    var prefix = System.IO.Path.Combine(directory, $"{renderFrame}_{phase}");
+                    System.IO.File.WriteAllBytes(prefix + "_InputColor.raw", input);
+                    System.IO.File.WriteAllBytes(prefix + "_AdjustWeight.raw", adjusted);
+                    System.IO.File.WriteAllBytes(prefix + "_HitDistance.raw", hitDistance);
+                    System.IO.File.WriteAllBytes(prefix + "_ClassicHistory.raw", historyBytes);
+                    Debug.Log($"[C5 RTR witness] {phase}: camera={cameraId} frame={renderFrame} input={frameLayout.input} format={frameLayout.color} " +
+                        $"dir/adjust/temporal/history/upscale={probe.dispatches}/{probe.rtrAdjustWeightDispatches}/{probe.rtrTemporalDispatches}/" +
+                        $"{probe.rtrHistoryCopyDispatches}/{probe.rtrUpscaleDispatches} historyUnchanged={noisy}; evaluate=0; dir={directory}");
+                    yield return null;
+                }
+            }
+
+            IEnumerator VerifyGuideAndExposure(Camera camera, int cameraId)
+            {
                 int expectedRaw = layout.sss ? 9 : 8;
                 int expectedMasks = layout.sss ? 6 : 5;
                 int expectedReferences = 13;
@@ -397,29 +1913,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 }
                 Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts);
             }
-            finally
-            {
-                RRPreflight.ExposureObserved = null;
-                RRGuideCapture.ProductionReadback = null;
-                RRGuideCapture.ProductionCoverage = null;
-                RRGuideCapture.ProductionReference = null;
-                RRGuideCapture.ProductionObserved = null;
-                service.Dispose();
-                if (oldService != null) DlssRRServiceRegistry.Register(oldService);
-                SceneManager.SetActiveScene(previous);
-                if (scene.IsValid())
-                {
-                    foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
-                    unload = SceneManager.UnloadSceneAsync(scene);
-                }
-                UnityEngine.Object.Destroy(volumeObject);
-                if (volumeProfile != null) UnityEngine.Object.Destroy(volumeProfile);
-                QualitySettings.renderPipeline = oldQualityAsset;
-                UnityEngine.Object.Destroy(asset);
-            }
-            Assert.NotNull(unload);
-            yield return unload;
-            Assert.IsFalse(scene.isLoaded);
 #endif
         }
     }

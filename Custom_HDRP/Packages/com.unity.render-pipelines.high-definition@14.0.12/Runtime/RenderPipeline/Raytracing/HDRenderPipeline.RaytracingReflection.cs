@@ -209,6 +209,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class AdjustWeightRTRPassData
         {
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -231,7 +234,7 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
         TextureHandle AdjustWeightRTR(RenderGraph renderGraph, HDCamera hdCamera, ScreenSpaceReflection settings,
-            TextureHandle depthPyramid, TextureHandle normalBuffer, TextureHandle clearCoatTexture, TextureHandle lightingTexture, TextureHandle directionTexture, bool fullResolution)
+            TextureHandle depthPyramid, TextureHandle normalBuffer, TextureHandle clearCoatTexture, TextureHandle lightingTexture, TextureHandle directionTexture, bool fullResolution, bool transparent)
         {
             using (var builder = renderGraph.AddRenderPass<AdjustWeightRTRPassData>("Adjust Weight RTR", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingReflectionAdjustWeight)))
             {
@@ -248,6 +251,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 // Other parameters
                 passData.reflectionFilterCS = m_GlobalSettings.renderPipelineRayTracingResources.reflectionBilateralFilterCS;
                 passData.adjustWeightKernel = fullResolution ? m_ReflectionAdjustWeightKernel : m_ReflectionRescaleAndAdjustWeightKernel;
+#if UNITY_EDITOR
+                passData.probe = transparent ? null : RRBranchProbe.For(hdCamera, "RTR");
+#endif
                 passData.shaderVariablesRayTracingCB = m_ShaderVariablesRayTracingCB;
 
                 passData.depthStencilBuffer = builder.ReadTexture(depthPyramid);
@@ -283,6 +289,15 @@ namespace UnityEngine.Rendering.HighDefinition
                         int numTilesYHR = (data.texHeight + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                         using (new ProfilingScope(ctx.cmd, s_RTRAdjustWeight))
                             ctx.cmd.DispatchCompute(data.reflectionFilterCS, data.adjustWeightKernel, numTilesXHR, numTilesYHR, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe != null)
+                        {
+                            ++data.probe.rtrAdjustWeightDispatches;
+                            var readback = data.probe.rtrAdjustedColor;
+                            if (readback != null)
+                                ctx.cmd.RequestAsyncReadback((Texture)data.outputTexture, 0, 0, data.texWidth, 0, data.texHeight, 0, 1, readback);
+                        }
+#endif
                     });
 
                 return passData.outputTexture;
@@ -295,6 +310,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class UpscaleRTRPassData
         {
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -312,7 +330,8 @@ namespace UnityEngine.Rendering.HighDefinition
         TextureHandle UpscaleRTR(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthBuffer, TextureHandle lightingTexture)
         {
 #if UNITY_EDITOR
-            if (RRBranchProbe.For(hdCamera, "RTR") is RRBranchProbe probe) probe.upscaleCalls++;
+            var probe = RRBranchProbe.For(hdCamera, "RTR");
+            if (probe != null) probe.upscaleCalls++;
 #endif
             using (var builder = renderGraph.AddRenderPass<UpscaleRTRPassData>("Upscale RTR", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingReflectionUpscale)))
             {
@@ -323,6 +342,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.viewCount = hdCamera.viewCount;
                 passData.reflectionFilterCS = m_GlobalSettings.renderPipelineRayTracingResources.reflectionBilateralFilterCS;
                 passData.upscaleKernel = m_ReflectionUpscaleKernel;
+#if UNITY_EDITOR
+                passData.probe = probe;
+#endif
 
                 passData.depthStencilBuffer = builder.ReadTexture(depthBuffer);
                 passData.lightingTexture = builder.ReadTexture(lightingTexture);
@@ -344,6 +366,9 @@ namespace UnityEngine.Rendering.HighDefinition
                         int numTilesYHR = (data.texHeight + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                         using (new ProfilingScope(ctx.cmd, s_RTRUpscale))
                             ctx.cmd.DispatchCompute(data.reflectionFilterCS, data.upscaleKernel, numTilesXHR, numTilesYHR, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe != null) ++data.probe.rtrUpscaleDispatches;
+#endif
                     });
 
                 return passData.outputTexture;
@@ -455,7 +480,7 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle lightingBuffer = DeferredLightingRT(renderGraph, in deferredParamters, directionBuffer, prepassOutput, skyTexture, rayCountTexture, rrDistance);
             if (rrDistance.IsValid()) m_RRGuideCapture.Distance(renderGraph, rrDistance, directionBuffer);
 
-            rtrResult = AdjustWeightRTR(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.normalBuffer, clearCoatTexture, lightingBuffer, directionBuffer, fullResolution);
+            rtrResult = AdjustWeightRTR(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.normalBuffer, clearCoatTexture, lightingBuffer, directionBuffer, fullResolution, transparent);
 
             // Denoise if required
             // Transparent RTR keeps its no-denoise policy; only opaque RTR can supply a guide.

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 20:11:10Z" end-time="2026-12-24 20:11:12Z" duration="2.0107659">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="189" result="Passed" start-time="2026-12-24 20:11:10Z" end-time="2026-12-24 20:11:12Z" duration="2.010766" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1057" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-12-24 20:11:10Z" end-time="2026-12-24 20:11:12Z" duration="1.505265" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="59736" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1058" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-12-24 20:11:10Z" end-time="2026-12-24 20:11:12Z" duration="1.473819" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1059" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-12-24 20:11:10Z" end-time="2026-12-24 20:11:12Z" duration="1.442642" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1060" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-12-24 20:11:10Z" end-time="2026-12-24 20:11:12Z" duration="1.411309" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1061" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-12-24 20:11:10Z" end-time="2026-12-24 20:11:12Z" duration="1.380090" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1063" name="WPG" fullname="Glx.DLSSRR.Tests.PlayMode.WPG" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-24 20:11:10Z" end-time="2026-12-24 20:11:12Z" duration="1.342279" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="ProductionGuideCaptureTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-24 20:11:10Z" end-time="2026-12-24 20:11:12Z" duration="1.340419" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1035" name="CertifiedStandardForwardLitWritesProductionSurfaceGuides" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.CertifiedStandardForwardLitWritesProductionSurfaceGuides" methodname="CertifiedStandardForwardLitWritesProductionSurfaceGuides" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="630561091" result="Passed" start-time="2026-12-24 20:11:10Z" end-time="2026-12-24 20:11:12Z" duration="1.321207" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5ForwardCoverage" />
+                    </properties>
+                    <output><![CDATA[Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+[Glx.DLSSRR] camera=-2652 3: RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=-2652 -1: RR fallback copy/state restore not validated.
+[C5 Forward] frame=14 scheduled=CD covered=2700 defaults=16500 evaluate=0 dir=E:/DLSSRR-Evidence/B2-C5ForwardCoverage02\Forward_-2652_14_3bde69e1b4484582bf900d4f3f9c2a43
+[Glx.DLSSRR] camera=-2652 3: RR camera content inventory missing or stale; owner certification required
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="1246" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="92" result="Passed" start-time="2026-12-24 20:11:12Z" end-time="2026-12-24 20:11:12Z" duration="0.363752" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="59736" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1247" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="90" result="Passed" start-time="2026-12-24 20:11:12Z" end-time="2026-12-24 20:11:12Z" duration="0.295708" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1248" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="90" result="Passed" start-time="2026-12-24 20:11:12Z" end-time="2026-12-24 20:11:12Z" duration="0.229020" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1249" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="90" result="Passed" start-time="2026-12-24 20:11:12Z" end-time="2026-12-24 20:11:12Z" duration="0.170227" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1250" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="90" result="Passed" start-time="2026-12-24 20:11:12Z" end-time="2026-12-24 20:11:12Z" duration="0.111531" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1168" name="RRGuideTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" testcasecount="30" result="Passed" start-time="2026-12-24 20:11:12Z" end-time="2026-12-24 20:11:12Z" duration="0.042588" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties>
+                  <property name="Category" value="WPG" />
+                </properties>
+                <test-case id="1173" name="CoverageRejectsUnknownUnsupportedAndIncomplete" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.CoverageRejectsUnknownUnsupportedAndIncomplete" methodname="CoverageRejectsUnknownUnsupportedAndIncomplete" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1572719101" result="Passed" start-time="2026-12-24 20:11:12Z" end-time="2026-12-24 20:11:12Z" duration="0.004041" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1174" name="ForwardCoverageRequiresForwardModeAndExplicitlySupportedClasses" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.ForwardCoverageRequiresForwardModeAndExplicitlySupportedClasses" methodname="ForwardCoverageRequiresForwardModeAndExplicitlySupportedClasses" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="434440991" result="Passed" start-time="2026-12-24 20:11:12Z" end-time="2026-12-24 20:11:12Z" duration="0.000625" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1175" name="SignedSponzaContentDeclarationMatchesSealedPreflightRequirements" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests.SignedSponzaContentDeclarationMatchesSealedPreflightRequirements" methodname="SignedSponzaContentDeclarationMatchesSealedPreflightRequirements" classname="UnityEngine.Rendering.HighDefinition.Tests.RRGuideTests" runstate="Runnable" seed="1823795054" result="Passed" start-time="2026-12-24 20:11:12Z" end-time="2026-12-24 20:11:12Z" duration="0.000475" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

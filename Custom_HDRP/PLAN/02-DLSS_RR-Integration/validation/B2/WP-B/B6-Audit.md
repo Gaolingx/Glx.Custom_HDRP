@@ -19,6 +19,22 @@
 - 提请 owner 决定：在独立 current-frame producer 验证前，对会走历史 SSGI 的相机做整相机 Classic 回退；不要静默去掉 GI，也不要把独立 RTGI 路径一并拒绝。`GetIndirectDiffuseMode` 在首帧或颜色历史无效时可返回 Off；候选判定不能把这类暂时 Off 当成安全，否则第二帧或 DXR 回落后会重新进入历史 SSGI。拟以最终 Volume/FrameSettings 和实际 DXR 路由条件判定，并验证冷启动、次帧、无效 DXR、切回 Classic 和 RTGI 不误拒；Mixed 另按其实际 trace 链核查。本提议不改变 C-MODE-01；生产拒绝规则须先修订并审查 DESIGN。
 - Area Shadow 对照：`HDRenderPIpeline.ScreenSpaceShadowsArea.cs:129–210,287–312,360–361` 保留两种历史的 allocation/import；手动关闭 filter 仅阻止 TAA、历史写入、噪声估计和两轮滤波，仍调用 `AreaShadowNoDenoise`。`RaytracingShadowFilter.compute:508–523` 以 `x/y`（`y<=0` 时零）归一化当前帧样本并保留 analytic 通道；直接跳过会把未归一化的积分值送给后续 shadow 写入。C-MODE-01 的 B5 仅覆盖 Directional/Punctual，未授权扩展面光旁路。若纳入，需要经 DESIGN 审查，明确不读写历史的图依赖、保留 resolve，以及 W2b 首次返回 Classic 时历史失效；现有手动 toggle 证据不关闭这些门。
 
+### Sponza 最终预检的 SSGI 路由对照
+
+[D3D12 PlayMode 1/1](C5SsgiSource01.xml) 在同一相机连续六帧观察当前路由与「颜色历史有效」条件下的同一选路。主动使历史无效后，普通 SSGI 与模拟 DXR 不可用的回落首帧均为 `Off`、屏幕空间 dispatch 为 0，但历史有效时两者均会选 `ScreenSpace`；下一帧实际各录制一次 SSGI dispatch。重新允许 DXR 后选 `RayTraced`，关闭 GI 后两种判定均为 `Off`，均无 SSGI dispatch。复用上节已封存的 GPU 历史辐照度证据，不再重跑标记纹理对照。这里是预检观察，不是新增生产拒绝规则，也不证明 Mixed 或任意 RTGI 配置的 fresh-noisy。全程 `Off/NotSubmitted`、零真实 evaluate。外置清单：`E:/DLSSRR-Evidence/B2-C5SsgiSource01/Evidence.sha256`。
+
+### SSGI 恢复实施与验收（提案，未批准、未执行）
+
+批准并更新 C-MODE-01 后，首个切点是 [HDRP 最终预检](../../../../../Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.RRDispatch.cs#L24)，在为候选帧准备 Guide 租约之前，复用 [GI 路由解析器](../../../../../Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/Lighting/ScreenSpaceLighting/HDRenderPipeline.ScreenSpaceGlobalIllumination.cs#L39) 以 `allowSsgi: true` 预测历史有效时的路由。仅当预测为 `ScreenSpace`，按既有预检拒绝语义整相机保持 `Off/NotSubmitted`，不取得本帧 RR Guide 租约、不预约批次；不得修改 Volume、FrameSettings 或 SSGI 的实际选路。此提案不放行任何其它硬门。
+
+| 复用的输入条件 | 新验收必须断言 |
+|---|---|
+| 普通 SSGI：历史冷、暖各一帧 | 冷帧实际 `Off` 但预测 `ScreenSpace`，不得漏拒；暖帧同样拒绝，Classic SSGI 仍实际录制。 |
+| 请求 RTGI 但该帧 DXR 不可用：历史冷、暖各一帧 | 回退到历史 SSGI 的两帧都拒绝；不关闭 GI，不制造 RR 批次，暖帧继续 Classic SSGI。 |
+| DXR 恢复，独立 RTGI；GI 关闭对照 | 不被 SSGI 理由拒绝，继续走原有下一门；用具体拒绝原因区分仍关闭的 fallback 门，不能只检查 `Off`。 |
+
+所有用例要求零真实 evaluate；不重做已封存的标记纹理对照。Mixed 不能因通过这个单一判据而计为完整 fresh-noisy 签收；普通宿主 Present、C5、V4a/V4b/G8、R5b/D10 和真实 B2 的前置关系不变。
+
 ### 面光无历史滤波路径的数值对照
 
 [AreaResolve 实测 XML](../AreaResolve/Measured.xml) 验证 Classic → 手动关闭滤波 → Classic。中间帧 1435 在同一个 GPU pass 中读回 resolve 前的积分和 analytic，以及 resolve 后输出。独立解码 640×480 RGBA16F：91,374 个正分母像素按 `x/y` 归一化，其中 89,605 个与直接使用原积分的结果不同（差值 > 0.001）；215,826 个非正分母像素输出 0。全屏 analytic 通道逐值保留，B/A 为 0/1，最大绝对量化误差 0.00048828125。关闭滤波时一次 resolve、零 history writes；恢复滤波时 history write 和 denoise 恢复。未验证绕过期间移除历史 allocation/import，也未验证恢复后旧历史是否符合 reset 契约。生产 C-MODE-01 路由未变更。

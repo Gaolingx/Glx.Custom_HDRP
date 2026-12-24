@@ -48,6 +48,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class DiffuseDenoiserPassData
         {
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -88,10 +91,17 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
         public TextureHandle Denoise(RenderGraph renderGraph, HDCamera hdCamera, DiffuseDenoiserParameters denoiserParams,
-            TextureHandle noisyBuffer, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle outputBuffer)
+            TextureHandle noisyBuffer, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle outputBuffer
+#if UNITY_EDITOR
+            , RRBranchProbe probe = null
+#endif
+        )
         {
             using (var builder = renderGraph.AddRenderPass<DiffuseDenoiserPassData>("DiffuseDenoiser", out var passData, ProfilingSampler.Get(HDProfileId.DiffuseFilter)))
             {
+#if UNITY_EDITOR
+                passData.probe = probe;
+#endif
                 // Cannot run in async
                 builder.EnableAsyncCompute(false);
 
@@ -163,6 +173,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
                         using (new ProfilingScope(ctx.cmd, s_BilateralFilter))
                             ctx.cmd.DispatchCompute(data.diffuseDenoiserCS, data.bilateralFilterKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe != null) data.probe.diffuseDispatches++;
+#endif
 
                         if (data.halfResolutionFilter)
                         {

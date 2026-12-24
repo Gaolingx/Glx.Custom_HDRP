@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:26:00Z" duration="2.7165734">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="200" result="Passed" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:26:00Z" duration="2.716573" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1257" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="94" result="Passed" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:26:00Z" duration="2.706217" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="61656" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1258" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="92" result="Passed" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:26:00Z" duration="2.704787" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1259" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="92" result="Passed" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:26:00Z" duration="2.703673" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1260" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="92" result="Passed" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:26:00Z" duration="2.702436" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1261" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="92" result="Passed" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:26:00Z" duration="2.701259" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1262" name="RayTracingRR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:26:00Z" duration="2.699556" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestSuite" id="1263" name="WPB" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:26:00Z" duration="2.698876" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="TestFixture" id="1209" name="RRBranchTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:26:00Z" duration="2.696820" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1219" name="DirectionalFreshNoisyShadow" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.DirectionalFreshNoisyShadow" methodname="DirectionalFreshNoisyShadow" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" seed="2009858137" result="Passed" start-time="2026-12-24 21:25:57Z" end-time="2026-12-24 21:25:59Z" duration="1.954903" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      </properties>
+                      <output><![CDATA[RRProbe warmup Shadow frame=15
+Shader warning in 'RaytracingShadow': use of potentially uninitialized variable (GetShadowDirectionSample) at kernel RaytracingDirectionalShadowSample at RaytracingShadow.compute(72) (on d3d11)
+Shadow step=0 frame=2 slot=0 256x192 trace/temporal/copy/spatial/pack=1/2/2/2/1 validity=1 shadowed=433 lit=48719 exact=12066 historyChanges=0,0,0
+Shadow step=1 frame=3 slot=0 256x192 trace/temporal/copy/spatial/pack=1/0/0/0/1 validity=0 shadowed=434 lit=48718 exact=49152 historyChanges=0,0,0
+Shadow step=2 frame=4 slot=0 256x192 trace/temporal/copy/spatial/pack=1/2/2/2/1 validity=0 shadowed=448 lit=48704 exact=12060 historyChanges=173,173,527
+Shadow step=3 frame=5 slot=0 256x192 trace/temporal/copy/spatial/pack=1/2/2/2/1 validity=1 shadowed=448 lit=48704 exact=12069 historyChanges=265,265,572
+]]></output>
+                    </test-case>
+                    <test-case id="1220" name="PointFreshNoisyShadow" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.PointFreshNoisyShadow" methodname="PointFreshNoisyShadow" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" seed="1856990450" result="Passed" start-time="2026-12-24 21:25:59Z" end-time="2026-12-24 21:26:00Z" duration="0.728061" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      </properties>
+                      <output><![CDATA[RRProbe warmup PunctualShadow frame=24
+Shader warning in 'RaytracingShadow': use of potentially uninitialized variable (GetShadowDirectionSample) at kernel RaytracingDirectionalShadowSample at RaytracingShadow.compute(72) (on d3d11)
+Shader warning in 'RaytracingShadow': use of potentially uninitialized variable (GetShadowDirectionSample) at kernel RaytracingPointShadowSample at RaytracingShadow.compute(72) (on d3d11)
+PunctualShadow step=0 frame=2 slot=0 256x192 trace/temporal/copy/spatial/pack=1/2/2/2/1 validity=1 shadowed=7750 lit=41402 exact=22236 historyChanges=0,0,0
+PunctualShadow step=1 frame=3 slot=0 256x192 trace/temporal/copy/spatial/pack=1/0/0/0/1 validity=0 shadowed=7777 lit=41375 exact=49152 historyChanges=0,0,0
+PunctualShadow step=2 frame=4 slot=0 256x192 trace/temporal/copy/spatial/pack=1/2/2/2/1 validity=0 shadowed=7783 lit=41369 exact=22118 historyChanges=1201,1201,8350
+PunctualShadow step=3 frame=5 slot=0 256x192 trace/temporal/copy/spatial/pack=1/2/2/2/1 validity=1 shadowed=7772 lit=41380 exact=22120 historyChanges=2106,2106,8784
+]]></output>
+                    </test-case>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

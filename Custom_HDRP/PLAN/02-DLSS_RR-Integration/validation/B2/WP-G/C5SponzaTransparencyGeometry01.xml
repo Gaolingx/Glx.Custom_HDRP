@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 21:30:41Z" end-time="2026-12-24 21:30:44Z" duration="2.3724622">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="201" result="Passed" start-time="2026-12-24 21:30:41Z" end-time="2026-12-24 21:30:44Z" duration="2.372462" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1067" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="59" result="Passed" start-time="2026-12-24 21:30:41Z" end-time="2026-12-24 21:30:44Z" duration="2.361894" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="49408" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1068" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="59" result="Passed" start-time="2026-12-24 21:30:41Z" end-time="2026-12-24 21:30:44Z" duration="2.360435" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1069" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="59" result="Passed" start-time="2026-12-24 21:30:41Z" end-time="2026-12-24 21:30:44Z" duration="2.359272" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1070" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="59" result="Passed" start-time="2026-12-24 21:30:41Z" end-time="2026-12-24 21:30:44Z" duration="2.357981" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1071" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="59" result="Passed" start-time="2026-12-24 21:30:41Z" end-time="2026-12-24 21:30:44Z" duration="2.356731" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1073" name="WPG" fullname="Glx.DLSSRR.Tests.PlayMode.WPG" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-24 21:30:41Z" end-time="2026-12-24 21:30:44Z" duration="2.355336" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="ProductionGuideCaptureTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-24 21:30:41Z" end-time="2026-12-24 21:30:44Z" duration="2.354030" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1038" name="SponzaChainCompositesColorWithoutChangingDepthOrMotion" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.SponzaChainCompositesColorWithoutChangingDepthOrMotion" methodname="SponzaChainCompositesColorWithoutChangingDepthOrMotion" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="1345546567" result="Passed" start-time="2026-12-24 21:30:41Z" end-time="2026-12-24 21:30:43Z" duration="2.341489" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5SponzaTransparencyGeometry" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+[P1 production setup] ssr=True tracing=RayTracing mode=Performance full=True rtField=True ssrField=True sssField=True
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 Sponza transparency] frame=1456 input=(320, 240) slots=4 RGB delta=4 opaque depth=4 depth and motion unchanged=76800 motion sentinels=0 active=Off evaluate=0 dir=E:/DLSSRR-Evidence/B2-C5SponzaTransparencyGeometry01\SponzaTransparencyGeometry_1456_ac15f8d9e0474451987d370a36d3ad80
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

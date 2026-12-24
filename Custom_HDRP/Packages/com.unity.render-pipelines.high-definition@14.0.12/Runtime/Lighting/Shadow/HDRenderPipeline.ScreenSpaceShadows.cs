@@ -357,9 +357,16 @@ namespace UnityEngine.Rendering.HighDefinition
 
             public TextureHandle inputShadowBuffer;
             public TextureHandle outputShadowArrayBuffer;
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
         }
 
-        void WriteScreenSpaceShadow(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle shadowTexture, TextureHandle screenSpaceShadowArray, int shadowIndex, ScreenSpaceShadowType shadowType)
+        void WriteScreenSpaceShadow(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle shadowTexture, TextureHandle screenSpaceShadowArray, int shadowIndex, ScreenSpaceShadowType shadowType
+#if UNITY_EDITOR
+            , RRBranchProbe probe = null
+#endif
+            )
         {
             // Write the result texture to the screen space shadow buffer
             using (var builder = renderGraph.AddRenderPass<WriteScreenSpaceShadowPassData>("Write Screen Space Shadows", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingWriteShadow)))
@@ -377,6 +384,9 @@ namespace UnityEngine.Rendering.HighDefinition
                     GetShadowChannelMask(shadowIndex + 1, ScreenSpaceShadowType.GrayScale, ref passData.shadowChannelMask1);
                 }
                 passData.shadowSlot = shadowIndex;
+#if UNITY_EDITOR
+                passData.probe = probe;
+#endif
 
                 // Kernel
                 switch (shadowType)
@@ -425,6 +435,16 @@ namespace UnityEngine.Rendering.HighDefinition
                         //Do our copy
                         using (new ProfilingScope(ctx.cmd, s_RTShadowWrite))
                             ctx.cmd.DispatchCompute(data.screenSpaceShadowCS, data.shadowKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe is RRBranchProbe probe)
+                        {
+                            probe.shadowWrites++;
+                            probe.shadowSlot = data.shadowSlot;
+                            if (probe.shadowPacked != null)
+                                ctx.cmd.RequestAsyncReadback((Texture)data.outputShadowArrayBuffer, 0,
+                                    0, data.texWidth, 0, data.texHeight, data.shadowSlot / 4, 1, probe.shadowPacked);
+                        }
+#endif
                     });
             }
         }

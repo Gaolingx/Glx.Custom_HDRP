@@ -124,6 +124,23 @@ namespace UnityEngine.Rendering.HighDefinition
             return true;
         }
 
+#if UNITY_EDITOR
+        void ObserveRRBatchCandidate(HDCamera camera, in RRPreflightInputs input,
+            Action<HDCamera, DlssRRViewportDesc, DlssRRFrameSubmission> witness)
+        {
+            ulong lease = m_RRGuideProductionLease;
+            var layout = m_RRGuideResources.Layout(lease);
+            var resources = new System.Collections.Generic.List<DlssRRResourceDesc>(layout.sss ? 9 : 8);
+            for (var slot = Slot.InputColor; slot < Slot.FallbackColor; ++slot)
+                if (slot != Slot.OutputColor && layout.Includes(slot)) resources.Add(m_RRGuideResources.Describe(lease, slot, 0));
+            // Actual camera constants do not establish the Native recording state of these resources.
+            var frame = new DlssRRFrameSubmission(input.viewport.ViewportId, input.frameIndex, input.preExposure,
+                input.exposureScale, CreateRRFrameConstants(camera, input.exposureReset), resources.ToArray(), m_RRGuideResources.Describe(lease, Slot.FallbackColor, 0),
+                m_RRGuideResources.Describe(lease, Slot.OutputColor, 0));
+            witness(camera, input.viewport, frame);
+        }
+#endif
+
         RRGuideCapture BeginRRProductionCapture(HDCamera hdCamera, GraphicsFormat format)
         {
             if (m_RRGuideProductionLease == 0 || m_RRGuideResources == null || !m_RRGuideProductionMaterial ||
@@ -132,6 +149,7 @@ namespace UnityEngine.Rendering.HighDefinition
             var capture = new RRGuideCapture(m_RRGuideResources, m_RRGuideProductionLease, m_RRGuideProductionMaterial,
                 RRGuideCapture.ProductionReadback, m_RRGuideProductionUnpack, RRGuideCapture.ProductionCoverage);
 #if UNITY_EDITOR
+            capture.fallbackWitness = RRGuideCapture.ProductionFallbackWitnessCamera == hdCamera.camera;
             if (RRGuideCapture.ProductionReference != null)
             {
                 capture.opaqueStencil = result => RRGuideCapture.ProductionReference?.Invoke("stencil", result);
@@ -156,6 +174,9 @@ namespace UnityEngine.Rendering.HighDefinition
         internal static Action<HDCamera, RRGuideCapture> ProductionObserved;
 #if UNITY_EDITOR
         internal static Action<string, AsyncGPUReadbackRequest> ProductionReference;
+        internal static Camera ProductionFallbackWitnessCamera, ProductionBatchWitnessCamera;
+        internal static Action<HDCamera, DlssRRViewportDesc, DlssRRFrameSubmission> ProductionBatchWitness;
+        internal bool fallbackWitness;
 #endif
         internal Action<RenderGraph, RRGuideCapture> preview;
 
@@ -253,16 +274,22 @@ namespace UnityEngine.Rendering.HighDefinition
         internal Action<AsyncGPUReadbackRequest> opaqueStencil;
         internal Action<AsyncGPUReadbackRequest> compositedColor;
         internal Action<AsyncGPUReadbackRequest> resolvedMotion;
+        internal static Action<HDCamera, RenderGraph, RRGuideCapture, TextureHandle> ProductionOpaqueWitness;
+        internal static Action<HDCamera, RenderGraph, RRGuideCapture, TextureHandle> ProductionTransparencyWitness;
+        internal static Camera ProductionTransparencyGeometryCamera;
 
-        internal void ReadCompositedColor(RenderGraph graph, TextureHandle color)
+        internal void ReadCompositedColor(RenderGraph graph, TextureHandle color) =>
+            ReadColorReference(graph, color, "RR diagnostic composited color", compositedColor);
+
+        internal void ReadColorReference(RenderGraph graph, TextureHandle color, string name, Action<AsyncGPUReadbackRequest> readback)
         {
-            if (compositedColor == null) return;
-            using (var builder = graph.AddRenderPass<PreviewData>("RR diagnostic composited color", out var data))
+            if (readback == null) return;
+            using (var builder = graph.AddRenderPass<PreviewData>(name, out var data))
             {
                 data.source = builder.ReadTexture(color);
                 data.output = builder.UseColorBuffer(Temporary(graph, m_Resources.Layout(m_Lease).color, "RR diagnostic color"), 0);
                 data.material = m_Material;
-                data.callback = compositedColor;
+                data.callback = readback;
                 builder.AllowPassCulling(false);
                 builder.SetRenderFunc((PreviewData d, RenderGraphContext ctx) =>
                 {
@@ -272,6 +299,50 @@ namespace UnityEngine.Rendering.HighDefinition
                     ctx.cmd.SetViewport(new Rect(0, 0, output.width, output.height));
                     ctx.cmd.DrawProcedural(Matrix4x4.identity, d.material, (int)Pass.Snapshot, MeshTopology.Triangles, 3, 1, props);
                     ctx.cmd.RequestAsyncReadback(output, 0, d.callback);
+                });
+            }
+        }
+
+        sealed class CutoutWitnessData
+        {
+            internal Renderer[] renderers;
+            internal TextureHandle mask;
+            internal Vector2Int size;
+            internal Material defaults, material;
+            internal int pass;
+            internal Action<AsyncGPUReadbackRequest> readback;
+        }
+
+        internal void ReadCutoutSurfaceReference(RenderGraph graph, TextureHandle depth, Renderer[] renderers,
+            Material material, int pass, Action<AsyncGPUReadbackRequest> readback)
+        {
+            var desc = graph.GetTextureDesc(depth);
+            desc.depthBufferBits = DepthBits.None;
+            desc.clearBuffer = false;
+            using (var builder = graph.AddRenderPass<CutoutWitnessData>("RR opaque cutout surface reference", out var data))
+            {
+                builder.UseDepthBuffer(depth, DepthAccess.Read);
+                desc.colorFormat = GraphicsFormat.R16G16B16A16_SFloat;
+                desc.name = "RR cutout reference color";
+                for (int i = 0; i < 3; ++i)
+                    builder.UseColorBuffer(graph.CreateTexture(desc), i);
+                desc.colorFormat = GraphicsFormat.R32_UInt;
+                desc.name = "RR cutout reference mask";
+                data.mask = builder.UseColorBuffer(graph.CreateTexture(desc), 3);
+                data.size = m_Size;
+                data.defaults = m_Material;
+                data.material = material;
+                data.pass = pass;
+                data.renderers = renderers;
+                data.readback = readback;
+                builder.AllowPassCulling(false);
+                builder.SetRenderFunc((CutoutWitnessData d, RenderGraphContext ctx) =>
+                {
+                    ctx.cmd.SetViewport(new Rect(0, 0, d.size.x, d.size.y));
+                    CoreUtils.DrawFullScreen(ctx.cmd, d.defaults, shaderPassId: (int)Pass.ForwardDefaults);
+                    foreach (var renderer in d.renderers)
+                        ctx.cmd.DrawRenderer(renderer, d.material, 0, d.pass);
+                    ctx.cmd.RequestAsyncReadback((Texture)d.mask, 0, 0, d.size.x, 0, d.size.y, 0, 1, d.readback);
                 });
             }
         }
@@ -300,7 +371,38 @@ namespace UnityEngine.Rendering.HighDefinition
             }
         }
 
-        internal void ReferenceDepth(RenderGraph graph, TextureHandle depth)
+        sealed class TransparencyReferenceData
+        {
+            internal TextureHandle motion, color;
+            internal Vector2Int size;
+            internal string stage;
+            internal Action<string, AsyncGPUReadbackRequest> readback;
+        }
+
+        internal void ReadTransparencyReference(RenderGraph graph, TextureHandle depth, TextureHandle motion, TextureHandle color, bool before)
+        {
+            if (!m_Used || !motion.IsValid() || !color.IsValid() || ProductionReference == null) return;
+            string stage = before ? "beforeTransparency" : "afterTransparency";
+            ReferenceDepth(graph, depth, stage + "Depth");
+            using (var builder = graph.AddRenderPass<TransparencyReferenceData>("RR " + stage + " geometry reference", out var data))
+            {
+                data.motion = builder.ReadTexture(motion);
+                data.color = builder.ReadTexture(color);
+                data.size = m_Size;
+                data.stage = stage;
+                data.readback = ProductionReference;
+                builder.AllowPassCulling(false);
+                builder.SetRenderFunc((TransparencyReferenceData d, RenderGraphContext ctx) =>
+                {
+                    var callback = d.readback;
+                    string motionName = d.stage + "Motion", colorName = d.stage + "Color";
+                    ctx.cmd.RequestAsyncReadback((Texture)d.motion, 0, 0, d.size.x, 0, d.size.y, 0, 1, r => callback(motionName, r));
+                    ctx.cmd.RequestAsyncReadback((Texture)d.color, 0, 0, d.size.x, 0, d.size.y, 0, 1, r => callback(colorName, r));
+                });
+            }
+        }
+
+        internal void ReferenceDepth(RenderGraph graph, TextureHandle depth, string name = "sourceDepthRaw")
         {
             if (!m_Used || !depth.IsValid() || ProductionReference == null) return;
             var production = ProductionReference;
@@ -312,7 +414,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 {
                     colorFormat = GraphicsFormat.R32_SFloat, enableRandomWrite = true, name = "RR Reference Depth"
                 }));
-                data.callback = result => production("sourceDepthRaw", result);
+                data.callback = result => production(name, result);
                 builder.AllowPassCulling(false);
                 builder.SetRenderFunc((ReferenceData d, RenderGraphContext ctx) =>
                 {
@@ -586,6 +688,64 @@ namespace UnityEngine.Rendering.HighDefinition
             scheduled |= RRProducer.Input;
             return true;
         }
+
+#if UNITY_EDITOR
+        sealed class BeforePostData
+        {
+            internal TextureHandle source, input, fallback, output, postSource;
+            internal Rect inputViewport, outputViewport;
+            internal Material material;
+            internal Action<Slot, AsyncGPUReadbackRequest> readback;
+        }
+
+        internal TextureHandle RRBeforePostPass(RenderGraph graph, TextureHandle source, Vector2Int outputSize)
+        {
+            if (!fallbackWitness || !m_Used || !source.IsValid() || !m_Targets.input.IsValid() ||
+                !m_Targets.fallback.IsValid() || !m_Targets.output.IsValid() || Layout.output != outputSize)
+                return default;
+
+            // RR uses a 2D output; HDRP post binds TEXTURE2D_X even for a non-XR camera.
+            var postSource = graph.CreateTexture(new TextureDesc(Vector2.one, false, true)
+            {
+                colorFormat = Layout.color, name = "RR HDRP Post Source"
+            });
+            using (var builder = graph.AddRenderPass<BeforePostData>("RR BeforePost Fallback Output", out var data))
+            {
+                data.source = builder.ReadTexture(source);
+                data.input = builder.WriteTexture(m_Targets.input);
+                data.fallback = builder.WriteTexture(m_Targets.fallback);
+                data.output = builder.WriteTexture(m_Targets.output);
+                data.postSource = builder.WriteTexture(postSource);
+                data.inputViewport = new Rect(0, 0, m_Size.x, m_Size.y);
+                data.outputViewport = new Rect(0, 0, outputSize.x, outputSize.y);
+                data.material = m_Material;
+                data.readback = m_Readback;
+                builder.SetRenderFunc((BeforePostData d, RenderGraphContext ctx) =>
+                {
+                    var cmd = ctx.cmd;
+                    var props = ctx.renderGraphPool.GetTempMaterialPropertyBlock();
+                    props.SetTexture("_RRSource", (Texture)d.source);
+                    CoreUtils.SetRenderTarget(cmd, (RTHandle)d.input);
+                    cmd.SetViewport(d.inputViewport);
+                    cmd.DrawProcedural(Matrix4x4.identity, d.material, (int)Pass.Snapshot, MeshTopology.Triangles, 3, 1, props);
+                    CoreUtils.SetRenderTarget(cmd, (RTHandle)d.fallback);
+                    cmd.SetViewport(d.outputViewport);
+                    Blitter.BlitTexture2D(cmd, d.input, new Vector4(1, 1, 0, 0), 0, false);
+                    cmd.CopyTexture((Texture)d.fallback, (Texture)d.output);
+                    CoreUtils.SetRenderTarget(cmd, (RTHandle)d.postSource, depthSlice: 0);
+                    cmd.SetViewport(d.outputViewport);
+                    Blitter.BlitTexture2D(cmd, d.output, new Vector4(1, 1, 0, 0), 0, false);
+                    var readback = d.readback;
+                    if (readback == null) return;
+                    cmd.RequestAsyncReadback((Texture)d.input, 0, result => readback(Slot.InputColor, result));
+                    cmd.RequestAsyncReadback((Texture)d.fallback, 0, result => readback(Slot.FallbackColor, result));
+                    cmd.RequestAsyncReadback((Texture)d.output, 0, result => readback(Slot.OutputColor, result));
+                });
+            }
+            scheduled |= RRProducer.Input;
+            return postSource;
+        }
+#endif
 
         internal void DepthMotion(RenderGraph graph, TextureHandle depth, TextureHandle motion)
         {

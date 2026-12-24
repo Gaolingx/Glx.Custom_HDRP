@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 21:13:57Z" end-time="2026-12-24 21:14:05Z" duration="7.6772243">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="198" result="Failed" site="Child" start-time="2026-12-24 21:13:57Z" end-time="2026-12-24 21:14:05Z" duration="7.677224" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1066" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="58" result="Failed" site="Child" start-time="2026-12-24 21:13:57Z" end-time="2026-12-24 21:14:05Z" duration="7.668311" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="55364" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1067" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="58" result="Failed" site="Child" start-time="2026-12-24 21:13:57Z" end-time="2026-12-24 21:14:05Z" duration="7.667163" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1068" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="58" result="Failed" site="Child" start-time="2026-12-24 21:13:57Z" end-time="2026-12-24 21:14:05Z" duration="7.666249" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1069" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="58" result="Failed" site="Child" start-time="2026-12-24 21:13:57Z" end-time="2026-12-24 21:14:05Z" duration="7.665206" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1070" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="58" result="Failed" site="Child" start-time="2026-12-24 21:13:57Z" end-time="2026-12-24 21:14:05Z" duration="7.664202" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestSuite" id="1072" name="WPG" fullname="Glx.DLSSRR.Tests.PlayMode.WPG" runstate="Runnable" testcasecount="15" result="Failed" site="Child" start-time="2026-12-24 21:13:57Z" end-time="2026-12-24 21:14:05Z" duration="7.663412" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="TestFixture" id="1029" name="ProductionGuideCaptureTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" testcasecount="15" result="Failed" site="Child" start-time="2026-12-24 21:13:57Z" end-time="2026-12-24 21:14:05Z" duration="7.662155" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1044" name="SponzaRtsssComposesCurrentLightAndRejectsHistoryAcrossBypass" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.SponzaRtsssComposesCurrentLightAndRejectsHistoryAcrossBypass" methodname="SponzaRtsssComposesCurrentLightAndRejectsHistoryAcrossBypass" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="874422287" result="Failed" start-time="2026-12-24 21:13:57Z" end-time="2026-12-24 21:14:05Z" duration="7.651063" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5FreshNoisyRTSSS" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Classic RTSSS must not reuse history from before the bypass.
+  Expected: 0
+  But was:  1.0f
+]]></message>
+                      <stack-trace><![CDATA[at Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests+<>c__DisplayClass16_0+<<CaptureSponza>g__VerifyRtsssWitness|8>d.MoveNext () [0x008a5] in E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Assets\Plugins\Glx.DLSSRR\Tests\PlayMode\WP-G\ProductionGuideCaptureTests.cs:1106
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+[P1 production setup] ssr=True tracing=RayTracing mode=Performance full=True rtField=True ssrField=True sssField=True
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 RTSSS witness] step=0 frame=1467 320x240 trace/deferred/temporal/copy/combine/draw=1/1/1/1/1/1 validity=1 changedSss=75 Off/NotSubmitted evaluate=0 dir=E:/DLSSRR-Evidence/B2-C5FreshNoisyRTSSS01\SponzaRTSSS_49487617a78140d88e3338371366ce87
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 RTSSS witness] step=1 frame=1468 320x240 trace/deferred/temporal/copy/combine/draw=1/1/0/0/1/1 validity=0 changedSss=73 Off/NotSubmitted evaluate=0 dir=E:/DLSSRR-Evidence/B2-C5FreshNoisyRTSSS01\SponzaRTSSS_49487617a78140d88e3338371366ce87
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 RTSSS witness] step=2 frame=1469 320x240 trace/deferred/temporal/copy/combine/draw=1/1/1/1/1/1 validity=1 changedSss=77 Off/NotSubmitted evaluate=0 dir=E:/DLSSRR-Evidence/B2-C5FreshNoisyRTSSS01\SponzaRTSSS_49487617a78140d88e3338371366ce87
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

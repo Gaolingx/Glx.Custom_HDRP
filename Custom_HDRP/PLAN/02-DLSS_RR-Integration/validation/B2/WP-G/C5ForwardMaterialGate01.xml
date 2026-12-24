@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 21:07:27Z" end-time="2026-12-24 21:07:36Z" duration="8.7615465">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="197" result="Passed" start-time="2026-12-24 21:07:27Z" end-time="2026-12-24 21:07:36Z" duration="8.761547" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1065" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="57" result="Passed" start-time="2026-12-24 21:07:27Z" end-time="2026-12-24 21:07:36Z" duration="8.752997" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="18908" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1066" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="57" result="Passed" start-time="2026-12-24 21:07:27Z" end-time="2026-12-24 21:07:36Z" duration="8.751960" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1067" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="57" result="Passed" start-time="2026-12-24 21:07:27Z" end-time="2026-12-24 21:07:36Z" duration="8.751111" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1068" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="57" result="Passed" start-time="2026-12-24 21:07:27Z" end-time="2026-12-24 21:07:36Z" duration="8.750138" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1069" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="57" result="Passed" start-time="2026-12-24 21:07:27Z" end-time="2026-12-24 21:07:36Z" duration="8.749240" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1071" name="WPG" fullname="Glx.DLSSRR.Tests.PlayMode.WPG" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-24 21:07:27Z" end-time="2026-12-24 21:07:36Z" duration="8.748517" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="ProductionGuideCaptureTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-24 21:07:27Z" end-time="2026-12-24 21:07:36Z" duration="8.747381" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1036" name="DeclaredForwardLitCannotCertifyUnsupportedMaterialOrDisabledProducer" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.DeclaredForwardLitCannotCertifyUnsupportedMaterialOrDisabledProducer" methodname="DeclaredForwardLitCannotCertifyUnsupportedMaterialOrDisabledProducer" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="1936742564" result="Passed" start-time="2026-12-24 21:07:27Z" end-time="2026-12-24 21:07:36Z" duration="8.736381" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5ForwardMaterialGate" />
+                    </properties>
+                    <output><![CDATA[Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+[Glx.DLSSRR] camera=-2676 3: RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=-2676 -1: RR fallback copy/state restore not validated.
+[Glx.DLSSRR] camera=-2676 3: Dynamic ForwardLit slot lacks a supported standard opaque Lit RRForwardGuide
+[C5 Forward material gate] disabled guide frame=14 code=3 Off/NotSubmitted evaluate=0
+[Glx.DLSSRR] camera=-2676 3: Dynamic ForwardLit slot lacks a supported standard opaque Lit RRForwardGuide
+[C5 Forward material gate] alpha cutout frame=14 code=3 Off/NotSubmitted evaluate=0
+[Glx.DLSSRR] camera=-2676 3: Dynamic ForwardLit slot lacks a supported standard opaque Lit RRForwardGuide
+[C5 Forward material gate] anisotropy frame=14 code=3 Off/NotSubmitted evaluate=0
+[Glx.DLSSRR] camera=-2676 3: Dynamic ForwardLit slot lacks a supported standard opaque Lit RRForwardGuide
+[C5 Forward material gate] LayeredLit relabelled ForwardLit frame=14 code=3 Off/NotSubmitted evaluate=0
+[Glx.DLSSRR] camera=-2676 -1: RR fallback copy/state restore not validated.
+[C5 Forward material gate] restored frame=14 Off/NotSubmitted evaluate=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

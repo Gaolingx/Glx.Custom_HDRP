@@ -185,7 +185,7 @@ void RayGenIntegration()
         rayIntersection.color = float3(0.0, 0.0, 0.0);
         rayIntersection.t = -1.0;
         rayIntersection.remainingDepth = 1;
-        rayIntersection.sampleIndex = globalSampleIndex;
+        rayIntersection.sampleIndex = (uint)globalSampleIndex & 255u;
         rayIntersection.pixelCoord = currentCoord;
 
         // In order to achieve filtering for the textures, we need to compute the spread angle of the pixel

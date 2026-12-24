@@ -48,3 +48,11 @@ HDRP 14.0.12 `Runtime/` 静态审计。B7b 未启动，噪声独立性未签收�
 - Classic 显式绑定 −1，保留原蓝噪声纹理、相位和取样维度；RR/noisy 同原滤波门只切换采样输入。RTAO 与 RTSSS 使用各自的高位 stream 域；RTSSS 的方向与距离/通道对分两条 stream，并由 walk step 和 ray ordinal 分离。合成与归一化未改。
 
 复核入口：[Measure-B7Raygen.py](../../Measure-B7Raygen.py)，传 `<AOSSSBaseline02> --noisy <AOSSSNoisy01> --classic <AOSSSClassic01>`。外置 raw、执行命令和校验结果不纳入仓库；历史反馈、其它效果组合和 B7b 仍开放。
+
+## Quality RTGI 滤波旁路与采样限制
+
+[三帧 D3D12 对照](C5FreshNoisyQualityRTGI01.xml)证明 Quality 的 Noisy 分支把原始 DXR 光照直接交给后续光照链，不写 Classic HF/LF。该实验不验证发射随机输入。源码中 `HDRaytracingManager.cs:711–718` 的普通 `_RaytracingFrameIndex` 取相机帧计数 `% 8`；`RayTracingIndirectDiffuse.hlsl:138–168` 的 Quality 首发使用该索引与 sample ordinal 查询 `GetBNDSequenceSample`，并将同一序号写入 payload；`ShaderPassRaytracingIndirect.hlsl:51–52,77` 的递归采样也沿用序号。该封存基线尚未接入 Quality RR 专用采样；固定样本数和同一像素下首发采样索引按八相位重复，不等于真实画面每八帧逐位相同。B7 仍需独立验证首发与实际到达的后续步，并保留 Classic 对照，不能用这三个滤波帧关闭。
+
+随后 Quality RR/Noisy 使用完整像素坐标、26 位相机帧、5 位 sample ordinal 和递归深度区分方向样本，沿用现有 PCG3D 计算但使用独立域。帧与 ordinal 写入现有 `sampleIndex` 的标记分支，无 payload 布局变化；Classic Quality 与反射的旧索引只存 BND 本来读取的低 8 位，避免普通索引被误当作 RR 标记。代表性离线复算中，固定 64×64、两个 ordinal 与两个深度（每项 16,384 对）的 lag 8、横/纵 128 像素偏移、ordinal 与深度切换均无逐对相同的双分量结果；这是 helper 算术对照，不是实际发射输入或统计独立性证明。
+
+[D3D12 最终 1/1](C5QualityGISampling03.xml) 的 Quality 相机帧 `-1/3/-1` 绑定到对应 DXR dispatch；与封存旧实现相比，两帧 Classic 的 raw、resolved、HF、LF 共八份 raw 逐位一致，Noisy raw 有 75,394 个 texel 改变，且与该帧 resolved 逐位一致、两张历史未变。[源码顺序 1/1](C5QualityGISamplingCallsite03.xml)另核对首发与递归 payload 连接。中间一次在 Sponza 预热 `Submit` 原生访问异常（Windows Application 1000、`0xc0000005`），无 XML；当轮未查到配对 153/4101，不据此归因，后续复跑通过也不签收稳定性。外置清单：`E:/DLSSRR-Evidence/B2-C5QualityGISampling03/Evidence.sha256`。全程零真实 RR evaluate；实际首发与递归的样本读回、长序列、跨效果统计和 B7 签收仍待验证。

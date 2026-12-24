@@ -195,6 +195,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         class TemporalFilterPassData
         {
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
             // Camera parameters
             public int texWidth;
             public int texHeight;
@@ -230,10 +233,17 @@ namespace UnityEngine.Rendering.HighDefinition
         internal TextureHandle Denoise(RenderGraph renderGraph, HDCamera hdCamera, TemporalFilterParameters filterParams,
             TextureHandle noisyBuffer, TextureHandle velocityBuffer,
             TextureHandle historyBuffer,
-            TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle motionVectorBuffer, TextureHandle historyValidationBuffer)
+            TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle motionVectorBuffer, TextureHandle historyValidationBuffer
+#if UNITY_EDITOR
+            , RRBranchProbe probe = null
+#endif
+        )
         {
             using (var builder = renderGraph.AddRenderPass<TemporalFilterPassData>("TemporalDenoiser", out var passData, ProfilingSampler.Get(HDProfileId.TemporalFilter)))
             {
+#if UNITY_EDITOR
+                passData.probe = probe;
+#endif
                 // Cannot run in async
                 builder.EnableAsyncCompute(false);
 
@@ -304,12 +314,22 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Combine signal with history
                         using (new ProfilingScope(ctx.cmd, s_TemporalAccumulation))
                             ctx.cmd.DispatchCompute(data.temporalFilterCS, data.temporalAccKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe != null)
+                        {
+                            data.probe.temporalDispatches++;
+                            data.probe.maxTemporalValidity = Mathf.Max(data.probe.maxTemporalValidity, data.historyValidity);
+                        }
+#endif
 
                         // Make sure to copy the new-accumulated signal in our history buffer
                         ctx.cmd.SetComputeTextureParam(data.temporalFilterCS, data.copyHistoryKernel, HDShaderIDs._DenoiseInputTexture, data.outputBuffer);
                         ctx.cmd.SetComputeTextureParam(data.temporalFilterCS, data.copyHistoryKernel, HDShaderIDs._DenoiseOutputTextureRW, data.historyBuffer);
                         using (new ProfilingScope(ctx.cmd, s_CopyHistory))
                             ctx.cmd.DispatchCompute(data.temporalFilterCS, data.copyHistoryKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe != null) data.probe.historyCopyDispatches++;
+#endif
                     });
                 return passData.outputBuffer;
             }
@@ -370,6 +390,9 @@ namespace UnityEngine.Rendering.HighDefinition
             // Output buffers
             public TextureHandle outputBuffer;
             public TextureHandle outputDistanceSignal;
+#if UNITY_EDITOR
+            public RRBranchProbe probe;
+#endif
         }
 
         public TemporalDenoiserArrayOutputData DenoiseBuffer(RenderGraph renderGraph, HDCamera hdCamera,
@@ -379,7 +402,11 @@ namespace UnityEngine.Rendering.HighDefinition
             TextureHandle velocityBuffer,
             RTHandle validationHistoryBuffer,
             int sliceIndex, Vector4 channelMask, Vector4 distanceChannelMask,
-            bool distanceBased, bool singleChannel, float historyValidity)
+            bool distanceBased, bool singleChannel, float historyValidity
+#if UNITY_EDITOR
+            , RRBranchProbe probe = null
+#endif
+            )
         {
             TemporalDenoiserArrayOutputData resultData = new TemporalDenoiserArrayOutputData();
             using (var builder = renderGraph.AddRenderPass<TemporalFilterArrayPassData>("TemporalDenoiser", out var passData, ProfilingSampler.Get(HDProfileId.TemporalFilter)))
@@ -399,6 +426,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.sliceIndex = sliceIndex;
                 passData.channelMask = channelMask;
                 passData.distanceChannelMask = distanceChannelMask;
+#if UNITY_EDITOR
+                passData.probe = probe;
+#endif
 
                 // Kernels
                 passData.temporalAccKernel = singleChannel ? m_TemporalAccumulationSingleArrayKernel : m_TemporalAccumulationColorArrayKernel;
@@ -490,6 +520,14 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetComputeTextureParam(data.temporalFilterCS, data.outputHistoryKernel, HDShaderIDs._ValidityOutputTextureRW, data.validationHistoryBuffer);
                         using (new ProfilingScope(ctx.cmd, s_OutputHistory))
                             ctx.cmd.DispatchCompute(data.temporalFilterCS, data.outputHistoryKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.probe is RRBranchProbe probe)
+                        {
+                            probe.temporalDispatches++;
+                            probe.historyCopyDispatches++;
+                            probe.maxTemporalValidity = Mathf.Max(probe.maxTemporalValidity, data.historyValidity);
+                        }
+#endif
 
                         if (data.distanceBasedDenoiser)
                         {
@@ -528,6 +566,13 @@ namespace UnityEngine.Rendering.HighDefinition
                             ctx.cmd.SetComputeTextureParam(data.temporalFilterCS, data.outputHistoryKernel, HDShaderIDs._DenoiseOutputArrayTextureRW, data.distanceHistorySignal);
                             using (new ProfilingScope(ctx.cmd, s_OutputHistoryDistance))
                                 ctx.cmd.DispatchCompute(data.temporalFilterCS, data.outputHistoryKernel, numTilesX, numTilesY, data.viewCount);
+#if UNITY_EDITOR
+                            if (data.probe is RRBranchProbe distanceProbe)
+                            {
+                                distanceProbe.temporalDispatches++;
+                                distanceProbe.historyCopyDispatches++;
+                            }
+#endif
                         }
                     });
 

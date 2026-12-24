@@ -8,10 +8,23 @@ namespace UnityEngine.Rendering.HighDefinition
         internal string branch;
         internal bool noisy;
         internal int dispatches, readbacks, denoiseCalls, upscaleCalls, areaResolves, areaHistoryWrites;
+        internal int rtrAdjustWeightDispatches, rtrTemporalDispatches, rtrHistoryCopyDispatches, rtrUpscaleDispatches;
+        internal System.Action<AsyncGPUReadbackRequest> rtrAdjustedColor;
+        internal int temporalDispatches, historyCopyDispatches, diffuseDispatches;
+        internal float maxTemporalValidity;
+        internal int rtaoComposeDispatches;
+        internal System.Action<AsyncGPUReadbackRequest> rtaoComposed;
+        internal int rtsssTraceDispatches, rtsssCombineDispatches, rtsssCompositeDraws;
+        internal System.Action<AsyncGPUReadbackRequest> rtsssComposeInput;
+        internal int rtgiMarchDispatches, rtgiTraceDispatches, rtgiLightDispatches, rtgiUpscaleDispatches;
+        internal int rtgiQualitySampleFrame;
+        internal System.Action<AsyncGPUReadbackRequest> rtgiMarchDistance, rtgiRawLight, rtgiResolvedLight;
         internal bool areaInvalid, areaPreviousSlotValid;
         internal int areaSlot, areaHistoryImports;
         internal float areaTemporalValidity;
         internal int shadowFrameIndex, shadowSamples, rrShadowSampleFrame;
+        internal int shadowWrites, shadowSlot;
+        internal System.Action<AsyncGPUReadbackRequest> shadowRaw, shadowPacked;
         internal System.Action<AsyncGPUReadbackRequest> sample, areaIntegration, areaAnalytic;
         internal Vector2Int groups, expected;
 
@@ -35,6 +48,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 if (r.hasError || r.GetData<byte>().Length == 0) return;
                 readbacks++;
                 sample?.Invoke(r);
+                shadowRaw?.Invoke(r);
                 if (branch != "AreaShadow") return;
                 var pixels = r.GetData<ushort>();
                 for (int row = 0; row < y; row++)

@@ -91,6 +91,40 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
         }
 
         [Test]
+        public void ForwardCoverageRequiresForwardModeAndExplicitlySupportedClasses()
+        {
+            const DlssRRRenderableClass lit = DlssRRRenderableClass.ForwardLit;
+            const RRProducer ready = RRProducer.DepthMotion | RRProducer.Forward | RRProducer.HitDistance |
+                RRProducer.BeforeTransparency | RRProducer.Input;
+            DlssRRGuideCoverageReport Check(DlssRRRenderableClass classes, LitShaderMode mode, RRProducer producers = ready,
+                bool custom = false, bool decal = false) => RRGuideCoverageBuilder.Evaluate(
+                    new DlssRRContentProfileSnapshot(7, 1, RRGuideCoverageBuilder.ProducerVersion, classes,
+                        DlssRRTransparencyPolicy.Unsupported, false, false, true), 42, true, false, false, producers,
+                    customPass: custom, decalProjector: decal, litMode: mode);
+            var ok = Check(lit, LitShaderMode.Forward);
+            Assert.Zero(ok.FailureCode);
+            Assert.AreEqual((uint)ready, ok.RequiredProducerMask);
+            Assert.AreEqual(0u, ok.RequiredProducerMask & (uint)RRProducer.Deferred);
+            var missing = Check(lit, LitShaderMode.Forward, (ready & ~RRProducer.Forward) | RRProducer.Deferred);
+            StringAssert.Contains("Missing RR producers: Forward", missing.FailureReason);
+            Assert.AreNotEqual(0, Check(lit, LitShaderMode.Deferred, ready | RRProducer.Deferred).FailureCode);
+            foreach (DlssRRRenderableClass extra in Enum.GetValues(typeof(DlssRRRenderableClass)))
+            {
+                if (extra == lit) continue;
+                var rejected = Check(lit | extra, LitShaderMode.Forward, ready | RRProducer.Deferred);
+                Assert.AreNotEqual(0, rejected.FailureCode, extra.ToString());
+                Assert.AreEqual((ulong)extra, rejected.UnsupportedClasses & (ulong)extra);
+            }
+            Assert.AreNotEqual(0, Check(lit, LitShaderMode.Forward, custom: true).FailureCode);
+            Assert.AreNotEqual(0, Check(lit, LitShaderMode.Forward, decal: true).FailureCode);
+            var uncertified = RRGuideCoverageBuilder.Build(null, 7, 42, true, false, false, ready,
+                litMode: LitShaderMode.Forward);
+            Assert.AreNotEqual(0, uncertified.FailureCode);
+            Assert.AreEqual(uint.MaxValue, uncertified.UnknownRendererCount);
+            Assert.AreEqual((uint)ready, uncertified.RequiredProducerMask);
+        }
+
+        [Test]
         public void SignedSponzaContentDeclarationMatchesSealedPreflightRequirements()
         {
             var signed = new DlssRRContentProfileSnapshot(1, 1, RRGuideCoverageBuilder.ProducerVersion,
