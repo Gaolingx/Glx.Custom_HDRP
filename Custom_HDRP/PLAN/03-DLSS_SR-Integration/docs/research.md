@@ -82,7 +82,7 @@ Streamline 官方仓库明确将自身定位为跨 IHV 的集成框架，并提�
 | `HDCamera.cs:768-834` | RR candidate/active 与 SR 状态互斥；`UpsampleSyncPoint` 对 RR 固定 BeforePost，对 SR 使用 asset injection point | 这是双路径裁决的关键事实 |
 | `HDRenderPipeline.PostProcess.cs:479-616` | post 顺序含 StopNaNs、DynamicExposure、BeforePost DLSS、DoF、AfterDoF DLSS、AfterPost DLSS、FinalPass | SR 接入点保留；RR 顺序服从 PLAN/02 |
 | `HDRenderPipeline.PostProcess.cs:640-665` | RR candidate 但未 active 时运行 BeforePost spatial fallback，并切 resolution group | RR fallback 不能被 SR backend 误消费 |
-| `HDRenderPipeline.PostProcess.cs:744-789` | `DoDLSSPasses` 生成 bias mask、source/output/depth/MV，设置 reset、preExposure，调用 facade Render | Streamline SR 只替换 facade Render 内部 backend |
+| `HDRenderPipeline.PostProcess.cs:744-791` | `DoDLSSPasses` 组织注入点；`DoDLSSPass` 在声明阶段登记 source/output/depth/MV，保存 reset、preExposure 和句柄，`SetRenderFunc` 执行时调用 `GetCameraResources` 并经 facade `Render` 录制 | 区分声明和执行；新后端的实际交接与消费边界以 `SR-HDRP-01` 为准 |
 | `HDRenderPipeline.PostProcess.cs:5199` | `FinalPass` 对 DLSS 路由/active 布尔值做跳过额外 spatial upsample 的判断；该判断不是 SDK evaluate 成功结果 | Streamline SR 必须区分选择/已录制/同帧输出有效/GPU 完成，仅输出有效时跳过 |
 
 ### 3.3 NVUnityPlugin 隐式依赖

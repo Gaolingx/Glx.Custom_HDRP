@@ -43,7 +43,7 @@
 | `P0` | 事实盘点、设计冻结、baseline 可复跑封存、宿主/平台计划 | 迁移基线 `f3e1531`、复核 HEAD `cf19a6d` | `SR-B0` |
 | `P1` | Native SR API/Session/ABI 与 Runtime fake（仅 no-evaluate） | `SR-B0`、现有 RR tests/快速回归 | `SR-B1` |
 | `P2` | 经授权的 SR synthetic evaluate、resource/fence/fallback/生命周期 | `SR-B1`、真实 native queue、owner 授权 | `SR-B2` |
-| `P3` | HDRP SR Streamline backend、DRS、非 XR 诊断/隔离 parity；宿主门另签 | `SR-B2`、HDRP integration | `SR-B3` + 宿主准入门 |
+| `P3` | HDRP SR Streamline backend、DRS、非 XR 诊断/隔离 parity；宿主准入单独签收，先于生产运行 | `SR-B2`、HDRP integration | `SR-B3` |
 | `P4` | SR/RR 联合调试、按宿主门范围的 Player/XR/性能；不含退役实施 | `SR-B3`、RR regression | `SR-B4` |
 | `P5` | 退役候选实施与验收（独立候选变更） | `SR-B4`、宿主门、owner approval | `SR-RETIRE-01` |
 
@@ -146,7 +146,7 @@
 ### `SR-N-07` SR lifecycle
 
 - resize/quality/mode/preset change 的 release/create/reallocate；范围内 extent 复用 vs 越界重建需分别实测；
-- multi-frame ticket 和 resource generation；互斥键 `(feature, cameraId, viewId, frameIndex/generation)`，不把“全帧一张票”套给多视图；
+- multi-frame ticket 和 resource generation；按 `SR-PASS-01` 验证票据身份与视图批次防重，不以 feature 或世代拆分相机帧路由；
 - camera/pipeline/device loss/exit；
 - 退役顺序对齐 RR 已签收 `C-ABI-01`：排空/真实 fence → 单次 RELEASE → 匹配回执 → Native 放下 Unity 底层引用 → Unity 实际退役 RTHandle → host ack → 才允许复用/关闭；
 - 仅明确未交接的完整批次可取消；结果未知停收、不取消、不重发；未尝试分配不调用 `slFreeResources`；尝试过但无法确认无清理义务则清理或隔离；
@@ -187,7 +187,7 @@
 
 - 唯一裁决者为 `DualFeatureCoordinator`（Runtime 共享接口/实现由 Runtime owner 开发、`SR-I` 串行落盘）；HDRP `DLSSPass` 只是 facade，不自行裁决优先级。
 - 现有 HDRP RR candidate/final preflight 仍是 RR 资格的唯一事实来源；coordinator 只消费候选事实，不复制/绕过 RR preflight。
-- 互斥键 `(feature, cameraId, viewId, frameIndex/generation)`：同一键同帧最多一个 feature 的 ticket 批次；首帧 CREATE/ALLOCATE/EVALUATE 批次共享同一键；不同相机/视图可并行，不要求全帧只有一张票。
+- 按 `SR-PASS-01` 实现相机帧单次裁决与视图批次防重；feature 和设备/资源世代只用于身份校验，不参与路由分键。
 - 保留既有行为：RR 从未成为候选时原 SR 路径可保留（若请求且满足 SR）；RR 已 pin 后终检失败走 RR 既有 fallback，不同帧切 SR；`RR > SR` 只用于同一请求/同帧两者都声称候选时的仲裁。
 - session shared ownership；mode switch 停收/drain/release/匹配 receipt+ack/reset/new preflight；不复用旧 history/viewport/fallback descriptor。
 - 不允许 SR service 自己激活 RR 或 RR service 自己激活 SR；不允许为 SR 通过而修改 RR preflight/gate。
@@ -213,7 +213,7 @@
 
 ## 6. P2 / SR-B2：Native synthetic SR evaluate
 
-> B2 只能在 owner 授权的隔离环境执行；不接生产 HDRP guide，不要求生产 Present，不宣称 production active；合成证据不能写成生产 HDRP SR 或宿主门通过。
+> B2 只能在 owner 授权的隔离环境执行；不接生产 HDRP guide。真实 SDK 运行按 DESIGN §3.5，隔离不豁免 Present 要求；合成证据不作为生产 HDRP SR 或宿主门通过的依据。
 
 ### `SR-V-02-01` synthetic resource matrix
 
@@ -291,13 +291,11 @@
 
 ### `SR-H-03` SR frame resource handoff
 
-- 从 `Texture`/RenderGraph handle 在唯一交接点生成 SR native descriptors；
-- 绑定 source/output/depth/MV、exposure（如接入）/bias hint；
-- 固定 output viewport 与 per-tag extent；
-- 明确 lease/ticket 持有者（Runtime service/host）、唯一交接调用（`DoDLSSPass` facade）和下游消费；不在 RenderGraph lambda 内解析资源或 P/Invoke；
-- 通过 shared ticket 交给 render event；
-- 将同帧有效的 output/全输出尺寸 fallback 交回 HDRP consumer；
-- `FinalPass` 仅在同帧输出有效时跳过额外 spatial upsample，不按路由布尔值直接跳过。
+- 声明阶段登记读写和不可变参数；执行回调解析实际 RTHandle，经 facade 录制，不从 HDRP 回调直接 P/Invoke；
+- 核对 source/output/depth/MV、可选 exposure/bias hint、output viewport 和 per-tag extent；
+- 由独立宿主持有 lease/ticket，在唯一 Unity 交接点提交完整批次；
+- 对三处注入点验证 GPU 上先写后读、状态恢复、全尺寸 fallback 及未知交接禁止消费；不以逐帧 CPU 等待 fence 判定同帧消费；
+- 按 `SR-HDRP-01` 的输出保证验证分辨率组切换和 FinalPass 防重复上采样。
 
 ### `SR-H-04` SR DRS
 
@@ -384,7 +382,7 @@
 - evaluate fail→按三态处理；
 - camera destroy/pipeline rebuild/device loss。
 
-断言：唯一裁决者为 `DualFeatureCoordinator`；互斥键 `(feature, cameraId, viewId, frameIndex/generation)` 每键同帧最多一个 feature ticket 批次，多相机/视图/首帧配对票据不被误杀；SR/RR 不共享 history、viewport handle、fallback descriptor 或 output ownership；切换按停收/drain/退役/新 setup/reset 顺序。
+按 `SR-PASS-01` 增加负例：同一相机帧换 feature、换视图或换世代均不得另选路由；同一视图重复承诺批次须被拒绝。正例保留同路由多视图、其他相机独立裁决、首帧完整批次。SR/RR 不共享 history、viewport handle、fallback descriptor 或 output ownership；切换按停收/drain/退役/新 setup/reset 顺序。
 
 ### `SR-I-02` RR regression
 
@@ -402,12 +400,10 @@
 
 ### `SR-I-03` Player/Editor split 与宿主准入门
 
-- 宿主准入门位于对应宿主的生产 evaluate 之前，Editor 与 Player 分别签收；
-- Editor PlayMode：无受支持 Present 路径时只报告 diagnostic/isolated scope（不要求 Present）；只有通过 Editor 宿主门才可宣称 Editor production active；
-- StandaloneWindows64 Player：独立 startup/resize/Present/common 每帧簿记/exit；通过 Player 宿主门后才可宣称 Player production active；
-- 两者分别记录 DLL set、driver、App ID、SDK logs、证据路径；
-- Editor 结果不能闭合 Player 宿主门，Player 结果也不能闭合 Editor 宿主门或 Editor UI/debug barrier；
-- 宿主门未关闭的宿主在 B4 矩阵中记录为 closed/blocked，不以整体结论覆盖。
+- 提前启动宿主准入，不等到 B4 结束；Editor 和 Player 分别签收，各自先于对应生产运行。隔离实跑和单独偏离授权按 DESIGN §3.5；
+- StandaloneWindows64 Player 独立核对 startup/resize/Present/common 帧簿记/exit，准入通过后再跑 B4 Player 生产 smoke；
+- 两者分别记录 DLL set、driver、App ID、SDK logs、证据路径，不能互相代替，也不能用 Player 结果关闭 Editor UI/debug barrier；
+- fake 只用于仲裁、互斥和状态转换。必验宿主未准入，或真实联合项缺 RR 路径/授权，按 DESIGN §9 标 `Blocked`，不能签收 B4 或进入退役候选。
 
 ### `SR-I-04` XR and multi-view
 

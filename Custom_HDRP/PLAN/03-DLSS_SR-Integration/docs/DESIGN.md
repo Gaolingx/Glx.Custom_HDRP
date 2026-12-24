@@ -83,7 +83,7 @@ SR 只新增自己的 feature、options、frame descriptor、SR resource tags �
 | 范围 | 状态 |
 |---|---|
 | Windows x64 + D3D12 + RTX | MVP 必须支持 |
-| Unity Editor PlayMode | 在宿主准入门关闭前只作为 diagnostic/isolated scope（不要求 Present）；生产 active 须先按宿主准入门单独签收 Editor 路径，Editor 证据不能替代 Player 证据 |
+| Unity Editor PlayMode | 在宿主准入门关闭前只作为 diagnostic/isolated scope（真实 SDK 运行仍服从 §3.5）；生产 active 须先按宿主准入门单独签收 Editor 路径，Editor 证据不能替代 Player 证据 |
 | StandaloneWindows64 Player | MVP 必须独立验证；生产 active 须先关闭 Player 宿主准入门 |
 | D3D11/Vulkan/Linux/Android | 本任务不承诺；退役前必须形成 owner 签收的“已支持/保留替代/批准停止支持”处置表，验证回退不等同批准停止支持 |
 | XR | SR baseline 有 XR view copy 逻辑；Streamline SR 先完成非 XR，再单独完成 per-view/XR barrier；退役前同样进入上述平台处置表；RR 既有 XR 非目标不改变 |
@@ -288,17 +288,22 @@ SR capability 查询至少区分：
 
 SR support 结果不能使用 RR 的 driver floor、RR guide readiness 或 RR content profile 作为判断条件。
 
-### 3.4 Native 线程、资源和生命周期（`SR-LIFE-01`）
+### 3.4 SR 执行阶段、资源和生命周期（`SR-LIFE-01`）
 
-#### 主线程
+#### 声明阶段
 
-- 读取请求和 camera state；
-- 计算 immutable SR frame snapshot；
-- 生成 viewport/frame ticket；
-- 冻结 resource descriptors、generation、frame index、reset 和 fallback policy；
-- 通过 `IssuePluginEventAndData` 或经审核的等效 host 接口交给 render thread。
+- 读取请求和 camera state（或宿主提供的不可变相机输入）；
+- 计算并保存不可变帧参数（quality/mode/output、reset、preExposure、jitter/MV、fallback policy 等）；
+- 只登记 RenderGraph 资源读写并保存句柄；不解析 RTHandle/native 资源、不冻结完整快照、不生成或交接 ticket、不执行 P/Invoke。
 
-#### 渲染线程
+#### RenderGraph 执行回调（资源就绪、冻结与录制）
+
+- RTHandle 可用后解析实际资源，核对 source/output/depth/MV、可选 exposure/bias hint、viewport 和 per-tag extent；
+- 经 facade 冻结完整帧快照（含 resource descriptors、generation、frame index、reset 和 fallback policy），生成 viewport/frame ticket；
+- facade 录制 `IssuePluginEventAndData` 或经审核的等效命令；HDRP 回调不直接 P/Invoke，也不读取可变 Runtime service；
+- 由独立宿主在唯一 Unity 交接点提交完整批次；声明调用、录制或 facade 返回本身均不等于已交接。
+
+#### Native render event 回调（消费冻结 ticket）
 
 - 只消费已冻结 ticket，不读取可变 Runtime service；
 - 获取 current frame token；
@@ -306,7 +311,7 @@ SR support 结果不能使用 RR 的 driver floor、RR guide readiness 或 RR co
 - tag SR resources；
 - 调用 `slEvaluateFeature(kFeatureDLSS)`；
 - 恢复 Unity command list state/global bindings；
-- 记录 SDK result、native event、Unity fence 和 output/fallback 状态。
+- 记录 SDK result、native event、Unity fence 和 output/fallback 状态；同帧下游消费按 §5.1 的 GPU 队列顺序与输出保证，不以 CPU 等待 fence 为条件。
 
 #### 资源退役
 
@@ -332,11 +337,13 @@ stop accepting new SR tickets
 
 当前 RR 的隔离证据已经证明许多 native queue/lifecycle 细节，但生产 Present/host gate 仍需独立签收。SR 不能绕过该门，且必须区分以下三种范围：
 
-| 范围 | 用途 | 是否要求生产 Present | 可宣称的状态 |
+| 范围 | 用途 | 是否须先通过生产宿主准入门 | 可宣称的状态 |
 |---|---|---|---|
-| B2 synthetic isolated | 合成资源、真实 SDK/queue/fence 证据 | 否（按授权隔离运行） | isolated synthetic only |
-| B3 HDRP diagnostic/isolated parity | 经 owner 授权的隔离 HDRP 路径与 baseline 对照 | 否，但必须有明确的隔离 host/证据规则 | diagnostic/isolated scope only |
-| 生产 active（宿主准入门） | HDRP 生产路径使用 Streamline SR | 是，按 Editor/Player 分别证明 | 仅对应宿主范围可宣称 production SR |
+| B2 synthetic isolated | 合成资源、真实 SDK/queue/fence 证据 | 否，实际运行仍须遵守锁版 SDK 要求 | isolated synthetic only |
+| B3 HDRP diagnostic/isolated parity | 经 owner 授权的隔离 HDRP 路径与 baseline 对照 | 否，实际运行仍须遵守锁版 SDK 要求 | diagnostic/isolated scope only |
+| 生产 active（宿主准入门） | HDRP 生产路径使用 Streamline SR | 是，按 Editor/Player 分别签收 | 仅对应宿主范围可宣称 production SR |
+
+隔离不豁免 SDK 运行要求。锁版 SDK 的 manual hooking 要求每渲染帧恰好一次 `presentCommon()`，适用于隔离实跑。若没有受支持路径，真实运行标记 `Blocked`；确需诊断偏离时，须另行取得明确的 SR 专项授权，记录偏离内容、宿主、运行范围和限制。隔离授权不等于 SDK 支持、生产准入或沿用已有 RR 偏离授权。
 
 **宿主准入门（Host Admission Gate，Editor/Player 分开）：**
 
@@ -446,7 +453,7 @@ SR 与 RR 的分辨率政策故意不同：
 - `DoDLSSColorMaskPass`；
 - `DLSSInjectionPoint` 的 BeforePost/AfterDepthOfField/AfterPost；
 - `SetCurrentResolutionGroup(...AfterDynamicResUpscale)`；
-- `FinalPass` 对 DLSS 已执行时跳过额外 spatial upsample（现状检查的是路由/active 布尔值，不是 SDK evaluate 成功结果；Streamline SR 必须能区分“选择 SR/已录制/同帧输出有效/GPU 完成”，只有同帧输出有效时才跳过，否则走完整 fallback）；
+- `FinalPass` 跳过额外 spatial upsample 的入口；现状检查的是路由布尔值，Streamline SR 改按本节的 GPU 输出保证判定，失败按 §7 处理；
 - `RequestGpuExposureValue`、postprocess reset 和 DoF stabilization；
 - `HDCamera.RequiresCameraJitter` 的 SR candidate 逻辑；
 - camera DRS setup 和 `HDDynamicResolutionPlatformCapabilities.DLSSDetected` 的外部接口。
@@ -465,22 +472,19 @@ SR 与 RR 的分辨率政策故意不同：
 
 #### SR RenderGraph resource policy
 
-SR RenderGraph pass 只负责声明资源读写和构造 immutable frame input；native submission 的真正发生点服从 shared render-event/ticket contract。不得在 RenderGraph lambda 内直接调用 P/Invoke 或访问可变 service state。
+声明阶段只登记 RenderGraph 资源读写并保存句柄和不可变帧参数，不解析原生资源或交接命令。执行回调在 RTHandle 可用时解析句柄并通过 facade 录制；HDRP 回调不直接 P/Invoke，也不读取可变 service state。
 
 #### SR frame resource handoff 与输出消费归属
 
-每个 SR frame 的交接必须明确：**谁在 RTHandle 真实可用时解析 native 资源、谁持有 lease/ticket、谁录制并交出命令、谁决定下游消费**。
-
-- HDRP 的 `DoDLSSPasses`/`DoDLSSPass` 所在唯一交接点调用 Contracts/facade；Runtime service 持有 host ticket 与 lease，Native adapter 在交接点从 RTHandle lease 解析真实原生资源并核对 device/format/extent/generation。
-- 不在 RenderGraph lambda 内解析资源或提交 native。
-- 下游（后续 post/DoF/UI/FinalPass）只有在 facade 返回“同帧输出有效（真实 Streamline 输出或已完整写入的全尺寸 fallback）”后消费 output；仅选择 SR 或仅提交 ticket 不构成可消费状态。
-- fallback 不得覆盖后续 UI/HUD 的合成范围；每种注入点分别验证输出边界和分辨率组。
+- 执行回调把资源及录制上下文交给 facade。独立宿主持有 lease/ticket，Native adapter 核对实际 device/format/extent/generation；宿主在 §3.4 的唯一 Unity 交接点交出完整批次，不能把 `DoDLSSPass` 的声明调用或 facade 返回本身当成已经交接。
+- 对同帧下游，已交接的 GPU 工作必须按已建立的队列顺序和资源依赖，在读取前保证完整写入真实 SR 输出或状态安全的全尺寸 fallback，并恢复消费所需状态。仅选择路由、录制事件或持有票据都不是该保证；无法保证时按 §7 处理，未知交接或状态不可恢复时不得消费该输出，也不能擅自追加 fallback。
+- GPU fence 完成用于 CPU 读回、验收和退役，不作为同帧下游录制的 CPU 等待条件。分辨率组切换与 FinalPass 跳过额外上采样依据上述输出保证，而不是只看 SR 路由布尔值；fallback 不得覆盖后续 UI/HUD。
 
 | 注入点 | 资源可用点 | 唯一交接调用 | 输出有效与消费 | 分辨率组 / FinalPass |
 |---|---|---|---|---|
-| BeforePost | StopNaNs/DynamicExposure 之后，source color、resolved depth/MV、bias/hint 与曝光输入同帧就绪 | `PostProcess` 的 BeforePost DLSS 分支经 facade 提交 | 仅当 Streamline success+fence 或有显式证明的 fallback 时输出有效；否则走 Classic/空间 fallback | 保留 HDRP 既有 `SetCurrentResolutionGroup` 语义；FinalPass 仅在输出有效时跳过额外 upsample |
-| AfterDepthOfField | DoF 之后，post-DoF source color 与同帧 depth/MV/handle 就绪 | `PostProcess` 的 AfterDoF DLSS 分支经 facade 提交 | 同上；后续 post 只消费有效输出，不能被未写缓冲覆盖 | 按 asset injection point 的 HDRP 既有分辨率组语义处理；避免双重 spatial upsample |
-| AfterPost | 最终 post 前/AfterPost 分支的 source color 与 UI 合成边界前就绪 | `PostProcess` 的 AfterPost DLSS 分支经 facade 提交 | 同上；UI/HUD 不被 fallback 覆盖 | FinalPass 仅在输出有效时跳过 extra upsample；保持 Final buffer/UI 顺序 |
+| BeforePost | StopNaNs/DynamicExposure 之后，source color、resolved depth/MV、bias/hint 与曝光输入同帧就绪 | BeforePost DLSS 执行回调经 facade 录制，由宿主唯一交接 | 按上述 GPU 依赖与输出保证交给后续 post | 有全尺寸输出保证才切到 `AfterDynamicResUpscale`；避免重复上采样 |
+| AfterDepthOfField | DoF 之后，post-DoF source color 与同帧 depth/MV 就绪 | AfterDoF DLSS 执行回调经 facade 录制，由宿主唯一交接 | 按同一保证交给后续 post | 保留既有注入点的分辨率组语义，以输出保证为切换条件 |
+| AfterPost | 后处理末段的 source color 就绪，尚未进入 FinalPass/UI 合成 | AfterPost DLSS 执行回调经 facade 录制，由宿主唯一交接 | 按同一保证交给 FinalPass；不覆盖 UI/HUD | 有全尺寸输出保证才跳过 FinalPass 的额外上采样 |
 
 具体 callsite 顺序在 B3 首个切片以源码复核冻结；任何注入点的顺序变化都属于 `SR-HDRP-01` 契约变更。
 
@@ -491,7 +495,8 @@ SR RenderGraph pass 只负责声明资源读写和构造 immutable frame input�
 | Classic/Off | 原 HDRP 行为 | 无 | 原配置 | 原 HDRP fallback |
 | Streamline SR active | 不新增 RR bypass；经典光照/降噪保持 baseline | `kFeatureDLSS` | 保留 SR DRS | SR fallback 到 Classic spatial/原 HDRP 路径 |
 | RR candidate/final active | 完全服从 `PLAN/02 C-MODE-01`；不执行 SR | `kFeatureDLSS_RR` | RR 固定策略 | 服从 RR C-FAIL-01 |
-| RR requested但preflight失败 | 未成为 RR 候选时原 SR 路径仍可保留（若同时请求 SR 且满足 SR 条件）；已 pin 为 RR 候选后终检失败走 RR 既有回退，同帧不得切 SR | 见左列 | 服从 RR fallback | 不改变 RR preflight；不出现同帧 SR evaluate |
+| RR 未成为候选 | 保持原路由的旁路行为 | 原 SR 路径仍可保留（若已请求且满足 SR 条件） | 服从原路由 | 按原路由处理 |
+| RR 已 pin 后终检失败 | 服从 RR 既有契约 | 同帧不执行 SR | 服从 RR fallback | 走 RR 既有回退 |
 | SR requested但SR support失败 | 不改变 RR 旁路 | 无 | 恢复 Classic DRS | Classic fallback，并记录 SR failure |
 
 **既有行为保留：** HDRP 代码区分“RR 从未成为候选”和“RR 已 pin 后终检失败”（`HDRenderPipeline.cs` 早期分支与 `BeforePostSpatialFallbackPass`）。前者不阻止原 SR 路径；后者走 RR 既有 fallback，不同帧切 SR。不得为了 SR 迁移改写 RR preflight 或这两条分支；`RR > SR` 只用于同一请求/同一帧两者都声称候选时的仲裁，不替代 RR candidate preflight。
@@ -500,7 +505,7 @@ SR RenderGraph pass 只负责声明资源读写和构造 immutable frame input�
 
 - SR active 时跳过 RR 经典 denoiser；
 - RR active 时继续执行 `DoDLSSPasses` SR；
-- RR preflight fail 后因为 `cameraCanRenderDLSS` 仍为 true 而误跑 SR；
+- RR 已 pin 后终检失败，却因 `cameraCanRenderDLSS` 仍为 true 而在同帧执行 SR；
 - 为了让 SR 通过而修改 RR guide producer、RR hit-distance 或 RR preflight；
 - 共享 helper 修改了 RR 的默认值、状态或资源退役行为却没有 RR regression。
 
@@ -528,7 +533,8 @@ DLSSPass
 **唯一模式裁决与提交粒度（勘误）：**
 
 - 唯一裁决者为 Runtime 的 `DualFeatureCoordinator`；HDRP `DLSSPass` 只是 facade。HDRP 现有 RR candidate/final preflight 仍是 RR 资格的唯一事实来源，裁决者只根据请求和候选事实选择路由，不复制或绕过 RR preflight。
-- 互斥键为 `(feature, cameraId, viewId, frameIndex/generation)`：同一键同一帧最多一个 feature 的 ticket 批次；首帧 CREATE/ALLOCATE/EVALUATE 批次共享同一键。不同相机/视图可有各自票据，不能用“全帧只有一张票”误杀多视图或配对票据。
+- 路由互斥键为 `(cameraId, frameId)`，`frameId` 由宿主统一标识相机帧，不使用 feature 自己的帧号。裁决者在首个批次交接前只确定一次 Classic、SR 或 RR 路由；同一相机帧的全部视图服从该路由，不因视图、资源世代变化或失败而另选 feature。
+- 以 `(cameraId, frameId, viewId)` 防止同一视图的帧批次重复承诺；首帧 CREATE/ALLOCATE/EVALUATE 是同一批次的成员，不是多个批次。feature 与设备/资源世代用于票据身份校验，不参与路由分键或绕过防重。不同相机可各自裁决，且不改变 RR 既有适用范围。
 - 切换顺序：停收旧 feature → 排空并完成旧 feature 资源退役（含匹配 receipt/ack）→ 新 feature preflight/setup → 新 feature reset；不复用旧 history/viewport/fallback descriptor。
 - 裁决器不允许 SR service 自行激活 RR，或 RR service 自行激活 SR。
 
@@ -656,8 +662,8 @@ Backend = Auto (production: Streamline only)
 ### 8.2 联合 SR/RR 矩阵
 
 - SR requested + RR off：SR active 或 Classic fallback；RR ticket 数为零。
-- RR requested + SR capability ready：RR candidate/preflight 决定；SR ticket 数为零。
-- RR preflight fail：Classic/spatial fallback；不得出现 SR evaluate。
+- RR requested + SR capability ready：RR 未成为候选时保留原 SR 路由条件；RR 一旦被 pin，该相机帧的 SR ticket 数必须为零。
+- RR 已 pin 后终检失败：按 RR 既有契约 fallback，该相机帧不得出现 SR evaluate。
 - SR evaluate fail：Classic fallback；不得自动发 RR evaluate。
 - SR→RR：旧 SR drain/release/reset 后再 RR candidate。
 - RR→SR：RR guide/viewport retire 后恢复 SR DRS/viewport/reset。
@@ -713,7 +719,7 @@ Backend = Auto (production: Streamline only)
 
 ### SR-B2：Native synthetic SR evaluate
 
-范围：经 owner 授权的隔离环境；合成 input/output/depth/MV/exposure/bias hint，不接生产 HDRP guide；不要求生产 Present，不宣称生产 active。  
+范围：经 owner 授权的隔离环境；合成 input/output/depth/MV/exposure/bias hint，不接生产 HDRP guide；隔离实跑按 §3.5，不作为生产宿主准入证据。
 通过：同一帧 SDK result + 实际 fence + 读回三项证据；失败三态（录制前拒绝/状态安全 fallback/未知或不可恢复停消费）分类正确；全输出尺寸 fallback 完整一致；command state restore 通过；资源按匹配 receipt → Native 放引用 → Unity 退役 → host ack 顺序关联留证（允许跨帧），独立负例覆盖错配/超时/永久无回执/设备丢失。  
 禁止：把 RR synthetic evaluate 证据复用为 SR evidence；把 WARP 证据作为 RTX production 证据；把 B2 隔离结果写成生产 HDRP SR 或宿主门通过。
 
@@ -737,14 +743,14 @@ Backend = Auto (production: Streamline only)
 
 - SR/RR/Classic mode arbitration 与互斥键；
 - RR 未成为候选与已 pin 后终检失败的既有行为不被改变；
-- RR preflight fail 不误跑 SR；SR failure 不误跑 RR；
+- RR 已 pin 后终检失败不执行 SR；SR failure 不执行 RR；
 - SR↔RR reset/release/generation/切换顺序；
 - Editor/Player 按宿主门范围分别记录；
 - XR 后置 gate 与平台处置表；
 - performance/VRAM/稳定性；
 - RR 完整 regression 矩阵。
 
-通过：联合矩阵、对应宿主门范围内的 Player smoke、长期 resize/mode switch、故障/设备移除/退出路径均有证据。**SR-B4 不包含 NVUnityPlugin 退役实施**；B4 通过只是进入 §10 退役候选的前提之一。
+通过：联合矩阵、通过宿主准入后的 Player 生产 smoke、长期 resize/mode switch、故障/设备移除/退出路径均有证据。fake 可验路由、互斥和状态转换，不替代真实联合项；缺上游 RR 真实路径或授权、或缺必验宿主的准入时，对应必验项与 SR-B4 均记 `Blocked`，不得以跳过或诊断结果放行退役。**SR-B4 不包含 NVUnityPlugin 退役实施**；B4 通过只是进入 §10 退役候选的前提之一。
 
 ### 9.1 并行 subagent 规则
 
@@ -785,9 +791,9 @@ Backend = Auto (production: Streamline only)
 退役顺序：
 
 ```text
-Streamline SR parity (B3)
-→ SR/RR joint acceptance (B4)
-→ per-host admission gates (Editor/Player 分别)
+Streamline SR parity (B3，可在授权隔离范围完成)
+→ 对应宿主准入（Editor/Player 分别，先于各自生产运行）
+→ SR/RR joint acceptance (B4，含准入后的 Player 生产 smoke)
 → owner approves retirement candidate
 → retirement candidate: remove production refs, keep baseline in isolated comparison fixture
 → candidate audit: source/compile/package/runtime/rollback

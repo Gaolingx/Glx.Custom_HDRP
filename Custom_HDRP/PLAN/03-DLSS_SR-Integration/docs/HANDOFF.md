@@ -133,7 +133,7 @@ RR 已有可复用的隔离基础设施：
 5. **SR resource set 最小化。** SR 只需要 input color/output/depth/MV/optional bias mask；RR guides 不进入 SR frame。
 6. **SR failure 三态 fail-closed。** 录制前拒绝走 Classic；状态安全时交付全输出尺寸空间 fallback；交接未知/状态不可恢复/设备丢失则停消费、隔离租约、不承诺写出；不假报 active，不把 SR failure 同帧转成 RR。
 7. **NVUnityPlugin 只作为 baseline。** 迁移完成前不删除；迁移完成后从 production path 退役但保留隔离对照证据；进入退役候选前必须先完成 B3/B4/宿主门/owner 批准，候选验收后再批准合入。
-8. **宿主门与验证范围分层。** B2 synthetic 隔离、B3 诊断/隔离对照、生产 active 分开标记；Editor 与 Player 宿主门分别签收；Editor 证据不能替代 Player 证据；宿主门未关闭前不能宣称 production SR。
+8. **宿主门与验证范围分层。** B2 synthetic 隔离、B3 诊断/隔离对照、生产 active 分开标记；隔离运行仍按 DESIGN §3.5，不能继承 RR 偏离授权。Editor 与 Player 分别在各自生产运行前完成宿主准入。
 9. **资源退役顺序对齐 RR 已签收 ABI。** 排空/真实 fence → 单次 RELEASE → 匹配回执 → Native 放下 Unity 底层引用 → Unity 实际退役 RTHandle → host ack → 才允许复用/关闭；仅明确未交接完整批次可取消，结果未知停收、不取消、不重发。
 
 ---
@@ -193,8 +193,8 @@ RR 已有可复用的隔离基础设施：
 ### 第五轮：SR/RR 联合与退役候选
 
 - 先跑 RR 快速回归/完整 regression；
-- 再跑 mode arbitration 与互斥键、resize/camera destroy/pipeline dispose/device loss；
-- 按宿主门范围做 Player/Editor 分开验证、XR 后置 gate、性能；
+- 可先用 fake 验证相机帧互斥及视图批次防重；再验证真实切换、resize/camera destroy/pipeline dispose/device loss；
+- Player/Editor 分别先通过对应宿主准入再跑生产项；必验宿主未准入或真实联合项缺 RR 路径/授权时，B4 标 `Blocked`，不进入退役候选；XR 与性能仍按各自范围留证；
 - B4 通过后由 owner 批准创建退役候选，执行候选审计后再批准发布，最后清理 staging/旧插件目录并归档证据。
 
 ---
