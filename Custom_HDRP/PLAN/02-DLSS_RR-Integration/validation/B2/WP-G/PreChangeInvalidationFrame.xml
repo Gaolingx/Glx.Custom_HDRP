@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 18:11:50Z" end-time="2026-12-24 18:11:51Z" duration="1.0072491">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="181" result="Passed" start-time="2026-12-24 18:11:50Z" end-time="2026-12-24 18:11:51Z" duration="1.007249" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1049" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-24 18:11:50Z" end-time="2026-12-24 18:11:51Z" duration="0.997803" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="40144" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1050" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-24 18:11:50Z" end-time="2026-12-24 18:11:51Z" duration="0.996660" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1051" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-24 18:11:50Z" end-time="2026-12-24 18:11:51Z" duration="0.995742" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1052" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-24 18:11:50Z" end-time="2026-12-24 18:11:51Z" duration="0.994690" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1053" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="42" result="Passed" start-time="2026-12-24 18:11:50Z" end-time="2026-12-24 18:11:51Z" duration="0.993718" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1055" name="WPC" fullname="Glx.DLSSRR.Tests.PlayMode.WPC" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-24 18:11:50Z" end-time="2026-12-24 18:11:51Z" duration="0.992535" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="SignedProfileCoverageTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" testcasecount="16" result="Passed" start-time="2026-12-24 18:11:50Z" end-time="2026-12-24 18:11:51Z" duration="0.991194" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1045" name="SponzaOwnerInvalidationBeforeDecalMutationKeepsDecalRejectionAfterRecertification" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaOwnerInvalidationBeforeDecalMutationKeepsDecalRejectionAfterRecertification" methodname="SponzaOwnerInvalidationBeforeDecalMutationKeepsDecalRejectionAfterRecertification" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="1248463682" result="Passed" start-time="2026-12-24 18:11:50Z" end-time="2026-12-24 18:11:51Z" duration="0.978497" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=31272 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 pre-change invalidation] phase=certified before mutation code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31272 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 pre-change invalidation] phase=invalidated before adding decal code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=31272 -1: RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=0
+[C-COV-01 pre-change invalidation] phase=recertified with decal present code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=0
+[Glx.DLSSRR] camera=31272 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 pre-change invalidation] phase=decal removed code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

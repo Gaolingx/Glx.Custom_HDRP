@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 18:06:04Z" end-time="2026-12-24 18:06:05Z" duration="0.9665165">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="176" result="Passed" start-time="2026-12-24 18:06:04Z" end-time="2026-12-24 18:06:05Z" duration="0.966517" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1044" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-24 18:06:04Z" end-time="2026-12-24 18:06:05Z" duration="0.956908" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="51568" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1045" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-24 18:06:04Z" end-time="2026-12-24 18:06:05Z" duration="0.955881" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1046" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-24 18:06:04Z" end-time="2026-12-24 18:06:05Z" duration="0.955048" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1047" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-24 18:06:04Z" end-time="2026-12-24 18:06:05Z" duration="0.954089" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1048" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-12-24 18:06:04Z" end-time="2026-12-24 18:06:05Z" duration="0.953200" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1050" name="WPC" fullname="Glx.DLSSRR.Tests.PlayMode.WPC" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-24 18:06:04Z" end-time="2026-12-24 18:06:05Z" duration="0.952028" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="SignedProfileCoverageTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-24 18:06:04Z" end-time="2026-12-24 18:06:05Z" duration="0.950725" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1040" name="SponzaPostProcessDisableAndOptimalPinFailureFailClosed" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaPostProcessDisableAndOptimalPinFailureFailClosed" methodname="SponzaPostProcessDisableAndOptimalPinFailureFailClosed" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="1392525530" result="Passed" start-time="2026-12-24 18:06:04Z" end-time="2026-12-24 18:06:05Z" duration="0.938807" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 eligible] phase=eligible baseline candidate=True active=False availability=Unsupported code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 -1: RR requires post-processing.
+[C-COV-01 eligible] phase=post-process disabled candidate=True active=False availability=Unsupported code=-1 reason=RR requires post-processing.
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 eligible] phase=post-process re-enabled candidate=True active=False availability=Unsupported code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 -1: RR optimal dimensions cannot be pinned with software DRS.
+[C-COV-01 eligible] phase=incompatible optimal dimensions candidate=False active=False availability=Unsupported code=-1 reason=RR optimal dimensions cannot be pinned with software DRS.
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 eligible] phase=optimal dimensions restored candidate=True active=False availability=Unsupported code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

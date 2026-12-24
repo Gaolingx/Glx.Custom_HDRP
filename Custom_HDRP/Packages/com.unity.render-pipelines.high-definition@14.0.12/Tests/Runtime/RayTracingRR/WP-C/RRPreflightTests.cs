@@ -14,6 +14,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             public DlssRRQualityMode RequestedQuality { get; set; } = DlssRRQualityMode.Quality;
             public DlssRRPreset RequestedPreset { get; set; }
             public bool supported = true, certified = true;
+            public DlssRRRenderableClass classes = DlssRRRenderableClass.DeferredLit;
             public int probes, reports;
             public DlssRRServiceSnapshot state;
 
@@ -28,7 +29,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             public bool TryGetCoverageProfile(int id, out DlssRRContentProfileSnapshot profile, out int code, out string reason)
             {
                 Assert.AreEqual(17, id);
-                profile = new DlssRRContentProfileSnapshot(9, 2, 1, DlssRRRenderableClass.DeferredLit,
+                profile = new DlssRRContentProfileSnapshot(9, 2, 1, classes,
                     DlssRRTransparencyPolicy.Unsupported, false, false, true);
                 code = certified ? 0 : 72;
                 reason = certified ? null : "not certified";
@@ -102,6 +103,17 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             var report = RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false, (RRProducer)uint.MaxValue);
             Check(report);
             StringAssert.Contains("Missing RR producers", service.state.FailureReason);
+        }
+
+        [Test]
+        public void AlphaTestClassStaysUnavailableWithoutProductionProducers()
+        {
+            service.classes = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest;
+            var report = RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false, (RRProducer)uint.MaxValue);
+            Assert.AreEqual(0UL, report.UnsupportedClasses);
+            Assert.AreNotEqual(0, report.FailureCode);
+            StringAssert.Contains("Missing RR producers", report.FailureReason);
+            Check(report);
         }
 
         sealed class CoverageProbePass : CustomPass { }

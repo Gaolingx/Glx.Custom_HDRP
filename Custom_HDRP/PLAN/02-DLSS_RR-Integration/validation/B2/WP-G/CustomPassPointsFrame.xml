@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 18:08:15Z" end-time="2026-12-24 18:08:16Z" duration="1.0158052">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="178" result="Passed" start-time="2026-12-24 18:08:15Z" end-time="2026-12-24 18:08:16Z" duration="1.015805" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1046" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="39" result="Passed" start-time="2026-12-24 18:08:15Z" end-time="2026-12-24 18:08:16Z" duration="1.006368" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="20084" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1047" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="39" result="Passed" start-time="2026-12-24 18:08:15Z" end-time="2026-12-24 18:08:16Z" duration="1.005371" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1048" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="39" result="Passed" start-time="2026-12-24 18:08:15Z" end-time="2026-12-24 18:08:16Z" duration="1.004557" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1049" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="39" result="Passed" start-time="2026-12-24 18:08:15Z" end-time="2026-12-24 18:08:16Z" duration="1.003625" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1050" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="39" result="Passed" start-time="2026-12-24 18:08:15Z" end-time="2026-12-24 18:08:16Z" duration="1.002791" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1052" name="WPC" fullname="Glx.DLSSRR.Tests.PlayMode.WPC" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-24 18:08:15Z" end-time="2026-12-24 18:08:16Z" duration="1.001769" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="SignedProfileCoverageTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-24 18:08:15Z" end-time="2026-12-24 18:08:16Z" duration="1.000528" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1042" name="SponzaCustomPassInjectionPointsAndDisabledPassCoverage" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaCustomPassInjectionPointsAndDisabledPassCoverage" methodname="SponzaCustomPassInjectionPointsAndDisabledPassCoverage" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="1984917615" result="Passed" start-time="2026-12-24 18:08:15Z" end-time="2026-12-24 18:08:16Z" duration="0.988418" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 custom pass points] phase=baseline code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[C-COV-01 custom pass points] phase=BeforeRendering enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 custom pass points] phase=BeforeRendering disabled code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[C-COV-01 custom pass points] phase=BeforeRendering re-enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 custom pass points] phase=BeforeRendering removed code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[C-COV-01 custom pass points] phase=AfterOpaqueAndSky enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 custom pass points] phase=AfterOpaqueAndSky disabled code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[C-COV-01 custom pass points] phase=AfterOpaqueAndSky re-enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 custom pass points] phase=AfterOpaqueAndSky removed code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[C-COV-01 custom pass points] phase=AfterPostProcess enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 custom pass points] phase=AfterPostProcess disabled code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[C-COV-01 custom pass points] phase=AfterPostProcess re-enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 custom pass points] phase=AfterPostProcess removed code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

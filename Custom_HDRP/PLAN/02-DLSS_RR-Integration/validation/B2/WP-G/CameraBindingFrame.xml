@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 18:04:22Z" end-time="2026-12-24 18:04:23Z" duration="1.0225403">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="175" result="Passed" start-time="2026-12-24 18:04:22Z" end-time="2026-12-24 18:04:23Z" duration="1.022540" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1043" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-24 18:04:22Z" end-time="2026-12-24 18:04:23Z" duration="1.012313" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="9080" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1044" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-24 18:04:22Z" end-time="2026-12-24 18:04:23Z" duration="1.011285" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1045" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-24 18:04:22Z" end-time="2026-12-24 18:04:23Z" duration="1.010473" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1046" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-24 18:04:22Z" end-time="2026-12-24 18:04:23Z" duration="1.009547" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1047" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-12-24 18:04:22Z" end-time="2026-12-24 18:04:23Z" duration="1.008707" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1049" name="WPC" fullname="Glx.DLSSRR.Tests.PlayMode.WPC" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-24 18:04:22Z" end-time="2026-12-24 18:04:23Z" duration="1.007212" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="SignedProfileCoverageTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-24 18:04:22Z" end-time="2026-12-24 18:04:23Z" duration="1.005764" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1039" name="SponzaCameraBindingComponentLifecycleRejectsDetachedProfile" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaCameraBindingComponentLifecycleRejectsDetachedProfile" methodname="SponzaCameraBindingComponentLifecycleRejectsDetachedProfile" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="1118712610" result="Passed" start-time="2026-12-24 18:04:22Z" end-time="2026-12-24 18:04:23Z" duration="0.993896" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 binding] phase=component bound and certified code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 3: Missing or changed RR camera binding
+[C-COV-01 binding] phase=component profile detached code=3 reason=Missing or changed RR camera binding
+[Glx.DLSSRR] camera=31268 3: Uncertified or changed RR profile; rebind after certification
+[C-COV-01 binding] phase=component profile restored without rebind code=3 reason=Uncertified or changed RR profile; rebind after certification
+[Glx.DLSSRR] camera=31268 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 binding] phase=component rebound before certification code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 binding] phase=component rebound and certified code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 3: Missing RR content profile
+[C-COV-01 binding] phase=component disabled code=3 reason=Missing RR content profile
+[Glx.DLSSRR] camera=31268 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 binding] phase=component re-enabled before certification code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 binding] phase=component re-enabled and certified code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.0810903">
+  <test-suite type="TestSuite" id="1526" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="381" result="Passed" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.081090" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1588" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.058935" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="50060" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1589" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.057792" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1590" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.056697" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1591" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.053063" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1592" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="51" result="Passed" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.049524" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1594" name="WPR" fullname="Glx.DLSSRR.Tests.EditMode.WPR" runstate="Runnable" testcasecount="48" result="Passed" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.046477" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1531" name="RuntimeW1Tests" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="39" result="Passed" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.042571" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1544" name="InvalidProfileDeclarationsCannotBeCertified" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidProfileDeclarationsCannotBeCertified" methodname="InvalidProfileDeclarationsCannotBeCertified" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1112885457" result="Passed" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.020877" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1545" name="SignedSponzaDeclarationBindsAndCertifiesStaticOnlyContent" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.SignedSponzaDeclarationBindsAndCertifiesStaticOnlyContent" methodname="SignedSponzaDeclarationBindsAndCertifiesStaticOnlyContent" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="872098359" result="Passed" start-time="2026-12-24 17:44:22Z" end-time="2026-12-24 17:44:22Z" duration="0.002008" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

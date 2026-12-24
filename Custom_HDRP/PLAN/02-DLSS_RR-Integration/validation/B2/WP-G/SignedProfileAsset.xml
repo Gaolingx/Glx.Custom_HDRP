@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 18:09:08Z" end-time="2026-12-24 18:09:08Z" duration="0.0706498">
+  <test-suite type="TestSuite" id="1529" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="382" result="Passed" start-time="2026-12-24 18:09:08Z" end-time="2026-12-24 18:09:08Z" duration="0.070650" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1593" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="52" result="Passed" start-time="2026-12-24 18:09:08Z" end-time="2026-12-24 18:09:08Z" duration="0.038525" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="66036" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1594" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="52" result="Passed" start-time="2026-12-24 18:09:08Z" end-time="2026-12-24 18:09:08Z" duration="0.037786" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1595" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="52" result="Passed" start-time="2026-12-24 18:09:08Z" end-time="2026-12-24 18:09:08Z" duration="0.037242" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1596" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="52" result="Passed" start-time="2026-12-24 18:09:08Z" end-time="2026-12-24 18:09:08Z" duration="0.033987" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1597" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="52" result="Passed" start-time="2026-12-24 18:09:08Z" end-time="2026-12-24 18:09:08Z" duration="0.030446" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1600" name="WPC" fullname="Glx.DLSSRR.Tests.EditMode.WPC" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-24 18:09:08Z" end-time="2026-12-24 18:09:08Z" duration="0.027677" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1591" name="SignedSponzaProfileAssetTests" fullname="Glx.DLSSRR.Tests.EditMode.WPC.SignedSponzaProfileAssetTests" classname="Glx.DLSSRR.Tests.EditMode.WPC.SignedSponzaProfileAssetTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-24 18:09:08Z" end-time="2026-12-24 18:09:08Z" duration="0.023724" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="Category" value="C5CoveragePreflight" />
+                  </properties>
+                  <test-case id="1592" name="SignedSponzaProfileAssetMatchesOwnerDeclaration" fullname="Glx.DLSSRR.Tests.EditMode.WPC.SignedSponzaProfileAssetTests.SignedSponzaProfileAssetMatchesOwnerDeclaration" methodname="SignedSponzaProfileAssetMatchesOwnerDeclaration" classname="Glx.DLSSRR.Tests.EditMode.WPC.SignedSponzaProfileAssetTests" runstate="Runnable" seed="1191796961" result="Passed" start-time="2026-12-24 18:09:08Z" end-time="2026-12-24 18:09:08Z" duration="0.012513" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

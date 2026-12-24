@@ -67,11 +67,15 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
                         true, true, true), 42, motion, sss, rt, ready);
             foreach (DlssRRRenderableClass c in Enum.GetValues(typeof(DlssRRRenderableClass)))
             {
-                if (c == lit) continue;
+                if (c == lit || c == DlssRRRenderableClass.AlphaTest) continue;
                 var rejected = Check(lit | c, all);
                 Assert.AreNotEqual(0, rejected.FailureCode, c.ToString());
                 Assert.AreNotEqual(0UL, rejected.UnsupportedClasses & (ulong)c);
             }
+            var cutout = Check(lit | DlssRRRenderableClass.AlphaTest, all);
+            Assert.AreEqual(0, cutout.FailureCode);
+            Assert.AreEqual(0UL, cutout.UnsupportedClasses);
+            Assert.AreNotEqual(0, Check(lit | DlssRRRenderableClass.AlphaTest, all & ~RRProducer.Deferred).FailureCode);
             Assert.AreNotEqual(0, Check(0, all).FailureCode);
             Assert.AreNotEqual(0, Check(lit, all, version: 2).FailureCode);
             Assert.AreNotEqual(0, Check(lit, all, motion: false).FailureCode);
@@ -84,6 +88,30 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             Assert.IsNotEmpty(report.FailureReason);
             // Pure mask arithmetic only, never an availability decision.
             Assert.AreEqual(0, Check(lit, all & ~RRProducer.Sss).FailureCode);
+        }
+
+        [Test]
+        public void SignedSponzaContentDeclarationMatchesSealedPreflightRequirements()
+        {
+            var signed = new DlssRRContentProfileSnapshot(1, 1, RRGuideCoverageBuilder.ProducerVersion,
+                DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
+                DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss,
+                DlssRRTransparencyPolicy.ColorBeforeTransparency, true, false, true);
+            var all = (RRProducer)uint.MaxValue;
+            var report = RRGuideCoverageBuilder.Evaluate(signed, 14, true, true, false, all);
+            Assert.AreEqual(0, report.FailureCode);
+            Assert.AreEqual(0UL, report.UnsupportedClasses);
+            Assert.AreEqual(0xB1UL, report.VisibleClasses);
+            // Sealed ContentPreflight02 Coverage.txt: required=95.
+            Assert.AreEqual(95u, report.RequiredProducerMask);
+            foreach (RRProducer producer in new[] { RRProducer.DepthMotion, RRProducer.Deferred, RRProducer.HitDistance,
+                         RRProducer.BeforeTransparency, RRProducer.Sss, RRProducer.Input })
+                Assert.AreNotEqual(0, RRGuideCoverageBuilder.Evaluate(signed, 14, true, true, false, all & ~producer).FailureCode,
+                    producer.ToString());
+            var noSss = RRGuideCoverageBuilder.Evaluate(signed, 14, true, false, false, all);
+            Assert.AreNotEqual(0, noSss.FailureCode);
+            Assert.AreEqual((ulong)DlssRRRenderableClass.Sss, noSss.UnsupportedClasses);
+            Assert.AreNotEqual(0, RRGuideCoverageBuilder.Evaluate(signed, 14, true, true, true, all).FailureCode);
         }
 
         static void RequireDevice()

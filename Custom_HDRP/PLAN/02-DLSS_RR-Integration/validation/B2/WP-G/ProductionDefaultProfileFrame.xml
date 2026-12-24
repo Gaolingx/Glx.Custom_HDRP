@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 18:10:56Z" end-time="2026-12-24 18:10:57Z" duration="0.9553216">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="180" result="Passed" start-time="2026-12-24 18:10:56Z" end-time="2026-12-24 18:10:57Z" duration="0.955322" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1048" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="41" result="Passed" start-time="2026-12-24 18:10:56Z" end-time="2026-12-24 18:10:57Z" duration="0.944762" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="11780" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1049" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="41" result="Passed" start-time="2026-12-24 18:10:56Z" end-time="2026-12-24 18:10:57Z" duration="0.943682" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1050" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="41" result="Passed" start-time="2026-12-24 18:10:56Z" end-time="2026-12-24 18:10:57Z" duration="0.942804" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1051" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="41" result="Passed" start-time="2026-12-24 18:10:56Z" end-time="2026-12-24 18:10:57Z" duration="0.941810" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1052" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="41" result="Passed" start-time="2026-12-24 18:10:56Z" end-time="2026-12-24 18:10:57Z" duration="0.940882" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1054" name="WPC" fullname="Glx.DLSSRR.Tests.PlayMode.WPC" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-24 18:10:56Z" end-time="2026-12-24 18:10:57Z" duration="0.939764" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="SignedProfileCoverageTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-24 18:10:56Z" end-time="2026-12-24 18:10:57Z" duration="0.938440" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1044" name="SponzaProductionDefaultAssetStaysClosedWithCertifiedProfile" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaProductionDefaultAssetStaysClosedWithCertifiedProfile" methodname="SponzaProductionDefaultAssetStaysClosedWithCertifiedProfile" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="1328169922" result="Passed" start-time="2026-12-24 18:10:56Z" end-time="2026-12-24 18:10:57Z" duration="0.926133" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[C-COV-01 production default] candidate=False active=False availability=Initializing outcome=NotSubmitted code=0 reason=
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

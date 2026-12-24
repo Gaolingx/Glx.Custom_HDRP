@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 18:02:20Z" end-time="2026-12-24 18:02:21Z" duration="1.0559081">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="173" result="Passed" start-time="2026-12-24 18:02:20Z" end-time="2026-12-24 18:02:21Z" duration="1.055908" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1041" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="34" result="Passed" start-time="2026-12-24 18:02:20Z" end-time="2026-12-24 18:02:21Z" duration="1.046180" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="56148" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1042" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="34" result="Passed" start-time="2026-12-24 18:02:20Z" end-time="2026-12-24 18:02:21Z" duration="1.045167" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1043" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="34" result="Passed" start-time="2026-12-24 18:02:20Z" end-time="2026-12-24 18:02:21Z" duration="1.044338" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1044" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="34" result="Passed" start-time="2026-12-24 18:02:20Z" end-time="2026-12-24 18:02:21Z" duration="1.043405" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1045" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="34" result="Passed" start-time="2026-12-24 18:02:20Z" end-time="2026-12-24 18:02:21Z" duration="1.042524" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1047" name="WPC" fullname="Glx.DLSSRR.Tests.PlayMode.WPC" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-24 18:02:20Z" end-time="2026-12-24 18:02:21Z" duration="1.041358" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="SignedProfileCoverageTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-24 18:02:20Z" end-time="2026-12-24 18:02:21Z" duration="1.040057" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1037" name="SponzaDynamicRegistrationRequiresKeyedRecertificationAndRejectsUnsupportedClass" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaDynamicRegistrationRequiresKeyedRecertificationAndRejectsUnsupportedClass" methodname="SponzaDynamicRegistrationRequiresKeyedRecertificationAndRejectsUnsupportedClass" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="1597085746" result="Passed" start-time="2026-12-24 18:02:20Z" end-time="2026-12-24 18:02:21Z" duration="1.028181" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 dynamic] phase=static-only certified code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 dynamic] phase=dynamic slot, static-only certification refused code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 dynamic] phase=keyed recertification code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 dynamic] phase=dynamic removed, uncertified code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 dynamic] phase=re-certified static-only code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 3: Dynamic renderer/material unregistered, unsupported or missing guides
+[C-COV-01 dynamic] phase=unsupported dynamic class code=3 reason=Dynamic renderer/material unregistered, unsupported or missing guides
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

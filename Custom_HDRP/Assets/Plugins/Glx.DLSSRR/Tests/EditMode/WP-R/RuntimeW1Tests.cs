@@ -462,6 +462,38 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
         }
 
         [Test]
+        public void SignedSponzaDeclarationBindsAndCertifiesStaticOnlyContent()
+        {
+            var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            try
+            {
+                asset.certified = true;
+                asset.profileId = 1;
+                asset.version = 1;
+                asset.producerVersion = 1;
+                asset.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
+                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
+                asset.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
+                asset.sssGuideExpected = true;
+                asset.rtSssGuideExpected = false;
+                asset.specularHitDistanceExpected = true;
+                service.BindProfile(1, asset);
+                Assert.True(service.CertifyContent(1, 1, 1, 1, Array.Empty<ulong>()));
+                Assert.True(service.TryGetCoverageProfile(1, out var profile, out var code, out var reason));
+                Assert.AreEqual(0, code);
+                Assert.IsEmpty(reason);
+                Assert.AreEqual(0xB1UL, (ulong)profile.SupportedClasses);
+                Assert.AreEqual(DlssRRTransparencyPolicy.ColorBeforeTransparency, profile.TransparencyPolicy);
+                Assert.True(profile.SssGuideExpected);
+                Assert.False(profile.RtSssGuideExpected);
+                Assert.True(profile.SpecularHitDistanceExpected);
+                asset.rtSssGuideExpected = true;
+                Assert.False(service.CertifyContent(1, 1, 1, 1, Array.Empty<ulong>()));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(asset); }
+        }
+
+        [Test]
         public void VramAndReportsArePerCamera()
         {
             fake.EstimatedVramBytes = 1UL << 35;

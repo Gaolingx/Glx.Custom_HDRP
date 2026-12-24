@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 17:59:22Z" end-time="2026-12-24 17:59:23Z" duration="0.9607042">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="171" result="Passed" start-time="2026-12-24 17:59:22Z" end-time="2026-12-24 17:59:23Z" duration="0.960704" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1039" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 17:59:22Z" end-time="2026-12-24 17:59:23Z" duration="0.951181" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="53112" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1040" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 17:59:22Z" end-time="2026-12-24 17:59:23Z" duration="0.950189" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1041" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 17:59:22Z" end-time="2026-12-24 17:59:23Z" duration="0.949398" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1042" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 17:59:22Z" end-time="2026-12-24 17:59:23Z" duration="0.948488" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1043" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 17:59:22Z" end-time="2026-12-24 17:59:23Z" duration="0.947647" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1045" name="WPC" fullname="Glx.DLSSRR.Tests.PlayMode.WPC" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-24 17:59:22Z" end-time="2026-12-24 17:59:23Z" duration="0.946595" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="SignedProfileCoverageTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-24 17:59:22Z" end-time="2026-12-24 17:59:23Z" duration="0.945383" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1035" name="SponzaSignedProfilePreflightFailureLatchesUntilExplicitRetry" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaSignedProfilePreflightFailureLatchesUntilExplicitRetry" methodname="SponzaSignedProfilePreflightFailureLatchesUntilExplicitRetry" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="94385692" result="Passed" start-time="2026-12-24 17:59:22Z" end-time="2026-12-24 17:59:23Z" duration="0.934292" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 latch] phase=preflight rejected retry=True candidate=True active=False availability=Unsupported outcome=NotSubmitted code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 latch] phase=next frame without retry retry=False candidate=False active=False availability=Unsupported outcome=NotSubmitted code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=31268 -1: RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 latch] phase=explicit retry retry=True candidate=True active=False availability=Unsupported outcome=NotSubmitted code=-1 reason=RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

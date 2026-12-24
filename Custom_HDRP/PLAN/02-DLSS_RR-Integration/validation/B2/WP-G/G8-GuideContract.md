@@ -94,7 +94,61 @@ Owner 确认的范围仅限本机外置 D3D12 Editor 的 Sponza 验收，不扩�
 
 [离线核对](../RunSummary.md#p0-sponza-unsigned-production-scope-crosswalk)将未签 owner 清单、原相机同帧快照和 65 槽隔离索引合为 [217 槽候选表](file:///E:/DLSSRR-Evidence/B2-P0-OwnerScope01/OwnerCandidateSlots.tsv#L1)。原场景 23 槽开启 AlphaTest（19 透射镂空、4 透明镂空），原槽着色器仅 Lit/LayeredLit；外置登记的玻璃、粒子为 Unlit，与夹具静态对照中预先声明的 `0x18` 分开。生产动态键保持未知，类别和 Profile 字段不从夹具复制。`ScreenshotCameras` 的处置、17 条未绑定引用的生产范围、完整动态来源及变更前失效、同相机报告与回退均仍待核对；没有新 Unity 或 SDK 运行，也没有 G8/Gate 10 签收。
 
-[P0 DecalProjector 越界拒绝](../RunSummary.md#p0-decalprojector-coverage-rejection)另有隔离 EditMode 2/2 与移除判据 0/1。当前请求启用 Decals 且 HDRP 剔除有候选时，正式预检加入不支持的 `Decal`，不把候选数写成精确覆盖数。没有实际投影器剔除或 GPU 渲染；Mesh/VFX Decal、其它注入来源、真实同相机报告及回退仍不受此证据覆盖。
+[P0 DecalProjector 越界拒绝](../RunSummary.md#p0-decalprojector-coverage-rejection)另有隔离 EditMode 2/2 与移除判据 0/1。当前请求启用 Decals 且 HDRP 剔除有候选时，正式预检加入不支持的 `Decal`，不把候选数写成精确覆盖数。[真实 Sponza 投影器帧](../RunSummary.md#p0-real-sponza-decal-projector-rejection-frame--2026-12-25)在真实 `Sponza_2 / Camera_1` 的 D3D12 预检中同帧加入/移除 HDRP `DecalProjector`：有投影器时报告 `Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=0`，移除后回到 `Missing RR producers`，三帧均 `Off/NotSubmitted`、零 viewport/frame。同节 [Decals 开关对照](../RunSummary.md#p0-real-sponza-decal-projector-rejection-frame--2026-12-25)保持投影器激活，仅关闭/开启 `FrameSettingsField.Decals`：关闭时保持 `Missing RR producers`，开启时才出现 `Decal` 拒绝，再次关闭后恢复。未覆盖 Mesh/VFX Decal、其它注入来源、生产同相机报告通过及回退。
+
+[真实 Sponza Custom Pass 帧](../RunSummary.md#p0-real-sponza-custom-pass-overlap-rejection-frame--2026-12-25)在同一真实相机、同一签收 Profile 下加入/移除 `BeforePostProcess` 全局可执行 pass：有重叠时报告 `Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0`，移除后回到 `Missing RR producers`，三帧均 `Off/NotSubmitted`、零 viewport/frame；不验证其它注入路径、Classic pass 执行计数或生产回退。
+
+[真实 Sponza 失效/重新认证帧](../RunSummary.md#p0-real-sponza-owner-invalidation-and-recertification-frame--2026-12-25)在同一真实相机、同一签收 Profile 上调用 `InvalidateContent`：下一次预检拒绝为 `Off/NotSubmitted`、`FailureCode=3`、`RR camera content inventory missing or stale; owner certification required`；重新以空动态键 `CertifyContent` 后回到 `Missing RR producers`。三帧均 `Off/NotSubmitted`、零 viewport/frame；只验证显式失效/重新认证一轮，不推断未登记内容变动的自动失效。
+
+[真实 Sponza 预检拒绝锁存帧](../RunSummary.md#p0-real-sponza-preflight-rejection-latch-frame--2026-12-25)在同一真实相机、同一签收 Profile 上连续渲染三帧：带 `RequestRetry` 的首帧 pin 候选并因缺生产者拒绝（`candidate=True active=False availability=Unsupported outcome=NotSubmitted code=-1`）；不带 retry 的下一帧不重新 pin（`candidate=False`），快照保持同一 `Unsupported`/code/reason；再次显式 `RequestRetry` 后重新 pin 并重复同一拒绝。三帧均 `Off/NotSubmitted`、零 viewport/frame；只覆盖生产 CPU 预检拒绝的锁存，不覆盖 queue/evaluate 或空间回退失败锁存、全帧像素对照或生产 Profile/绑定、GPU 捕获、SDK、evaluate。
+
+[真实 Sponza Profile 漂移帧](../RunSummary.md#p0-real-sponza-profile-drift-revocation-frame--2026-12-25)在同一真实相机、同一签收 Profile 上仅修改 `supportedClasses` 而不重新绑定：下一次预检在 profile 读取处以 `FailureCode=3` 拒绝，原因为 `Uncertified or changed RR profile; rebind after certification`；`TryGetCoverageProfile` 返回 false，继续渲染仍为同一拒绝。恢复 `0xB1` 并 `BindProfile` 后、认证前仍以 `FailureCode=3` 拒绝（`RR camera content inventory missing or stale; owner certification required`），重新 `CertifyContent` 后回到 `Missing RR producers`。五帧均 `Off/NotSubmitted`、零 viewport/frame；只覆盖单字段 Profile 变更、重绑与重新认证，不覆盖绑定/来源引用、动态登记或其它未登记内容变更。
+
+[真实 Sponza 动态登记认证帧](../RunSummary.md#p0-real-sponza-dynamic-registration-certification-frame--2026-12-25)在同一真实相机、同一签收 Profile 上登记一个 HDRP/Lit 探针 Renderer：`RegisterDynamic` 返回 true 后静态空键 `CertifyContent` 返回 false，预检以 `FailureCode=3` 拒绝（`RR camera content inventory missing or stale; owner certification required`）；以匹配键 `CertifyContent` 后回到 `Missing RR producers`；`RemoveDynamic` 再次撤销认证，重新静态认证后恢复。以 `Custom` 类别登记时带键认证返回 false，预检以 `FailureCode=3` 拒绝（`Dynamic renderer/material unregistered, unsupported or missing guides`）。六帧均 `Off/NotSubmitted`、零 viewport/frame；owner 决定仍仅静态 `expectedDynamicKeys=[]`，此帧不签收动态生产内容。
+
+[真实 Sponza MotionVectors/SSS 帧设置帧](../RunSummary.md#p0-real-sponza-motionvectorssss-frame-setting-rejection-frame--2026-12-25)在同一真实相机、同一签收 Profile 上仅切换自定义帧设置：`MotionVectors` 关闭时候选仍 pin 并报告 `RR coverage rejected: Motion vectors disabled visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0`；`SubsurfaceScattering` 关闭时报告 `RR coverage rejected: Unsupported RR renderable classes: Sss visible=B1 unsupported=80 unknown=0 materials=4294967295 required=4F ready=0`；两者恢复后回到 `Missing RR producers`。四帧均 `candidate=True active=False`、`Off/NotSubmitted`、`FailureCode=-1`、零 viewport/frame；只覆盖该相机帧设置门，不覆盖生产 Profile/绑定、GPU 捕获、SDK、evaluate。
+
+[真实 Sponza 相机绑定组件生命周期帧](../RunSummary.md#p0-real-sponza-camera-binding-component-lifecycle-frame--2026-12-25)在同一真实相机上通过 `DlssRRCameraBinding` 绑定内存 Profile：绑定并认证后回到 `Missing RR producers`；解除 `binding.profile` 后以 `FailureCode=3` 拒绝（`Missing or changed RR camera binding`），仅恢复字段不重绑时为 `Uncertified or changed RR profile; rebind after certification`，`Rebind` 后在重新 `CertifyContent` 前为 `RR camera content inventory missing or stale; owner certification required`；禁用组件解除绑定后为 `Missing RR content profile`，重新启用后仍需认证。八帧均 `Off/NotSubmitted`、零 viewport/frame；不创建生产 Profile 资产或场景绑定，不覆盖生产者就绪、GPU 捕获、SDK、evaluate。
+
+[真实 Sponza 后处理/尺寸 pin 失败资格帧](../RunSummary.md#p0-real-sponza-post-process-and-pin-failure-eligibility-frame--2026-12-25)在同一真实相机、同一签收 Profile 上仅关闭 `FrameSettingsField.Postprocess` 时候选仍 pin，但预检以 `FailureCode=-1` 拒绝（`RR requires post-processing.`）；将模拟后端 optimal 尺寸设为不兼容比例时 pin 失败，`candidate=False` 并以 `FailureCode=-1` 报告 `RR optimal dimensions cannot be pinned with software DRS.`；恢复后回到 `Missing RR producers`。五帧均 `Off/NotSubmitted`、零 viewport/frame；不覆盖生产 Profile/绑定、生产者就绪、GPU 捕获、SDK、evaluate。
+
+[真实 Sponza 场景生命周期失效帧](../RunSummary.md#p0-real-sponza-scene-lifecycle-invalidation-frame--2026-12-25)在同一真实相机、同一签收 Profile 上创建空探针场景并设为活动场景：`TryGetCoverageProfile` 返回 false，预检以 `FailureCode=3` 拒绝（`RR camera content inventory missing or stale; owner certification required`）；恢复 Sponza 为活动场景并重新认证后回到 `Missing RR producers`；卸载探针场景再次撤销认证，重新认证后恢复。五帧均 `Off/NotSubmitted`、零 viewport/frame；只覆盖活动场景切换与探针场景卸载通知，不替代未登记变更的变更前失效责任。
+
+[真实 Sponza Custom Pass 注入点/禁用帧](../RunSummary.md#p0-real-sponza-custom-pass-injection-point-and-disabled-pass-frame--2026-12-25)在同一真实相机、同一签收 Profile 上分别于 `BeforeRendering`、`AfterOpaqueAndSky`、`AfterPostProcess` 加入一个全局可执行 pass：均报告 `Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0`；仅禁用该 pass 时回到 `Missing RR producers`，重新启用恢复，移除 volume 后回到 `Missing RR producers`。十三帧均 `Off/NotSubmitted`、零 viewport/frame；不覆盖相机过滤 volume 或全部注入点枚举。
+
+### Sponza 正式生产内容范围与失效责任（2026-12-24 owner 决定）
+
+owner 逐项回答 [OwnerCandidate.json](file:///E:/DLSSRR-Evidence/B2-P0-OwnerScope01/OwnerCandidate.json#L10) 的 `ownerDecisionRequired`。本表是生产范围的签收输入，不签收 Profile、Guide、就绪检查或 evaluate。
+
+| 决策项 | owner 决定 | 工程含义与仍未关闭项 |
+|---|---|---|
+| 场景、相机、配置与轨迹 | 沿用外置已确认范围：`Sponza_2 / Camera_1`、同一渲染配置与已记录轨迹/reset | 正式 Profile 绑定与同相机 CoverageReport 只以该相机为目标，不扩展到其它相机或轨迹 |
+| 17 条未解析纹理引用（6 个源 GUID，164 槽） | 沿用外置处置：全部保留当前未绑定，不恢复、不替换、不清空序列化引用；Lion Head/Shield 不声称高度贴图像素位移，Vase Plants 不声称原 mask 调制 | 任一引用绑定或材质配置漂移即不沿用；不据此认证高度位移或掩码路径 |
+| `ScreenshotCameras` 缺失脚本（GUID `20f198885badb1f4fa1e65869995ff82`） | 显式排除该组件与 `Camera_2–6`；主仓场景不改（不删脚本、不禁用对象） | 正式路径需建立该排除，并保留意外激活备用相机的拒绝证据 |
+| 动态内容键 | 仅静态 217 槽；运行期新增、替换、加载一律拒绝。owner 确认该场景没有动态来源，`expectedDynamicKeys` 为已确认空集，不是 unknown | 外置 4 类探针登记键不是生产键；先前“动态键未声明时不得填空数组”的约束由本决定解除 |
+| 内容类别 | 保留原场景 23 个 AlphaTest 槽（19 透射镂空 + 4 透明镂空），并要求生产支持该类 | [builder](../../../../../Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/RR/RRGuideCoverageBuilder.cs#L53) 已在报告层接受 `DlssRRRenderableClass.AlphaTest`（[P0 AlphaTest coverage class acceptance](../RunSummary.md#p0-alphatest-coverage-class-acceptance--2026-12-25)）；C-COV-01 正例仍依赖生产者就绪、同相机 CoverageReport/回退与正式 Profile，AlphaTest 的生产同帧 Guide 覆盖仍缺 GPU 证据 |
+| 变更前失效责任 | owner/内容负责人流程责任：受控变更前调用现有撤销接口再重新登记 | Runtime 现有场景生命周期通知保留为事后兜底；不安装第三方控制台分派前钩子 |
+| Present（对照） | 无锁定版本书面依据，普通宿主保持关闭 | 见 [Present 门禁](../../docs/DESIGN.md#streamline-手动挂钩-present未接通)；不以追加隔离 ABI 用例作为放行条件 |
+
+#### 正式 Profile 字段签收（2026-12-25 owner 1/1）
+
+owner 依据封存 217 槽静态清单与[真实预检快照](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentPreflight02/Coverage.txt#L3)（`required=95`、`ready=0`、`Missing RR content profile`；`lit=Deferred`、`SubsurfaceScattering=True`、`CustomPass=False`、性能 RTR）签收以下字段组。派生的 `required=95` 为 `DepthMotion|Deferred|HitDistance|BeforeTransparency|Sss|Input`，不含 `RtSss`/`Forward`；`0xB1` 为 `DeferredLit|AlphaTest|Transparent|Sss`。
+
+| 字段 | 签收值 | 依据 |
+|---|---|---|
+| `profileId` / `version` / `producerVersion` | `1` / `1` / `1` | 首份正式声明，`RRGuideCoverageBuilder.ProducerVersion` |
+| `supportedClasses` | `DeferredLit\|AlphaTest\|Transparent\|Sss`（`0xB1`） | 217 槽清单：152 Lit 不透明、19 Lit 不透明透射镂空、18 LayeredLit、16 Lit 位移、8 Lit SSS、4 Lit 透明镂空（23 AlphaTest 已由 owner 要求生产支持） |
+| `transparencyPolicy` | `ColorBeforeTransparency` | 4 个透明镂空槽经 Deferred stencil 走透明前颜色 |
+| `sssGuideExpected` | `true` | 8 个 SSS 槽与预检 `SubsurfaceScattering=True` |
+| `rtSssGuideExpected` | `false` | 预检 `pathTracing=False`，`Forward` 不在必需生产者内 |
+| `specularHitDistanceExpected` | `true` | 必需生产者含 `HitDistance` |
+| `expectedDynamicKeys` | `[]`（已确认空集） | 仅静态 217 槽；`ScreenshotCameras` 显式排除 |
+
+[EditMode 2/2](../RunSummary.md#p0-signed-sponza-content-profile-declaration--2026-12-25)：真实 `DlssRRContentProfile` 资产按上述值绑定后以空动态键成功认证，读回快照 `0xB1`；绑定后仅改动 `rtSssGuideExpected` 即撤销认证。[PlayMode 3/3](../RunSummary.md#p0-signed-sponza-content-profile-declaration--2026-12-25)：正式快照在全部生产者就绪下 `FailureCode=0`、`VisibleClasses=0xB1`、`RequiredProducerMask=95`，逐一移除六个必需生产者、关闭 SSS 期望或打开 RTSSS 期望均失败。[真实 Sponza 同相机预检](../RunSummary.md#p0-signed-profile-same-camera-sponza-preflight--2026-12-25)在真实 `Sponza_2 / Camera_1` 的 `FinalizeRRPreflight` 消费这份签收 Profile（静态认证、空动态键）：`RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0`，`Off/NotSubmitted`，零 viewport/frame。[独立 Profile 资产](../RunSummary.md#p0-signed-sponza-profile-asset--2026-12-25)已按签收字段组创建并由 EditMode 1/1 逐字段核对；`Sponza_2.unity` 未改且未绑定，仍无运行时认证流程，生产者就绪仍为 `ready=0`，无 GPU 捕获/SDK/evaluate，Gate 10 不变。[Profile 资产绑定帧](../RunSummary.md#p0-signed-sponza-profile-asset-binding-frame--2026-12-25)在真实 `Camera_1` 上以临时 `DlssRRCameraBinding` 绑定磁盘资产并空键认证：预检报告 `visible=B1` 并仅缺生产者；`InvalidateContent` 后 `FailureCode=3` 拒绝，重新认证恢复，三帧 `Off/NotSubmitted`、零 viewport/frame；该绑定只存在于测试夹具，未保存到场景。[生产默认资产闭合帧](../RunSummary.md#p0-real-sponza-production-default-with-certified-profile-frame--2026-12-25)在**不修改** HDRP 资产（`allowDLSSRayReconstruction=false`）的情况下绑定并认证同一磁盘 Profile：真实相机仍 `candidate=False`、`active=False`、`Off`/`NotSubmitted`、零 viewport/frame，证明签收 Profile 与临时绑定不能绕过生产默认关闭门。
+
+[真实 Sponza 变更前失效/Decal 登记帧](../RunSummary.md#p0-real-sponza-pre-change-invalidation-before-decal-mutation-frame--2026-12-25)在同一真实相机上先调用 `InvalidateContent`，再加入活动 `DecalProjector`：预检以 `FailureCode=3` 拒绝（`RR camera content inventory missing or stale; owner certification required`）；即使随后以投影器在场的状态重新 `CertifyContent`，预检仍以 `Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=0` 拒绝；移除投影器后回到 `Missing RR producers`。四帧均 `Off`/`NotSubmitted`、零 viewport/frame；不推断未登记内容变动的自动失效。
+
+结论：生产范围与正式 Profile 字段组均可签收为上述静态清单、责任划分与字段。AlphaTest 类别接受已在报告层落地（仍受生产者就绪门禁约束），真实 Sponza 同相机预检报告已接受签收的 `0xB1` 类别集合并仅在生产者就绪处拒绝。C-COV-01 正例仍未关闭：生产者就绪（当前 `ready=0`、producer mask `0`）及其通过后的同相机报告与失败安全回退、AlphaTest 的生产同帧 GPU Guide 覆盖，以及生产相机绑定/运行时认证流程；未绑定 Profile 资产已创建，`ready=0` 与 Gate 10 不因此改变。
 
 ### Sponza 真实预检同帧内容对照
 

@@ -48,7 +48,9 @@ namespace UnityEngine.Rendering.HighDefinition
             var required = Required(sss, rtSss);
             if (!motionVectors) ready &= ~RRProducer.DepthMotion;
             var classes = p.SupportedClasses | (customPass ? Class.Custom : 0) | (decalProjector ? Class.Decal : 0);
-            var unsupported = classes & ~(Class.DeferredLit | Class.Sss | Class.RtSss | Class.Transparent | Class.Particle);
+            // Deferred alpha-tested surfaces keep deferred-lighting stencil coverage: surviving
+            // fragments are written, cut pixels stay uncovered and keep the guide defaults.
+            var unsupported = classes & ~(Class.DeferredLit | Class.AlphaTest | Class.Sss | Class.RtSss | Class.Transparent | Class.Particle);
             if ((classes & (Class.ForwardLit | Class.Unlit | Class.StackLit | Class.Custom)) != 0)
                 required |= RRProducer.Forward;
             if (p.TransparencyPolicy != DlssRRTransparencyPolicy.ColorBeforeTransparency || (classes & Class.Transparent) == 0)
