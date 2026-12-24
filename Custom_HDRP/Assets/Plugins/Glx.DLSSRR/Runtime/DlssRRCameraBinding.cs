@@ -21,6 +21,25 @@ namespace Glx.DLSSRR.Runtime
             owner?.BindProfile(cameraId, profile, this);
         }
 
+        // Explicit owner entry. Binding or enabling content never certifies it on its own.
+        public bool CertifyContent(ulong[] expectedDynamicKeys)
+        {
+            if (!isActiveAndEnabled || !profile) return false;
+            if (owner == null || !ReferenceEquals(owner, DlssRRServiceRegistry.Service as DLSSRRRuntimeService))
+                Rebind();
+            return owner != null && cameraId != 0 && owner.CertifyContent(cameraId, profile.profileId,
+                profile.version, profile.producerVersion, expectedDynamicKeys);
+        }
+
+        // Explicit owner entry to revoke content inventory and certification before mutations.
+        public void InvalidateContent()
+        {
+            if (!isActiveAndEnabled) return;
+            if (owner == null || !ReferenceEquals(owner, DlssRRServiceRegistry.Service as DLSSRRRuntimeService))
+                Rebind();
+            if (owner != null && cameraId != 0) owner.InvalidateContent(cameraId);
+        }
+
         void OnDisable()
         {
             owner?.UnbindProfile(cameraId, this);

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 18:41:02Z" end-time="2026-12-24 18:41:03Z" duration="1.3629346">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="183" result="Passed" start-time="2026-12-24 18:41:02Z" end-time="2026-12-24 18:41:03Z" duration="1.362935" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1052" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-24 18:41:02Z" end-time="2026-12-24 18:41:03Z" duration="1.352993" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="54976" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1053" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-24 18:41:02Z" end-time="2026-12-24 18:41:03Z" duration="1.351726" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1054" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-24 18:41:02Z" end-time="2026-12-24 18:41:03Z" duration="1.350712" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1055" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-24 18:41:02Z" end-time="2026-12-24 18:41:03Z" duration="1.349605" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1056" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-24 18:41:02Z" end-time="2026-12-24 18:41:03Z" duration="1.348548" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1058" name="WPG" fullname="Glx.DLSSRR.Tests.PlayMode.WPG" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-24 18:41:02Z" end-time="2026-12-24 18:41:03Z" duration="1.347240" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="ProductionGuideCaptureTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-24 18:41:02Z" end-time="2026-12-24 18:41:03Z" duration="1.345991" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1030" name="SponzaProductionGuideCaptureWritesSameFrameGuidesWithoutEvaluate" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.SponzaProductionGuideCaptureWritesSameFrameGuidesWithoutEvaluate" methodname="SponzaProductionGuideCaptureWritesSameFrameGuidesWithoutEvaluate" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="1792896097" result="Passed" start-time="2026-12-24 18:41:02Z" end-time="2026-12-24 18:41:03Z" duration="1.334461" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+[P1 production setup] ssr=True tracing=RayTracing mode=Performance full=True rtField=True ssrField=True sssField=True
+[Glx.DLSSRR] camera=31274 -1: RR current-frame exposure unavailable or invalid.
+[P1 production] frame=1295 scheduled=5F depth=D32_SFloat_S8_UInt motion=R16G16_SFloat code=-1 reason=RR current-frame exposure unavailable or invalid.
+production guides frame=1295 input=(320, 240) output=(640, 480) color=B10G11R11_UFloatPack32 dir=E:/DLSSRR-Evidence/B2-P1-ProductionGuide01/Run06\WPG_Production_31274_1295_bf27b70d82274c6bb3e36f92e860794e
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

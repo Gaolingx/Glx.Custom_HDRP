@@ -3,6 +3,7 @@
 #pragma kernel RRDeferredUnpack
 #pragma kernel RRDeferredResolve
 #pragma kernel RROpaqueStencil
+#pragma kernel RRDepthReference
 #pragma kernel RRMergeForward RR_MERGE_DEFERRED
 #pragma kernel RRCopyForward RRMergeForward=RRCopyForward
 #pragma only_renderers d3d11
@@ -109,6 +110,18 @@ void RROpaqueStencil(uint3 id : SV_DispatchThreadID)
     _RROpaqueStencil.GetDimensions(width, height);
     if (all(id.xy < uint2(width, height)))
         _RROpaqueStencil[id.xy] = GetStencilValue(LOAD_TEXTURE2D_X(_RRStencil, id.xy));
+}
+
+TEXTURE2D_X_FLOAT(_RRDepthReferenceSource);
+RWTexture2D<float> _RRDepthReference;
+
+[numthreads(8, 8, 1)]
+void RRDepthReference(uint3 id : SV_DispatchThreadID)
+{
+    uint width, height;
+    _RRDepthReference.GetDimensions(width, height);
+    if (all(id.xy < uint2(width, height)))
+        _RRDepthReference[id.xy] = LOAD_TEXTURE2D_X(_RRDepthReferenceSource, id.xy).x;
 }
 
 TEXTURE2D_X(_RRForwardAlbedo);

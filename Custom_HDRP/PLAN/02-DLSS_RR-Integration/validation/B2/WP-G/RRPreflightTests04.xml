@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="11" result="Passed" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.0840967">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="183" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.084097" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1240" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="91" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.074366" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="61988" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1241" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="89" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.072398" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1242" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="89" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.070673" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1243" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="89" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.068801" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1244" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="89" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.067011" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1151" name="RRPreflightTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.064751" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1155" name="AlphaTestClassStaysUnavailableWithoutProductionProducers" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.AlphaTestClassStaysUnavailableWithoutProductionProducers" methodname="AlphaTestClassStaysUnavailableWithoutProductionProducers" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="52030254" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.020082" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1154" name="CallerSuppliedProducersMustBeComplete" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.CallerSuppliedProducersMustBeComplete" methodname="CallerSuppliedProducersMustBeComplete" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="2014028850" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.000299" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1152" name="CertifiedRouteDoesNotAllocateOrSubmit" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.CertifiedRouteDoesNotAllocateOrSubmit" methodname="CertifiedRouteDoesNotAllocateOrSubmit" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="874437756" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.000439" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1160" name="CoverageMustBeCurrentCompleteAndCertified" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.CoverageMustBeCurrentCompleteAndCertified" methodname="CoverageMustBeCurrentCompleteAndCertified" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="1103847539" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.000681" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1157" name="CurrentDecalProjectorCandidatesRejectAnOtherwiseCertifiedProfile" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.CurrentDecalProjectorCandidatesRejectAnOtherwiseCertifiedProfile" methodname="CurrentDecalProjectorCandidatesRejectAnOtherwiseCertifiedProfile" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="2008628177" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.001187" asserts="0">
+                  <properties />
+                  <output><![CDATA[Per-request projector candidate rejected before route selection; zero count and Decals disabled add no Decal rejection.
+]]></output>
+                </test-case>
+                <test-case id="1161" name="DeviceAndProfileFailuresKeepServiceDiagnostics" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.DeviceAndProfileFailuresKeepServiceDiagnostics" methodname="DeviceAndProfileFailuresKeepServiceDiagnostics" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="68644383" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.000329" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1162" name="EveryFramePrerequisiteIsMandatory" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.EveryFramePrerequisiteIsMandatory" methodname="EveryFramePrerequisiteIsMandatory" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="993216550" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.001196" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1156" name="ExecutableCustomPassRejectsAnOtherwiseCertifiedProfile" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.ExecutableCustomPassRejectsAnOtherwiseCertifiedProfile" methodname="ExecutableCustomPassRejectsAnOtherwiseCertifiedProfile" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="1406459707" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.027544" asserts="0">
+                  <properties />
+                  <output><![CDATA[Targeted and enabled: Custom rejected; disabled and other-camera cases: no Custom rejection.
+]]></output>
+                </test-case>
+                <test-case id="1159" name="ExistingFaultRemainsLatched" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.ExistingFaultRemainsLatched" methodname="ExistingFaultRemainsLatched" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="511472440" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.000327" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1153" name="MissingLiveEvidenceCannotActivate" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.MissingLiveEvidenceCannotActivate" methodname="MissingLiveEvidenceCannotActivate" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="191091278" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.000178" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1158" name="NonCandidateAndSRDoNotOverwriteState" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.NonCandidateAndSRDoNotOverwriteState" methodname="NonCandidateAndSRDoNotOverwriteState" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="1745690919" result="Passed" start-time="2026-12-24 19:08:33Z" end-time="2026-12-24 19:08:33Z" duration="0.000317" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

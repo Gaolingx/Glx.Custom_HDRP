@@ -165,9 +165,11 @@ namespace UnityEngine.Rendering.HighDefinition
                     gpuLightListOutput = BuildGPULightList(m_RenderGraph, hdCamera, m_TileAndClusterData, m_TotalLightCount, ref m_ShaderVariablesLightListCB, prepassOutput.depthBuffer, prepassOutput.stencilBuffer, prepassOutput.gbuffer);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    if (!aovRequest.isValid && RRGuideCapture.Request != null)
+                    if (!aovRequest.isValid)
                     {
-                        m_RRGuideCapture = RRGuideCapture.Begin(m_RenderGraph, hdCamera, GetColorBufferFormat());
+                        m_RRGuideCapture = RRGuideCapture.Request != null
+                            ? RRGuideCapture.Begin(m_RenderGraph, hdCamera, GetColorBufferFormat())
+                            : BeginRRProductionCapture(hdCamera, GetColorBufferFormat());
                         if (m_RRGuideCapture != null && hdCamera.frameSettings.litShaderMode == LitShaderMode.Deferred && prepassOutput.gbuffer.gBufferCount >= 3)
                             m_RRGuideCapture.Deferred(m_RenderGraph, hdCamera.mainViewConstants.pixelCoordToViewDirWS,
                                 prepassOutput.depthBuffer, prepassOutput.gbuffer.mrt);
@@ -335,7 +337,6 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
                 m_RRGuideCapture?.ReadCompositedColor(m_RenderGraph, colorBuffer);
 #endif
-                m_RRGuideCapture = null;
 
                 if (aovRequest.isValid)
                 {
@@ -346,6 +347,12 @@ namespace UnityEngine.Rendering.HighDefinition
                 TextureHandle afterPostProcessBuffer = RenderAfterPostProcessObjects(m_RenderGraph, hdCamera, pathTracing, cullingResults, prepassOutput);
                 var postProcessTargetFace = postProcessIsFinalPass ? target.face : CubemapFace.Unknown;
                 TextureHandle postProcessDest = RenderPostProcess(m_RenderGraph, prepassOutput, colorBuffer, backBuffer, uiBuffer, afterPostProcessBuffer, sunOcclusionTexture, cullingResults, hdCamera, postProcessTargetFace, postProcessIsFinalPass);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (m_RRGuideCapture != null && m_RRGuideProductionLease != 0 &&
+                    m_RRGuideProductionCamera == camera.GetInstanceID() && m_RRGuideProductionFrame == Time.frameCount)
+                    RRGuideCapture.ProductionObserved?.Invoke(hdCamera, m_RRGuideCapture);
+#endif
+                m_RRGuideCapture = null;
 
                 var xyMapping = GenerateDebugHDRxyMapping(m_RenderGraph, hdCamera, postProcessDest);
                 GenerateDebugImageHistogram(m_RenderGraph, hdCamera, postProcessDest);

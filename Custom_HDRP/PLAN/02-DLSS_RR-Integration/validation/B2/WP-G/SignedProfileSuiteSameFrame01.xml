@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="17" result="Passed" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 19:08:49Z" end-time="2026-12-24 19:08:52Z" duration="2.7579343">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="183" result="Passed" start-time="2026-12-24 19:08:49Z" end-time="2026-12-24 19:08:52Z" duration="2.757934" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1052" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-24 19:08:49Z" end-time="2026-12-24 19:08:52Z" duration="2.748636" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="22316" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1053" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-24 19:08:49Z" end-time="2026-12-24 19:08:52Z" duration="2.747602" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1054" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-24 19:08:49Z" end-time="2026-12-24 19:08:52Z" duration="2.746778" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1055" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-24 19:08:49Z" end-time="2026-12-24 19:08:52Z" duration="2.745818" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1056" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="44" result="Passed" start-time="2026-12-24 19:08:49Z" end-time="2026-12-24 19:08:52Z" duration="2.744940" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1059" name="WPC" fullname="Glx.DLSSRR.Tests.PlayMode.WPC" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-12-24 19:08:50Z" end-time="2026-12-24 19:08:52Z" duration="2.743806" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1031" name="SignedProfileCoverageTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-12-24 19:08:50Z" end-time="2026-12-24 19:08:52Z" duration="2.742401" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1032" name="SignedSponzaProfileReachesOnlyMissingProducersInRealPreflight" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SignedSponzaProfileReachesOnlyMissingProducersInRealPreflight" methodname="SignedSponzaProfileReachesOnlyMissingProducersInRealPreflight" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="13104821" result="Passed" start-time="2026-12-24 19:08:50Z" end-time="2026-12-24 19:08:50Z" duration="0.919320" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=31272 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01] camera=Camera_1 candidate=True active=False availability=Unsupported outcome=NotSubmitted code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1041" name="SponzaCameraBindingComponentLifecycleRejectsDetachedProfile" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaCameraBindingComponentLifecycleRejectsDetachedProfile" methodname="SponzaCameraBindingComponentLifecycleRejectsDetachedProfile" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="96363920" result="Passed" start-time="2026-12-24 19:08:50Z" end-time="2026-12-24 19:08:51Z" duration="0.135372" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=34178 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 binding] phase=component bound and certified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34178 3: Missing or changed RR camera binding
+[C-COV-01 binding] phase=component profile detached code=3 reason=Missing or changed RR camera binding
+[Glx.DLSSRR] camera=34178 3: Uncertified or changed RR profile; rebind after certification
+[C-COV-01 binding] phase=component profile restored without rebind code=3 reason=Uncertified or changed RR profile; rebind after certification
+[Glx.DLSSRR] camera=34178 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 binding] phase=component rebound before certification code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=34178 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 binding] phase=component rebound and certified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34178 3: Missing RR content profile
+[C-COV-01 binding] phase=component disabled code=3 reason=Missing RR content profile
+[Glx.DLSSRR] camera=34178 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 binding] phase=component re-enabled before certification code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=34178 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 binding] phase=component re-enabled and certified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1044" name="SponzaCustomPassInjectionPointsAndDisabledPassCoverage" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaCustomPassInjectionPointsAndDisabledPassCoverage" methodname="SponzaCustomPassInjectionPointsAndDisabledPassCoverage" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="523522811" result="Passed" start-time="2026-12-24 19:08:51Z" end-time="2026-12-24 19:08:51Z" duration="0.154846" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 custom pass points] phase=baseline code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[C-COV-01 custom pass points] phase=BeforeRendering enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 custom pass points] phase=BeforeRendering disabled code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[C-COV-01 custom pass points] phase=BeforeRendering re-enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 custom pass points] phase=BeforeRendering removed code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[C-COV-01 custom pass points] phase=AfterOpaqueAndSky enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 custom pass points] phase=AfterOpaqueAndSky disabled code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[C-COV-01 custom pass points] phase=AfterOpaqueAndSky re-enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 custom pass points] phase=AfterOpaqueAndSky removed code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[C-COV-01 custom pass points] phase=AfterPostProcess enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 custom pass points] phase=AfterPostProcess disabled code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[C-COV-01 custom pass points] phase=AfterPostProcess re-enabled code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[Glx.DLSSRR] camera=34332 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 custom pass points] phase=AfterPostProcess removed code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1034" name="SponzaCustomPassOverlapRejectsSignedProfileBeforeProducerGate" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaCustomPassOverlapRejectsSignedProfileBeforeProducerGate" methodname="SponzaCustomPassOverlapRejectsSignedProfileBeforeProducerGate" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="141430057" result="Passed" start-time="2026-12-24 19:08:51Z" end-time="2026-12-24 19:08:51Z" duration="0.108328" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=34486 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 custom pass] phase=no volume reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34486 -1: RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[C-COV-01 custom pass] phase=with executable pass reason=RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B
+[Glx.DLSSRR] camera=34486 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 custom pass] phase=volume removed reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1033" name="SponzaDecalProjectorRejectsSignedProfileBeforeProducerGate" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaDecalProjectorRejectsSignedProfileBeforeProducerGate" methodname="SponzaDecalProjectorRejectsSignedProfileBeforeProducerGate" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="1286425836" result="Passed" start-time="2026-12-24 19:08:51Z" end-time="2026-12-24 19:08:51Z" duration="0.127723" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=34640 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 decal] phase=no projector reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34640 -1: RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=5B
+[C-COV-01 decal] phase=with projector reason=RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=5B
+[Glx.DLSSRR] camera=34640 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 decal] phase=projector removed reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1035" name="SponzaDecalProjectorRequiresDecalsFrameSetting" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaDecalProjectorRequiresDecalsFrameSetting" methodname="SponzaDecalProjectorRequiresDecalsFrameSetting" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="487104525" result="Passed" start-time="2026-12-24 19:08:51Z" end-time="2026-12-24 19:08:51Z" duration="0.102263" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=34794 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 decal toggle] phase=no projector, decals off reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34794 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 decal toggle] phase=projector, decals off reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34794 -1: RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=5B
+[C-COV-01 decal toggle] phase=projector, decals on reason=RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=5B
+[Glx.DLSSRR] camera=34794 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 decal toggle] phase=projector, decals off again reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1039" name="SponzaDynamicRegistrationRequiresKeyedRecertificationAndRejectsUnsupportedClass" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaDynamicRegistrationRequiresKeyedRecertificationAndRejectsUnsupportedClass" methodname="SponzaDynamicRegistrationRequiresKeyedRecertificationAndRejectsUnsupportedClass" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="1139460539" result="Passed" start-time="2026-12-24 19:08:51Z" end-time="2026-12-24 19:08:51Z" duration="0.125238" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=34948 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 dynamic] phase=static-only certified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34948 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 dynamic] phase=dynamic slot, static-only certification refused code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=34948 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 dynamic] phase=keyed recertification code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34948 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 dynamic] phase=dynamic removed, uncertified code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=34948 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 dynamic] phase=re-certified static-only code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=34948 3: Dynamic renderer/material unregistered, unsupported or missing guides
+[C-COV-01 dynamic] phase=unsupported dynamic class code=3 reason=Dynamic renderer/material unregistered, unsupported or missing guides
+]]></output>
+                  </test-case>
+                  <test-case id="1036" name="SponzaOwnerInvalidationAndRecertificationGateSignedProfile" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaOwnerInvalidationAndRecertificationGateSignedProfile" methodname="SponzaOwnerInvalidationAndRecertificationGateSignedProfile" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="977428115" result="Passed" start-time="2026-12-24 19:08:51Z" end-time="2026-12-24 19:08:51Z" duration="0.105353" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=35102 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 owner invalidation] phase=certified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=35102 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 owner invalidation] phase=invalidated before mutation code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=35102 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 owner invalidation] phase=recertified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1048" name="SponzaOwnerInvalidationBeforeDecalMutationKeepsDecalRejectionAfterRecertification" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaOwnerInvalidationBeforeDecalMutationKeepsDecalRejectionAfterRecertification" methodname="SponzaOwnerInvalidationBeforeDecalMutationKeepsDecalRejectionAfterRecertification" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="100633220" result="Passed" start-time="2026-12-24 19:08:51Z" end-time="2026-12-24 19:08:51Z" duration="0.100731" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=35256 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 pre-change invalidation] phase=certified before mutation code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=35256 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 pre-change invalidation] phase=invalidated before adding decal code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=35256 -1: RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=5B
+[C-COV-01 pre-change invalidation] phase=recertified with decal present code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=5B
+[Glx.DLSSRR] camera=35256 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 pre-change invalidation] phase=decal removed code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1047" name="SponzaPersistentSceneBindingRequiresExplicitOwnerCertification" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaPersistentSceneBindingRequiresExplicitOwnerCertification" methodname="SponzaPersistentSceneBindingRequiresExplicitOwnerCertification" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="774292813" result="Passed" start-time="2026-12-24 19:08:51Z" end-time="2026-12-24 19:08:52Z" duration="0.108817" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[C-COV-01 persistent binding] phase=scene loaded without explicit certification
+[Glx.DLSSRR] camera=35410 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 persistent binding] phase=persisted binding before explicit certification code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=35410 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 persistent binding] phase=persisted binding explicitly certified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=35410 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 persistent binding] phase=persisted binding invalidated code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=35410 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 persistent binding] phase=persisted binding recertified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1042" name="SponzaPostProcessDisableAndOptimalPinFailureFailClosed" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaPostProcessDisableAndOptimalPinFailureFailClosed" methodname="SponzaPostProcessDisableAndOptimalPinFailureFailClosed" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="110966524" result="Passed" start-time="2026-12-24 19:08:52Z" end-time="2026-12-24 19:08:52Z" duration="0.107215" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=35564 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 eligible] phase=eligible baseline candidate=True active=False availability=Unsupported code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=35564 -1: RR requires post-processing.
+[C-COV-01 eligible] phase=post-process disabled candidate=True active=False availability=Unsupported code=-1 reason=RR requires post-processing.
+[Glx.DLSSRR] camera=35564 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 eligible] phase=post-process re-enabled candidate=True active=False availability=Unsupported code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=35564 -1: RR optimal dimensions cannot be pinned with software DRS.
+[C-COV-01 eligible] phase=incompatible optimal dimensions candidate=False active=False availability=Unsupported code=-1 reason=RR optimal dimensions cannot be pinned with software DRS.
+[Glx.DLSSRR] camera=35564 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 eligible] phase=optimal dimensions restored candidate=True active=False availability=Unsupported code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1046" name="SponzaProductionDefaultAssetStaysClosedWithCertifiedProfile" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaProductionDefaultAssetStaysClosedWithCertifiedProfile" methodname="SponzaProductionDefaultAssetStaysClosedWithCertifiedProfile" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="475148169" result="Passed" start-time="2026-12-24 19:08:52Z" end-time="2026-12-24 19:08:52Z" duration="0.084292" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[C-COV-01 production default] candidate=False active=False availability=Initializing outcome=NotSubmitted code=0 reason=
+]]></output>
+                  </test-case>
+                  <test-case id="1038" name="SponzaProfileDriftRevokesCertificationUntilRebind" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaProfileDriftRevokesCertificationUntilRebind" methodname="SponzaProfileDriftRevokesCertificationUntilRebind" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="247813978" result="Passed" start-time="2026-12-24 19:08:52Z" end-time="2026-12-24 19:08:52Z" duration="0.108122" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=35872 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 profile drift] phase=certified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=35872 3: Uncertified or changed RR profile; rebind after certification
+[C-COV-01 profile drift] phase=profile mutated without rebind code=3 reason=Uncertified or changed RR profile; rebind after certification
+[Glx.DLSSRR] camera=35872 3: Uncertified or changed RR profile; rebind after certification
+[C-COV-01 profile drift] phase=still drifted code=3 reason=Uncertified or changed RR profile; rebind after certification
+[Glx.DLSSRR] camera=35872 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 profile drift] phase=rebound before certification code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=35872 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 profile drift] phase=recertified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1043" name="SponzaSceneLifecycleInvalidatesSignedProfileUntilRecertified" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaSceneLifecycleInvalidatesSignedProfileUntilRecertified" methodname="SponzaSceneLifecycleInvalidatesSignedProfileUntilRecertified" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="2068658800" result="Passed" start-time="2026-12-24 19:08:52Z" end-time="2026-12-24 19:08:52Z" duration="0.129241" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=36026 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 scene lifecycle] phase=certified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=36026 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 scene lifecycle] phase=active scene switched code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=36026 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 scene lifecycle] phase=recertified after active scene restore code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=36026 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 scene lifecycle] phase=probe scene unloaded code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=36026 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 scene lifecycle] phase=recertified after unload code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1045" name="SponzaSignedProfileAssetBindsThroughCameraComponent" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaSignedProfileAssetBindsThroughCameraComponent" methodname="SponzaSignedProfileAssetBindsThroughCameraComponent" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="487088322" result="Passed" start-time="2026-12-24 19:08:52Z" end-time="2026-12-24 19:08:52Z" duration="0.094737" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=36180 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 profile asset binding] phase=asset through camera component code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=36180 3: RR camera content inventory missing or stale; owner certification required
+[C-COV-01 profile asset binding] phase=asset invalidated code=3 reason=RR camera content inventory missing or stale; owner certification required
+[Glx.DLSSRR] camera=36180 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 profile asset binding] phase=asset recertified code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1037" name="SponzaSignedProfilePreflightFailureLatchesUntilExplicitRetry" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaSignedProfilePreflightFailureLatchesUntilExplicitRetry" methodname="SponzaSignedProfilePreflightFailureLatchesUntilExplicitRetry" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="66854646" result="Passed" start-time="2026-12-24 19:08:52Z" end-time="2026-12-24 19:08:52Z" duration="0.111502" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=36334 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 latch] phase=preflight rejected retry=True candidate=True active=False availability=Unsupported outcome=NotSubmitted code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 latch] phase=next frame without retry retry=False candidate=False active=False availability=Unsupported outcome=NotSubmitted code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=36334 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 latch] phase=explicit retry retry=True candidate=True active=False availability=Unsupported outcome=NotSubmitted code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1040" name="SponzaSignedProfileRejectsDisabledMotionVectorsAndSssFrameSettings" fullname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests.SponzaSignedProfileRejectsDisabledMotionVectorsAndSssFrameSettings" methodname="SponzaSignedProfileRejectsDisabledMotionVectorsAndSssFrameSettings" classname="Glx.DLSSRR.Tests.PlayMode.WPC.SignedProfileCoverageTests" runstate="Runnable" seed="733243559" result="Passed" start-time="2026-12-24 19:08:52Z" end-time="2026-12-24 19:08:52Z" duration="0.104822" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5CoveragePreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+[Glx.DLSSRR] camera=36488 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 frame settings] phase=motion vectors and sss enabled candidate=True active=False code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=36488 -1: RR coverage rejected: Motion vectors disabled visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[C-COV-01 frame settings] phase=motion vectors disabled candidate=True active=False code=-1 reason=RR coverage rejected: Motion vectors disabled visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0
+[Glx.DLSSRR] camera=36488 -1: RR coverage rejected: Unsupported RR renderable classes: Sss visible=B1 unsupported=80 unknown=0 materials=4294967295 required=4F ready=4B
+[C-COV-01 frame settings] phase=subsurface scattering disabled candidate=True active=False code=-1 reason=RR coverage rejected: Unsupported RR renderable classes: Sss visible=B1 unsupported=80 unknown=0 materials=4294967295 required=4F ready=4B
+[Glx.DLSSRR] camera=36488 -1: RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[C-COV-01 frame settings] phase=motion vectors and sss re-enabled candidate=True active=False code=-1 reason=RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -122,6 +122,25 @@ class GateTests(unittest.TestCase):
             self.assertEqual(result['badFrames'], [0])
             self.assertEqual(result['lapRatioMin'], 0.0)
 
+    def test_moving_records_noisy_laplacian_absolute(self):
+        checker = rgba(12, 12, lambda x, y: (255, 255, 255) if (x + y) % 2 else (0, 0, 0))
+        pattern = rgba(12, 12, lambda x, y: (128, 128, 128) if x < 6 else (255, 255, 255))
+        with tempfile.TemporaryDirectory() as noisy, tempfile.TemporaryDirectory() as classic, \
+                tempfile.TemporaryDirectory() as rr, tempfile.TemporaryDirectory() as out:
+            write_frame(noisy, 0, pattern)
+            write_frame(classic, 0, checker)
+            write_frame(rr, 0, checker)
+            csv_path = Path(out) / 'moving.csv'
+            result, rows = tool['run_moving'](noisy=noisy, classic=classic, rr=rr, width=12, height=12,
+                                              require_frames=1, csv_path=csv_path)
+            noisy_lap = tool['laplacian_variance'](tool['luma'](pattern), 12, 12)
+            self.assertGreater(noisy_lap, 0.0)
+            self.assertAlmostEqual(result['lapAbsolute']['noisyMean'], noisy_lap, places=15)
+            self.assertAlmostEqual(rows[0]['lapNoisy'], noisy_lap, places=15)
+            csv_rows = csv_path.read_text(encoding='utf-8').splitlines()
+            self.assertEqual(csv_rows[1].split(',')[2], repr(noisy_lap))
+            self.assertEqual(result['verdict'], 'PASS')
+
     def test_disocclusion_flags_pixels_over_ten_percent_and_consecutive_frames(self):
         base = rgba(20, 10, lambda x, y: (40, 40, 40))
         with tempfile.TemporaryDirectory() as classic, tempfile.TemporaryDirectory() as rr:

@@ -98,21 +98,23 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
         public void MissingLiveEvidenceCannotActivate() => Check(null, DlssRRAvailability.WaitingForResources);
 
         [Test]
-        public void C3FakeRejectsDiagnosticOnlyCoverage()
+        public void CallerSuppliedProducersMustBeComplete()
         {
-            var report = RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false, (RRProducer)uint.MaxValue);
+            var incomplete = (RRProducer)uint.MaxValue & ~RRProducer.Deferred;
+            var report = RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false, incomplete);
             Check(report);
-            StringAssert.Contains("Missing RR producers", service.state.FailureReason);
+            StringAssert.Contains("Missing RR producers: Deferred", service.state.FailureReason);
         }
 
         [Test]
         public void AlphaTestClassStaysUnavailableWithoutProductionProducers()
         {
             service.classes = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest;
-            var report = RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false, (RRProducer)uint.MaxValue);
+            var incomplete = (RRProducer)uint.MaxValue & ~RRProducer.Deferred;
+            var report = RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false, incomplete);
             Assert.AreEqual(0UL, report.UnsupportedClasses);
             Assert.AreNotEqual(0, report.FailureCode);
-            StringAssert.Contains("Missing RR producers", report.FailureReason);
+            StringAssert.Contains("Missing RR producers: Deferred", report.FailureReason);
             Check(report);
         }
 
@@ -133,7 +135,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             {
                 CustomPassVolume.Update(hd);
                 return RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false,
-                    (RRProducer)uint.MaxValue, CustomPassVolume.HasExecutablePass(hd));
+                    (RRProducer)uint.MaxValue & ~RRProducer.Input, CustomPassVolume.HasExecutablePass(hd));
             }
             const ulong custom = (ulong)DlssRRRenderableClass.Custom;
             try
@@ -176,7 +178,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             using var otherCamera = new DecalSystem.CullResult();
             DlssRRGuideCoverageReport Capture(bool decalsEnabled, DecalSystem.CullResult cameraResult)
                 => RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false,
-                    (RRProducer)uint.MaxValue, decalProjector: RRGuideCoverageBuilder.HasDecalProjectorCandidate(decalsEnabled, cameraResult));
+                    (RRProducer)uint.MaxValue & ~RRProducer.Input, decalProjector: RRGuideCoverageBuilder.HasDecalProjectorCandidate(decalsEnabled, cameraResult));
 
             Assert.AreEqual(0UL, Capture(true, otherCamera).UnsupportedClasses);
             Assert.AreEqual(0UL, Capture(false, current).UnsupportedClasses);

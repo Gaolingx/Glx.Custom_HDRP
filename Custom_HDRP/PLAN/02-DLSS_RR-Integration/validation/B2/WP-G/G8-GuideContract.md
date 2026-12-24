@@ -2,6 +2,33 @@
 
 **OPEN，非生产验收。** 契约以 [DESIGN §7.2、C-VAL-01、C-LIFE-01](../../../docs/DESIGN.md) 为准。以下为 [Preview02 XML](../Preview02/Run-20261223-013745-771/HDRPRuntime-PlayMode.xml) 的 Classic 诊断观测，不是生产 readiness、Native tag 或 RR 输出证明。失败与修复见 [RunSummary](../RunSummary.md)。
 
+## P1 生产 producer / Guide 捕获接线（2026-12-25）
+
+**仅 Editor / Development 构建接线；生产 HDRP 资产 `allowDLSSRayReconstruction` 仍为 `false`，未执行 evaluate、Native ticket 或 Present。** 详见 [RunSummary P1 生产 producer/Guide 捕获接线](../RunSummary.md#p1-production-producer--guide-capture-wiring--2026-12-25)。本节及后续历史记录中出现的 `ready=0` 是 P1 接线前的基线；接线后真实预检在 RT 关闭的 P0 测试资产上给出 `ready=5B` 并只缺 `HitDistance`，在 RT 打开的 Sponza 夹具上达 `ready=5F`。
+
+- `RRGuideCoverageBuilder.Build` 不再剥离 `Deferred|Input`；由 `FinalizeRRPreflight` 的 `RRProductionProducerMask` 按当前帧设置/管线能力提供 ready 位；预检通过 coverage 后填充 viewport 并准备/校验持久 `RRGuideResources` 描述符。
+- `RRGuideCapture` 新增生产实例路径：Deferred/Forward 表面 Guide、BeforeTransparency、SSS/RTSSS、DepthMotion/深度、RTR HitDistance，以及 `StopNaNsPass`/`DynamicExposurePass` 之后、`BeforePostSpatialFallbackPass` 之前的 InputColor 捕获。lease 在下一候选预检或 pipeline dispose 退役；capture-only。
+- [ProductionGuideCapture01.xml](ProductionGuideCapture01.xml)（1/1）：真实 D3D12 `Sponza_2 / Camera_1`、签收 Profile 认证，帧 1295 `scheduled=5F`，源深度 `D32_SFloat_S8_UInt`、MV `R16G16_SFloat`，输入 `320×240` / 输出 `640×480`。coverage/descriptors 通过后预检仍因 `RR current-frame exposure unavailable or invalid.` fail-closed（`Off/NotSubmitted`、零 viewport/frame），但同帧 9 路 raw + 6 路 mask 已由生产路径捕获。离线校验（`E:/DLSSRR-Evidence/B2-P1-ProductionGuide01/Run06/verify_production_guides.txt`）无错误：Albedo 75,427 适用 / 1,373 天空默认逐位一致，NormalRoughness 长度/范围通过，HitDistance 70,964 命中 / 5,836 精确 `FP32_MAX`，SSS 78 适用 / 76 非零且 mask 外精确零，MV 全 mask 3 且全零，Input/BT 全帧 mask 3 且 76,800 像素全部不同，Albedo/深度 mask 零分歧。这只是生产路径的初始同帧编码/默认值/覆盖核对，不是独立逐字段真值或 C-RT-01..10 完整签收。
+- [RRPreflightTests02.xml](RRPreflightTests02.xml)（11/11）与 [SignedProfileSuiteAfterWire01.xml](SignedProfileSuiteAfterWire01.xml)（17/17）覆盖调用方生产者掩码与 P0 套件适配；历史 [SignedProfileSuite17.xml](SignedProfileSuite17.xml) 保留为 `d6f598d` 基线。
+- 仍开放：C5 当前帧曝光标量及自动/继承曝光消费、`queueFallbackValidated`/`nativeFallbackValidated`、完整 C-RT-01..10 独立参考、V4a/V4b/G8 签收、Gate 3/4/10/11、真实 B2 PASS；V4b/G8 未因本接线关闭。
+
+## C5 当前帧曝光消费与 C-RT-01..10 生产同帧独立参考（2026-12-25）
+
+**仅 Editor/Development 生产捕获与独立离线复核；生产 HDRP 资产 `allowDLSSRayReconstruction=false`，未执行 evaluate/Native 票据/Present，V4a/V4b/G8 仍未签收。**
+
+### C5 固定/物理曝光消费
+
+- [`HDRenderPipeline.RRDispatch.cs`](../../../../../Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.RRDispatch.cs#L81) 新增 `TryResolveRRExposure`：曝光控制开启且 `TryGetRRFixedExposure` 可确定性解析 Fixed/UsePhysicalCamera 时调用唯一 `DlssRRExposure.TryResolve` 映射得到 `preExposure=E_source*E_apply`、`exposureScale=1`；自动/曲线/不可同帧证明的曝光 fail-closed。`FinalizeRRPreflight` 在 coverage 与 descriptors 通过后消费该标量，`RRPreflight.Evaluate` 继续在 fallback 门之前检查 `preExposure>0 && exposureScale==1`。Editor/Development 测试钩子 `RRPreflight.ExposureObserved` 只观察消费结果，不改变路由。
+- [ProductionGuideCaptureC5Exposure01.xml](ProductionGuideCaptureC5Exposure01.xml)（1/1，Run02；Run01 编译失败保留）：真实 D3D12 `Sponza_2 / Camera_1`、签收 Profile 认证，Fixed EV100=2 时生产预检消费 `preExposure=0.2083333`（`1/(1.2*4)`）、`scale=1`，coverage/descriptors 通过后 fail-closed 于 `RR fallback copy/state restore not validated.`；Fixed EV100=-2 消费 `3.3333`；`ExposureMode.AutomaticHistogram` 未解析并以 `RR current-frame exposure unavailable or invalid.` 拒绝，保持 `Off/NotSubmitted`、零 viewport/frame；恢复 Fixed 后重新解析。三阶段均未提交 Native/evaluate。自动常规帧、继承曝光（`useCurrentCamera=false`）与 reset 的 GPU→Native 参数/内容版本证明仍未闭合，继续 fail-closed。
+- 同帧 GPU 曝光纹理 witness（Run07，见下）：从实际 `GetExposureTexture` 读回 `R32G32_SFloat` 1×1，红通道 `0.2083333283662796` 与预检消费标量 `0.2083333` 在测试内直接比较通过，绿通道 EV100=`2.0`；这是实际 GPU 写入值，不是同帧自动曝光可用性证明。
+
+### C-RT-01..10 完整独立参考（除 C-RT-02 输出）
+
+- [ProductionGuideCaptureSameFrameRefs01.xml](ProductionGuideCaptureSameFrameRefs01.xml)（1/1，Run07；Run01–Run06 中间失败/迭代保留）与离线 [verify_sameframe_references.py](file:///E:/DLSSRR-Evidence/B2-P1-SameFrameRefs01/verify_sameframe_references.py)（Run07 `PASS`）：生产路径在真实 Sponza 帧 1464 捕获输入 `320×240`、输出 `640×480`、颜色 `B10G11R11_UFloatPack32`、`scheduled=5F`、`sourceDepth=D32_SFloat_S8_UInt`、`sourceMotion=R16G16_SFloat`。Editor-only 参考钩子额外读回同帧 GBuffer0/1/2、opaque stencil、独立 compute 转换的 [原始深度](file:///E:/DLSSRR-Evidence/B2-P1-SameFrameRefs01/Run07/WPG_Production_31274_1464_2a9fb327636243dbaa629db39f6c26f6/ref_meta.txt)（`RRDepthReference` kernel；原先 PS `_RRFixed` 读取 depth-stencil 只得到左上 16×16 常量，已保留在 Run03/Run04 失败记录）、resolved MV、SSS 前后 HDR 颜色、透明前后 HDR 颜色、BeforePost input source、RTR 原始距离/方向及运行时 `_TransmissionTintsAndFresnel0` 表（profile count=2，槽 0/1 F0 均 0）与 `pixelCoordToViewDirWS` 行主序矩阵。动态分辨率下 RTHandle 源纹理按输出 `640×480` 分配，实际输入视图区位于左上 `320×240`；参考与 Guide 的索引按该布局逐像素对齐。
+- 离线独立复核结果（`errors []`）：C-RT-01/09 InputColor/ColorBeforeTransparency 全帧 mask 3、Guide 与对应源在左上视图区逐位相同；Input 全非零且与 BeforeTransparency 有 4 像素贡献差，两路同格式 `B10G11R11`。C-RT-04 resolved MV 逐位映射，76,800 像素全非哨兵（本帧无 `forceNoMotion` 哨兵；哨兵公式分支保留）；C-RT-03 独立 compute 深度与 Guide Depth 逐位一致（54,146 个不同深度，范围 `[0, 0.10128737]`）。stencil/覆盖：天空 1,373、Albedo 适用 75,427、SSS 适用 78、Hit 71,964 命中/5,836 未命中，Albedo/SSS/Hit mask 与参考集合零分歧；天空三路 Guide 默认值逐位精确（Albedo `(0.5,0.5,0.5,1)`、Specular `(0,0,0,1)`、NormalRoughness 全 0），适用像素 alpha 精确 1。C-RT-05 Albedo 按 GBuffer0 sRGB 解码比较，理想 IEC CPU 公式最大差 `0.00187985`（本帧阈值 `0.0025`；先前 LayeredOriginal02 已记录实际 D3D SRV 解码与理想公式差 `0.000966541013`，本轮未另采 float32 SRV 反算，故不作更强逐位 IEC 声明）。C-RT-07 normal oct 解码与 linear roughness 最大差 `0.000488359` / `0.000483588`，全部在 FP16 ULP 界内。C-RT-06 标准 F0（GBuffer2 `FastSRGBToLinear`）与 Transmission/SSS 槽（运行时 F0 表）经 `EnvBRDFApprox2` 全像素重算最大差 `0.000488123`，在 FP16 ULP 界内；非标准 307 像素的槽位 0/1 F0=0 由同帧运行时表读回证明。C-RT-10 从同帧 SSS 前后 HDR 颜色按 Core 14.0.12 线性亮度权重重算 `after-before`，78 适用/75 非零，最大差 `0.649094`（非零幅值约 1031 处 R16F 向零转换，在 1.5×FP16 ULP 内；非适用精确正零）。C-RT-08 用原始 RTR 距离与方向 `w` 独立判定命中，71,964 命中与源逐位一致、5,836 未命中精确 `FP32_MAX`，最大命中距离 25.18424。
+- 回归：[RRPreflightTests03.xml](RRPreflightTests03.xml)/[RRPreflightTests04.xml](RRPreflightTests04.xml) 11/11、[SignedProfileSuiteSameFrame01.xml](SignedProfileSuiteSameFrame01.xml) 17/17、[RRCallsiteTests02.xml](RRCallsiteTests02.xml) 7/7、[RRGuideContractTests02.xml](RRGuideContractTests02.xml) 2/2；C5 运行后的 [Preflight02](file:///E:/DLSSRR-Evidence/B2-P1-C5Exposure01/Preflight02/RRPreflightTests.xml) 与 P0Suite01 亦为 11/11、17/17。
+- **未闭合**：C-RT-02 RR 输出/fallback 内容（无生产 evaluate/host）、fresh-noisy 证明（`ActiveMode=Off` 时 RTR Classic 降噪仍运行，InputColor 源仍缺 clean noisy 语义签收）、AlphaTest/Forward/特殊材质的生产同帧覆盖、C5 自动/继承曝光与同帧可证明性、生产 queue/native 两条回退、V4b/G8 与 Gate 3/4/10/11。本结果证明生产捕获与独立参考一致，不替代上述门或真实 B2。
+
 ## StackLit 导入探针（Checkpoint01 之后）
 
 外置 `E:/DLSSRR-Evidence/B2-W2a-02/SR03` 副本，Unity D3D12 batchmode。`StackProbe.CreateStackLitGraph` 按 HDRP 菜单默认 blocks 和 StackLitSubTarget 生成 `Project/Assets/RRStack.shadergraph`。Stack01 仅查激活 Pass，列表为空，exit 1。Stack02 同步导入后逐 SubShader 枚举 LightMode，exit 0，`Stack02.log:394` 有 `DepthForwardOnly`、`ForwardOnly`、`GBufferDXR`，无光栅 `GBuffer` 和 `RRForwardGuide`。此副本现含外置探针，不再是 SR04 原始文件集。
@@ -128,7 +155,7 @@ owner 逐项回答 [OwnerCandidate.json](file:///E:/DLSSRR-Evidence/B2-P0-OwnerS
 | 动态内容键 | 仅静态 217 槽；运行期新增、替换、加载一律拒绝。owner 确认该场景没有动态来源，`expectedDynamicKeys` 为已确认空集，不是 unknown | 外置 4 类探针登记键不是生产键；先前“动态键未声明时不得填空数组”的约束由本决定解除 |
 | 内容类别 | 保留原场景 23 个 AlphaTest 槽（19 透射镂空 + 4 透明镂空），并要求生产支持该类 | [builder](../../../../../Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/RR/RRGuideCoverageBuilder.cs#L53) 已在报告层接受 `DlssRRRenderableClass.AlphaTest`（[P0 AlphaTest coverage class acceptance](../RunSummary.md#p0-alphatest-coverage-class-acceptance--2026-12-25)）；C-COV-01 正例仍依赖生产者就绪、同相机 CoverageReport/回退与正式 Profile，AlphaTest 的生产同帧 Guide 覆盖仍缺 GPU 证据 |
 | 变更前失效责任 | owner/内容负责人流程责任：受控变更前调用现有撤销接口再重新登记 | Runtime 现有场景生命周期通知保留为事后兜底；不安装第三方控制台分派前钩子 |
-| Present（对照） | 无锁定版本书面依据，普通宿主保持关闭 | 见 [Present 门禁](../../docs/DESIGN.md#streamline-手动挂钩-present未接通)；不以追加隔离 ABI 用例作为放行条件 |
+| Present（对照） | 无锁定版本书面依据；2026-12-25 owner 声明无厂商支持/源码授权，项目不做逆向工程，该取证项按无法取得关闭；普通宿主保持关闭待核对 | 见 [Present 门禁](../../docs/DESIGN.md#streamline-手动挂钩-present未接通)；不以追加隔离 ABI 用例作为放行条件 |
 
 #### 正式 Profile 字段签收（2026-12-25 owner 1/1）
 
@@ -148,7 +175,13 @@ owner 依据封存 217 槽静态清单与[真实预检快照](file:///E:/DLSSRR-
 
 [真实 Sponza 变更前失效/Decal 登记帧](../RunSummary.md#p0-real-sponza-pre-change-invalidation-before-decal-mutation-frame--2026-12-25)在同一真实相机上先调用 `InvalidateContent`，再加入活动 `DecalProjector`：预检以 `FailureCode=3` 拒绝（`RR camera content inventory missing or stale; owner certification required`）；即使随后以投影器在场的状态重新 `CertifyContent`，预检仍以 `Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=0` 拒绝；移除投影器后回到 `Missing RR producers`。四帧均 `Off`/`NotSubmitted`、零 viewport/frame；不推断未登记内容变动的自动失效。
 
-结论：生产范围与正式 Profile 字段组均可签收为上述静态清单、责任划分与字段。AlphaTest 类别接受已在报告层落地（仍受生产者就绪门禁约束），真实 Sponza 同相机预检报告已接受签收的 `0xB1` 类别集合并仅在生产者就绪处拒绝。C-COV-01 正例仍未关闭：生产者就绪（当前 `ready=0`、producer mask `0`）及其通过后的同相机报告与失败安全回退、AlphaTest 的生产同帧 GPU Guide 覆盖，以及生产相机绑定/运行时认证流程；未绑定 Profile 资产已创建，`ready=0` 与 Gate 10 不因此改变。
+结论：生产范围与正式 Profile 字段组均可签收为上述静态清单、责任划分与字段。AlphaTest 类别接受已在报告层落地（仍受生产者就绪门禁约束），真实 Sponza 同相机预检报告已接受签收的 `0xB1` 类别集合并仅在生产者就绪处拒绝。C-COV-01 正例仍未关闭：生产者就绪（当前 `ready=0`、producer mask `0`）及其通过后的同相机报告与失败安全回退、AlphaTest 的生产同帧 GPU Guide 覆盖；2026-12-25 owner 已另行决定并落地生产场景持久绑定与显式认证入口（见下节），但 `ready=0` 与 Gate 10 不因此改变。
+
+### 生产场景持久绑定与显式认证入口（2026-12-25 owner 决定）
+
+owner 于 2026-12-25 决定：在真实 `Sponza_2 / Camera_1` 上持久绑定磁盘签名 [`SponzaCamera1SignedProfile.asset`](../../../../../Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset)，并新增/明确 owner 显式调用认证与失效的运行时入口；生产 HDRP 资产 `allowDLSSRayReconstruction` 保持 false，不启用 Player、发布或再分发。
+
+实现与证据：[`DlssRRCameraBinding`](../../../../../Assets/Plugins/Glx.DLSSRR/Runtime/DlssRRCameraBinding.cs) 新增显式 `CertifyContent(ulong[] expectedDynamicKeys)` 与 `InvalidateContent()`，绑定/启用不自动认证；[`Sponza_2.unity`](../../../../../Assets/Art/ClassicSponza/Scenes/Sponza_2.unity) Camera_1 仅新增一个指向该资产的绑定组件，未改其它对象。[EditMode 1/1](../RunSummary.md#p0-persistent-sponza-binding-and-explicit-owner-certification-entry--2026-12-25)验证场景仅 Camera_1 持久绑定且字段逐项匹配，`ScreenshotCameras` 自身与 `Camera_2–6` 无绑定；[PlayMode 17/17](../RunSummary.md#p0-persistent-sponza-binding-and-explicit-owner-certification-entry--2026-12-25)在真实 D3D12 `Sponza_2 / Camera_1` 验证未显式认证前 `FailureCode=3` 拒绝，显式 `CertifyContent(Array.Empty<ulong>())` 后预检报告 `visible=B1 unsupported=0 required=5F ready=0` 并仅缺生产者，`InvalidateContent()` 后恢复 code 3 拒绝并可由显式认证恢复；生产默认关闭门不被绕过。该结果只关闭持久绑定与显式认证/失效入口，不签收生产者就绪、同帧 GPU Guide 覆盖、C-COV-01 正例、Guide 或 evaluate；`ready=0` 与 Gate 10/11 不变。
 
 ### Sponza 真实预检同帧内容对照
 

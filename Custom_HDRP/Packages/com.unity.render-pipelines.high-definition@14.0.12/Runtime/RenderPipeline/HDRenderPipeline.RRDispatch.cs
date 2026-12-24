@@ -1,4 +1,6 @@
+using System;
 using Glx.DLSSRR.Contracts;
+using Glx.DLSSRR.Runtime;
 using UnityEngine.Rendering;
 
 namespace UnityEngine.Rendering.HighDefinition
@@ -39,29 +41,83 @@ namespace UnityEngine.Rendering.HighDefinition
                     (hdCamera.IsSSREnabled() || hdCamera.IsSSREnabled(true)) &&
                     ScreenSpaceReflection.RayTracingActive(reflections) && UsesQualityRTR(reflections)
             };
-            if (TryGetRRFixedExposure(hdCamera, out var preExposure, out _))
+            bool exposureResolved = TryResolveRRExposure(hdCamera, out var preExposure, out var exposureScale);
+            if (exposureResolved)
             {
                 inputs.preExposure = preExposure;
-                inputs.exposureScale = 1f;
+                inputs.exposureScale = exposureScale;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            RRPreflight.ExposureObserved?.Invoke(inputs.cameraId, inputs.preExposure, inputs.exposureScale, exposureResolved);
+#endif
             var service = DlssRRServiceRegistry.Service;
             bool sss = hdCamera.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering);
             bool rtSss = sss && hdCamera.frameSettings.IsEnabled(FrameSettingsField.RayTracing) &&
-                hdCamera.volumeStack.GetComponent<SubSurfaceScattering>().rayTracing.value && GetRayTracingState() && GetRayTracingClusterState();
+                hdCamera.volumeStack.GetComponent<SubSurfaceScattering>().rayTracing.value && GetRayTracingState();
             bool customPass = hdCamera.frameSettings.IsEnabled(FrameSettingsField.CustomPass) &&
                 CustomPassVolume.HasExecutablePass(hdCamera);
             bool decalProjector = RRGuideCoverageBuilder.HasDecalProjectorCandidate(
                 hdCamera.frameSettings.IsEnabled(FrameSettingsField.Decals), decals);
-            // Diagnostic captures cannot certify production producers at preflight.
+            RRProducer ready = 0;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            bool rayTracedReflection = !inputs.qualityRTR &&
+                hdCamera.frameSettings.IsEnabled(FrameSettingsField.RayTracing) &&
+                (hdCamera.IsSSREnabled() || hdCamera.IsSSREnabled(true)) &&
+                ScreenSpaceReflection.RayTracingActive(reflections) && GetRayTracingState();
+            ready = RRProductionProducerMask(hdCamera, inputs.postProcess, rayTracedReflection, sss, rtSss);
+#endif
             var coverage = RRGuideCoverageBuilder.Build(service, inputs.cameraId, inputs.frameIndex,
-                hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors), sss, rtSss, 0, customPass, decalProjector);
+                hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors), sss, rtSss, ready, customPass, decalProjector);
+            if (coverage.FailureCode == 0)
+            {
+                inputs.viewport = CreateRRViewport(hdCamera, inputs, service);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                inputs.descriptorsValid = PrepareRRProductionCapture(hdCamera, GetColorBufferFormat());
+#endif
+            }
             return RRPreflight.Evaluate(service, inputs, coverage);
+        }
+
+        bool TryResolveRRExposure(HDCamera hdCamera, out float preExposure, out float exposureScale)
+        {
+            preExposure = exposureScale = 0f;
+            if (!hdCamera.exposureControlFS)
+                return DlssRRExposure.TryResolve(false, true, hdCamera.resetPostProcessingHistory, 1f, 1f,
+                    out preExposure, out exposureScale, out _);
+            if (!TryGetRRFixedExposure(hdCamera, out var fixedMultiplier, out _))
+                return false;
+            // Fixed/physical exposure is deterministic for this frame; automatic frames may depend
+            // on GPU values (including ApplyExposure's next multiplier) and stay fail-closed.
+            return DlssRRExposure.TryResolve(true, true, hdCamera.resetPostProcessingHistory, fixedMultiplier, null,
+                out preExposure, out exposureScale, out _);
+        }
+
+        static float[] RRRowMajorMatrix(Matrix4x4 matrix)
+        {
+            var values = new float[16];
+            for (int row = 0; row < 4; ++row)
+                for (int column = 0; column < 4; ++column)
+                    values[row * 4 + column] = matrix[row, column];
+            return values;
+        }
+
+        static DlssRRViewportDesc CreateRRViewport(HDCamera hdCamera, in RRPreflightInputs inputs, IDlssRRRuntimeService service)
+        {
+            var camera = hdCamera.camera;
+            return new DlssRRViewportDesc(unchecked((uint)inputs.cameraId),
+                (uint)inputs.target.x, (uint)inputs.target.y, (uint)inputs.output.x, (uint)inputs.output.y,
+                service.RequestedQuality, service.RequestedPreset, true, true, false,
+                RRRowMajorMatrix(camera.worldToCameraMatrix), RRRowMajorMatrix(camera.cameraToWorldMatrix));
         }
     }
 
     // Keep policy independent of HDRenderPipeline's native profiler/static initialization.
     internal static class RRPreflight
     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal static Action<int, float, float, bool> ExposureObserved;
+#endif
+
         internal static DlssRRActiveMode Evaluate(IDlssRRRuntimeService service,
             in HDRenderPipeline.RRPreflightInputs input, DlssRRGuideCoverageReport? coverage)
         {

@@ -32,9 +32,8 @@ namespace UnityEngine.Rendering.HighDefinition
                     (uint)Required(sss, rtSss), 0, code == 0 ? -1 : code,
                     string.IsNullOrEmpty(reason) ? "Uncertified RR content or dynamic registration" : reason);
 
-            // No certified deferred validity/coverage path or C5 input handoff yet.
-            // Diagnostic captures are not proof of production readiness.
-            return Evaluate(p, frame, motionVectors, sss, rtSss, ready & ~(RRProducer.Deferred | RRProducer.Input), customPass, decalProjector);
+            // Caller supplies only producers wired on the current production path.
+            return Evaluate(p, frame, motionVectors, sss, rtSss, ready, customPass, decalProjector);
         }
 
         static RRProducer Required(bool sss, bool rtSss) => RRProducer.DepthMotion | RRProducer.Deferred |

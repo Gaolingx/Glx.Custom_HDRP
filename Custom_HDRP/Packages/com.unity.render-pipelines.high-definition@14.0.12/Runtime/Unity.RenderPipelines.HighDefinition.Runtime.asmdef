@@ -3,6 +3,7 @@
     "references": [
         "Unity.RenderPipelines.Core.Runtime",
         "Glx.DLSSRR.Contracts",
+        "Glx.DLSSRR.Runtime",
         "Unity.ugui",
         "Unity.Mathematics",
         "Unity.Burst",

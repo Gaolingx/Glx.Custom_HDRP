@@ -42,6 +42,14 @@ namespace UnityEngine.Rendering.HighDefinition
             cmd.SetComputeTextureParam(m_Shader, kernel, "_RROpaqueStencil", output);
             cmd.DispatchCompute(m_Shader, kernel, (size.x + 7) / 8, (size.y + 7) / 8, 1);
         }
+
+        internal void CaptureDepthReference(CommandBuffer cmd, Vector2Int size, RenderTargetIdentifier depth, RenderTargetIdentifier output)
+        {
+            int kernel = m_Shader.FindKernel("RRDepthReference");
+            cmd.SetComputeTextureParam(m_Shader, kernel, "_RRDepthReferenceSource", depth);
+            cmd.SetComputeTextureParam(m_Shader, kernel, "_RRDepthReference", output);
+            cmd.DispatchCompute(m_Shader, kernel, (size.x + 7) / 8, (size.y + 7) / 8, 1);
+        }
 #endif
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

@@ -1,4 +1,5 @@
 using System;
+using Glx.DLSSRR.Contracts;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Experimental.Rendering.RenderGraphModule;
 using Slot = Glx.DLSSRR.Contracts.DlssRRResourceSemantic;
@@ -8,6 +9,140 @@ namespace UnityEngine.Rendering.HighDefinition
     public partial class HDRenderPipeline
     {
         RRGuideCapture m_RRGuideCapture;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        RRGuideResources m_RRGuideResources;
+        Material m_RRGuideProductionMaterial;
+        RRGuideUnpackPass m_RRGuideProductionUnpack;
+        ulong m_RRGuideProductionLease;
+        int m_RRGuideProductionCamera;
+        int m_RRGuideProductionFrame;
+
+        bool EnsureRRGuideProductionResources()
+        {
+            const string root = "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RR/";
+            if (!m_RRGuideProductionMaterial)
+            {
+                var shader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>(root + "RRGuideCapture.shader");
+                if (shader) m_RRGuideProductionMaterial = CoreUtils.CreateEngineMaterial(shader);
+            }
+            if (m_RRGuideProductionUnpack == null)
+            {
+                var compute = UnityEditor.AssetDatabase.LoadAssetAtPath<ComputeShader>(root + "RRGuideUnpack.compute");
+                if (compute) m_RRGuideProductionUnpack = new RRGuideUnpackPass(compute);
+            }
+            if (m_RRGuideResources == null) m_RRGuideResources = new RRGuideResources();
+            return m_RRGuideProductionMaterial && m_RRGuideProductionUnpack != null;
+        }
+
+        void RetireRRGuideProductionLease()
+        {
+            if (m_RRGuideProductionLease != 0)
+            {
+                m_RRGuideResources?.Retire(m_RRGuideProductionLease);
+                m_RRGuideProductionLease = 0;
+            }
+            m_RRGuideProductionCamera = 0;
+            m_RRGuideProductionFrame = 0;
+        }
+
+        void CleanupRRGuideProduction()
+        {
+            RetireRRGuideProductionLease();
+            m_RRGuideResources?.Dispose();
+            m_RRGuideResources = null;
+            CoreUtils.Destroy(m_RRGuideProductionMaterial);
+            m_RRGuideProductionMaterial = null;
+            m_RRGuideProductionUnpack = null;
+        }
+
+        RRProducer RRProductionProducerMask(HDCamera hdCamera, bool postProcess, bool rayTracedReflection,
+            bool sss, bool rayTracedSss)
+        {
+            if (!EnsureRRGuideProductionResources()) return 0;
+            if (hdCamera.msaaEnabled || hdCamera.viewCount != 1 || hdCamera.xr.enabled ||
+                !SystemInfo.usesReversedZBuffer || !hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors)) return 0;
+            if (m_CurrentDebugDisplaySettings.IsFullScreenDebugPassEnabled() ||
+                m_CurrentDebugDisplaySettings.IsDebugMaterialDisplayEnabled() ||
+                m_CurrentDebugDisplaySettings.IsMaterialValidationEnabled() ||
+                CoreUtils.IsSceneLightingDisabled(hdCamera.camera)) return 0;
+            var layout = new RRInputCapture(hdCamera.RRTargetSize,
+                new Vector2Int(hdCamera.camera.pixelWidth, hdCamera.camera.pixelHeight),
+                GetColorBufferFormat(), sss);
+            if (!layout.valid) return 0;
+            var shader = m_RRGuideProductionMaterial.shader;
+            if (!shader.isSupported || shader.name != "Hidden/HDRP/RRGuideCapture" ||
+                m_RRGuideProductionMaterial.passCount != 8) return 0;
+            var ready = RRProducer.DepthMotion | RRProducer.BeforeTransparency;
+            if (sss) ready |= rayTracedSss ? RRProducer.RtSss : RRProducer.Sss;
+            if (hdCamera.frameSettings.litShaderMode == LitShaderMode.Deferred &&
+                hdCamera.frameSettings.IsEnabled(FrameSettingsField.OpaqueObjects))
+                ready |= RRProducer.Deferred;
+            else if (hdCamera.frameSettings.litShaderMode == LitShaderMode.Forward &&
+                hdCamera.frameSettings.IsEnabled(FrameSettingsField.OpaqueObjects))
+                ready |= RRProducer.Forward;
+            if (postProcess) ready |= RRProducer.Input;
+            if (rayTracedReflection) ready |= RRProducer.HitDistance;
+            return ready;
+        }
+
+        bool ValidateRRProductionDescriptors(ulong lease, in RRInputCapture layout)
+        {
+            try
+            {
+                for (int i = (int)Slot.InputColor; i <= (int)Slot.FallbackColor; ++i)
+                {
+                    var slot = (Slot)i;
+                    if (!layout.Includes(slot)) continue;
+                    var desc = m_RRGuideResources.Describe(lease, slot, 0);
+                    var size = layout.Size(slot);
+                    if (desc.NativeResource == IntPtr.Zero || desc.ResourceGeneration == 0 ||
+                        desc.Width != (uint)size.x || desc.Height != (uint)size.y ||
+                        desc.DxgiFormat != RRInputCapture.Dxgi(layout.Format(slot))) return false;
+                }
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        bool PrepareRRProductionCapture(HDCamera hdCamera, GraphicsFormat format)
+        {
+            RetireRRGuideProductionLease();
+            if (hdCamera.actualWidth != hdCamera.RRTargetSize.x || hdCamera.actualHeight != hdCamera.RRTargetSize.y) return false;
+            if (!EnsureRRGuideProductionResources()) return false;
+            bool sss = hdCamera.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering);
+            var layout = new RRInputCapture(hdCamera.RRTargetSize,
+                new Vector2Int(hdCamera.camera.pixelWidth, hdCamera.camera.pixelHeight), format, sss);
+            if (!layout.valid || !m_RRGuideResources.TryAcquire(layout, out ulong lease)) return false;
+            if (!ValidateRRProductionDescriptors(lease, layout))
+            {
+                m_RRGuideResources.Retire(lease);
+                return false;
+            }
+            m_RRGuideProductionLease = lease;
+            m_RRGuideProductionCamera = hdCamera.camera.GetInstanceID();
+            m_RRGuideProductionFrame = Time.frameCount;
+            return true;
+        }
+
+        RRGuideCapture BeginRRProductionCapture(HDCamera hdCamera, GraphicsFormat format)
+        {
+            if (m_RRGuideProductionLease == 0 || m_RRGuideResources == null || !m_RRGuideProductionMaterial ||
+                m_RRGuideProductionUnpack == null || m_RRGuideProductionCamera != hdCamera.camera.GetInstanceID() ||
+                m_RRGuideProductionFrame != Time.frameCount) return null;
+            var capture = new RRGuideCapture(m_RRGuideResources, m_RRGuideProductionLease, m_RRGuideProductionMaterial,
+                RRGuideCapture.ProductionReadback, m_RRGuideProductionUnpack, RRGuideCapture.ProductionCoverage);
+#if UNITY_EDITOR
+            if (RRGuideCapture.ProductionReference != null)
+            {
+                capture.opaqueStencil = result => RRGuideCapture.ProductionReference?.Invoke("stencil", result);
+                capture.resolvedMotion = result => RRGuideCapture.ProductionReference?.Invoke("resolvedMotion", result);
+            }
+#endif
+            if (capture.BeginRecording(m_RenderGraph, hdCamera, format)) return capture;
+            RetireRRGuideProductionLease();
+            return null;
+        }
+#endif
     }
 
     // One recording only. The caller owns the lease and material through GPU completion and
@@ -16,6 +151,12 @@ namespace UnityEngine.Rendering.HighDefinition
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal static Func<HDCamera, GraphicsFormat, RRGuideCapture> Request;
+        internal static Action<Slot, AsyncGPUReadbackRequest> ProductionReadback;
+        internal static Action<Slot, AsyncGPUReadbackRequest> ProductionCoverage;
+        internal static Action<HDCamera, RRGuideCapture> ProductionObserved;
+#if UNITY_EDITOR
+        internal static Action<string, AsyncGPUReadbackRequest> ProductionReference;
+#endif
         internal Action<RenderGraph, RRGuideCapture> preview;
 
         sealed class PreviewData
@@ -78,8 +219,17 @@ namespace UnityEngine.Rendering.HighDefinition
         Vector2Int m_Size;
         bool m_Used;
         internal RRProducer scheduled { get; private set; }
+        internal RRInputCapture Layout => m_Resources.Layout(m_Lease);
         internal GraphicsFormat sourceDepthFormat { get; private set; }
         internal GraphicsFormat sourceMotionFormat { get; private set; }
+#if UNITY_EDITOR
+        internal GraphicsFormat referenceG0Format { get; private set; }
+        internal GraphicsFormat referenceG1Format { get; private set; }
+        internal GraphicsFormat referenceG2Format { get; private set; }
+        internal GraphicsFormat referenceHitFormat { get; private set; }
+        internal GraphicsFormat referenceDirectionFormat { get; private set; }
+        internal float[] referencePixelToViewDirWS { get; private set; }
+#endif
 
         readonly RRGuideUnpackPass m_Unpack;
         readonly Action<Slot, AsyncGPUReadbackRequest> m_Coverage;
@@ -125,11 +275,63 @@ namespace UnityEngine.Rendering.HighDefinition
                 });
             }
         }
+
+        sealed class ReferenceData
+        {
+            internal RRGuideCapture owner;
+            internal TextureHandle source, target;
+            internal Action<AsyncGPUReadbackRequest> callback;
+        }
+
+        internal void CaptureExposure(RenderGraph graph, TextureHandle exposure)
+        {
+            if (!m_Used || !exposure.IsValid() || ProductionReference == null) return;
+            var production = ProductionReference;
+            using (var builder = graph.AddRenderPass<ReferenceData>("RR exposure reference", out var data))
+            {
+                data.source = builder.ReadTexture(exposure);
+                data.callback = result => production("exposureTexture", result);
+                builder.AllowPassCulling(false);
+                builder.SetRenderFunc((ReferenceData d, RenderGraphContext ctx) =>
+                {
+                    var callback = d.callback;
+                    ctx.cmd.RequestAsyncReadback((Texture)d.source, 0, callback);
+                });
+            }
+        }
+
+        internal void ReferenceDepth(RenderGraph graph, TextureHandle depth)
+        {
+            if (!m_Used || !depth.IsValid() || ProductionReference == null) return;
+            var production = ProductionReference;
+            using (var builder = graph.AddRenderPass<ReferenceData>("RR raw depth reference", out var data))
+            {
+                data.owner = this;
+                data.source = builder.ReadTexture(depth);
+                data.target = builder.WriteTexture(graph.CreateTexture(new TextureDesc(m_Size.x, m_Size.y)
+                {
+                    colorFormat = GraphicsFormat.R32_SFloat, enableRandomWrite = true, name = "RR Reference Depth"
+                }));
+                data.callback = result => production("sourceDepthRaw", result);
+                builder.AllowPassCulling(false);
+                builder.SetRenderFunc((ReferenceData d, RenderGraphContext ctx) =>
+                {
+                    d.owner.m_Unpack.CaptureDepthReference(ctx.cmd, d.owner.m_Size, (Texture)d.source, (Texture)d.target);
+                    ctx.cmd.RequestAsyncReadback((Texture)d.target, 0, d.callback);
+                });
+            }
+        }
 #endif
 
         internal void Deferred(RenderGraph graph, Matrix4x4 view, TextureHandle depth, TextureHandle[] mrt)
         {
             if (m_Unpack == null) return;
+#if UNITY_EDITOR
+            referencePixelToViewDirWS = new float[16];
+            for (int row = 0; row < 4; ++row)
+                for (int column = 0; column < 4; ++column)
+                    referencePixelToViewDirWS[row * 4 + column] = view[row, column];
+#endif
             using (var builder = graph.AddRenderPass<DeferredData>("RR Deferred Guides", out var data))
             {
                 data.owner = this;
@@ -154,6 +356,17 @@ namespace UnityEngine.Rendering.HighDefinition
         void ExecuteDeferred(DeferredData d, CommandBuffer cmd)
         {
             m_Unpack.RecordDeferred(cmd, m_Size, d.view, d.g0, d.g1, d.g2, d.depth, d.coverage, d.albedo, d.specular, d.normal);
+#if UNITY_EDITOR
+            if (ProductionReference != null && d.g0.IsValid() && d.g1.IsValid() && d.g2.IsValid())
+            {
+                referenceG0Format = ((RenderTexture)d.g0).graphicsFormat;
+                referenceG1Format = ((RenderTexture)d.g1).graphicsFormat;
+                referenceG2Format = ((RenderTexture)d.g2).graphicsFormat;
+                cmd.RequestAsyncReadback((Texture)d.g0, 0, r => ProductionReference?.Invoke("gbuffer0", r));
+                cmd.RequestAsyncReadback((Texture)d.g1, 0, r => ProductionReference?.Invoke("gbuffer1", r));
+                cmd.RequestAsyncReadback((Texture)d.g2, 0, r => ProductionReference?.Invoke("gbuffer2", r));
+            }
+#endif
         }
 
         TextureHandle m_DeferredCoverage;
@@ -302,22 +515,32 @@ namespace UnityEngine.Rendering.HighDefinition
             m_Readback = readback;
         }
 
+        internal bool BeginRecording(RenderGraph graph, HDCamera camera, GraphicsFormat format)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (m_Used || camera.msaaEnabled || camera.viewCount != 1 || camera.xr.enabled ||
+                !SystemInfo.usesReversedZBuffer || !camera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors)) return false;
+            if (!m_Material || !m_Material.shader.isSupported ||
+                m_Material.shader.name != "Hidden/HDRP/RRGuideCapture" || m_Material.passCount != 8 ||
+                ((m_Readback != null || m_Coverage != null) && !SystemInfo.supportsAsyncGPUReadback)) return false;
+            var layout = m_Resources.Layout(m_Lease);
+            if (layout.input != new Vector2Int(camera.actualWidth, camera.actualHeight) || layout.color != format ||
+                layout.sss != camera.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering)) return false;
+            m_Used = true;
+            m_Size = layout.input;
+            m_Targets = m_Resources.Import(graph, m_Lease);
+            return true;
+#else
+            return false;
+#endif
+        }
+
         internal static RRGuideCapture Begin(RenderGraph graph, HDCamera camera, GraphicsFormat format)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (Request == null || camera.msaaEnabled || camera.viewCount != 1 || camera.xr.enabled ||
-                !SystemInfo.usesReversedZBuffer || !camera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors)) return null;
+            if (Request == null) return null;
             var c = Request(camera, format);
-            if (c == null || c.m_Used || !c.m_Material || !c.m_Material.shader.isSupported ||
-                c.m_Material.shader.name != "Hidden/HDRP/RRGuideCapture" || c.m_Material.passCount != 8 ||
-                ((c.m_Readback != null || c.m_Coverage != null) && !SystemInfo.supportsAsyncGPUReadback)) return null;
-            var layout = c.m_Resources.Layout(c.m_Lease);
-            if (layout.input != new Vector2Int(camera.actualWidth, camera.actualHeight) || layout.color != format ||
-                layout.sss != camera.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering)) return null;
-            c.m_Used = true;
-            c.m_Size = layout.input;
-            c.m_Targets = c.m_Resources.Import(graph, c.m_Lease);
-            return c;
+            return c != null && c.BeginRecording(graph, camera, format) ? c : null;
 #else
             return null;
 #endif
@@ -330,6 +553,7 @@ namespace UnityEngine.Rendering.HighDefinition
             internal TextureHandle src, aux, target, stencil, mask;
             internal Pass pass;
             internal Slot slot;
+            internal string reference;
         }
 
         TextureHandle Temporary(RenderGraph graph, GraphicsFormat format, string name) =>
@@ -338,20 +562,29 @@ namespace UnityEngine.Rendering.HighDefinition
         internal TextureHandle BeforeSss(RenderGraph graph, TextureHandle color)
         {
             var before = Temporary(graph, m_Resources.Layout(m_Lease).color, "RR Before SSS");
-            Draw(graph, Pass.Snapshot, color, default, before, default);
+            Draw(graph, Pass.Snapshot, color, default, before, default, default, "beforeSssSource");
             return before;
         }
 
         internal void AfterSss(RenderGraph graph, TextureHandle color, TextureHandle before, TextureHandle depth, bool rayTraced)
         {
-            Draw(graph, Pass.SssGuide, color, before, m_Targets.sss, Slot.SubsurfaceScattering, depth);
+            Draw(graph, Pass.SssGuide, color, before, m_Targets.sss, Slot.SubsurfaceScattering, depth, "sssAfterSource");
             scheduled |= rayTraced ? RRProducer.RtSss : RRProducer.Sss;
         }
 
         internal void BeforeTransparency(RenderGraph graph, TextureHandle color)
         {
-            Draw(graph, Pass.Snapshot, color, default, m_Targets.beforeTransparency, Slot.ColorBeforeTransparency);
+            Draw(graph, Pass.Snapshot, color, default, m_Targets.beforeTransparency, Slot.ColorBeforeTransparency,
+                default, "beforeTransparencySource");
             scheduled |= RRProducer.BeforeTransparency;
+        }
+
+        internal bool CaptureInput(RenderGraph graph, TextureHandle color)
+        {
+            if (!m_Used || !color.IsValid() || !m_Targets.input.IsValid()) return false;
+            Draw(graph, Pass.Snapshot, color, default, m_Targets.input, Slot.InputColor, default, "inputSource");
+            scheduled |= RRProducer.Input;
+            return true;
         }
 
         internal void DepthMotion(RenderGraph graph, TextureHandle depth, TextureHandle motion)
@@ -361,6 +594,9 @@ namespace UnityEngine.Rendering.HighDefinition
             if (m_Readback != null)
                 Draw(graph, Pass.ReadDepth, m_Targets.depth, default,
                     Temporary(graph, GraphicsFormat.R32_SFloat, "RR D32 readback"), Slot.Depth);
+#if UNITY_EDITOR
+            ReferenceDepth(graph, depth);
+#endif
             scheduled |= RRProducer.DepthMotion;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             preview?.Invoke(graph, this);
@@ -373,13 +609,15 @@ namespace UnityEngine.Rendering.HighDefinition
             scheduled |= RRProducer.HitDistance;
         }
 
-        void Draw(RenderGraph graph, Pass pass, TextureHandle source, TextureHandle aux, TextureHandle target, Slot slot, TextureHandle stencil = default)
+        void Draw(RenderGraph graph, Pass pass, TextureHandle source, TextureHandle aux, TextureHandle target, Slot slot,
+            TextureHandle stencil = default, string reference = null)
         {
             using (var builder = graph.AddRenderPass<Data>("RR " + pass + " " + slot, out var data))
             {
                 data.owner = this;
                 data.pass = pass;
                 data.slot = slot;
+                data.reference = reference;
                 data.src = builder.ReadTexture(source);
                 data.aux = aux.IsValid() ? builder.ReadTexture(aux) : default;
                 data.target = builder.UseColorBuffer(target, 0);
@@ -400,7 +638,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 }
                 if (pass == Pass.DepthMotion) builder.UseDepthBuffer(m_Targets.depth, DepthAccess.Write);
                 // Core 14 tracks the last MRT write, not the readback side effect.
-                if (data.mask.IsValid() || pass == Pass.ReadDepth) builder.AllowPassCulling(false);
+                if (data.mask.IsValid() || pass == Pass.ReadDepth || !string.IsNullOrEmpty(reference)) builder.AllowPassCulling(false);
                 builder.SetRenderFunc((Data d, RenderGraphContext ctx) => d.owner.Execute(d, ctx));
             }
         }
@@ -422,6 +660,24 @@ namespace UnityEngine.Rendering.HighDefinition
             }
             ctx.cmd.SetViewport(new Rect(0, 0, m_Size.x, m_Size.y));
             ctx.cmd.DrawProcedural(Matrix4x4.identity, m_Material, (int)d.pass, MeshTopology.Triangles, 3, 1, props);
+#if UNITY_EDITOR
+            if (ProductionReference != null)
+            {
+                if (!string.IsNullOrEmpty(d.reference))
+                {
+                    var reference = d.reference;
+                    var referenceSource = d.pass == Pass.ReadDepth ? (Texture)d.target : (Texture)d.src;
+                    ctx.cmd.RequestAsyncReadback(referenceSource, 0, result => ProductionReference?.Invoke(reference, result));
+                }
+                if (d.pass == Pass.DistanceGuide && d.aux.IsValid())
+                {
+                    referenceHitFormat = ((RenderTexture)d.src).graphicsFormat;
+                    referenceDirectionFormat = ((RenderTexture)d.aux).graphicsFormat;
+                    ctx.cmd.RequestAsyncReadback((Texture)d.src, 0, result => ProductionReference?.Invoke("hitDistanceRaw", result));
+                    ctx.cmd.RequestAsyncReadback((Texture)d.aux, 0, result => ProductionReference?.Invoke("hitDirectionRaw", result));
+                }
+            }
+#endif
             // Copy slot by value: RenderGraph recycles pass data before the callback fires.
             var slot = d.slot;
             if (d.mask.IsValid()) ctx.cmd.RequestAsyncReadback((Texture)d.mask, 0, result => m_Coverage(slot, result));

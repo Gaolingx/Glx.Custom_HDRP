@@ -280,12 +280,12 @@ def run_moving(noisy=None, classic=None, rr=None, width=None, height=None, roi=N
             y[name] = luma(raw)
             if not any(y[name]):
                 black[name] += 1
-            if name != 'noisy':
-                lap[name] = laplacian_variance(y[name], w, h)
-                lap_sums[name] += lap[name]
-            else:
-                noisy_lap_sum += laplacian_variance(y[name], w, h)
+            lap[name] = laplacian_variance(y[name], w, h)
+            if name == 'noisy':
+                noisy_lap_sum += lap[name]
                 noisy_lap_count += 1
+            else:
+                lap_sums[name] += lap[name]
         mad = mean_abs_diff(y['rr'], y['classic'])
         mads.append(mad)
         classic_lap = lap['classic']

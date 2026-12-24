@@ -1022,6 +1022,9 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             CleanupRenderGraph();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            CleanupRRGuideProduction();
+#endif
 
             ConstantBuffer.ReleaseAll();
 

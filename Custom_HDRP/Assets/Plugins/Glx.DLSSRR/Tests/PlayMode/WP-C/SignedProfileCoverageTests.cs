@@ -104,7 +104,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome);
                 Assert.AreEqual(-1, snapshot.FailureCode);
                 Assert.AreEqual(
-                    "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0",
+                    "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B",
                     snapshot.FailureReason);
                 Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts);
                 Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
@@ -129,9 +129,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaDecalProjectorRejectsSignedProfileBeforeProducerGate()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string decalRejection =
-                "RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=0";
+                "RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=5B";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -244,9 +244,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaCustomPassOverlapRejectsSignedProfileBeforeProducerGate()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string customRejection =
-                "RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0";
+                "RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -362,9 +362,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaDecalProjectorRequiresDecalsFrameSetting()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string decalRejection =
-                "RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=0";
+                "RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=5B";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -489,7 +489,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaOwnerInvalidationAndRecertificationGateSignedProfile()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
@@ -588,7 +588,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaSignedProfilePreflightFailureLatchesUntilExplicitRetry()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -693,7 +693,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaProfileDriftRevokesCertificationUntilRebind()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             const string driftRejection = "Uncertified or changed RR profile; rebind after certification";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
@@ -800,7 +800,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaDynamicRegistrationRequiresKeyedRecertificationAndRejectsUnsupportedClass()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             const string dynamicRejected = "Dynamic renderer/material unregistered, unsupported or missing guides";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
@@ -922,11 +922,11 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaSignedProfileRejectsDisabledMotionVectorsAndSssFrameSettings()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string motionVectorsDisabled =
                 "RR coverage rejected: Motion vectors disabled visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
             const string sssDisabled =
-                "RR coverage rejected: Unsupported RR renderable classes: Sss visible=B1 unsupported=80 unknown=0 materials=4294967295 required=4F ready=0";
+                "RR coverage rejected: Unsupported RR renderable classes: Sss visible=B1 unsupported=80 unknown=0 materials=4294967295 required=4F ready=4B";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -1047,7 +1047,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaCameraBindingComponentLifecycleRejectsDetachedProfile()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string changedBinding = "Missing or changed RR camera binding";
             const string changedProfile = "Uncertified or changed RR profile; rebind after certification";
             const string uncertified = "RR camera content inventory missing or stale; owner certification required";
@@ -1103,7 +1103,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                binding = camera.gameObject.AddComponent<DlssRRCameraBinding>();
+                binding = camera.GetComponent<DlssRRCameraBinding>();
+                Assert.IsNotNull(binding);
                 binding.profile = profile;
                 binding.Rebind();
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
@@ -1147,7 +1148,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             }
             finally
             {
-                if (binding != null) UnityEngine.Object.DestroyImmediate(binding);
                 service.Dispose();
                 UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
@@ -1166,7 +1166,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaPostProcessDisableAndOptimalPinFailureFailClosed()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string postProcessDisabled = "RR requires post-processing.";
             const string pinFailed = "RR optimal dimensions cannot be pinned with software DRS.";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
@@ -1296,7 +1296,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaSceneLifecycleInvalidatesSignedProfileUntilRecertified()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
@@ -1409,9 +1409,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaCustomPassInjectionPointsAndDisabledPassCoverage()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string customRejection =
-                "RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=0";
+                "RR coverage rejected: Unsupported RR renderable classes: Custom visible=4B1 unsupported=400 unknown=4294967295 materials=4294967295 required=DF ready=5B";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -1544,7 +1544,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         {
             const string assetPath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset";
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var profile = AssetDatabase.LoadAssetAtPath<DlssRRContentProfile>(assetPath);
@@ -1588,11 +1588,10 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                binding = camera.gameObject.AddComponent<DlssRRCameraBinding>();
-                binding.profile = profile;
-                binding.Rebind();
-                Assert.IsTrue(service.CertifyContent(cameraId, profile.profileId, profile.version, profile.producerVersion,
-                    Array.Empty<ulong>()));
+                binding = camera.GetComponent<DlssRRCameraBinding>();
+                Assert.IsNotNull(binding);
+                Assert.AreSame(profile, binding.profile);
+                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
                 Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int code, out _));
                 Assert.AreEqual(0, code);
                 Assert.AreEqual(0xB1UL, (ulong)bound.SupportedClasses);
@@ -1614,16 +1613,14 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
 
                 Render("asset through camera component", -1, missingProducers);
 
-                service.InvalidateContent(cameraId);
+                binding.InvalidateContent();
                 Render("asset invalidated", 3, uncertified);
 
-                Assert.IsTrue(service.CertifyContent(cameraId, profile.profileId, profile.version, profile.producerVersion,
-                    Array.Empty<ulong>()));
+                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
                 Render("asset recertified", -1, missingProducers);
             }
             finally
             {
-                if (binding != null) UnityEngine.Object.DestroyImmediate(binding);
                 service.Dispose();
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
@@ -1678,11 +1675,10 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                binding = camera.gameObject.AddComponent<DlssRRCameraBinding>();
-                binding.profile = profile;
-                binding.Rebind();
-                Assert.IsTrue(service.CertifyContent(cameraId, profile.profileId, profile.version, profile.producerVersion,
-                    Array.Empty<ulong>()));
+                binding = camera.GetComponent<DlssRRCameraBinding>();
+                Assert.IsNotNull(binding);
+                Assert.AreSame(profile, binding.profile);
+                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
                 Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int code, out _));
                 Assert.AreEqual(0, code);
                 Assert.AreEqual(0xB1UL, (ulong)bound.SupportedClasses);
@@ -1706,12 +1702,118 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             }
             finally
             {
-                if (binding != null) UnityEngine.Object.DestroyImmediate(binding);
                 service.Dispose();
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
                 unload = SceneManager.UnloadSceneAsync(scene);
+            }
+            Assert.NotNull(unload);
+            yield return unload;
+            Assert.IsFalse(scene.isLoaded);
+        }
+
+        [UnityTest, Category("C5CoveragePreflight")]
+        public IEnumerator SponzaPersistentSceneBindingRequiresExplicitOwnerCertification()
+        {
+            const string assetPath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset";
+            const string missingProducers =
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
+            const string uncertified = "RR camera content inventory missing or stale; owner certification required";
+            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            var profile = AssetDatabase.LoadAssetAtPath<DlssRRContentProfile>(assetPath);
+            Assert.IsNotNull(profile);
+            Assert.IsTrue(profile.certified);
+            var production = (HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+            Assert.IsNotNull(production);
+            Assert.IsFalse(production.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction);
+            var previous = SceneManager.GetActiveScene();
+            var oldService = DlssRRServiceRegistry.Service;
+            var oldQualityAsset = QualitySettings.renderPipeline;
+            var asset = UnityEngine.Object.Instantiate(production);
+            var settings = asset.currentPlatformRenderPipelineSettings;
+            settings.allowDLSSRayReconstruction = true;
+            asset.currentPlatformRenderPipelineSettings = settings;
+
+            var backend = new FakeDlssRRBackend();
+            var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
+            var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
+            Scene scene = default;
+            AsyncOperation unload = null;
+            try
+            {
+                if (oldService != null) DlssRRServiceRegistry.Unregister(oldService);
+                service.Register();
+                yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
+                scene = SceneManager.GetSceneByName("Sponza_2");
+                Assert.IsTrue(scene.isLoaded);
+                QualitySettings.renderPipeline = asset;
+                SceneManager.SetActiveScene(scene);
+                var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
+                    .First(c => c.isActiveAndEnabled);
+                Assert.AreEqual("Camera_1", camera.name);
+                var data = camera.GetComponent<HDAdditionalCameraData>();
+                camera.stereoTargetEye = StereoTargetEyeMask.None;
+                data.xrRendering = false;
+                data.allowDynamicResolution = false;
+                data.allowDeepLearningSuperSampling = false;
+
+                backend.RenderWidth = (uint)camera.pixelWidth / 2;
+                backend.RenderHeight = (uint)camera.pixelHeight / 2;
+                service.RequestedMode = DlssRRRequestedMode.Off;
+                camera.Render();
+
+                int cameraId = camera.GetInstanceID();
+                var binding = camera.GetComponent<DlssRRCameraBinding>();
+                Assert.IsNotNull(binding);
+                Assert.AreSame(profile, binding.profile);
+                Debug.Log("[C-COV-01 persistent binding] phase=scene loaded without explicit certification");
+
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                Assert.IsFalse(service.TryGetCoverageProfile(cameraId, out _, out int beforeCode, out var beforeReason));
+                Assert.AreEqual(3, beforeCode);
+                Assert.AreEqual(uncertified, beforeReason);
+
+                DlssRRServiceSnapshot Render(string phase, int expectCode, string expectReason)
+                {
+                    service.RequestRetry(cameraId);
+                    camera.Render();
+                    var snapshot = service.GetCameraSnapshot(cameraId);
+                    Debug.Log($"[C-COV-01 persistent binding] phase={phase} code={snapshot.FailureCode} reason={snapshot.FailureReason}");
+                    Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode, phase);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome, phase);
+                    Assert.AreEqual(expectCode, snapshot.FailureCode, phase);
+                    Assert.AreEqual(expectReason, snapshot.FailureReason, phase);
+                    Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts, phase);
+                    return snapshot;
+                }
+
+                Render("persisted binding before explicit certification", 3, uncertified);
+
+                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
+                Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int code, out _));
+                Assert.AreEqual(0, code);
+                Assert.AreEqual(0xB1UL, (ulong)bound.SupportedClasses);
+                Render("persisted binding explicitly certified", -1, missingProducers);
+
+                binding.InvalidateContent();
+                Render("persisted binding invalidated", 3, uncertified);
+
+                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
+                Render("persisted binding recertified", -1, missingProducers);
+            }
+            finally
+            {
+                service.Dispose();
+                if (oldService != null) DlssRRServiceRegistry.Register(oldService);
+                SceneManager.SetActiveScene(previous);
+                if (scene.IsValid())
+                {
+                    foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
+                    unload = SceneManager.UnloadSceneAsync(scene);
+                }
+                QualitySettings.renderPipeline = oldQualityAsset;
+                UnityEngine.Object.Destroy(asset);
             }
             Assert.NotNull(unload);
             yield return unload;
@@ -1723,9 +1825,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         public IEnumerator SponzaOwnerInvalidationBeforeDecalMutationKeepsDecalRejectionAfterRecertification()
         {
             const string missingProducers =
-                "RR coverage rejected: Missing RR producers: DepthMotion, Deferred, HitDistance, BeforeTransparency, Sss, Input visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=0";
+                "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string decalRejection =
-                "RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=0";
+                "RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=5B";
             const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();

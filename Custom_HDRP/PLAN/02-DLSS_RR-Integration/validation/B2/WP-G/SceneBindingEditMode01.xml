@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 18:24:23Z" end-time="2026-12-24 18:24:24Z" duration="0.3568304">
+  <test-suite type="TestSuite" id="1530" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="383" result="Failed" site="Child" start-time="2026-12-24 18:24:23Z" end-time="2026-12-24 18:24:24Z" duration="0.356830" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1595" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="53" result="Failed" site="Child" start-time="2026-12-24 18:24:24Z" end-time="2026-12-24 18:24:24Z" duration="0.282822" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="65916" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1596" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="53" result="Failed" site="Child" start-time="2026-12-24 18:24:24Z" end-time="2026-12-24 18:24:24Z" duration="0.280633" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1597" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="53" result="Failed" site="Child" start-time="2026-12-24 18:24:24Z" end-time="2026-12-24 18:24:24Z" duration="0.277895" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1598" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="53" result="Failed" site="Child" start-time="2026-12-24 18:24:24Z" end-time="2026-12-24 18:24:24Z" duration="0.274269" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1599" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="53" result="Failed" site="Child" start-time="2026-12-24 18:24:24Z" end-time="2026-12-24 18:24:24Z" duration="0.270780" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestSuite" id="1602" name="WPC" fullname="Glx.DLSSRR.Tests.EditMode.WPC" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-24 18:24:24Z" end-time="2026-12-24 18:24:24Z" duration="0.264820" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="TestFixture" id="1592" name="SignedSponzaProfileAssetTests" fullname="Glx.DLSSRR.Tests.EditMode.WPC.SignedSponzaProfileAssetTests" classname="Glx.DLSSRR.Tests.EditMode.WPC.SignedSponzaProfileAssetTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-24 18:24:24Z" end-time="2026-12-24 18:24:24Z" duration="0.260121" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="Category" value="C5CoveragePreflight" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1594" name="SponzaScenePersistsSingleSignedProfileBindingOnCameraOne" fullname="Glx.DLSSRR.Tests.EditMode.WPC.SignedSponzaProfileAssetTests.SponzaScenePersistsSingleSignedProfileBindingOnCameraOne" methodname="SponzaScenePersistsSingleSignedProfileBindingOnCameraOne" classname="Glx.DLSSRR.Tests.EditMode.WPC.SignedSponzaProfileAssetTests" runstate="Runnable" seed="333677635" result="Failed" start-time="2026-12-24 18:24:24Z" end-time="2026-12-24 18:24:24Z" duration="0.246690" asserts="0">
+                    <properties />
+                    <failure>
+                      <message><![CDATA[  Expected: 0
+  But was:  1
+]]></message>
+                      <stack-trace><![CDATA[at Glx.DLSSRR.Tests.EditMode.WPC.SignedSponzaProfileAssetTests.SponzaScenePersistsSingleSignedProfileBindingOnCameraOne () [0x0031a] in E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Assets\Plugins\Glx.DLSSRR\Tests\EditMode\WP-C\SignedSponzaProfileAssetTests.cs:94
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
