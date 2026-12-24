@@ -18,6 +18,7 @@ namespace UnityEngine.Rendering.HighDefinition
             internal DlssRRViewportDesc viewport;
             internal bool descriptorsValid, queueFallbackValidated, nativeFallbackValidated;
             internal float preExposure, exposureScale;
+            internal bool exposureReset;
         }
 
         private DlssRRActiveMode FinalizeRRPreflight(HDCamera hdCamera, DecalSystem.CullResult decals)
@@ -41,14 +42,15 @@ namespace UnityEngine.Rendering.HighDefinition
                     (hdCamera.IsSSREnabled() || hdCamera.IsSSREnabled(true)) &&
                     ScreenSpaceReflection.RayTracingActive(reflections) && UsesQualityRTR(reflections)
             };
-            bool exposureResolved = TryResolveRRExposure(hdCamera, out var preExposure, out var exposureScale);
+            bool exposureResolved = TryResolveRRExposure(hdCamera, out var preExposure, out var exposureScale, out var exposureReset);
             if (exposureResolved)
             {
                 inputs.preExposure = preExposure;
                 inputs.exposureScale = exposureScale;
             }
+            inputs.exposureReset = exposureReset;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            RRPreflight.ExposureObserved?.Invoke(inputs.cameraId, inputs.preExposure, inputs.exposureScale, exposureResolved);
+            RRPreflight.ExposureObserved?.Invoke(inputs.cameraId, inputs.preExposure, inputs.exposureScale, exposureResolved, inputs.exposureReset);
 #endif
             var service = DlssRRServiceRegistry.Service;
             bool sss = hdCamera.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering);
@@ -78,18 +80,22 @@ namespace UnityEngine.Rendering.HighDefinition
             return RRPreflight.Evaluate(service, inputs, coverage);
         }
 
-        bool TryResolveRRExposure(HDCamera hdCamera, out float preExposure, out float exposureScale)
+        bool TryResolveRRExposure(HDCamera hdCamera, out float preExposure, out float exposureScale, out bool reset)
         {
             preExposure = exposureScale = 0f;
+            reset = hdCamera.resetPostProcessingHistory;
             if (!hdCamera.exposureControlFS)
                 return DlssRRExposure.TryResolve(false, true, hdCamera.resetPostProcessingHistory, 1f, 1f,
-                    out preExposure, out exposureScale, out _);
+                    out preExposure, out exposureScale, out reset);
             if (!TryGetRRFixedExposure(hdCamera, out var fixedMultiplier, out _))
+            {
+                reset = true;
                 return false;
+            }
             // Fixed/physical exposure is deterministic for this frame; automatic frames may depend
             // on GPU values (including ApplyExposure's next multiplier) and stay fail-closed.
             return DlssRRExposure.TryResolve(true, true, hdCamera.resetPostProcessingHistory, fixedMultiplier, null,
-                out preExposure, out exposureScale, out _);
+                out preExposure, out exposureScale, out reset);
         }
 
         static float[] RRRowMajorMatrix(Matrix4x4 matrix)
@@ -115,7 +121,7 @@ namespace UnityEngine.Rendering.HighDefinition
     internal static class RRPreflight
     {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        internal static Action<int, float, float, bool> ExposureObserved;
+        internal static Action<int, float, float, bool, bool> ExposureObserved;
 #endif
 
         internal static DlssRRActiveMode Evaluate(IDlssRRRuntimeService service,

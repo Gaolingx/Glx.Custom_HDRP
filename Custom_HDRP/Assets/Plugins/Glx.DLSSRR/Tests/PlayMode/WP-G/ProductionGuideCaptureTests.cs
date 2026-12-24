@@ -64,7 +64,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             Exposure exposureOverride = null;
             int observedExposureCamera = 0;
             float observedExposure = 0f, observedExposureScale = 0f;
-            bool observedExposureResolved = false;
+            bool observedExposureResolved = false, observedExposureReset = false;
 
             void OnRaw(Slot slot, AsyncGPUReadbackRequest request)
             {
@@ -185,13 +185,14 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     captureFrame = Time.frameCount;
                     layout = capture.Layout;
                 };
-                RRPreflight.ExposureObserved = (id, pre, scale, resolved) =>
+                RRPreflight.ExposureObserved = (id, pre, scale, resolved, reset) =>
                 {
                     if (id != cameraId) return;
                     observedExposureCamera = id;
                     observedExposure = pre;
                     observedExposureScale = scale;
                     observedExposureResolved = resolved;
+                    observedExposureReset = reset;
                 };
 
                 camera.enabled = true;
@@ -203,7 +204,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 var snapshot = service.GetCameraSnapshot(cameraId);
                 Debug.Log($"[P1 production] frame={captureFrame} scheduled={(uint)observed.scheduled:X} " +
                     $"depth={observed.sourceDepthFormat} motion={observed.sourceMotionFormat} " +
-                    $"exposure={observedExposure} scale={observedExposureScale} resolved={observedExposureResolved} " +
+                    $"exposure={observedExposure} scale={observedExposureScale} resolved={observedExposureResolved} reset={observedExposureReset} " +
                     $"code={snapshot.FailureCode} reason={snapshot.FailureReason}");
 
                 const float fixedEv2Multiplier = 1f / (1.2f * 4f);
@@ -319,6 +320,28 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 Assert.AreEqual("RR fallback copy/state restore not validated.", lowEv.FailureReason);
                 Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, lowEv.LastExecutionOutcome);
 
+                const float physicalAperture = 8f, physicalShutter = 1f / 32f;
+                const int physicalIso = 200;
+                camera.aperture = physicalAperture;
+                camera.shutterSpeed = physicalShutter;
+                camera.iso = physicalIso;
+                exposureOverride.mode.Override(ExposureMode.UsePhysicalCamera);
+                exposureOverride.compensation.Override(0f);
+                service.RequestRetry(cameraId);
+                camera.enabled = true;
+                camera.Render();
+                camera.enabled = false;
+                float physicalEv = ColorUtils.ComputeEV100(physicalAperture, physicalShutter, physicalIso);
+                float physicalExposure = 1f / (1.2f * Mathf.Pow(2f, physicalEv));
+                Assert.IsTrue(observedExposureResolved);
+                Assert.AreEqual(1f, observedExposureScale);
+                Assert.That(Mathf.Abs(observedExposure - physicalExposure), Is.LessThan(1e-4f));
+                var physical = service.GetCameraSnapshot(cameraId);
+                Assert.AreEqual("RR fallback copy/state restore not validated.", physical.FailureReason);
+                Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, physical.LastExecutionOutcome);
+                Debug.Log($"[C5 physical] ev={physicalEv} expected={physicalExposure} observed={observedExposure} " +
+                    $"scale={observedExposureScale} resolved={observedExposureResolved} reason={physical.FailureReason}");
+
                 exposureOverride.mode.Override(ExposureMode.AutomaticHistogram);
                 exposureOverride.fixedExposure.Override(2f);
                 service.RequestRetry(cameraId);
@@ -341,6 +364,37 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 Assert.That(Mathf.Abs(observedExposure - fixedEv2Multiplier), Is.LessThan(1e-4f));
                 var restored = service.GetCameraSnapshot(cameraId);
                 Assert.AreEqual("RR fallback copy/state restore not validated.", restored.FailureReason);
+                var inheritedCamera = HDCamera.GetOrCreate(camera);
+                inheritedCamera.resetPostProcessingHistory = true;
+                service.RequestRetry(cameraId);
+                camera.enabled = true;
+                camera.Render();
+                camera.enabled = false;
+                Assert.IsTrue(observedExposureResolved);
+                Assert.IsTrue(observedExposureReset);
+                Assert.AreEqual(1f, observedExposureScale);
+                Assert.That(Mathf.Abs(observedExposure - fixedEv2Multiplier), Is.LessThan(1e-4f));
+                Debug.Log($"[C5 reset] resolved={observedExposureResolved} reset={observedExposureReset} " +
+                    $"scale={observedExposureScale} exposure={observedExposure}");
+                inheritedCamera.SetParentCamera(inheritedCamera, false, 0f);
+                try
+                {
+                    service.RequestRetry(cameraId);
+                    camera.enabled = true;
+                    camera.Render();
+                    camera.enabled = false;
+                    Assert.IsFalse(observedExposureResolved);
+                    var inherited = service.GetCameraSnapshot(cameraId);
+                    Assert.AreEqual("RR current-frame exposure unavailable or invalid.", inherited.FailureReason);
+                    Assert.AreEqual(DlssRRActiveMode.Off, inherited.ActiveMode);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, inherited.LastExecutionOutcome);
+                    Debug.Log($"[C5 inherited] resolved={observedExposureResolved} reason={inherited.FailureReason} " +
+                        $"active={inherited.ActiveMode} outcome={inherited.LastExecutionOutcome}");
+                }
+                finally
+                {
+                    inheritedCamera.SetParentCamera(null, false, 0f);
+                }
                 Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts);
             }
             finally
