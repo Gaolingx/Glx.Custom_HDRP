@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 16:04:10Z" end-time="2026-12-24 16:04:10Z" duration="0.0838701">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-24 16:04:10Z" end-time="2026-12-24 16:04:10Z" duration="0.083870" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1035" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/B2-P0-OrdinaryUnityGate01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-24 16:04:10Z" end-time="2026-12-24 16:04:10Z" duration="0.071051" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33336" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1036" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-24 16:04:10Z" end-time="2026-12-24 16:04:10Z" duration="0.070574" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1037" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-24 16:04:10Z" end-time="2026-12-24 16:04:10Z" duration="0.070258" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1038" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-24 16:04:10Z" end-time="2026-12-24 16:04:10Z" duration="0.069946" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1039" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-24 16:04:10Z" end-time="2026-12-24 16:04:10Z" duration="0.069604" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-24 16:04:10Z" end-time="2026-12-24 16:04:10Z" duration="0.068438" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1014" name="OrdinaryHostRejectsW2bEntriesWithLiveUnityTextures" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.OrdinaryHostRejectsW2bEntriesWithLiveUnityTextures" methodname="OrdinaryHostRejectsW2bEntriesWithLiveUnityTextures" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="982194136" result="Passed" start-time="2026-12-24 16:04:10Z" end-time="2026-12-24 16:04:10Z" duration="0.055338" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="Ordinary Unity host build; no witness, SDK or production activation" />
+                  </properties>
+                  <output><![CDATA[[W2b ordinary host] before GPU work: init=Unavailable; generation=0; all keyed entries cold; tickets=0; callback=null; SDK=0
+[W2b ordinary host] after 1024 exact FP16 GPU pixels: init=Unavailable; generation=0; all keyed entries cold; tickets=0; callback=null; SDK=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

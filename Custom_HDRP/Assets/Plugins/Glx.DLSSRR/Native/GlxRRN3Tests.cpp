@@ -664,6 +664,59 @@ void warpRegisteredGeneration()
     std::puts("WARP resource registry: atomic validation, matching retirement, stale frame rejected and diagnostic registration cannot capture");
 }
 
+void warpResourceRegistrationAbi()
+{
+    auto device = warpDevice();
+    ComPtr<ID3D12Fence> fence;
+    CHECK(SUCCEEDED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(fence.GetAddressOf()))));
+    Fixture x(true, DXGI_FORMAT_R16G16B16A16_FLOAT);
+    auto& v = x.active.desc;
+    v.inputWidth = 64; v.inputHeight = 36;
+    v.outputWidth = 96; v.outputHeight = 54;
+    const GlxRRGenerationKey key{11, 5, v.viewportId, 0};
+    GlxRRResourceDesc unordered[n3::fallback]{};
+    ID3D12Resource* trusted[n3::fallback + 1]{};
+    std::array<ComPtr<ID3D12Resource>, n3::fallback + 1> owners;
+    unsigned count{};
+    const auto bind = [&](GlxRRResourceDesc r) {
+        const bool full = r.semantic == n3::output || r.semantic == n3::fallback;
+        r.width = full ? v.outputWidth : v.inputWidth;
+        r.height = full ? v.outputHeight : v.inputHeight;
+        auto& owner = owners[r.semantic];
+        owner = makeResource(*device.Get(), textureDesc(r), static_cast<D3D12_RESOURCE_STATES>(r.resourceState));
+        trusted[r.semantic] = owner.Get();
+        r.nativeResource = reinterpret_cast<uintptr_t>(owner.Get());
+        unordered[count++] = r;
+    };
+    bind(x.f.fallbackColor);
+    for (unsigned i = 0; i < x.f.resourceCount; ++i) bind(x.inputs[i]);
+    bind(x.f.rrOutput);
+    CHECK(count == n3::fallback);
+    CHECK(glx_rr_register_resource_generation(&key, &v, unordered, count) == GLX_RR_E_NOT_INITIALIZED);
+
+    n4::GenerationHost host;
+    CHECK(host.bind(key.deviceGeneration, *device.Get(), *fence.Get()) == GLX_RR_OK);
+    const auto install = [&](const GlxRRGenerationKey& k) {
+        GlxRRResourceDesc slots[n3::fallback + 1]{};
+        const auto status = validateResourceRegistration(&k, &v, unordered, count, slots);
+        if (status != GLX_RR_OK) return status;
+        return host.registerGeneration(k.deviceGeneration, k.resourceGeneration, v, true, slots, trusted);
+    };
+    const auto original = unordered[0];
+    unordered[0].nativeResource = 1;
+    CHECK(install(key) == GLX_RR_E_INVALID_ARG && host.canShutdown(key.deviceGeneration));
+    unordered[0] = original;
+    auto foreign = key;
+    ++foreign.deviceGeneration;
+    CHECK(install(foreign) == GLX_RR_E_INVALID_ARG && host.canShutdown(key.deviceGeneration));
+    CHECK(install(key) == GLX_RR_OK && !host.canShutdown(key.deviceGeneration));
+    CHECK(install(key) == GLX_RR_E_UNAVAILABLE);
+    CHECK(host.beginRetirement(key.deviceGeneration, 1, key.resourceGeneration) == GLX_RR_E_INVALID_ARG);
+    CHECK(host.beginRetirement(key.deviceGeneration, 0, key.resourceGeneration) == GLX_RR_OK);
+    CHECK(!session.module);
+    std::puts("Resource ABI: independently owned WARP textures; unordered registration, foreign key/address rejection, atomic install and unpublished zero handle; no frame tickets or SDK.");
+}
+
 void warpGenerationHost()
 {
     auto device = warpDevice();
@@ -1262,6 +1315,10 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && !std::strcmp(argv[1], "--warp-registered-generation")) {
         warpRegisteredGeneration();
+        return 0;
+    }
+    if (argc == 2 && !std::strcmp(argv[1], "--warp-resource-registration-abi")) {
+        warpResourceRegistrationAbi();
         return 0;
     }
     if (argc == 2 && !std::strcmp(argv[1], "--warp-generation-host")) {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -6,7 +7,10 @@ using Glx.DLSSRR.Contracts;
 using Glx.DLSSRR.Runtime;
 using Glx.DLSSRR.Tests.Fakes;
 using NUnit.Framework;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 
 namespace Glx.DLSSRR.Tests.EditMode.WPR
 {
@@ -342,6 +346,89 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 DlssRRServiceRegistry.Unregister(service);
                 if (previous != null) DlssRRServiceRegistry.Register(previous);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator LoadedSceneChangesRevokeCoverageUntilReattested()
+        {
+            const string path = "Assets/Scenes/SampleScene.unity";
+            yield return new EnterPlayMode();
+            var runtime = DlssRRServiceRegistry.Service as DLSSRRRuntimeService;
+            Assert.IsNotNull(runtime);
+            runtime.Register();
+            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            profile.certified = profile.specularHitDistanceExpected = true;
+            profile.profileId = profile.version = profile.producerVersion = 1;
+            profile.supportedClasses = DlssRRRenderableClass.DeferredLit;
+            const int first = 1, second = 2, provisional = 3;
+            bool Certify(int id) => runtime.CertifyContent(id, 1, 1, 1, Array.Empty<ulong>());
+            void Attest()
+            {
+                Assert.True(Certify(first));
+                Assert.True(Certify(second));
+                Assert.True(runtime.TryGetCoverageProfile(first, out _, out _, out _));
+                Assert.True(runtime.TryGetCoverageProfile(second, out _, out _, out _));
+                Assert.True(runtime.DeclareDynamic(provisional, 11));
+            }
+            void Rejected(string change, uint before)
+            {
+                Assert.AreEqual(before + 3u, runtime.Revision, change);
+                foreach (int id in new[] { first, second, provisional })
+                {
+                    Assert.False(runtime.TryGetCoverageProfile(id, out var snapshot, out var code, out var reason), change);
+                    Assert.AreEqual(0ul, snapshot.ProfileId, change);
+                    Assert.AreEqual((int)RRResult.Unsupported, code, change);
+                    StringAssert.Contains("owner certification required", reason, change);
+                }
+                Assert.True(Certify(provisional), "The provisional dynamic registration must not survive a scene change");
+                Debug.Log($"[RR coverage] {change}: stale certification rejected; provisional registration cleared");
+            }
+
+            var original = SceneManager.GetActiveScene();
+            Assert.False(SceneManager.GetSceneByPath(path).isLoaded);
+            try
+            {
+                runtime.BindProfile(first, profile);
+                runtime.BindProfile(second, profile);
+                runtime.BindProfile(provisional, profile);
+                Attest();
+                uint revision = runtime.Revision;
+                var load = EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Additive));
+                Assert.IsNotNull(load);
+                yield return load;
+                var added = SceneManager.GetSceneByPath(path);
+                Assert.True(added.isLoaded);
+                Assert.AreEqual(original, SceneManager.GetActiveScene());
+                Rejected("additive load", revision);
+
+                Attest();
+                revision = runtime.Revision;
+                Assert.True(SceneManager.SetActiveScene(added));
+                Rejected("active scene switch", revision);
+
+                Assert.True(SceneManager.SetActiveScene(original));
+                Attest();
+                revision = runtime.Revision;
+                var unload = SceneManager.UnloadSceneAsync(added);
+                Assert.IsNotNull(unload);
+                yield return unload;
+                Assert.False(SceneManager.GetSceneByPath(path).isLoaded);
+                Rejected("additive unload", revision);
+
+                Assert.True(Certify(first));
+                Assert.True(runtime.TryGetCoverageProfile(first, out _, out _, out _));
+                Assert.False(runtime.TryGetCoverageProfile(second, out _, out _, out _));
+                Assert.AreEqual(DlssRRActiveMode.Off, runtime.GetCameraSnapshot(first).ActiveMode);
+                Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, runtime.GetCameraSnapshot(first).LastExecutionOutcome);
+            }
+            finally
+            {
+                runtime.UnbindProfile(first);
+                runtime.UnbindProfile(second);
+                runtime.UnbindProfile(provisional);
+                UnityEngine.Object.Destroy(profile);
+            }
+            yield return new ExitPlayMode();
         }
 
         [Test]

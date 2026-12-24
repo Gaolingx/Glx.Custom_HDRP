@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 13:44:12Z" end-time="2026-12-24 13:44:12Z" duration="0.2688016">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-24 13:44:12Z" end-time="2026-12-24 13:44:12Z" duration="0.268802" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1003" name="ConsoleDispatch.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-P0-ConsoleDispatch01/Unity/Library/ScriptAssemblies/ConsoleDispatch.Tests.dll" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-24 13:44:12Z" end-time="2026-12-24 13:44:12Z" duration="0.081343" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="9136" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestFixture" id="1001" name="ConsoleDispatchTests" fullname="ConsoleDispatchTests" classname="ConsoleDispatchTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-24 13:44:12Z" end-time="2026-12-24 13:44:12Z" duration="0.080180" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1002" name="ConsoleRevokesBothBindingsBeforeCustomParserAndCommand" fullname="ConsoleDispatchTests.ConsoleRevokesBothBindingsBeforeCustomParserAndCommand" methodname="ConsoleRevokesBothBindingsBeforeCustomParserAndCommand" classname="ConsoleDispatchTests" runstate="Runnable" seed="1737551058" result="Passed" start-time="2026-12-24 13:44:12Z" end-time="2026-12-24 13:44:12Z" duration="0.906629" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <output><![CDATA[Available commands:
+    - <b>help</b>: Prints all commands
+    - <b>help [String commandName]</b>: Prints all matching commands
+    - <b>test-rr-before-dispatch [Argument input]</b>: Coverage test probe
+[RR console] blank retained certification; parser and command observed pre-dispatch revocation; help still executed
+GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

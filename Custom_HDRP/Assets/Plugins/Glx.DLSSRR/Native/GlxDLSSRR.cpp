@@ -158,6 +158,8 @@ struct UnityDeviceHost {
 };
 UnityDeviceHost unityHost;
 #ifdef GLX_RR_UNITY_HOST_WITNESS
+constexpr int registerLeaseEvent = GLX_RR_EVENT_EVALUATE + 1;
+constexpr int shutdownWitnessEvent = registerLeaseEvent + 1;
 int stopGenerationWitness() noexcept;
 #endif
 
@@ -188,6 +190,8 @@ void UNITY_INTERFACE_API unityHostEvent(UnityGfxDeviceEventType event) noexcept
                         kUnityD3D12EventConfigFlag_ModifiesCommandBuffersState, false};
                     for (int i = 1; i <= GLX_RR_EVENT_EVALUATE; ++i)
                         h.d3d->ConfigureEvent(h.eventId + i, i == GLX_RR_EVENT_VIEWPORT_ALLOCATE ? &modifies : &config);
+                    h.d3d->ConfigureEvent(h.eventId + registerLeaseEvent, &config);
+                    h.d3d->ConfigureEvent(h.eventId + shutdownWitnessEvent, &config);
 #endif
                     h.stopped = false;
                     ++h.generation;
@@ -415,7 +419,7 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnit
         h.graphics = graphics = interfaces->Get<IUnityGraphics>();
         if (!graphics) return;
 #ifdef GLX_RR_UNITY_HOST_WITNESS
-        h.eventId = graphics->ReserveEventIDRange(1 + GLX_RR_EVENT_EVALUATE);
+        h.eventId = graphics->ReserveEventIDRange(1 + shutdownWitnessEvent);
 #else
         h.eventId = graphics->ReserveEventIDRange(1);
 #endif
@@ -1407,6 +1411,13 @@ public:
         return prepareBootstrap(deviceGeneration, generation, desc, submitted, handle, ids, true);
     }
 
+    GlxRRResult prepareAllocationOnly(const GlxRRGenerationKey& key, const GlxRRFrameDesc& submitted,
+        uint32_t& handle, BootstrapIds& ids)
+    {
+        if (!matchesViewport(key.viewportId)) return GLX_RR_E_INVALID_ARG;
+        return prepareAllocationOnly(key.deviceGeneration, key.resourceGeneration, candidate.desc, submitted, handle, ids);
+    }
+
 private:
     GlxRRResult prepareBootstrap(uint64_t deviceGeneration, uint64_t generation, const GlxRRViewportDesc& desc,
         const GlxRRFrameDesc& submitted, uint32_t& handle, BootstrapIds& ids, bool allocationOnly)
@@ -1476,6 +1487,17 @@ public:
         if (!ids || poll(deviceGeneration) != GLX_RR_OK || !ring.cancelProvenUnhandedBatch(ids, count)) return false;
         stopIntake();
         return true;
+    }
+
+    GlxRRResult cancelGenerationBatch(const GlxRRGenerationKey& key, const int32_t* ids, uint32_t count)
+    {
+        if (!matchesViewport(key.viewportId) || key.resourceGeneration != resourceGeneration || !published)
+            return GLX_RR_E_INVALID_ARG;
+        const auto status = poll(key.deviceGeneration);
+        if (status != GLX_RR_OK) return status;
+        if (!ring.cancelProvenUnhandedBatch(ids, count)) return GLX_RR_E_INVALID_ARG;
+        stopIntake();
+        return GLX_RR_OK;
     }
 
     const Work* claim(uint64_t deviceGeneration, GlxRRRenderEventId event, int32_t id)
@@ -1681,13 +1703,26 @@ struct GenerationWitness {
     uint32_t handle{}, callbacks[6]{}, rejected{};
     uintptr_t list{};
     bool sameList{true}, fault{}, receiptSeen{}, unityAllocation{};
-    int32_t foreignFenceTicket{};
+    int32_t foreignFenceTicket{}, shutdownTicket{};
+    uint32_t shutdownCallbacks{};
     n4::ComPtr<ID3D12Fence> foreignFence;
     std::array<n4::ComPtr<ID3D12Resource>, n3::fallback + 1> owners;
 } witness;
 
+struct RegistrationWitness {
+    GlxRRGenerationKey key{};
+    GlxRRViewportDesc viewport{};
+    GlxRRResourceDesc slots[n3::fallback + 1]{};
+    UnityRenderBuffer buffers[n3::fallback + 1]{};
+    int32_t token{};
+    bool allocationOnly{};
+    GlxRRResult result{GLX_RR_E_PENDING};
+} registrationWitness;
+int32_t lastRegistrationWitnessToken{};
+
 int stopGenerationWitness() noexcept
 {
+    if (registrationWitness.token) registrationWitness.result = GLX_RR_E_DEVICE;
     if (!witness.host) return 0;
     if (witness.host->canShutdown(unityHost.generation)) {
         witness.host.reset();
@@ -1765,7 +1800,14 @@ void UNITY_INTERFACE_API generationWitnessEvent(int eventId, void* data) noexcep
     auto& h = unityHost;
     const int event = eventId - h.eventId;
     const auto ticket = reinterpret_cast<intptr_t>(data);
-    if (!w.host || h.stopped || !h.d3d || event < 1 || event > GLX_RR_EVENT_EVALUATE || ticket <= 0 || ticket > INT32_MAX) return;
+    if (!w.host || h.stopped || !h.d3d || ticket <= 0 || ticket > INT32_MAX) return;
+    if (event == shutdownWitnessEvent) {
+        if (session.module || h.d3d->GetDevice() != h.device.Get() || h.d3d->GetFrameFence() != h.fence.Get() ||
+            !w.host->claimShutdown(h.generation, static_cast<int32_t>(ticket))) return;
+        if (w.host->finishShutdown(h.generation, static_cast<int32_t>(ticket), GLX_RR_OK)) ++w.shutdownCallbacks;
+        return;
+    }
+    if (event < 1 || event > GLX_RR_EVENT_EVALUATE) return;
     const auto* work = w.host->claim(h.generation, static_cast<GlxRRRenderEventId>(event), static_cast<int32_t>(ticket));
     if (!work) { ++w.rejected; return; }
     UnityGraphicsD3D12RecordingState state{};
@@ -1812,9 +1854,138 @@ bool validGenerationKey(const GlxRRGenerationKey* key) noexcept
 {
     return key && key->deviceGeneration && key->resourceGeneration && key->viewportId && !key->reserved;
 }
+GlxRRResult validateResourceRegistration(const GlxRRGenerationKey* key, const GlxRRViewportDesc* viewport,
+    const GlxRRResourceDesc* resources, uint32_t count, GlxRRResourceDesc (&slots)[n3::fallback + 1])
+{
+    if (!validGenerationKey(key) || !viewport || !resources ||
+        (count != n3::fallback - 1 && count != n3::fallback)) return GLX_RR_E_INVALID_ARG;
+    ViewportCommand check{};
+    if (prepare({}, GLX_RR_EVENT_VIEWPORT_CREATE, 0, viewport, check).code != GLX_RR_OK ||
+        viewport->viewportId != key->viewportId || viewport->normalRoughnessMode != 1) return GLX_RR_E_INVALID_ARG;
+    uint32_t mask{};
+    for (uint32_t i = 0; i < count; ++i) {
+        const auto& resource = resources[i];
+        if (!resource.semantic || resource.semantic > n3::fallback) return GLX_RR_E_INVALID_ARG;
+        const uint32_t bit = 1u << resource.semantic;
+        if (mask & bit) return GLX_RR_E_INVALID_ARG;
+        mask |= bit;
+        slots[resource.semantic] = resource;
+    }
+    const bool sss = count == n3::fallback;
+    return n3::validResourceSlots(*viewport, sss ? GLX_RR_SEMANTIC_SSS : GLX_RR_SEMANTIC_COLOR_BEFORE_TRANSPARENCY,
+        key->resourceGeneration, slots) ? GLX_RR_OK : GLX_RR_E_INVALID_ARG;
+}
 } // namespace
 
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_register_resource_generation(const GlxRRGenerationKey* key,
+    const GlxRRViewportDesc* viewport, const GlxRRResourceDesc* resources, uint32_t count)
+{
+    GlxRRResourceDesc slots[n3::fallback + 1]{};
+    const auto status = validateResourceRegistration(key, viewport, resources, count, slots);
+    if (status != GLX_RR_OK) return status;
+    // Ordinary host has no trusted lease provider; ABI descriptor addresses cannot establish COM ownership.
+    return GLX_RR_E_NOT_INITIALIZED;
+}
+
 #ifdef GLX_RR_UNITY_HOST_WITNESS
+static void UNITY_INTERFACE_API registerRenderBuffersOnUnityThread(int eventId, void* data) noexcept
+{
+    Guard lock;
+    auto& r = registrationWitness;
+    auto& h = unityHost;
+    auto& w = witness;
+    if (eventId != h.eventId + registerLeaseEvent || !r.token || r.result != GLX_RR_E_PENDING ||
+        reinterpret_cast<intptr_t>(data) != r.token) return;
+    r.result = GLX_RR_E_DEVICE;
+    UnityGraphicsD3D12RecordingState state{};
+    n4::ComPtr<IUnknown> deviceId, listId, queueId;
+    auto* queue = h.d3d ? h.d3d->GetCommandQueue() : nullptr;
+    if (h.stopped || h.generation != r.key.deviceGeneration || !h.device || !h.fence || !queue ||
+        h.d3d->GetDevice() != h.device.Get() || h.d3d->GetFrameFence() != h.fence.Get() ||
+        !h.d3d->GetNextFrameFenceValue() || h.fence->GetCompletedValue() == UINT64_MAX ||
+        FAILED(h.device->GetDeviceRemovedReason()) || !h.d3d->CommandRecordingState(&state) ||
+        !state.commandList || state.commandList->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT ||
+        FAILED(h.device->QueryInterface(IID_PPV_ARGS(deviceId.GetAddressOf()))) ||
+        FAILED(queue->GetDevice(IID_PPV_ARGS(queueId.GetAddressOf()))) ||
+        FAILED(state.commandList->GetDevice(IID_PPV_ARGS(listId.GetAddressOf()))) ||
+        deviceId.Get() != queueId.Get() || deviceId.Get() != listId.Get()) return;
+    ID3D12Resource* trusted[n3::fallback + 1]{};
+    r.result = GLX_RR_E_INVALID_ARG;
+    for (unsigned i = 1; i <= n3::fallback; ++i) {
+        if (!r.buffers[i]) continue;
+        trusted[i] = h.d3d->TextureFromRenderBuffer(r.buffers[i]);
+        if (!trusted[i] || reinterpret_cast<uintptr_t>(trusted[i]) != r.slots[i].nativeResource) return;
+    }
+    if (!w.host) {
+        w.host.emplace();
+        r.result = w.host->bind(h.generation, *h.device.Get(), *h.fence.Get());
+        if (r.result != GLX_RR_OK) { w.host.reset(); return; }
+    }
+    r.result = w.host->registerGeneration(h.generation, r.key.resourceGeneration, r.viewport,
+        r.buffers[GLX_RR_SEMANTIC_SSS] != nullptr, r.slots, trusted, r.allocationOnly ?
+            n4::RegistrationStorage::UnityAllocationOnly : n4::RegistrationStorage::UnityLifetimeDiagnostic);
+    if (r.result != GLX_RR_OK) return;
+    w.unityAllocation = r.allocationOnly;
+    w.generation = r.key.resourceGeneration;
+    w.handle = 0;
+    w.frameFence = w.releaseFence = w.list = 0;
+    w.rejected = 0; w.sameList = true; w.fault = w.receiptSeen = false;
+    std::memset(w.callbacks, 0, sizeof(w.callbacks));
+}
+
+extern "C" GLX_RR_API GlxRRRenderEventFunc GLX_RR_CALL glx_rr_test_stage_render_buffer_lease(const GlxRRGenerationKey* key,
+    const GlxRRViewportDesc* viewport, const GlxRRResourceDesc* resources, const UnityRenderBuffer* buffers, uint32_t count,
+    int32_t allocationOnly, int32_t* eventBase, int32_t* eventId, int32_t* token, GlxRRRenderEventFunc* releaseCallback)
+{
+    Guard lock;
+    if (!eventBase || !eventId || !token || !releaseCallback) return nullptr;
+    *eventBase = *eventId = *token = 0;
+    *releaseCallback = nullptr;
+    auto& h = unityHost;
+    if (!buffers || registrationWitness.token || lastRegistrationWitnessToken == INT32_MAX || h.stopped || !h.d3d ||
+        !h.d3d->TextureFromRenderBuffer || !h.device || !h.fence || !validGenerationKey(key) ||
+        h.generation != key->deviceGeneration || (witness.host && !witness.host->canShutdown(h.generation))) return nullptr;
+    RegistrationWitness next{};
+    if (validateResourceRegistration(key, viewport, resources, count, next.slots) != GLX_RR_OK) return nullptr;
+    for (unsigned i = 0; i < count; ++i) {
+        if (!buffers[i]) return nullptr;
+        next.buffers[resources[i].semantic] = buffers[i];
+    }
+    next.key = *key;
+    next.viewport = *viewport;
+    next.allocationOnly = allocationOnly == 1;
+    next.token = ++lastRegistrationWitnessToken;
+    registrationWitness = next;
+    *eventBase = h.eventId;
+    *eventId = h.eventId + registerLeaseEvent;
+    *token = next.token;
+    *releaseCallback = generationWitnessEvent;
+    return registerRenderBuffersOnUnityThread;
+}
+
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_test_shutdown_result(uint64_t deviceGeneration, int32_t ticket, uint32_t* calls)
+{
+    Guard lock;
+    if (!calls) return GLX_RR_E_INVALID_ARG;
+    *calls = 0;
+    if (!witness.host || deviceGeneration != unityHost.generation || ticket <= 0 || ticket != witness.shutdownTicket)
+        return GLX_RR_E_INVALID_ARG;
+    if (unityHost.stopped) return GLX_RR_E_DEVICE;
+    *calls = witness.shutdownCallbacks;
+    return *calls ? GLX_RR_OK : GLX_RR_E_PENDING;
+}
+
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_test_render_buffer_lease_result(const GlxRRGenerationKey* key, int32_t token)
+{
+    Guard lock;
+    auto& r = registrationWitness;
+    if (!validGenerationKey(key) || !token || token != r.token || key->deviceGeneration != r.key.deviceGeneration ||
+        key->resourceGeneration != r.key.resourceGeneration || key->viewportId != r.key.viewportId) return GLX_RR_E_INVALID_ARG;
+    const auto result = r.result;
+    if (result != GLX_RR_E_PENDING) r = {};
+    return result;
+}
+
 static GlxRRRenderEventFunc registerUnityLeaseWitness(uint64_t generation,
     const GlxRRResourceDesc* input, uint32_t count, int32_t* eventBase, int32_t* results,
     uint32_t* handle = nullptr, int32_t* tickets = nullptr)
@@ -1995,6 +2166,59 @@ extern "C" GlxRRResult GLX_RR_CALL glx_rr_get_host_device_generation(uint64_t* o
         *outGeneration = h.generation;
         return GLX_RR_OK;
     }
+#endif
+    return GLX_RR_E_NOT_INITIALIZED;
+}
+
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_prepare_allocation_only(const GlxRRGenerationKey* key,
+    const GlxRRFrameDesc* frame, uint32_t* outHandle, GlxRRAllocationTickets* outTickets)
+{
+    Guard lock;
+    if (outHandle) *outHandle = 0;
+    if (outTickets) *outTickets = {};
+    if (!outHandle || !outTickets || !validGenerationKey(key) || !frame || frame->structSize != sizeof(*frame) ||
+        frame->viewportId != key->viewportId || !frame->frameIndex) return GLX_RR_E_INVALID_ARG;
+#ifdef GLX_RR_UNITY_HOST_WITNESS
+    if (witness.host && witness.unityAllocation) {
+        if (registrationWitness.token) return GLX_RR_E_PENDING;
+        uint32_t handle{};
+        n4::BootstrapIds ids{};
+        const auto status = witness.host->prepareAllocationOnly(*key, *frame, handle, ids);
+        if (status == GLX_RR_OK) {
+            *outHandle = witness.handle = handle;
+            *outTickets = {ids.create, ids.allocate};
+        }
+        return status;
+    }
+#endif
+    return GLX_RR_E_NOT_INITIALIZED;
+}
+
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_prepare_shutdown(uint64_t deviceGeneration, int32_t* outTicket)
+{
+    Guard lock;
+    if (!outTicket) return GLX_RR_E_INVALID_ARG;
+    *outTicket = 0;
+    if (!deviceGeneration) return GLX_RR_E_INVALID_ARG;
+#ifdef GLX_RR_UNITY_HOST_WITNESS
+    if (witness.host) {
+        if (deviceGeneration != unityHost.generation) return GLX_RR_E_INVALID_ARG;
+        if (registrationWitness.token) return GLX_RR_E_PENDING;
+        const auto status = witness.host->prepareShutdown(deviceGeneration, *outTicket);
+        if (status == GLX_RR_OK) witness.shutdownTicket = *outTicket;
+        return status;
+    }
+#endif
+    return GLX_RR_E_NOT_INITIALIZED;
+}
+
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_cancel_unhanded_batch(const GlxRRGenerationKey* key, const int32_t* ids, uint32_t count)
+{
+    Guard lock;
+    if (!validGenerationKey(key) || !ids || !count || count > n4::SubmissionRing::capacity)
+        return GLX_RR_E_INVALID_ARG;
+#ifdef GLX_RR_UNITY_HOST_WITNESS
+    if (witness.host) return witness.host->cancelGenerationBatch(*key, ids, count);
 #endif
     return GLX_RR_E_NOT_INITIALIZED;
 }

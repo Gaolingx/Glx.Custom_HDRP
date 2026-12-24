@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 15:57:25Z" end-time="2026-12-24 15:57:25Z" duration="0.1072328">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 15:57:25Z" end-time="2026-12-24 15:57:25Z" duration="0.107233" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1034" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/B2-P0-AllocationShutdownAbi01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 15:57:25Z" end-time="2026-12-24 15:57:25Z" duration="0.093491" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="32356" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1035" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 15:57:25Z" end-time="2026-12-24 15:57:25Z" duration="0.092845" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1036" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 15:57:25Z" end-time="2026-12-24 15:57:25Z" duration="0.092463" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1037" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 15:57:25Z" end-time="2026-12-24 15:57:25Z" duration="0.092098" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1038" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 15:57:25Z" end-time="2026-12-24 15:57:25Z" duration="0.091697" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="N3UnityPreflightTests" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-24 15:57:25Z" end-time="2026-12-24 15:57:25Z" duration="0.090486" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1018" name="RenderBufferLeaseUsesTwoTicketAbiAndOrderedShutdown" fullname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests.RenderBufferLeaseUsesTwoTicketAbiAndOrderedShutdown" methodname="RenderBufferLeaseUsesTwoTicketAbiAndOrderedShutdown" classname="Glx.DLSSRR.Tests.PlayMode.N3UnityPreflightTests" runstate="Explicit" seed="339451688" result="Passed" start-time="2026-12-24 15:57:25Z" end-time="2026-12-24 15:57:25Z" duration="0.076467" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="_SKIPREASON" value="SDK-free Unity keyed two-ticket fallback and ordered shutdown" />
+                    <property name="Category" value="W2bUnityAllocationShutdownAbi" />
+                  </properties>
+                  <output><![CDATA[[W2b RenderBuffer registration] generation=1; count=10; swapped=True; result=4; token=1; SDK=0
+[W2b RenderBuffer registration] generation=1; count=10; swapped=False; result=0; token=2; SDK=0
+[W2b allocation lease] generation=1; handle=1; tickets=1,2,0; matched fallback pixels=1024; SDK=0
+[W2b Native lease ABI] generation=1; registerFromRenderBuffer=True; release=3 work/target/completed=1433/1435/1435; Unity texture destroyed before ack; ackKnown=True; SDK=0
+[W2b RenderBuffer registration] generation=2; count=11; swapped=True; result=4; token=3; SDK=0
+[W2b RenderBuffer registration] generation=2; count=11; swapped=False; result=0; token=4; SDK=0
+[W2b allocation lease] generation=2; handle=2; tickets=4,5,0; matched fallback pixels=1536; SDK=0
+[W2b Native lease ABI] generation=2; registerFromRenderBuffer=True; release=6 work/target/completed=1437/1439/1439; Unity texture destroyed before ack; ackKnown=True; SDK=0
+[W2b ordered host shutdown] ticket=7; render-thread callbacks=1; SDK=0
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

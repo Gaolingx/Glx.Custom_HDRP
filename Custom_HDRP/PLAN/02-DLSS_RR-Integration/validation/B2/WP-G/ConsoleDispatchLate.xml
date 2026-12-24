@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 13:44:44Z" end-time="2026-12-24 13:44:45Z" duration="0.272344">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-24 13:44:44Z" end-time="2026-12-24 13:44:45Z" duration="0.272344" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1003" name="ConsoleDispatch.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-P0-ConsoleDispatch01/Unity/Library/ScriptAssemblies/ConsoleDispatch.Tests.dll" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-24 13:44:45Z" end-time="2026-12-24 13:44:45Z" duration="0.084271" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="56424" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestFixture" id="1001" name="ConsoleDispatchTests" fullname="ConsoleDispatchTests" classname="ConsoleDispatchTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-12-24 13:44:45Z" end-time="2026-12-24 13:44:45Z" duration="0.083064" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-case id="1002" name="ConsoleRevokesBothBindingsBeforeCustomParserAndCommand" fullname="ConsoleDispatchTests.ConsoleRevokesBothBindingsBeforeCustomParserAndCommand" methodname="ConsoleRevokesBothBindingsBeforeCustomParserAndCommand" classname="ConsoleDispatchTests" runstate="Runnable" seed="2092530996" result="Failed" start-time="2026-12-24 13:44:44Z" end-time="2026-12-24 13:44:45Z" duration="0.915169" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <failure>
+            <message><![CDATA[  The callback must see revocation before custom parsing starts
+  Expected: False
+  But was:  True
+]]></message>
+            <stack-trace><![CDATA[at ConsoleDispatchTests.VerifyDispatch () [0x001c6] in E:\DLSSRR-Evidence\B2-P0-ConsoleDispatch01\Unity\Assets\Tests\ConsoleDispatchTests.cs:69
+at ConsoleDispatchTests+<ConsoleRevokesBothBindingsBeforeCustomParserAndCommand>d__1.MoveNext () [0x0003e] in E:\DLSSRR-Evidence\B2-P0-ConsoleDispatch01\Unity\Assets\Tests\ConsoleDispatchTests.cs:18
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@1.1.33\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:46
+]]></stack-trace>
+          </failure>
+          <output><![CDATA[GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

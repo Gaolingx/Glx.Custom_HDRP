@@ -2419,7 +2419,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 cmd.DisableScissorRect();
 
                 Resize(hdCamera);
-                var rrMode = FinalizeRRPreflight(hdCamera, cullingResults);
+                var rrMode = FinalizeRRPreflight(hdCamera, decalCullingResults);
                 // Recheck the current volume stack: early setup runs before HDCamera.Update.
                 if (rrMode == DlssRRActiveMode.RayReconstruction)
                 {

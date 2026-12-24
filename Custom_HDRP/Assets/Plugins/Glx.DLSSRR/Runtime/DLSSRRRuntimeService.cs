@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Glx.DLSSRR.Contracts;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Glx.DLSSRR.Runtime
 {
@@ -271,9 +272,27 @@ namespace Glx.DLSSRR.Runtime
             s.Reason = reason;
         }
 
+        void OnSceneLoaded(Scene scene, LoadSceneMode mode) => InvalidateAllContent();
+        void OnSceneUnloaded(Scene scene) => InvalidateAllContent();
+        void OnActiveSceneChanged(Scene previous, Scene next) => InvalidateAllContent();
+
+        public void InvalidateAllContent()
+        {
+            foreach (var pair in profiles)
+                if (pair.Value.ContentCertified || pair.Value.Dynamic.Count != 0)
+                    InvalidateContent(pair.Key);
+        }
+
         public void Register()
         {
-            if (!disposed && DlssRRServiceRegistry.Service == null) DlssRRServiceRegistry.Register(this);
+            if (disposed || DlssRRServiceRegistry.Service != null) return;
+            DlssRRServiceRegistry.Register(this);
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneUnloaded -= OnSceneUnloaded;
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            SceneManager.sceneUnloaded += OnSceneUnloaded;
+            SceneManager.activeSceneChanged += OnActiveSceneChanged;
         }
 
         public void Dispose()
@@ -282,6 +301,9 @@ namespace Glx.DLSSRR.Runtime
             disposed = true;
             DlssRRServiceRegistry.Unregister(this);
             Application.quitting -= Dispose;
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneUnloaded -= OnSceneUnloaded;
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
             profiles.Clear();
             DeviceChanged();
             cameras.Clear();

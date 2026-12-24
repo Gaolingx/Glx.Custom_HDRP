@@ -1194,7 +1194,7 @@ D1–D8、D11–D12 的技术取舍源自 rev4 基线，并由 rev5 B0 owner 于
 
 ## C-ABI-01 宿主扩展审查稿
 
-**2026-12-23 owner 已签收本稿的 W2b 非 evaluate 宿主 ABI 范围。** 设备世代查询、开始退役、准备 RELEASE、回执和退役确认已导出；目前仅 SDK-free witness 构建接入观察与退役控制器，普通构建没有可用世代或活动控制器。其余宿主扩展尚未实现或导出。签收不包含 Present 认证、生产宿主放行、SDK 运行授权或后续 evaluate 接口与执行授权。owner 确认暂无锁定版本的官方 Present 支持依据；见下方 Present 门禁，生产宿主继续关闭。
+**2026-12-23 owner 已签收本稿的 W2b 非 evaluate 宿主 ABI 范围。** 设备世代查询、开始退役、准备 RELEASE、回执和退役确认已导出；目前仅 SDK-free witness 构建接入观察与退役控制器，普通构建没有可用世代或活动控制器。整批取消现已导出并有 C# 声明；普通构建冷态拒绝，活动整批取消仅在 SDK-free witness 接线验证。资源注册已导出、同步 C# 声明并验证普通冷态拒绝；[隔离 RenderBuffer 探针](../validation/B2/RunSummary.md#p0-w2b-unity-owned-renderbuffer-lease-source)证明活 Unity 租约可经 D3D12v8 渲染线程独立解析，包括 D32 与 SSS，且同尺寸交换地址会拒绝。[SDK-free 私有注册与退役](../validation/B2/RunSummary.md#p0-w2b-private-renderbuffer-registration-and-retirement)随后验证完整世代键、实际 Unity RELEASE fence、RTHandle 销毁与 host ack；普通宿主仍未接入，且仍须在安装结果不确定时保留租约。不能从描述符地址推定所有权。[两票分配和异步 Shutdown ABI](../validation/B2/RunSummary.md#p0-w2b-two-ticket-allocation-and-ordered-shutdown-abi)已导出，普通构建冷态拒绝；SDK-free witness 验证两票回退和退役确认后的单次逻辑关闭，不接通实际 SDK shutdown 或普通宿主。签收不包含 Present 认证、生产宿主放行、SDK 运行授权或后续 evaluate 接口与执行授权。owner 确认暂无锁定版本的官方 Present 支持依据；见下方 Present 门禁，生产宿主继续关闭。
 
 rev7 的逐票入口不足以表达 C-LIFE-01 的原子首帧、取消和宿主退役。本节不修改 rev7 生效 ABI、Contracts C0 或 SDK 授权；测试 `glx_n4_*` 不作为生产入口。
 

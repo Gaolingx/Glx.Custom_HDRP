@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 15:24:27Z" end-time="2026-12-24 15:24:27Z" duration="0.0622946">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-24 15:24:27Z" end-time="2026-12-24 15:24:27Z" duration="0.062295" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1034" name="Glx.DLSSRR.N3PreflightTests.dll" fullname="E:/DLSSRR-Evidence/B2-P0-UnityLeaseSource01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.N3PreflightTests.dll" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-24 15:24:27Z" end-time="2026-12-24 15:24:27Z" duration="0.050596" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="40828" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1035" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-24 15:24:27Z" end-time="2026-12-24 15:24:27Z" duration="0.050030" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1036" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-24 15:24:27Z" end-time="2026-12-24 15:24:27Z" duration="0.049617" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1037" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-24 15:24:27Z" end-time="2026-12-24 15:24:27Z" duration="0.049228" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1038" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="31" result="Passed" start-time="2026-12-24 15:24:27Z" end-time="2026-12-24 15:24:27Z" duration="0.048818" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1032" name="UnityLeaseSourceTests" fullname="Glx.DLSSRR.Tests.PlayMode.UnityLeaseSourceTests" classname="Glx.DLSSRR.Tests.PlayMode.UnityLeaseSourceTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-24 15:24:27Z" end-time="2026-12-24 15:24:27Z" duration="0.047630" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1033" name="UnityD3D12ResolvesHeldRenderBuffersIndependently" fullname="Glx.DLSSRR.Tests.PlayMode.UnityLeaseSourceTests.UnityD3D12ResolvesHeldRenderBuffersIndependently" methodname="UnityD3D12ResolvesHeldRenderBuffersIndependently" classname="Glx.DLSSRR.Tests.PlayMode.UnityLeaseSourceTests" runstate="Runnable" seed="711264193" result="Passed" start-time="2026-12-24 15:24:27Z" end-time="2026-12-24 15:24:27Z" duration="0.039006" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[[Lease source input] gen=0 slot=InputColor buffer=True nativeTexture=True
+[Lease source input] gen=0 slot=OutputColor buffer=True nativeTexture=True
+[Lease source input] gen=0 slot=Depth buffer=True nativeTexture=True
+[Lease source input] gen=0 slot=MotionVectors buffer=True nativeTexture=True
+[Lease source input] gen=0 slot=Albedo buffer=True nativeTexture=True
+[Lease source input] gen=0 slot=SpecularAlbedo buffer=True nativeTexture=True
+[Lease source input] gen=0 slot=NormalRoughness buffer=True nativeTexture=True
+[Lease source input] gen=0 slot=SpecularHitDistance buffer=True nativeTexture=True
+[Lease source input] gen=0 slot=ColorBeforeTransparency buffer=True nativeTexture=True
+[Lease source input] gen=0 slot=FallbackColor buffer=True nativeTexture=True
+[Lease source result] gen=0 sss=False swap=False code=0 supplied=5ff nonnull=5ff mapped=5ff matched=5ff owner=5ff extent=5ff fence=1432/1433
+[Lease source result] gen=0 sss=False swap=True code=4 supplied=5ff nonnull=5ff mapped=5ff matched=1fd owner=5ff extent=5ff fence=1432/1433
+[Lease source input] gen=1 slot=InputColor buffer=True nativeTexture=True
+[Lease source input] gen=1 slot=OutputColor buffer=True nativeTexture=True
+[Lease source input] gen=1 slot=Depth buffer=True nativeTexture=True
+[Lease source input] gen=1 slot=MotionVectors buffer=True nativeTexture=True
+[Lease source input] gen=1 slot=Albedo buffer=True nativeTexture=True
+[Lease source input] gen=1 slot=SpecularAlbedo buffer=True nativeTexture=True
+[Lease source input] gen=1 slot=NormalRoughness buffer=True nativeTexture=True
+[Lease source input] gen=1 slot=SpecularHitDistance buffer=True nativeTexture=True
+[Lease source input] gen=1 slot=ColorBeforeTransparency buffer=True nativeTexture=True
+[Lease source input] gen=1 slot=SubsurfaceScattering buffer=True nativeTexture=True
+[Lease source input] gen=1 slot=FallbackColor buffer=True nativeTexture=True
+[Lease source result] gen=1 sss=True swap=False code=0 supplied=7ff nonnull=7ff mapped=7ff matched=7ff owner=7ff extent=7ff fence=1432/1433
+[Lease source result] gen=1 sss=True swap=True code=4 supplied=7ff nonnull=7ff mapped=7ff matched=3fd owner=7ff extent=7ff fence=1432/1433
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -120,6 +120,13 @@ typedef struct GlxRRReleaseReceipt {
 #pragma pack(pop)
 
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_host_device_generation(uint64_t* outGeneration);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_register_resource_generation(const GlxRRGenerationKey* key,
+    const GlxRRViewportDesc* viewport, const GlxRRResourceDesc* resources, uint32_t count);
+typedef struct GlxRRAllocationTickets { int32_t create, allocate; } GlxRRAllocationTickets;
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_prepare_allocation_only(const GlxRRGenerationKey* key,
+    const GlxRRFrameDesc* frame, uint32_t* outHandle, GlxRRAllocationTickets* outTickets);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_prepare_shutdown(uint64_t deviceGeneration, int32_t* outTicket);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_cancel_unhanded_batch(const GlxRRGenerationKey* key, const int32_t* ids, uint32_t count);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_begin_retirement(const GlxRRGenerationKey* key, uint32_t handle);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_prepare_release(const GlxRRGenerationKey* key, uint32_t handle, int32_t* outReleaseTicket);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_release_receipt(const GlxRRGenerationKey* key, uint32_t handle,

@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using Glx.DLSSRR.Contracts;
 using NUnit.Framework;
 using Inputs = UnityEngine.Rendering.HighDefinition.HDRenderPipeline.RRPreflightInputs;
@@ -101,6 +102,81 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             var report = RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false, (RRProducer)uint.MaxValue);
             Check(report);
             StringAssert.Contains("Missing RR producers", service.state.FailureReason);
+        }
+
+        sealed class CoverageProbePass : CustomPass { }
+
+        [Test]
+        public void ExecutableCustomPassRejectsAnOtherwiseCertifiedProfile()
+        {
+            var cameraObject = new GameObject("RR custom pass camera", typeof(Camera));
+            var otherObject = new GameObject("Other camera", typeof(Camera));
+            var volumeObject = new GameObject("RR custom pass volume", typeof(CustomPassVolume));
+            var camera = cameraObject.GetComponent<Camera>();
+            var hd = new HDCamera(camera) { volumeAnchor = camera.transform, volumeLayerMask = 0 };
+            var volume = volumeObject.GetComponent<CustomPassVolume>();
+            var pass = new CoverageProbePass { enabled = false };
+            volume.customPasses.Add(pass);
+            DlssRRGuideCoverageReport Capture()
+            {
+                CustomPassVolume.Update(hd);
+                return RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false,
+                    (RRProducer)uint.MaxValue, CustomPassVolume.HasExecutablePass(hd));
+            }
+            const ulong custom = (ulong)DlssRRRenderableClass.Custom;
+            try
+            {
+                volume.targetCamera = camera;
+                var disabled = Capture();
+                Assert.AreEqual(0UL, disabled.UnsupportedClasses & custom);
+                StringAssert.Contains("Missing RR producers", disabled.FailureReason);
+
+                pass.enabled = true;
+                volume.targetCamera = otherObject.GetComponent<Camera>();
+                Assert.AreEqual(0UL, Capture().UnsupportedClasses & custom);
+
+                volume.targetCamera = camera;
+                var active = Capture();
+                Assert.AreEqual(custom, active.VisibleClasses & custom);
+                Assert.AreEqual(custom, active.UnsupportedClasses & custom);
+                Assert.AreEqual(uint.MaxValue, active.UnknownRendererCount);
+                Assert.AreEqual(uint.MaxValue, active.UnsupportedMaterialCount);
+                Check(active);
+                StringAssert.Contains("Unsupported RR renderable classes: Custom", service.state.FailureReason);
+                pass.enabled = false;
+                Assert.AreEqual(0UL, Capture().UnsupportedClasses & custom);
+                TestContext.WriteLine("Targeted and enabled: Custom rejected; disabled and other-camera cases: no Custom rejection.");
+            }
+            finally
+            {
+                CoreUtils.Destroy(volumeObject);
+                CustomPassVolume.Update(hd);
+                typeof(HDCamera).GetMethod("Dispose", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(hd, null);
+                CoreUtils.Destroy(otherObject);
+                CoreUtils.Destroy(cameraObject);
+            }
+        }
+
+        [Test]
+        public void CurrentDecalProjectorCandidatesRejectAnOtherwiseCertifiedProfile()
+        {
+            using var current = new DecalSystem.CullResult { numResults = 1 };
+            using var otherCamera = new DecalSystem.CullResult();
+            DlssRRGuideCoverageReport Capture(bool decalsEnabled, DecalSystem.CullResult cameraResult)
+                => RRGuideCoverageBuilder.Build(service, input.cameraId, input.frameIndex, true, false, false,
+                    (RRProducer)uint.MaxValue, decalProjector: RRGuideCoverageBuilder.HasDecalProjectorCandidate(decalsEnabled, cameraResult));
+
+            Assert.AreEqual(0UL, Capture(true, otherCamera).UnsupportedClasses);
+            Assert.AreEqual(0UL, Capture(false, current).UnsupportedClasses);
+            var active = Capture(true, current);
+            const ulong decal = (ulong)DlssRRRenderableClass.Decal;
+            Assert.AreEqual(decal, active.VisibleClasses & decal);
+            Assert.AreEqual(decal, active.UnsupportedClasses);
+            Assert.AreEqual(uint.MaxValue, active.UnknownRendererCount);
+            Assert.AreEqual(uint.MaxValue, active.UnsupportedMaterialCount);
+            Check(active);
+            StringAssert.Contains("Unsupported RR renderable classes: Decal", service.state.FailureReason);
+            TestContext.WriteLine("Per-request projector candidate rejected before route selection; zero count and Decals disabled add no Decal rejection.");
         }
 
         [Test]

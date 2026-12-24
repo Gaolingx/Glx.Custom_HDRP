@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 13:37:16Z" end-time="2026-12-24 13:37:16Z" duration="0.0961137">
+  <test-suite type="TestSuite" id="1448" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="327" result="Passed" start-time="2026-12-24 13:37:16Z" end-time="2026-12-24 13:37:16Z" duration="0.096114" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1878" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-P0-CustomPass01/Unity/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="88" result="Passed" start-time="2026-12-24 13:37:16Z" end-time="2026-12-24 13:37:16Z" duration="0.078507" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="47176" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1879" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-24 13:37:16Z" end-time="2026-12-24 13:37:16Z" duration="0.076910" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1880" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-24 13:37:16Z" end-time="2026-12-24 13:37:16Z" duration="0.073983" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1881" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-24 13:37:16Z" end-time="2026-12-24 13:37:16Z" duration="0.070937" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1882" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="86" result="Passed" start-time="2026-12-24 13:37:16Z" end-time="2026-12-24 13:37:16Z" duration="0.067873" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1792" name="RRPreflightTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-24 13:37:16Z" end-time="2026-12-24 13:37:16Z" duration="0.064437" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1796" name="ExecutableCustomPassRejectsAnOtherwiseCertifiedProfile" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.ExecutableCustomPassRejectsAnOtherwiseCertifiedProfile" methodname="ExecutableCustomPassRejectsAnOtherwiseCertifiedProfile" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="1874050524" result="Passed" start-time="2026-12-24 13:37:16Z" end-time="2026-12-24 13:37:16Z" duration="0.052535" asserts="0">
+                  <properties />
+                  <output><![CDATA[Targeted and enabled: Custom rejected; disabled and other-camera cases: no Custom rejection.
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

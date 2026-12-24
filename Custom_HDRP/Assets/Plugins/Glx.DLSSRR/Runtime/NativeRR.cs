@@ -91,6 +91,12 @@ namespace Glx.DLSSRR.Runtime
         public ulong lastWorkTarget, releaseTarget, completed;
     }
 
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct NativeRRAllocationTickets
+    {
+        public int create, allocate;
+    }
+
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     internal delegate void NativeRRRenderEventFunc(int eventId, IntPtr data);
 
@@ -131,6 +137,16 @@ namespace Glx.DLSSRR.Runtime
         internal static extern RRResult glx_rr_get_last_error(IntPtr buffer, uint size);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_get_host_device_generation(out ulong generation);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern unsafe RRResult glx_rr_register_resource_generation(in NativeRRGenerationKey key,
+            in NativeRRViewportDesc viewport, NativeRRResourceDesc* resources, uint count);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern unsafe RRResult glx_rr_cancel_unhanded_batch(in NativeRRGenerationKey key, int* ids, uint count);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern unsafe RRResult glx_rr_prepare_allocation_only(in NativeRRGenerationKey key,
+            in NativeRRFrameDesc frame, out uint handle, out NativeRRAllocationTickets tickets);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_prepare_shutdown(ulong deviceGeneration, out int ticket);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_begin_retirement(in NativeRRGenerationKey key, uint handle);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]

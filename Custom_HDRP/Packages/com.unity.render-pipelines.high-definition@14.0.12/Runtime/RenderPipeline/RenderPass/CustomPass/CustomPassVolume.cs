@@ -320,6 +320,14 @@ namespace UnityEngine.Rendering.HighDefinition
             });
         }
 
+        internal static bool HasExecutablePass(HDCamera hdCamera)
+        {
+            foreach (var volume in m_OverlappingPassVolumes)
+                if (volume != null && volume.WillExecuteInjectionPoint(hdCamera))
+                    return true;
+            return false;
+        }
+
         internal void AggregateCullingParameters(ref ScriptableCullingParameters cullingParameters, HDCamera hdCamera)
         {
             foreach (var pass in customPasses)

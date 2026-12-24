@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.0765336">
+  <test-suite type="TestSuite" id="1449" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="328" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.076534" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1880" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/DLSSRR-Evidence/B2-P0-DecalProjector01/Unity/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="89" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.056625" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="49656" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1881" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="87" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.054952" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1882" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="87" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.051958" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1883" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="87" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.048915" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1884" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="87" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.045824" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1885" name="RayTracingRR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.030038" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestSuite" id="1886" name="WPB" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.026459" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="TestFixture" id="1851" name="RRCallsiteTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.022764" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1852" name="PreflightUsesCurrentCullAfterResizeBeforePost" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests.PreflightUsesCurrentCullAfterResizeBeforePost" methodname="PreflightUsesCurrentCullAfterResizeBeforePost" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRCallsiteTests" runstate="Runnable" seed="271610345" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.010493" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestFixture" id="1793" name="RRPreflightTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.012338" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1798" name="CurrentDecalProjectorCandidatesRejectAnOtherwiseCertifiedProfile" fullname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests.CurrentDecalProjectorCandidatesRejectAnOtherwiseCertifiedProfile" methodname="CurrentDecalProjectorCandidatesRejectAnOtherwiseCertifiedProfile" classname="UnityEngine.Rendering.HighDefinition.Tests.RRPreflightTests" runstate="Runnable" seed="1203894696" result="Passed" start-time="2026-12-24 16:49:41Z" end-time="2026-12-24 16:49:41Z" duration="0.010292" asserts="0">
+                  <properties />
+                  <output><![CDATA[Per-request projector candidate rejected before route selection; zero count and Decals disabled add no Decal rejection.
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

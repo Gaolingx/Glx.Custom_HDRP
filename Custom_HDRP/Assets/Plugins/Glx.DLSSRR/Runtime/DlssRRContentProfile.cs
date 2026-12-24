@@ -116,8 +116,7 @@ namespace Glx.DLSSRR.Runtime
             Invalidate(Camera(cameraId));
         }
 
-        // The project owner must call this BEFORE an untracked scene/material change.
-        // No renderer enumeration or scene completeness inference is available here.
+        // Owners must still invalidate before untracked mutations; scene notifications arrive after the change.
         public void InvalidateContent(int cameraId)
         {
             if (!profiles.TryGetValue(cameraId, out var binding)) return;

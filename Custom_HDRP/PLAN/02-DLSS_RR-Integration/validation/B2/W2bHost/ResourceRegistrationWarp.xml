@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="(empty)"
+	tests="1"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname=""
+	time="0"
+	timestamp="2026-12-24T23:12:02"
+	>
+	<testcase name="W2bWarpResourceRegistrationAbi" classname="W2bWarpResourceRegistrationAbi" time="0.0550875" status="run">
+		<properties/>
+		<system-out>D3D12 WARP adapter: Microsoft Basic Render Driver
+Resource ABI: independently owned WARP textures; unordered registration, foreign key/address rejection, atomic install and unpublished zero handle; no frame tickets or SDK.
+</system-out>
+	</testcase>
+</testsuite>

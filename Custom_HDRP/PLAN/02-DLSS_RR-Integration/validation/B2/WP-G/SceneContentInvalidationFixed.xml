@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-24 13:27:55Z" end-time="2026-12-24 13:27:55Z" duration="0.2862096">
+  <test-suite type="TestSuite" id="1000" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="50" result="Passed" start-time="2026-12-24 13:27:55Z" end-time="2026-12-24 13:27:55Z" duration="0.286210" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1061" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/DLSSRR-Evidence/B2-P0-ContentInvalidation01/Unity/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="50" result="Passed" start-time="2026-12-24 13:27:55Z" end-time="2026-12-24 13:27:55Z" duration="0.097395" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="21228" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1062" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="50" result="Passed" start-time="2026-12-24 13:27:55Z" end-time="2026-12-24 13:27:55Z" duration="0.096728" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1063" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="50" result="Passed" start-time="2026-12-24 13:27:55Z" end-time="2026-12-24 13:27:55Z" duration="0.096336" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1064" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="50" result="Passed" start-time="2026-12-24 13:27:55Z" end-time="2026-12-24 13:27:55Z" duration="0.094487" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1065" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="50" result="Passed" start-time="2026-12-24 13:27:55Z" end-time="2026-12-24 13:27:55Z" duration="0.094127" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1067" name="WPR" fullname="Glx.DLSSRR.Tests.EditMode.WPR" runstate="Runnable" testcasecount="47" result="Passed" start-time="2026-12-24 13:27:55Z" end-time="2026-12-24 13:27:55Z" duration="0.093646" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1005" name="RuntimeW1Tests" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="38" result="Passed" start-time="2026-12-24 13:27:55Z" end-time="2026-12-24 13:27:55Z" duration="0.092265" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1017" name="LoadedSceneChangesRevokeCoverageUntilReattested" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.LoadedSceneChangesRevokeCoverageUntilReattested" methodname="LoadedSceneChangesRevokeCoverageUntilReattested" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="931176210" result="Passed" start-time="2026-12-24 13:27:54Z" end-time="2026-12-24 13:27:55Z" duration="0.918247" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                    <output><![CDATA[AudioListener component deleted: Component belongs to a disabled built-in package.
+[RR coverage] additive load: stale certification rejected; provisional registration cleared
+[RR coverage] active scene switch: stale certification rejected; provisional registration cleared
+[RR coverage] additive unload: stale certification rejected; provisional registration cleared
+GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

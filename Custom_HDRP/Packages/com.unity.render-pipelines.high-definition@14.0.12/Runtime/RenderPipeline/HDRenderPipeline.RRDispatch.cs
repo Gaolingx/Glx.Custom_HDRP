@@ -18,7 +18,7 @@ namespace UnityEngine.Rendering.HighDefinition
             internal float preExposure, exposureScale;
         }
 
-        private DlssRRActiveMode FinalizeRRPreflight(HDCamera hdCamera, CullingResults cullingResults)
+        private DlssRRActiveMode FinalizeRRPreflight(HDCamera hdCamera, DecalSystem.CullResult decals)
         {
             if (!hdCamera.RRRequestedCandidate)
                 return DlssRRActiveMode.Off;
@@ -48,9 +48,13 @@ namespace UnityEngine.Rendering.HighDefinition
             bool sss = hdCamera.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering);
             bool rtSss = sss && hdCamera.frameSettings.IsEnabled(FrameSettingsField.RayTracing) &&
                 hdCamera.volumeStack.GetComponent<SubSurfaceScattering>().rayTracing.value && GetRayTracingState() && GetRayTracingClusterState();
+            bool customPass = hdCamera.frameSettings.IsEnabled(FrameSettingsField.CustomPass) &&
+                CustomPassVolume.HasExecutablePass(hdCamera);
+            bool decalProjector = RRGuideCoverageBuilder.HasDecalProjectorCandidate(
+                hdCamera.frameSettings.IsEnabled(FrameSettingsField.Decals), decals);
             // Diagnostic captures cannot certify production producers at preflight.
             var coverage = RRGuideCoverageBuilder.Build(service, inputs.cameraId, inputs.frameIndex,
-                hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors), sss, rtSss, 0);
+                hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors), sss, rtSss, 0, customPass, decalProjector);
             return RRPreflight.Evaluate(service, inputs, coverage);
         }
     }

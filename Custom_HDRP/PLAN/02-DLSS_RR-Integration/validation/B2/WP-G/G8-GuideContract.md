@@ -18,6 +18,8 @@ Deferred 相机不等于 StackLit 写入光栅 GBuffer。随后 [V5/Run-01](../.
 
 原始 `ContentInventory03/Sponza.json` 的 SHA-256 与报告一致。65 个特殊槽分为：LayeredLit 18、像素位移标准 Lit 16（Bricks、Floor、Lion_Head、Lion_Shield）、双面镂空透射 19、SSS/透射 8、透明双面镂空 4。分组是静态材质的实际配置，不等于已通过对应 Guide。场景 `Sponza_2.unity:2595–2655` 的几何实例没有材质覆盖；`Camera_1` 的控制脚本只改相机，备用动画相机根默认关闭。现有动态 UI 主要是 Screen Space Overlay 控制台及 FPS 字样，不能替代相机 3D 渲染器清单。活动 `ScreenshotCameras` 根有未解析脚本（`Sponza_2.unity:397–446`）；其职责不能按名称猜测。Owner 仍需确认目标配置、该引用的处理方式、允许的控制台命令，以及是否存在运行时加载、材质覆写、面光发光网格或 Custom Pass 注入。没有据此生成已认证 Profile，也没有把动态键填为空。
 
+[特殊槽证据索引](file:///E:/DLSSRR-Evidence/B2-P0-SpecialSlotCoverage01/SpecialSlots.tsv#L1) 逐槽关联已有实测：18 个 LayeredLit 有原场景身份匹配的隔离读回；4 个挂链只有整组贡献；9 个 Bricks 只有同材质夹具；其余 34 个待可归因读回。正式 owner 清单、生产可见性及完整 Guide 仍全部待核对；见[原始索引与反例](../RunSummary.md#p0-sponza-special-slot-evidence-crosswalk--2026-12-24)。新增 [19 个双面镂空透射隔离槽](../RunSummary.md#p0-sponza-original-double-sided-cutouttransmission-slots--2026-12-24)后，当时为 37 槽逐槽隔离、4 槽整组、9 槽材质级、15 槽无可归因读回。19 槽只验证该夹具的 Deferred 三路和零 F0 透射，不能升级为生产 Guide 就绪。新增 [16 个原场景像素位移槽](../RunSummary.md#p0-sponza-original-pixel-displacement-slots--2026-12-24)后，当时为 53 槽逐槽隔离、4 槽整组、8 槽无可归因读回。8/9 个绑定高度图的 Bricks 槽观察到显著 Albedo 变化，BrickTrim_B 两视角未观察到显著变化；Floor_Lower 重放一致，原始首帧异常仍保留。[8 个原场景 SSS/透射槽](../RunSummary.md#p0-sponza-original-ssstransmission-slots--2026-12-24)进一步核对了屏幕空间 SSS 开关、正亮度贡献与实际绑定零 F0；当时为 61 槽逐槽隔离、4 个透明挂链整组。[四个挂链](../RunSummary.md#p0-sponza-original-transparent-cutout-chain-slots--2026-12-24)的原材质、隐藏与关闭镂空对照进一步核对了独立颜色贡献和无深度/MV 写入，[当前索引](file:///E:/DLSSRR-Evidence/B2-P0-TransparentSlots01/CurrentSpecialSlots.tsv#L1)覆盖全部 65 个隔离逐槽身份。归因不等于生产 Guide 签收，未改变正式 owner 清单或生产覆盖门禁。
+
 ### Sponza 纹理引用复核（ContentInventory04）
 
 外置 `E:/DLSSRR-Evidence/B2-W2a-03/ContentInventory04` 的 schema 3 清单来自 Unity 2022.3.62f1 `-batchmode -nographics`，exit 0，日志确认 `Null Device`。24 个 `.mat` 与仓库、隔离副本逐字节一致，217 个槽身份及候选分类不变。用 `python Measure-ContentTextures.py <Unity工程根目录> <外置Sponza.json>` 从 `validation` 目录复核；按材质 local ID 对照原始 `m_TexEnvs` 与 Unity 导入结果，产物 `TextureReview.json` 不属于认证 Profile。清单 SHA-256 为 `a510f60e9efdfba654af2ab3fd452e2f70c002e011b2cd594f566dd5a5214992`。
@@ -83,10 +85,16 @@ Owner 确认的范围仅限本机外置 D3D12 Editor 的 Sponza 验收，不扩�
 |---|---|
 | [登记与认证](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentRegistryBridge01/Run03/Registration.tsv#L1) | 217 个静态槽；动态槽 `1101/1201/1202/1301` 分别绑定运动遮挡、玻璃、粒子、SSS，记录实际 Renderer、材质 ID、CRC 和 class。粒子带内部 MPB 时正式登记拒绝；显式清除后登记通过，未验证画面不变。缺清单、槽未 ready、错 producer 版本、缺键、重复键均拒绝；未激活动态探针时明确空清单可做静态夹具对照。 |
 | [正式报告](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentRegistryBridge01/Run03/Coverage.tsv#L1) | 夹具清单认证后，报告保留 profile/version/帧及 class superset `0xf9`，仍因 `Unlit/AlphaTest`（`0x18`）拒绝，`required=0xdf, ready=0`。无有效认证时，两项数量均为 `uint.MaxValue`，不是零，`required=0x5f, ready=0`。测试登记的 `guidesReady` 不代表 CPU 生产能力或 GPU 写入。 |
-| [控制台入口](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentRegistryBridge01/Run03/Console.tsv#L1) | 无过滤时，场景控制台提交能执行无副作用的测试命令。仅外置副本在 `ExecuteCommand` 命令分派前加入过滤，真实输入事件的 `help` 前后均成功，额外命令（输入事件／直接入口）及 `help` 带参数均在执行前被过滤。主仓没有安装这条 ACL；没有验证 Overlay UI 的像素或合成顺序。 |
+| [控制台入口](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentRegistryBridge01/Run03/Console.tsv#L1) | 无过滤时，场景控制台提交能执行无副作用的测试命令。仅外置副本在 `ExecuteCommand` 命令分派前加入过滤，真实输入事件的 `help` 前后均成功，额外命令（输入事件／直接入口）及 `help` 带参数均在执行前被过滤。主仓没有安装这条 ACL；第三方控制台源码已还原，未保留 Sponza 分派失效桥接。没有验证 Overlay UI 的像素或合成顺序。 |
 | [加载及注入](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentRegistryBridge01/Run03/Coverage.tsv#L7) | 注册槽换材质、运行中新增 Renderer、实际异步加载附加场景、Custom Pass 已注册但功能关闭及实际重叠，均在 RR 旁路前失效。移除额外 Renderer 或卸载场景不会自动恢复认证。重叠 Pass 在 Classic 路径实际执行一次：该门拒绝 RR，不拦截 Unity 的场景加载或 Classic Pass。 |
 
 实际 13 帧均 `Off/NotSubmitted` 且 RR/SR 未启用；0 SDK 模块、0 Native 提交或 evaluate。[独立复核与封存](file:///E:/DLSSRR-Evidence/B2-SponzaChain01/ContentRegistryBridge01/Evidence.sha256#L1) SHA-256 `76472506f79146aadb3bfaca4feb6e360a0287cbdd365d7d533d1a374abcb51e`，含前两轮夹具编译和启动失败。此证据不替代独立的 owner 动态清单、生产越界失效接线、整个场景的 class/producer 支持、其他加载途径及 Decal／发光网格／Compositor 等对照，也不关闭 P0、C-COV-01、G8 或 B2 Gate 10。
+
+### Sponza 未签生产范围核对表
+
+[离线核对](../RunSummary.md#p0-sponza-unsigned-production-scope-crosswalk)将未签 owner 清单、原相机同帧快照和 65 槽隔离索引合为 [217 槽候选表](file:///E:/DLSSRR-Evidence/B2-P0-OwnerScope01/OwnerCandidateSlots.tsv#L1)。原场景 23 槽开启 AlphaTest（19 透射镂空、4 透明镂空），原槽着色器仅 Lit/LayeredLit；外置登记的玻璃、粒子为 Unlit，与夹具静态对照中预先声明的 `0x18` 分开。生产动态键保持未知，类别和 Profile 字段不从夹具复制。`ScreenshotCameras` 的处置、17 条未绑定引用的生产范围、完整动态来源及变更前失效、同相机报告与回退均仍待核对；没有新 Unity 或 SDK 运行，也没有 G8/Gate 10 签收。
+
+[P0 DecalProjector 越界拒绝](../RunSummary.md#p0-decalprojector-coverage-rejection)另有隔离 EditMode 2/2 与移除判据 0/1。当前请求启用 Decals 且 HDRP 剔除有候选时，正式预检加入不支持的 `Decal`，不把候选数写成精确覆盖数。没有实际投影器剔除或 GPU 渲染；Mesh/VFX Decal、其它注入来源、真实同相机报告及回退仍不受此证据覆盖。
 
 ### Sponza 真实预检同帧内容对照
 
