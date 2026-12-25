@@ -48,9 +48,9 @@ namespace UnityEngine.Rendering.HighDefinition
             var required = Required(sss, rtSss, litMode);
             if (!motionVectors) ready &= ~RRProducer.DepthMotion;
             var classes = p.SupportedClasses | (customPass ? Class.Custom : 0) | (decalProjector ? Class.Decal : 0);
-            // Forward Lit has its own guide pass, but Deferred cutout certification does not cover it.
-            var supported = litMode == LitShaderMode.Forward ? Class.ForwardLit :
-                Class.DeferredLit | Class.AlphaTest | Class.Sss | Class.RtSss | Class.Transparent | Class.Particle;
+            var supported = litMode == LitShaderMode.Forward
+                ? Class.ForwardLit | ((classes & Class.ForwardLit) != 0 ? Class.AlphaTest : 0)
+                : Class.DeferredLit | Class.AlphaTest | Class.Sss | Class.RtSss | Class.Transparent | Class.Particle;
             var unsupported = classes & ~supported;
             if (litMode == LitShaderMode.Deferred && (classes & (Class.ForwardLit | Class.Unlit | Class.StackLit | Class.Custom)) != 0)
                 required |= RRProducer.Forward;

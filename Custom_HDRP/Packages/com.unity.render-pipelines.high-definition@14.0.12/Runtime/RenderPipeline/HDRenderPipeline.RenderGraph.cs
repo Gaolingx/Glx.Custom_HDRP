@@ -582,6 +582,9 @@ namespace UnityEngine.Rendering.HighDefinition
         class UpdateParentExposureData
         {
             public HDCamera.ExposureTextures textures;
+#if UNITY_EDITOR_WIN
+            public RRExposureInputWitness rrWitness;
+#endif
         }
 
         void UpdateParentExposure(RenderGraph renderGraph, HDCamera hdCamera)
@@ -593,6 +596,9 @@ namespace UnityEngine.Rendering.HighDefinition
             using (var builder = renderGraph.AddRenderPass<UpdateParentExposureData>("UpdateParentExposures", out var passData))
             {
                 passData.textures = exposures;
+#if UNITY_EDITOR_WIN
+                passData.rrWitness = m_RRExposureInputWitness?.camera == hdCamera ? m_RRExposureInputWitness : null;
+#endif
 
                 builder.SetRenderFunc(
                     (UpdateParentExposureData data, RenderGraphContext context) =>
@@ -606,6 +612,13 @@ namespace UnityEngine.Rendering.HighDefinition
                         else
                         {
                             context.cmd.CopyTexture(data.textures.parent, data.textures.current);
+#if UNITY_EDITOR_WIN
+                            if (data.rrWitness != null)
+                            {
+                                data.rrWitness.copiedSource = data.textures.parent;
+                                data.rrWitness.copiedDestination = data.textures.current;
+                            }
+#endif
                         }
                     });
             }

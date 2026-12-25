@@ -28,6 +28,7 @@ namespace UnityEngine.Rendering.HighDefinition
             m_RREditorRegistrationViewport = default;
             m_RREditorBeforePostAllocation = null;
             m_RREditorAllocationReadback = null;
+            m_RREditorExecutionReadback = null;
 #endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (m_RRGuideProductionCamera == camera.GetInstanceID())
@@ -38,7 +39,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 return DlssRRActiveMode.Off;
 #if UNITY_EDITOR_WIN
             if (service is DLSSRRRuntimeService { EditorRegistration: { } leaseOwner } &&
-                leaseOwner.OwnsAllocationLeaseWithoutCapture(unchecked((uint)camera.GetInstanceID())))
+                leaseOwner.OwnsAllocationLeaseWithoutCapture(unchecked((uint)camera.GetInstanceID()), unchecked((uint)Time.frameCount)))
                 return DlssRRActiveMode.Off;
 #endif
 
@@ -99,6 +100,9 @@ namespace UnityEngine.Rendering.HighDefinition
             var coverage = RRGuideCoverageBuilder.Build(service, inputs.cameraId, inputs.frameIndex,
                 hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors), sss, rtSss, ready, customPass, decalProjector,
                 hdCamera.frameSettings.litShaderMode);
+#if UNITY_EDITOR
+            RRPreflight.CoverageObserved?.Invoke(inputs.cameraId, coverage);
+#endif
             if (coverage.FailureCode == 0)
             {
                 inputs.viewport = CreateRRViewport(hdCamera, inputs, service);
@@ -109,13 +113,13 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR_WIN
             if (service is DLSSRRRuntimeService registrationRuntime && registrationRuntime.EditorRegistration is { } editor)
             {
-                if (editor.WantsRegistration)
+                if (editor.WantsRegistrationFor(inputs.viewport.ViewportId, inputs.frameIndex))
                 {
                     var viewport = inputs.viewport;
                     return RRPreflight.Evaluate(service, inputs, coverage, () => m_RREditorRegistrationViewport = viewport,
-                        keepFallbackCandidate: editor.AllocationOnly);
+                        keepFallbackCandidate: editor.HoldsExecutionLease);
                 }
-                if (editor.MatchesAllocation(inputs.viewport.ViewportId, m_RREditorAllocationGeneration))
+                if (editor.MatchesAllocation(inputs.viewport.ViewportId, m_RREditorAllocationGeneration, inputs.frameIndex))
                     return RRPreflight.Evaluate(service, inputs, coverage, () =>
                         StageRREditorBeforePost(hdCamera, inputs, (RRProducer)coverage.RequiredProducerMask, editor),
                         keepFallbackCandidate: true);
@@ -143,10 +147,10 @@ namespace UnityEngine.Rendering.HighDefinition
             if (!TryGetRRFixedExposure(hdCamera, out var fixedMultiplier, out _))
             {
 #if UNITY_EDITOR
-                if (rrAutomaticExposureObserved != null && hdCamera.currentExposureTextures.useCurrentCamera)
+                if (rrAutomaticExposureObserved != null)
                 {
                     var mode = hdCamera.volumeStack.GetComponent<Exposure>().mode.value;
-                    if (mode != ExposureMode.Fixed && mode != ExposureMode.UsePhysicalCamera)
+                    if (!hdCamera.currentExposureTextures.useCurrentCamera || (mode != ExposureMode.Fixed && mode != ExposureMode.UsePhysicalCamera))
                     {
                         var write = reset ? null : hdCamera.GetRRExposureWriteForCurrentInput(GetExposureTexture(hdCamera));
                         rrAutomaticExposureObserved(hdCamera, write?.frame, write?.completedMultiplier);
@@ -212,6 +216,7 @@ namespace UnityEngine.Rendering.HighDefinition
         internal static Action<int, float, float, bool, bool> ExposureObserved;
 #if UNITY_EDITOR
         internal static Action<HDCamera, IndirectDiffuseMode, IndirectDiffuseMode> IndirectDiffuseObserved;
+        internal static Action<int, DlssRRGuideCoverageReport> CoverageObserved;
 #endif
 #endif
 

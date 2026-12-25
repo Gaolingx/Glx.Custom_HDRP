@@ -173,15 +173,23 @@ namespace Glx.DLSSRR.Runtime
             return true;
         }
 
-        static bool SupportsStandardForwardGuide(Material material) => material.shader.name == "HDRP/Lit" &&
-            material.renderQueue >= (int)UnityEngine.Rendering.RenderQueue.Background &&
-            material.renderQueue <= (int)UnityEngine.Rendering.RenderQueue.GeometryLast &&
-            material.GetFloat("_SurfaceType") == 0 && material.GetFloat("_AlphaCutoffEnable") == 0 &&
-            material.GetFloat("_MaterialID") == 1 && material.GetFloat("_DisplacementMode") == 0 &&
-            material.GetFloat("_CoatMask") == 0 && material.GetFloat("_DoubleSidedEnable") == 0 &&
-            !material.IsKeywordEnabled("_MATERIAL_FEATURE_CLEAR_COAT") && !material.IsKeywordEnabled("_DOUBLESIDED_ON") &&
-            !material.IsKeywordEnabled("_ALPHATEST_ON") && !material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") &&
-            material.FindPass("RRForwardGuide") >= 0 && material.GetShaderPassEnabled("RRForwardGuide");
+        static bool SupportsStandardForwardGuide(Material material, bool alphaTest)
+        {
+            if (material.shader.name != "HDRP/Lit" ||
+                material.renderQueue < (int)UnityEngine.Rendering.RenderQueue.Background ||
+                material.renderQueue > (int)UnityEngine.Rendering.RenderQueue.GeometryLast ||
+                material.GetFloat("_SurfaceType") != 0 || material.GetFloat("_MaterialID") != 1 || material.GetFloat("_DisplacementMode") != 0 ||
+                material.GetFloat("_CoatMask") != 0 || material.GetFloat("_DoubleSidedEnable") != 0 ||
+                material.IsKeywordEnabled("_MATERIAL_FEATURE_CLEAR_COAT") || material.IsKeywordEnabled("_DOUBLESIDED_ON") ||
+                material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") || material.FindPass("RRForwardGuide") < 0 ||
+                !material.GetShaderPassEnabled("RRForwardGuide")) return false;
+
+            if (material.GetFloat("_AlphaCutoffEnable") != (alphaTest ? 1f : 0f) || material.IsKeywordEnabled("_ALPHATEST_ON") != alphaTest)
+                return false;
+            if (!alphaTest) return true;
+            float cutoff = material.GetFloat("_AlphaCutoff");
+            return cutoff >= 0f && cutoff <= 1f && material.renderQueue >= (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+        }
 
         bool ValidateBinding(Binding binding, out string reason)
         {
@@ -223,7 +231,10 @@ namespace Glx.DLSSRR.Runtime
                 dynamicMaterials.Clear();
                 if (!unchanged || !item.Material || !item.Material.shader || !item.Material.shader.isSupported ||
                     unchecked((uint)item.Material.ComputeCRC()) != item.MaterialCrc) return false;
-                if ((item.Classes & DlssRRRenderableClass.ForwardLit) != 0 && !SupportsStandardForwardGuide(item.Material))
+                bool forward = (item.Classes & DlssRRRenderableClass.ForwardLit) != 0;
+                bool alphaTest = (item.Classes & DlssRRRenderableClass.AlphaTest) != 0;
+                if ((forward && !SupportsStandardForwardGuide(item.Material, alphaTest)) ||
+                    (alphaTest && !forward && (p.SupportedClasses & (DlssRRRenderableClass.ForwardLit | DlssRRRenderableClass.DeferredLit)) == DlssRRRenderableClass.ForwardLit))
                 {
                     reason = "Dynamic ForwardLit slot lacks a supported standard opaque Lit RRForwardGuide";
                     return false;

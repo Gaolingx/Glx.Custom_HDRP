@@ -199,6 +199,45 @@ namespace Glx.DLSSRR.Runtime
         internal static extern RRResult glx_rr_editor_host_allocation_result(in NativeRRGenerationKey key, int registrationTicket,
             uint handle, int allocationTicket, out ulong target, out ulong boundary, out ulong completed, out RRResult sdkResult, out int sdkCode);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern unsafe RRResult glx_rr_editor_host_stage_frame_control_registration(in NativeRRGenerationKey key,
+            in NativeRRViewportDesc desc, NativeRRResourceDesc* resources, IntPtr* buffers, uint count,
+            out int eventId, out int ticket, out IntPtr callback);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_prepare_frame_control(in NativeRRGenerationKey key, int registrationTicket,
+            in NativeRRFrameDesc frame, out uint handle, out int create, out int allocate, out int evaluate,
+            out int batchEvent, out int boundaryEvent, out IntPtr callback);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_cancel_unhanded_frame_control(in NativeRRGenerationKey key,
+            int registrationTicket, uint handle, int create, int allocate, int evaluate);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_frame_control_result(in NativeRRGenerationKey key,
+            int registrationTicket, uint handle, uint frame, int evaluate, out ulong target, out ulong boundary, out ulong completed,
+            out DlssRRExecutionOutcome outcome, out int failure, out uint sdkCalled);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_begin_execution(ulong generation, uint stage);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_admit_execution_render(ulong generation, uint ordinal, uint unityFrame, uint rrViewport);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_execution_counts(ulong generation, out uint frames, out uint evaluates);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern unsafe RRResult glx_rr_editor_host_stage_execution_registration(in NativeRRGenerationKey key,
+            in NativeRRViewportDesc desc, NativeRRResourceDesc* resources, IntPtr* buffers, uint count,
+            out int eventId, out int ticket, out IntPtr callback);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_prepare_execution(in NativeRRGenerationKey key, int registrationTicket,
+            uint ordinal, in NativeRRFrameDesc frame, out uint handle, out int create, out int allocate, out int evaluate,
+            out int batchEvent, out int boundaryEvent, out IntPtr callback);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_cancel_unhanded_execution(in NativeRRGenerationKey key,
+            int registrationTicket, uint handle, int create, int allocate, int evaluate);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_stop_execution_intake(in NativeRRGenerationKey key,
+            int registrationTicket, uint handle, uint ordinal, int evaluate);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_execution_result(in NativeRRGenerationKey key,
+            int registrationTicket, uint handle, uint ordinal, uint frame, int evaluate, out ulong target, out ulong boundary,
+            out ulong completed, out DlssRRExecutionOutcome outcome, out int failure, out uint sdkCalled, out int sdkResult);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_editor_host_prepare_allocation_release(in NativeRRGenerationKey key, int registrationTicket,
             uint handle, out int releaseTicket, out int releaseEvent, out IntPtr callback);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]

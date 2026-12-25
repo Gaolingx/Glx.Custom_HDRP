@@ -170,7 +170,7 @@ def audit_noisy_input(root, receipt, uber, verified):
             "indirectDiffuseRoute": "Off", "aa": "None"}
 
 
-def audit_allocation(root, verified, require_uber=False, require_noisy=False, require_unknown=False, prefix=""):
+def audit_allocation(root, verified, require_uber=False, require_noisy=False, require_unknown=False, prefix="", frame_control=False):
     required = {prefix + "Allocation.xml", *(prefix + name + ".rgba16f" for name in ALLOCATION_BUFFERS)}
     require(required <= verified, f"missing {prefix}allocation evidence")
     result = ET.parse(root / (prefix + "Allocation.xml")).getroot()
@@ -201,6 +201,10 @@ def audit_allocation(root, verified, require_uber=False, require_noisy=False, re
         require(has_uber and noisy is None and "ManagedOutput.rgba16f" not in verified,
                 "unknown handoff cannot use managed fallback or another allocation control")
         tags.append("unknownHandoff")
+    if frame_control:
+        tags.append("frameControl")
+        require(result.get("control") == "ThreeTicketDryRun" and has_uber and noisy is None and unknown is None and
+                "ManagedOutput.rgba16f" not in verified, "not an isolated three-ticket Native fallback")
     require([node.tag for node in result] == tags, "missing or duplicate allocation evidence receipt")
     reg, alloc, release, shape = result[:4]
     def field(node, name):
@@ -221,7 +225,10 @@ def audit_allocation(root, verified, require_uber=False, require_noisy=False, re
         if row[1] == "stop-fence":
             require(release_done < int(row[4]), "retirement not fenced before SDK stop")
     sdk = (field(alloc, "sdkResult"), field(alloc, "sdkCode"))
-    require(result.get("result") == ("Completed" if sdk == (0, 0) else "SdkFailed"), "SDK result disagrees with receipt")
+    if frame_control:
+        require(result.get("result") == "Completed" and sdk == (1, -1), "dry-run work was not explicitly skipped by the SDK gate")
+    else:
+        require(result.get("result") == ("Completed" if sdk == (0, 0) else "SdkFailed"), "SDK result disagrees with receipt")
     width, height = field(shape, "width"), field(shape, "height")
     require(width > 0 and height > 0, "invalid FP16 ROI")
     pixels = width * height
@@ -271,6 +278,18 @@ def audit_allocation(root, verified, require_uber=False, require_noisy=False, re
         if noisy is not None:
             report["noisyInput"] = audit_noisy_input(root, noisy, uber, verified)
             require(field(noisy[1], "cameraRender") <= field(result, "cameraRenders"), "Classic control exceeded allocation render count")
+    if frame_control:
+        dry = result[-1]
+        evaluate = field(dry, "evaluateTicket")
+        require(allocate + 1 == evaluate and evaluate < retire and field(dry, "frameIndex") > 0 and
+                field(dry, "unityFrame") == field(result.find("uberInput"), "uberFrame") and
+                field(dry, "entries") == 1 and field(dry, "sdkCalled") == 0 and
+                dry.get("nativeOutcome") == "SpatialFallback", "three-ticket receipt is not the same Uber frame or was replayed")
+        report["scope"] = "dedicated Editor three-ticket zero-evaluate Native fallback and actual Uber input"
+        report["dryRunTickets"] = [create, allocate, evaluate, retire]
+        report["frameIndex"] = field(dry, "frameIndex")
+        del report["sdkAllocateResult"]
+        report["sdkAllocateCalled"] = 0
     return report
 
 
@@ -398,8 +417,8 @@ def audit_cancelled_allocation(root, verified):
 
 
 def verify(root, require_registration=False, allocation_only=False, allocation_infoqueue=False, allocation_uber=False,
-           allocation_noisy=False, cancelled_allocation=False, allocation_unknown=False, allocation_resize=False):
-    allocation_uber = allocation_uber or allocation_noisy or allocation_unknown
+           allocation_noisy=False, cancelled_allocation=False, allocation_unknown=False, allocation_resize=False, frame_control=False):
+    allocation_uber = allocation_uber or allocation_noisy or allocation_unknown or frame_control
     allocation_infoqueue = allocation_infoqueue or allocation_uber
     verified = set()
     for line in (root / "Evidence.sha256").read_text().splitlines():
@@ -416,6 +435,8 @@ def verify(root, require_registration=False, allocation_only=False, allocation_i
         required.update({"Allocation.xml", *(f"{name}.rgba16f" for name in ALLOCATION_BUFFERS)})
     if allocation_infoqueue:
         required.add("Editor.log")
+    if frame_control:
+        required.add("RenderBudget.jsonl")
     require(required <= verified, f"evidence manifest missing {sorted(required - verified)}")
     for prefix in ("Protected", "CloneProtected"):
         require((root / f"{prefix}.before.sha256").read_bytes() == (root / f"{prefix}.after.sha256").read_bytes(),
@@ -427,12 +448,24 @@ def verify(root, require_registration=False, allocation_only=False, allocation_i
         return audit_allocation_resize(root, verified)
     if allocation_only or allocation_infoqueue:
         report = audit_allocation(root, verified, require_uber=allocation_uber, require_noisy=allocation_noisy,
-                                  require_unknown=allocation_unknown)
+                                  require_unknown=allocation_unknown, frame_control=frame_control)
         if allocation_infoqueue:
-            require(report["sdkAllocateResult"] == (0, 0), "SDK allocation failed")
+            if not frame_control:
+                require(report["sdkAllocateResult"] == (0, 0), "SDK allocation failed")
             receipt = ET.parse(root / "Allocation.xml").getroot()
             with (root / "Editor.log").open(encoding="utf-8", errors="replace") as stream:
                 report["allocationInfoQueue"] = audit_allocation_infoqueue(list(stream), receipt[0].attrib, receipt[1].attrib)
+        if frame_control:
+            from runpy import run_path
+            audit = run_path(str(Path(__file__).with_name("Audit-RRRunBudget.py")))["audit"]
+            rows = [json.loads(line) for line in (root / "RenderBudget.jsonl").read_text(encoding="utf-8").splitlines()]
+            budget = audit(rows, "editor-control", True)
+            control = ET.parse(root / "Control.xml").getroot()
+            uber = report["allocationUberInput"]
+            require(budget["cameraFrames"] == int(control.attrib["cameraRenders"]) and
+                    any(row["event"] == "cameraFrame" and row["frame"] == uber["cameraRender"] and
+                        row["unityFrame"] == uber["unityFrame"] for row in rows), "Uber frame is missing from the real render ledger")
+            report["renderBudget"] = budget
         return report
     frames, timestamps, targets = lifecycle(root)
     with (root / "Dxgi.csv").open(newline="") as stream:
@@ -459,10 +492,11 @@ if __name__ == "__main__":
     modes.add_argument("--cancelled-allocation", action="store_true")
     modes.add_argument("--allocation-unknown", action="store_true")
     modes.add_argument("--allocation-resize", action="store_true")
+    modes.add_argument("--frame-control", action="store_true")
     args = parser.parse_args()
     try:
         print(json.dumps(verify(args.evidence, args.registration, args.allocation_only, args.allocation_infoqueue,
                                 args.allocation_uber, args.allocation_noisy, args.cancelled_allocation,
-                                args.allocation_unknown, args.allocation_resize), indent=2))
+                                args.allocation_unknown, args.allocation_resize, args.frame_control), indent=2))
     except (OSError, ValueError, KeyError, ET.ParseError) as error:
         parser.exit(1, f"Incomplete evidence: {error}\n")

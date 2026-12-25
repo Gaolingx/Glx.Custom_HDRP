@@ -2,6 +2,8 @@
 
 **NOT PASSED (overall B2) — N3 and N4 passed only in the authorized isolated local RTX D3D12 Editor / WARP scope; B2 Hard Gates remain open.** Starting point: [B1 PASS](../B1/Summary.md), `d8291e5`; the isolated first-frame allocation follow-up is based on `e80b8a6`. [DESIGN](../../docs/DESIGN.md) is authoritative. Production/HDRP and Player RR evaluation remain unapproved and unrun; no production callback/Native ticket or full Guide signoff was enabled (Editor/Development-only production Guide capture wiring is now present, see the 2026-12-25 P1 wiring note). C3 real/C4, N5, W2.5 and B2 Hard Gates remain open; B3/B4 have not started. See the [handoff checkpoint](../../docs/HANDOFF.md#L5) for the next action.
 
+最新进展见 [专用 Editor 执行停靠记录](RunSummary.md#dedicated-editor-execution-checkpoint--2026-12-25)：区分已验证的零 evaluate／离线证据和仍未取得的真实 SDK 证据，列出续跑顺序。下文硬门仍保持开放。
+
 ## `a1bc939` 后续交付核对（非验收）
 
 工作区新增的 21 份 B2 XML 已逐份与外置对应原件比对 SHA-256 并解析用例结果，21/21 一致，含失败对照；这只证明归档完整，不证明生产门禁通过。该轮归档基线为 `a1bc939`；当前 HEAD/工作区以[停靠复核](../../docs/HANDOFF.md#L13)为准。保留已有用户 ProjectSettings，不暂存、提交、推送或发布。具体原始目录见 [RunSummary](RunSummary.md) 与 [G8 报告](WP-G/G8-GuideContract.md)。

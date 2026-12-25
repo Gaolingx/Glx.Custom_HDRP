@@ -1,8 +1,15 @@
 # 02 · DLSS-RR Integration：交接与状态入口
 
-**当前：2026-12-25 工作树（基于 `ac10a4f`，SSGI 回退和 ABI 测试修复未提交）作为后续验收基线；W1 已完成，B1 PASS（本机开发范围；HDRP EditMode 使用临时 Editor-only 测试导入，SR 使用隔离副本）。[B2 未通过](../validation/B2/Summary.md)，11 项硬门均开放。** 595.97 本机 development N0 已通过，判断以 [N0 报告](../validation/B1/N0/Report.md) 和 [B1 汇总](../validation/B1/Summary.md) 为准。本机隔离 N3/N4 与首图预览通过；R5b/D10 和 B2 仅获条件授权，前置门未满足，未执行生产/HDRP RR evaluate；本轮基线不改变该边界。
+**当前：以 `e23faed` 为基底的专用 Editor 执行检查点。B1 PASS（本机开发范围），[B2 NOT PASSED](../validation/B2/Summary.md)，11 项硬门尚未完成正式验收。** R5b/D10 和 B2 各使用 0 会话／0 帧／0 evaluate；普通宿主、生产默认、Player、现有 Present 范围与发布权限不变。已在外置合成资源测试中执行的 RR 不是主工程 HDRP 首帧。
 
-### 最新停靠点：零真实 evaluate，B2 未通过
+### 下一轮首要交付：主工程 HDRP 的第一帧真实 RR
+
+- **代码已接线，尚未在主工程实跑。** [专用 Native 执行路径](../../../Assets/Plugins/Glx.DLSSRR/Native/GlxDLSSRR.cpp#L3199)已实现首帧 `CREATE → ALLOCATE → EVALUATE` 和后续单 `EVALUATE`，最终会调用 [SDK evaluate](../../../Assets/Plugins/Glx.DLSSRR/Native/GlxDLSSRR.cpp#L1441)。现有真实 HDRP 对照只证明分配、三票零 SDK 调用、空间回退进入实际 Uber、栅栏及匹配退役；WARP 与合成回执不是主工程画面。[现有诊断入口](../validation/Run-EditorHostControl.cs#L282)明确拒绝 live，仍缺消费现有接线的主工程专用 Opt-in 场景驱动。
+- **复用已通过切片，不重跑。** [当前证据与适用范围](../validation/B2/RunSummary.md#dedicated-editor-execution-checkpoint--2026-12-25)索引已签收 SSGI 回退、ABI、固定/物理曝光、同帧 Guide、托管回退等；追加了自动/继承曝光实际绑定来源、整帧 fresh-noisy 夹具、标准 Forward AlphaTest 的同帧 CoverageReport，以及账本/审计回归。自动/继承来源不等于 C5 或 SDK 消费放行；cut/reset 保留 Classic；混合 ForwardOnly、StackLit、透明折射及签收 Sponza 相机的完整报告待核对。
+- **先拿可见证据，再完成整体验收，不倒置授权。** 先补 C5/V4a/V4b/G8 在零 evaluate 阶段要求的证据、同链前置安全检查，以及专用场景驱动的零 evaluate 干跑。前置闭合后，把主工程 `Sponza_2 / Camera_1` 的首个真实成功帧作为正式 R5b/D10 的第一个交付（1 会话／128 帧／16 次 evaluate），不另开或挪用预算。同一帧须有 SDK 成功码、匹配且真正完成的 GPU 栅栏、有限且非哨兵/非空间回退的输出抵达实际 Uber；保存可见帧和执行证据。随后完成 R5b/D10，方可串行执行 B2（1 会话／2100 帧／700 次 evaluate），按原 C-VAL-01 判定三路对照和 11 项硬门。真实成功/失败、后处理和使用后退役的证据只在相应实际执行后签收，不用分配或模拟替代。
+- **判定与并行。** 零调用按诊断记；真实 SDK 错误计入预算但其回退不计入 RR 画质样本。已按冻结容差和适用像素口径通过的数值差异保持通过，严格默认值仍按契约精确检查；未跑/证据不足记待核对，只有踩中既定失败条件才记失败。主线是专用场景驱动与首帧交付；Guide/曝光和三路测量可并行准备，标签引用、驻留、CTS 和历史挂起只做独立诊断，不阻挡已有条件授权范围内的首帧准备，不取消卸载/退役检查。分工见 [下一轮任务](todolist.md#下一轮交付顺序)。
+
+### 历史停靠点：以下为当轮记录，不作为当前状态
 
 - **现工作树：** 已补托管原子预留/整批取消与像素级回退、紧凑输入描述符和真实候选相机常量；固定/物理曝光及 RR-only reset 有对照，自动/继承曝光仍拒绝。Forward 与原 Sponza 特殊材质、各 fresh-noisy 效果的隔离证据按 [B2 逐项表](../validation/B2/Summary.md#hard-gates-逐项停靠核对)和 [G8](../validation/B2/WP-G/G8-GuideContract.md) 复用，不重跑已封存切片。[当前接线回归 3/3](../validation/B2/WP-G/C5FinalBatchRegression01.xml#L2)：余两槽不发票，余三槽确认未交接后整批取消，两路各 307,200 输出像素精确匹配；自动曝光拒绝后恢复固定曝光，RR reset 仍待消费且不重置 HDRP 历史。此次均用 fake backend，零 Native 交接及真实 evaluate。两份用户 ProjectSettings 哈希未变，旧临时场景未动，未暂存或提交。
 - **SSGI 回退与剩余前置门：** owner 已批准 [B6 整相机 Classic 回退](../validation/B2/WP-B/B6-Audit.md#ssgi-整相机-classic-回退)，C-MODE-01 及租约前最终预检已更新，[D3D12 六帧定向回归 1/1](../validation/B2/WP-B/C5SsgiPreflight01.xml#L31) 验证冷/暖帧拒绝、保留 Classic GI、放行独立 RTGI 至下一门。C5 同帧自动/继承曝光、V4a/V4b/G8、生产 Native 资源所有权/整批交接/fence/回退恢复仍未验收；不得用隔离两票或 `Submit` 放行普通宿主 Present。

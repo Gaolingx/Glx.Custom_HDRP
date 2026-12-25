@@ -1,8 +1,8 @@
 # 02-DLSS_RR-Integration 任务实施计划
 
-**进度：2026-12-23 N1/W1 完成，B1 PASS（本机开发范围，含测试导入与 SR 隔离配置）；W2a 进行中，[B2 未通过](../validation/B2/Summary.md)。** 见 [B1 汇总](../validation/B1/Summary.md) 与 [W2a 验证](../validation/B2/RunSummary.md)。[Fence02](../validation/B2/Fence02/Run-20261223-023915-266/) 四套 103/103，V3 八分支及八组 ClassicGuides 复核通过，面光仅手动对照；[SR04](../validation/B2/SR04/Run-20261223-025024-673/) SR 与 fake RR 不可用切换各 1/1；[B7a](../validation/B2/WP-B/B7-Sampling.md) 仅 RTGI/RTR 配对，三次设备移除根因未关闭；[G7 Build03](../validation/B2/RunSummary.md#g7-development-player--standalone-classic-diagnostic) 当前源的隔离 Development Player 十通道通过，非开发 Mono 产物剥离检查通过（未运行），[G8 资源报告](../validation/B2/WP-G/G8-GuideContract.md)仅部分 Classic 诊断，V4a/V4b 生产门未关闭；N3 与 N4 已在隔离 RTX D3D12 Editor / WARP 范围通过；生产 HDRP／Player RR evaluate 仍未授权、未执行，B2 整体未通过。
+**当前进度：B1 PASS（本机开发范围）；[B2 NOT PASSED](../validation/B2/Summary.md)。** 专用 Editor 已接好首帧三票、后续 EVALUATE、取证与计数；主工程 HDRP 输入尚未取得真实 SDK evaluate 输出。R5b/D10 与 B2 各使用 0 会话／0 帧／0 evaluate，仍按原条件授权串行。当前状态以 [HANDOFF](HANDOFF.md#下一轮首要交付主工程-hdrp-的第一帧真实-rr) 和 [运行证据](../validation/B2/RunSummary.md#dedicated-editor-execution-checkpoint--2026-12-25) 为准。
 
-W2a P0–P2 补充：[单 lobe StackLit 混合诊断](../validation/evidence/V5/Run-01/Summary.md) 通过 RTX D3D12 正／负例；[Sponza 候选清单](../validation/B2/WP-G/G8-GuideContract.md#sponza-候选内容盘点w2a) 对上 217 个槽位；[Opaque Alpha Cutout](../validation/evidence/V5/Run-02/Fixed01.xml) 通过 Deferred/Forward 两条路径的可见区域、镂空和背景对照。G2/G8 生产内容认证、生产资源交接、V4a/V4b 仍开放。[阴影采样复测](../validation/B2/WP-B/B7-Sampling.md#方向光点光聚光-soft-shadow-方向采样) 关闭三个夹具的旧周期问题；[RTAO/RTSSS 发射点实测](../validation/B2/WP-B/B7-Sampling.md#rtao-与-rtsss-发射点随机输入) 修复了这对效果的共享输入和旧周期。其它跨效果组合仍开放。B6 的历史 SSGI 和面光路径等待 DESIGN 审查，不扩大 B5。N3 仍未运行。
+历史 W2a P0–P2 补充：[单 lobe StackLit 混合诊断](../validation/evidence/V5/Run-01/Summary.md) 通过 RTX D3D12 正／负例；[Sponza 候选清单](../validation/B2/WP-G/G8-GuideContract.md#sponza-候选内容盘点w2a) 对上 217 个槽位；[Opaque Alpha Cutout](../validation/evidence/V5/Run-02/Fixed01.xml) 通过 Deferred/Forward 两条路径的可见区域、镂空和背景对照。G2/G8 生产内容认证、生产资源交接、V4a/V4b 仍开放。[阴影采样复测](../validation/B2/WP-B/B7-Sampling.md#方向光点光聚光-soft-shadow-方向采样) 关闭三个夹具的旧周期问题；[RTAO/RTSSS 发射点实测](../validation/B2/WP-B/B7-Sampling.md#rtao-与-rtsss-发射点随机输入) 修复了这对效果的共享输入和旧周期。其它跨效果组合仍开放。B6 的历史 SSGI 和面光路径等待 DESIGN 审查，不扩大 B5。N3 仍未运行。
 
 **基线：rev6（2026-12-22）；B0 owner 已签收；W0.5 skeleton、HDRP Editor camera color format measurement（`B10G11R11_UFloatPack32`）、Streamline v2.14.16 SDK/许可证据、开发限定 NGX App ID 0 范围均已记录；SDK-independent N0 probe 在 Editor 与 StandaloneWindows64 Development Player 均通过 2/2；official signed development SL-diagnostic 在更新后的 driver `595.97` 上于 Editor/Player 均通过 1/1，所有 API 结果码为 0 且 D3D12 supported，Editor NGX log 无 RR2 driver-floor disablement。完整 N0 对本机 owner-approved development scope PASS；production runtime 对 temporary App ID 0 的拒绝保留为历史证据；没有调用 `slEvaluateFeature(kFeatureDLSS_RR)`。按阶段门进入 N1/W1；N2/W2 仍需后续 Barrier 验收。** Streamline SDK/DLL 证据、许可范围、App ID 范围、运行命令与原始结果见 `validation/B0/Environment.md` 和 `validation/B1/N0/Report.md`；项目未实现 RR 渲染行为。本文来自 [DESIGN.md](DESIGN.md) 与 [research.md](research.md)，只定义“怎么拆、谁负责、何时合并（Barrier）、怎么验收、何时停止”。**契约（C-ABI-01、C-STATE-01、C-MODE-01、C-ORD-01、C-RT-01..10、C-JIT-01、C-FAIL-01、C-VAL-01 等）只在 DESIGN §0.1 的 `C-*` 定义处定义；本文只引用 ID，不复述/重排；如冲突以 DESIGN 为准。** 任何接口变更必须先由集成者更新 DESIGN 并通知同波次任务。
 
@@ -204,6 +204,19 @@ W4 收尾/可选增强：Phase2（TransparencyLayer/Quality RTR hit/XR 等，另
 - N2/C3 对齐 C-ABI-01 描述符格式/D3D12 state 映射；G4 按 C-RT-08 确认 `_RaytracingDistanceBuffer` 语义；R5a 曝光映射在 C5 前冻结（D10）、R5b 在 C5 与 V4a/V4b/G8 gate 后验证；G6 按 C-RT-10 冻结公式实现；D9 preset 决策在 B2；R6 多相机按 DESIGN §4.6。新增结论必须回填 DESIGN 对应 C-* 定义或 B2 Summary。
 
 ### 3.5 Barrier B2（W2 合并 / 真实最小 RR）
+
+#### 下一轮交付顺序
+
+**Goal：在主工程 `Sponza_2 / Camera_1` 的本机专用 D3D12 Editor 中，先交付第一帧真实 RR 可见输出，再完成 R5b/D10 与正式 B2，直至 11 项 Hard Gates 全部有证据、B2 PASS。** 第一帧是 R5b/D10 会话内的首个交付点，不另开实跑会话，不替代 C-VAL-01。普通 Play Mode、Player、生产默认值及扩展 Present 不在此次范围。
+
+| 并行线 | 下一项可交付工作 | 验收边界 |
+|---|---|---|
+| Native／场景驱动（主线） | 编写专用 Editor Opt-in 场景驱动，接入已实现的 Native 批次、账本与实际 Uber 读回，先零 evaluate 干跑；就绪后在真实试验的首个合格帧交付主工程可见画面及匹配回执。 | 零 evaluate 时只验证票据、交接、预算、纹理身份及回退准备。真实 SDK 成功码、实际 GPU fence、非回退/非哨兵输出进入 Uber 必须同帧；后续 SDK 失败、Classic latch、post/UI、使用后退役按 [C-FAIL-01 / Hard Gates](DESIGN.md#L1040) 分项取证。 |
+| Guide／曝光（前置门） | 复用已签收的固定/物理曝光、Guide 和回退子项；审定自动/继承来源如何在承诺前成为同一当前绑定的合法标量；补混合 ForwardOnly、StackLit、透明折射及签收相机的 CoverageReport。 | 在首次真实 evaluate 前结清 C5、V4a/V4b、G8 的零 evaluate 要求；不把曝光来源、夹具或数值容差内的差异当失败，也不把它们当完整门禁通过；自动 cut/reset 继续按现行契约 fail-closed。 |
+| 测量（并行） | 把三路采样驱动接到账本，验相机轨迹、帧号、ROI、尺寸/曝光一致和硬停，不重用 Unity 帧；完成零 evaluate 干跑。 | 正式采样的 RR 行须有同帧成功回执及 FP16 取证；失败仍耗额度，不作为 RR 样本。保留原样本数、阈值、校准和产物要求。 |
+| 稳定性（独立） | 用已有报告与公开 API 核对 tag 引用、匹配 RELEASE/ACK、卸载、CTS、历史挂起。 | 不增加分配诊断阻挡主线，不省卸载/安全退役检查；缺因果证据记待核对。 |
+
+**执行顺序：** 已签收切片不重跑。前置门通过后，仅在授权的 **R5b/D10 1 会话／128 帧／16 evaluate** 内先交付可见首帧，再完成 D10；R5b/D10 通过后运行 **B2 1 会话／2100 帧／700 evaluate**。不能用固定曝光单帧代替完整 R5b，也不能用首图代替 B2。只有 11 项硬门与原 C-VAL-01 全部按正式证据通过才更新 PASS。
 
 **入口**：N2-N5、C3/C4、G0-G8 的最小可用切片（至少 Deferred Lit + RTR Performance hit distance + depth/MV + input/output + ColorBeforeTransparency + SSS/RTSSS 若场景开启）、B2-B8 主逻辑、R1b/R2b/R4b/R5a/R5b/R6b、V1-V4a/V4b 就绪；C5 已在 W2.5 接入前置；在 RTX D3D12 机器上（Editor PlayMode 首选）可加载 Streamline 插件/驱动；**任务 V4a/V4b 与 G8 guide gate（C-VAL-01）已在 W2.5 通过，并已完成 R5b 最小真实 RR evaluate 曝光验证；B2 做完整最小 RR 首验与 Hard Gates**。
 

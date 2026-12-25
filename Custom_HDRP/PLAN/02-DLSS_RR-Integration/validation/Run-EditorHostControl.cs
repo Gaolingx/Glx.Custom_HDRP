@@ -1,10 +1,13 @@
 #if UNITY_EDITOR_WIN
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
 using Glx.DLSSRR.Contracts;
@@ -25,6 +28,8 @@ public sealed class GlxRREditorHostControl : EditorWindow
     const string Key = "GLX.EditorHostControl.Pending";
     const string RegisterFlag = "-glxRRRegisterProductionResources";
     const string AllocateFlag = "-glxRRAllocateProductionResources";
+    const string FrameControlFlag = "-glxRRFrameHandoffDryRun";
+    static bool FrameControl => Array.IndexOf(Environment.GetCommandLineArgs(), FrameControlFlag) >= 0;
     const string NoisyFlag = "-glxRRNoisyAllocationControl";
     static bool NoisyControl => Array.IndexOf(Environment.GetCommandLineArgs(), NoisyFlag) >= 0;
     static bool CancelControl => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRCancelAllocationControl") >= 0;
@@ -37,8 +42,204 @@ public sealed class GlxRREditorHostControl : EditorWindow
     static GlxRREditorHostControl s_Window;
     static Camera s_Camera;
     static RenderTexture s_Target;
-    static int s_Frames, s_FinishStarted;
+    const string RenderBudgetFile = "RenderBudget.jsonl";
+    static RenderLedger s_RenderLedger;
+    static int s_Frames => s_RenderLedger?.CameraFrames ?? 0;
+    static int s_FinishStarted;
     static double s_Deadline;
+
+    internal sealed class RenderLedger : IDisposable
+    {
+        internal enum Lane { Classic, Noisy, RR }
+
+        readonly string m_Session = Guid.NewGuid().ToString("N");
+        readonly StreamWriter m_Writer;
+        readonly DlssRREditorRegistrationBackend.ExecutionStage? m_Stage;
+        readonly int m_FrameLimit;
+        readonly string m_EvidenceDirectory;
+        readonly List<uint> m_PreBootFrames = new List<uint>();
+        DlssRREditorRegistrationBackend m_Backend;
+        ExecutionPixels m_Pixels;
+        uint m_RrViewport, m_EvaluateCalls;
+        int m_LastUnityFrame = -1;
+        Lane m_LastLane;
+        bool m_Closed;
+        public int CameraFrames { get; private set; }
+
+        public RenderLedger(string path, DlssRREditorRegistrationBackend.ExecutionStage? stage = null)
+        {
+            m_Stage = stage;
+            var (name, frameLimit) = stage switch
+            {
+                null => ("editor-control", 96),
+                DlssRREditorRegistrationBackend.ExecutionStage.R5b => ("r5b", 128),
+                DlssRREditorRegistrationBackend.ExecutionStage.B2 => ("b2", 2100),
+                _ => throw new ArgumentOutOfRangeException(nameof(stage))
+            };
+            m_FrameLimit = frameLimit;
+            m_EvidenceDirectory = Path.GetDirectoryName(Path.GetFullPath(path));
+            m_Writer = CreateEvidenceWriter(path);
+            try { Write("begin", $"\"stage\":\"{name}\",\"dryRun\":{JsonBool(!stage.HasValue)}"); }
+            catch { m_Writer.Dispose(); throw; }
+        }
+
+        public void BindExecution(DlssRREditorRegistrationBackend backend)
+        {
+            Require(!m_Closed && m_Stage.HasValue && m_Backend == null && backend.BoundExecutionStage == m_Stage &&
+                backend.ExecutionReadback == null && backend.ExecutionCounts() == (0u, 0u), "Live ledger requires a fresh matching Native session.");
+            // Present startup can render before Native accepts execution admissions.
+            for (int i = 0; i < m_PreBootFrames.Count; ++i)
+                backend.AdmitExecutionRender((uint)i + 1, m_PreBootFrames[i], 0);
+            m_PreBootFrames.Clear();
+            m_Backend = backend;
+        }
+
+        public void AdmitRender(int unityFrame, Lane lane, uint rrViewport = 0)
+        {
+            Require(!m_Closed && m_Pixels == null && CameraFrames < m_FrameLimit, "Render budget exhausted, closed, or an RR frame is pending.");
+            Require(unityFrame >= (m_Stage.HasValue ? 1 : 0) && unityFrame >= m_LastUnityFrame &&
+                (unityFrame != m_LastUnityFrame || (lane == m_LastLane && lane != Lane.RR)),
+                "Unity frame went backwards or was reused across lanes or RR admissions.");
+            Require((lane == Lane.Classic || lane == Lane.Noisy) ? rrViewport == 0 :
+                lane == Lane.RR && m_Backend != null && rrViewport != 0, "Lane and Native viewport do not match.");
+            var frame = CameraFrames + 1;
+            if (m_Backend != null)
+                m_Backend.AdmitExecutionRender((uint)frame, (uint)unityFrame, rrViewport);
+            else if (m_Stage.HasValue)
+                m_PreBootFrames.Add((uint)unityFrame);
+            Write("cameraFrame", FormattableString.Invariant($"\"frame\":{frame},\"unityFrame\":{unityFrame},\"lane\":\"{lane}\""));
+            CameraFrames = frame;
+            m_LastUnityFrame = unityFrame;
+            m_LastLane = lane;
+            if (lane != Lane.RR) return;
+            m_RrViewport = rrViewport;
+            m_Pixels = new ExecutionPixels((uint)unityFrame);
+            m_Backend.ExecutionReadback = m_Pixels.Observe;
+        }
+
+        public bool TryFinishRrFrame(bool recordIncompleteReadbacks = false)
+        {
+            Require(!m_Closed && m_Pixels != null, "No admitted RR camera frame to finish.");
+            if (!m_Backend.ExecutionAwaitingReceipt)
+            {
+                CheckCounts(m_EvaluateCalls);
+                CloseRrFrame();
+                return true;
+            }
+            if (m_Backend.ExecutionAwaitingReadbacks && !m_Pixels.AllArrived && !recordIncompleteReadbacks) return false;
+            if (!m_Backend.TryFinishExecution(out var receipt)) return false;
+            Require(receipt.ordinal == CameraFrames && receipt.frame == m_LastUnityFrame && receipt.viewport == m_RrViewport,
+                "Native execution receipt does not belong to the current camera admission.");
+            var count = m_EvaluateCalls + (receipt.sdkResult.HasValue ? 1u : 0u);
+            CheckCounts(count);
+            var folder = receipt.sdkResult.HasValue ? "execution" : "execution-diagnostics";
+            var path = Path.Combine(m_EvidenceDirectory, folder, CameraFrames.ToString(CultureInfo.InvariantCulture));
+            var (pixels, size, complete) = m_Pixels.Save(path);
+            var fields = FormattableString.Invariant($"\"unityFrame\":{receipt.frame},\"handoffAccepted\":{JsonBool(receipt.handoffAccepted)},\"handoffEntries\":{receipt.handoffEntries},\"deviceGeneration\":{receipt.deviceGeneration},\"resourceGeneration\":{receipt.generation},\"viewport\":{receipt.viewport},\"handle\":{receipt.handle},\"target\":{receipt.target},\"boundary\":{receipt.boundary},\"completed\":{receipt.completed},\"create\":{receipt.create},\"allocate\":{receipt.allocate},\"failure\":{receipt.failure},\"outcome\":\"{receipt.outcome}\",\"format\":\"R16G16B16A16_SFloat\",\"size\":[{size.x},{size.y}],\"readbacksComplete\":{JsonBool(complete)},\"pixels\":{pixels}");
+            if (receipt.sdkResult is int result)
+                Write("evaluateCall", FormattableString.Invariant($"\"frame\":{receipt.ordinal},\"ticket\":{receipt.evaluate},\"sdkResult\":{result},\"receipt\":{{{fields}}}"));
+            else
+            {
+                Directory.CreateDirectory(path);
+                using var diagnostic = CreateEvidenceWriter(Path.Combine(path, "NoEvaluate.json"));
+                diagnostic.WriteLine(FormattableString.Invariant($"{{\"session\":\"{m_Session}\",\"frame\":{receipt.ordinal},\"ticket\":{receipt.evaluate},\"sdkResult\":null,\"receipt\":{{{fields}}}}}"));
+            }
+            m_EvaluateCalls = count;
+            CloseRrFrame();
+            return true;
+        }
+
+        void CheckCounts(uint expectedCalls)
+        {
+            Require(m_Backend.ExecutionCounts() == ((uint)CameraFrames, expectedCalls), "Native and JSONL frame/evaluate counters disagree.");
+        }
+
+        void CloseRrFrame()
+        {
+            if (m_Pixels == null) return;
+            m_Pixels.Closed = true;
+            m_Pixels = null;
+            m_Backend.ExecutionReadback = null;
+        }
+
+        public void Complete()
+        {
+            Require(!m_Closed && CameraFrames > 0 && m_Pixels == null, "Render ledger cannot be sealed.");
+            if (m_Stage.HasValue)
+            {
+                Require(m_Backend != null && m_EvaluateCalls > 0, "A live run cannot be sealed without a recorded SDK call.");
+                CheckCounts(m_EvaluateCalls);
+            }
+            Write("end", FormattableString.Invariant($"\"cameraFrames\":{CameraFrames},\"nativeEvaluateCalls\":{m_EvaluateCalls}"));
+            m_Closed = true;
+        }
+
+        void Write(string kind, string fields)
+        {
+            m_Writer.WriteLine($"{{\"event\":\"{kind}\",\"session\":\"{m_Session}\",{fields}}}");
+            m_Writer.Flush();
+        }
+
+        static string JsonBool(bool value) => value ? "true" : "false";
+
+        static StreamWriter CreateEvidenceWriter(string path) =>
+            new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read), new UTF8Encoding(false));
+
+        public void Dispose()
+        {
+            CloseRrFrame();
+            m_Closed = true;
+            m_Writer.Dispose();
+        }
+
+        sealed class ExecutionPixels
+        {
+            static readonly string[] Names = { "BeforeNative", "Fallback", "NativeOutput", "BeforePost", "UberInput" };
+            readonly uint m_Frame;
+            readonly Dictionary<string, (int texture, Vector2Int size, byte[] bytes)> m_Reads =
+                new Dictionary<string, (int, Vector2Int, byte[])>();
+            bool m_Invalid;
+            internal bool Closed { get; set; }
+            internal bool AllArrived => m_Invalid || m_Reads.Count == Names.Length;
+
+            internal ExecutionPixels(uint frame) => m_Frame = frame;
+
+            internal void Observe(uint frame, string name, int texture, Vector2Int size, byte[] bytes)
+            {
+                if (Closed) return;
+                if (frame != m_Frame || Array.IndexOf(Names, name) < 0 || m_Reads.ContainsKey(name))
+                {
+                    m_Invalid = true;
+                    return;
+                }
+                m_Reads.Add(name, (texture, size, bytes));
+            }
+
+            internal (string json, Vector2Int size, bool complete) Save(string folder)
+            {
+                var json = new StringBuilder("{");
+                Vector2Int size = default;
+                int written = 0;
+                using var sha = SHA256.Create();
+                if (!m_Invalid)
+                    foreach (var name in Names)
+                    {
+                        if (!m_Reads.TryGetValue(name, out var sample) || sample.texture == 0 || sample.bytes == null ||
+                            sample.size.x <= 0 || sample.size.y <= 0 || sample.size.x > 16384 || sample.size.y > 16384 ||
+                            sample.bytes.LongLength != (long)sample.size.x * sample.size.y * 8) continue;
+                        if (written == 0) size = sample.size;
+                        if (sample.size != size) continue;
+                        Directory.CreateDirectory(folder);
+                        using (var raw = new FileStream(Path.Combine(folder, name + ".rgba16f"), FileMode.CreateNew, FileAccess.Write))
+                            raw.Write(sample.bytes, 0, sample.bytes.Length);
+                        var digest = BitConverter.ToString(sha.ComputeHash(sample.bytes)).Replace("-", "").ToLowerInvariant();
+                        if (written++ != 0) json.Append(',');
+                        json.Append(FormattableString.Invariant($"\"{name}\":{{\"unityFrame\":{m_Frame},\"texture\":{sample.texture},\"size\":[{size.x},{size.y}],\"sha256\":\"{digest}\"}}"));
+                    }
+                return (json.Append('}').ToString(), size, written == Names.Length);
+            }
+        }
+    }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     struct InitDesc
@@ -78,13 +279,16 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 string.Equals(Path.GetFullPath(expected), Path.GetFullPath(Path.Combine(Application.dataPath, "..")),
                     StringComparison.OrdinalIgnoreCase), "Requires the explicit isolated D3D12 Editor launch.");
             var args = Environment.GetCommandLineArgs();
+            Require(Array.IndexOf(args, "-glxRRLiveEvaluation") < 0, "This diagnostic entrypoint does not run formal RR scenarios.");
             int allocationControls = (NoisyControl ? 1 : 0) + (CancelControl ? 1 : 0) + (UnknownControl ? 1 : 0) + (RebuildControl ? 1 : 0);
             Require(allocationControls == 0 || Array.IndexOf(args, AllocateFlag) >= 0, "Control requires the dedicated allocation-only launch.");
             Require(allocationControls <= 1, "Allocation controls are mutually exclusive.");
-            if (Array.IndexOf(args, AllocateFlag) >= 0)
+            if (FrameControl)
+                Require(allocationControls == 0 && Array.IndexOf(args, AllocateFlag) < 0, "Three-ticket dry run is a separate control.");
+            if (FrameControl || Array.IndexOf(args, AllocateFlag) >= 0)
             {
                 Require(Array.IndexOf(args, RegisterFlag) < 0,
-                    "Production registration and allocation controls are mutually exclusive.");
+                    "Production registration and frame controls are mutually exclusive.");
                 Require(!File.Exists(Path.Combine(s_Dir, "Allocation.xml")), "Fresh allocation evidence required.");
             }
             EditorSceneManager.OpenScene(Scene);
@@ -128,6 +332,8 @@ public sealed class GlxRREditorHostControl : EditorWindow
         s_Run = null;
         try { (run as IDisposable)?.Dispose(); }
         catch (Exception cleanup) { error = error == null ? cleanup : new AggregateException(error, cleanup); }
+        try { s_RenderLedger?.Dispose(); }
+        catch (Exception cleanup) { error = error == null ? cleanup : new AggregateException(error, cleanup); }
         try
         {
             if (error != null) Debug.LogException(error);
@@ -169,6 +375,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
 
     static IEnumerator Run()
     {
+        s_RenderLedger = new RenderLedger(Path.Combine(s_Dir, RenderBudgetFile));
         Application.runInBackground = true;
         s_Camera = Camera.main;
         Require(s_Camera && s_Camera.gameObject.scene.path == Scene, "Sponza camera missing.");
@@ -242,7 +449,8 @@ public sealed class GlxRREditorHostControl : EditorWindow
         var args = Environment.GetCommandLineArgs();
         XElement AllocationReceipt() => new XElement("editor-resource-allocation", new XAttribute("result", "Incomplete"),
             new XAttribute("evaluate", 0));
-        var allocation = Array.IndexOf(args, AllocateFlag) >= 0 ? AllocationReceipt() : null;
+        var allocation = FrameControl || Array.IndexOf(args, AllocateFlag) >= 0 ? AllocationReceipt() : null;
+        if (FrameControl) allocation.SetAttributeValue("control", "ThreeTicketDryRun");
         var rebuilt = RebuildControl ? AllocationReceipt() : null;
         if (allocation != null || Array.IndexOf(args, RegisterFlag) >= 0)
         {
@@ -283,6 +491,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
         if (unloadError != null) unload.SetAttributeValue("unloadError", unloadError.Message);
         if (restoreError != null) unload.SetAttributeValue("presentRestoreError", restoreError.Message);
         unload.Save(Path.Combine(s_Dir, "SdkStop.xml"));
+        if (restore == 0) s_RenderLedger.Complete();
         if (unloadError != null && restoreError != null) throw new AggregateException(unloadError, restoreError);
         if (unloadError != null) throw unloadError;
         if (restoreError != null) throw restoreError;
@@ -422,7 +631,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
     static System.Collections.Generic.IEnumerator<object> RegisterAndAllocate(ulong deviceGeneration, XElement allocation,
         string prefix, Camera camera, DlssRRCameraBinding binding)
     {
-        var backend = new DlssRREditorRegistrationBackend(deviceGeneration, allocation != null);
+        var backend = new DlssRREditorRegistrationBackend(deviceGeneration, allocation != null, FrameControl);
         using var service = new DLSSRRRuntimeService(backend) { RequestedQuality = DlssRRQualityMode.DLAA };
         service.Register();
         var cameraId = camera.GetInstanceID();
@@ -580,7 +789,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 rendering = backend.WantsAllocation;
                 var probe = NoisyControl && rendering ? CreateBranchProbes(probeType, camera, true) : null;
                 currentProbe?.SetValue(null, probe);
-                try { RenderEligibleProductionCamera(camera); }
+                try { RenderEligibleProductionCamera(camera, noisy: probe != null); }
                 finally
                 {
                     rendering = false;
@@ -590,7 +799,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 if (UnknownControl && unknownRender == 0 && !backend.WantsAllocation)
                 {
                     Require(backend.AllocationHandoffUnknown && backend.AllocationHandoffEntries == 1 &&
-                        backend.OwnsAllocationLeaseWithoutCapture(viewport) && !backend.TrySubmitRelease() &&
+                        backend.OwnsAllocationLeaseWithoutCapture(viewport, unchecked((uint)Time.frameCount)) && !backend.TrySubmitRelease() &&
                         !backend.TrySubmitCancelledAllocationBoundary(), "Unknown handoff must pin the original lease and reject early retirement.");
                     original = backend.AllocationHandoffIdentity;
                     unknownRender = s_Frames;
@@ -645,9 +854,9 @@ public sealed class GlxRREditorHostControl : EditorWindow
         if (UnknownControl)
             Require(unknownRender > 0 && original == (handle, createTicket, allocationTicket) &&
                 !backend.AllocationHandoffUnknown && backend.AllocationHandoffEntries == 1 &&
-                backend.OwnsAllocationLeaseWithoutCapture(viewport), "Original completion fence did not resolve the unknown handoff.");
+                backend.OwnsAllocationLeaseWithoutCapture(viewport, unchecked((uint)Time.frameCount)), "Original completion fence did not resolve the unknown handoff.");
         var sdkSucceeded = sdkResult == 0 && sdkCode == 0;
-        if (!sdkSucceeded) evidence.SetAttributeValue("result", "SdkFailed");
+        if (!sdkSucceeded && !FrameControl) evidence.SetAttributeValue("result", "SdkFailed");
         SaveEvidence();
 
         // A fenced SDK failure can still have a native release obligation.
@@ -704,7 +913,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
         if (UnknownControl)
         {
             Require(unknownRender == captureRender && unknownFrame == beforePostFrame && !reads.ContainsKey("ManagedOutput") &&
-                backend.AllocationHandoffEntries == 1 && !backend.OwnsAllocationLeaseWithoutCapture(viewport),
+                backend.AllocationHandoffEntries == 1 && !backend.OwnsAllocationLeaseWithoutCapture(viewport, unchecked((uint)Time.frameCount)),
                 "Unknown handoff replayed, overwrote Native work, or failed to unpin after RELEASE and ack.");
             evidence.Add(new XElement("unknownHandoff", new XAttribute("control", "SuppressManagedAcknowledgment"),
                 new XAttribute("entries", backend.AllocationHandoffEntries), new XAttribute("handle", original.handle),
@@ -731,8 +940,20 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 new XAttribute("width", inputViewport.x), new XAttribute("height", inputViewport.y),
                 RecordBranchProbes(noisyProbe, "NoisyCaptureOverride", inputRender, inputFrame), classicBranches));
         }
-        if (sdkSucceeded) evidence.SetAttributeValue("result", "Completed");
+        if (FrameControl)
+        {
+            Require(allocateTicketOrder(), "Three-ticket dry run did not reach actual Uber via one Native handoff.");
+            evidence.Add(new XElement("frameControl", new XAttribute("evaluateTicket", backend.FrameControlTicket),
+                new XAttribute("frameIndex", backend.FrameControlIndex), new XAttribute("unityFrame", uberFrame),
+                new XAttribute("entries", backend.AllocationHandoffEntries), new XAttribute("sdkCalled", 0),
+                new XAttribute("nativeOutcome", DlssRRExecutionOutcome.SpatialFallback)));
+            evidence.SetAttributeValue("result", "Completed");
+        }
+        else if (sdkSucceeded) evidence.SetAttributeValue("result", "Completed");
         SaveEvidence();
+
+        bool allocateTicketOrder() => allocationTicket < backend.FrameControlTicket && backend.FrameControlTicket < releaseTicket &&
+            backend.FrameControlIndex > 0 && backend.AllocationHandoffEntries == 1 && !reads.ContainsKey("ManagedOutput");
     }
 
     static object CreateBranchProbes(Type type, Camera camera, bool noisy)
@@ -787,22 +1008,25 @@ public sealed class GlxRREditorHostControl : EditorWindow
             glx_rr_get_render_event_func() == IntPtr.Zero, "Allocation must remain Off/NotSubmitted with no RR business callback.");
     }
 
-    static void RenderEligibleProductionCamera(Camera camera)
+    static void RenderEligibleProductionCamera(Camera camera, bool noisy = false)
     {
         camera.enabled = true;
         try
         {
             Require(Camera.main == camera && camera.cameraType == CameraType.Game && !UnityEngine.FrameDebugger.enabled &&
                 CoreUtils.ArePostProcessesEnabled(camera), "The manual render does not have an eligible primary Game camera.");
-            Render();
+            Render(noisy);
         }
         finally { camera.enabled = false; }
     }
 
-    static void Render()
+    static void Render(bool noisy = false) => Render(noisy ? RenderLedger.Lane.Noisy : RenderLedger.Lane.Classic);
+
+    static void Render(RenderLedger.Lane lane)
     {
-        Require(++s_Frames <= 96, "Control frame budget exhausted.");
         Require(glx_rr_get_render_event_func() == IntPtr.Zero, "RR business callback must remain unavailable.");
+        var viewport = lane == RenderLedger.Lane.RR ? unchecked((uint)s_Camera.GetInstanceID()) : 0;
+        s_RenderLedger.AdmitRender(Time.frameCount, lane, viewport);
         s_Camera.Render();
     }
 

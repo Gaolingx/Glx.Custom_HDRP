@@ -451,6 +451,54 @@ void bootstrapPair()
     std::puts("N4 bootstrap: immutable pairing, atomic whole-frame reservation/commit, exact unhanded cancellation and ordered recording passed (offline)");
 }
 
+void editorRunBudget()
+{
+    using Budget = n4::EditorRunBudget;
+    unsigned invocations = 0;
+    const auto sdk = [&] { ++invocations; return sl::Result::eErrorInvalidParameter; };
+    constexpr uint32_t viewport = 123;
+    const auto evaluate = [&](Budget& budget, uint32_t ordinal, uint32_t ticket) {
+        return budget.evaluate(ordinal, int32_t(ticket), {1, viewport, 3, ordinal}, sdk);
+    };
+    Budget dry;
+    CHECK(!dry.admitFrame(1, 1, viewport) && !evaluate(dry, 1, 1));
+    CHECK(dry.begin(Budget::Stage::DryRun) && dry.admitFrame(1, 1, viewport));
+    CHECK(!evaluate(dry, 1, 1) && invocations == 0);
+    CHECK(!dry.begin(Budget::Stage::R5b) && !dry.admitFrame(2, 2, viewport));
+
+    const auto exactLimits = [&](Budget::Stage stage, uint32_t frames, uint32_t evaluations) {
+        Budget budget;
+        invocations = 0;
+        CHECK(budget.begin(stage));
+        CHECK(!budget.admitFrame(2, 2, viewport) && !evaluate(budget, 1, 1));
+        CHECK(budget.admitFrame(1, 1, 0) && !evaluate(budget, 1, 1));
+        CHECK(!budget.admitFrame(2, 1, viewport));
+        for (uint32_t ordinal = 2; ordinal <= frames; ++ordinal)
+            CHECK(budget.admitFrame(ordinal, ordinal, viewport));
+        CHECK(!budget.evaluate(2, 2, {1, viewport + 1, 3, 2}, sdk));
+        CHECK(!budget.evaluate(2, 2, {1, viewport, 3, 3}, sdk));
+        CHECK(!budget.evaluate(2, 2, {1, viewport, 0, 2}, sdk));
+        CHECK(!budget.evaluate(2, 2, {0, viewport, 3, 2}, sdk));
+        for (uint32_t ordinal = 2; ordinal <= evaluations + 1; ++ordinal) {
+            CHECK(evaluate(budget, ordinal, ordinal) == sl::Result::eErrorInvalidParameter);
+            CHECK(!evaluate(budget, ordinal, ordinal + 1));
+            CHECK(!evaluate(budget, ordinal + 1, ordinal));
+        }
+        CHECK(!evaluate(budget, evaluations + 2, evaluations + 2));
+        CHECK(invocations == evaluations && budget.evaluateCalls() == evaluations && budget.renderedFrames() == frames);
+        CHECK(!budget.begin(stage) && !evaluate(budget, evaluations + 3, evaluations + 3));
+        Budget frameBudget;
+        CHECK(frameBudget.begin(stage));
+        for (uint32_t ordinal = 1; ordinal <= frames; ++ordinal)
+            CHECK(frameBudget.admitFrame(ordinal, ordinal, viewport));
+        CHECK(!frameBudget.admitFrame(frames + 1, frames + 1, viewport) && frameBudget.renderedFrames() == frames);
+        CHECK(!frameBudget.admitFrame(frames + 1, frames + 1, viewport) && !frameBudget.begin(stage));
+    };
+    exactLimits(Budget::Stage::R5b, 128, 16);
+    exactLimits(Budget::Stage::B2, 2100, 700);
+    std::puts("Editor budget: exact limits, failing callbacks counted, no dry/duplicate/replayed/out-of-lane SDK invocation");
+}
+
 #ifdef GLX_RR_N3_WARP_TESTS
 using Microsoft::WRL::ComPtr;
 
@@ -747,7 +795,8 @@ void warpGenerationHost()
     ID3D12Resource* trusted[n3::fallback + 1]{};
     std::array<ComPtr<ID3D12Resource>, n3::fallback + 1> owners;
     auto& view = x.active.desc;
-    const auto registerSet = [&](uint64_t generation, uint32_t iw, uint32_t ih, uint32_t w, uint32_t h, int mode) {
+    const auto registerSet = [&](uint64_t generation, uint32_t iw, uint32_t ih, uint32_t w, uint32_t h, int mode,
+        n4::RegistrationStorage storage = n4::RegistrationStorage::Typed, n4::GenerationHost* destination = nullptr) {
         view.inputWidth = iw; view.inputHeight = ih; view.outputWidth = w; view.outputHeight = h;
         view.dlssMode = mode;
         const auto bind = [&](GlxRRResourceDesc& r) {
@@ -755,14 +804,19 @@ void warpGenerationHost()
             r.width = full ? w : iw; r.height = full ? h : ih;
             r.resourceGeneration = generation;
             auto& owned = owners[r.semantic];
-            owned = makeResource(*device.Get(), textureDesc(r), static_cast<D3D12_RESOURCE_STATES>(r.resourceState));
+            auto backing = textureDesc(r);
+            if (storage == n4::RegistrationStorage::UnityExecution) {
+                if (r.semantic == GLX_RR_SEMANTIC_DEPTH) backing.Format = DXGI_FORMAT_R32_TYPELESS;
+                if (full) backing.Format = DXGI_FORMAT_R16G16B16A16_TYPELESS;
+            }
+            owned = makeResource(*device.Get(), backing, static_cast<D3D12_RESOURCE_STATES>(r.resourceState));
             r.nativeResource = reinterpret_cast<uintptr_t>(owned.Get());
             trusted[r.semantic] = owned.Get();
             descs[r.semantic] = r;
         };
         for (unsigned i = 0; i < x.f.resourceCount; ++i) bind(x.inputs[i]);
         bind(x.f.rrOutput); bind(x.f.fallbackColor);
-        CHECK(host.registerGeneration(dg, generation, view, false, descs, trusted) == GLX_RR_OK);
+        CHECK((destination ? *destination : host).registerGeneration(dg, generation, view, false, descs, trusted, storage) == GLX_RR_OK);
     };
     registerSet(5, 64, 36, 96, 54, GLX_RR_MODE_QUALITY);
     uint32_t handle = 99;
@@ -843,6 +897,9 @@ void warpGenerationHost()
     int32_t cancelled[]{first.create, first.allocate, first.evaluate};
     CHECK(host.cancel(dg, cancelled, 3) && !host.cancel(dg, cancelled, 3));
     CHECK(host.result(dg, first.evaluate, outcome, failure) == GLX_RR_OK && outcome == GLX_RR_OUTCOME_QUEUE_FAILED);
+    n4::EvaluationReceipt neverHanded{};
+    CHECK(host.evaluationReceipt({dg, 6, view.viewportId}, handle, x.f.frameIndex, first.evaluate, neverHanded) == GLX_RR_E_INVALID_ARG);
+    CHECK(!neverHanded.target && !neverHanded.sdkResult);
     CHECK(host.beginRetirement(dg, handle, 6) == GLX_RR_OK);
     CHECK(host.destroy(dg, handle, 6, next) == GLX_RR_OK && next == 9);
     CHECK(host.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next));
@@ -878,6 +935,9 @@ void warpGenerationHost()
     CHECK(noFree.finish(dg, first.evaluate, {GLX_RR_E_STREAMLINE, GLX_RR_OUTCOME_SPATIAL_FALLBACK}, {completion, 5}));
     CHECK(noFree.beginRetirement(dg, handle, 7) == GLX_RR_OK);
     drain(5);
+    n4::EvaluationReceipt skipped{};
+    CHECK(noFree.evaluationReceipt({dg, 7, view.viewportId}, handle, x.f.frameIndex, first.evaluate, skipped) == GLX_RR_OK);
+    CHECK(skipped.target == 5 && skipped.result.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK && !skipped.sdkResult);
     CHECK(noFree.destroy(dg, handle, 7, next) == GLX_RR_OK);
     CHECK(noFree.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next) && noFree.needsSdkFree(dg, next));
     signal(6);
@@ -963,6 +1023,165 @@ void warpGenerationHost()
     drain(9);
     CHECK(unhanded.receipt(dg, handle, 7, next) == GLX_RR_OK && unhanded.acknowledge(dg, handle, 7, next));
     std::puts("Allocation-only CREATE/ALLOCATE=1,2; no EVALUATE ID or upgrade; RELEASE=3 waits on WARP fence; exact pair cancellation has no SDK free obligation");
+
+    n4::GenerationHost unityWork;
+    CHECK(unityWork.bind(dg, *device.Get(), *completion.Get()) == GLX_RR_OK);
+    for (auto& input : x.inputs)
+        if (input.semantic == GLX_RR_SEMANTIC_INPUT_COLOR || input.semantic == GLX_RR_SEMANTIC_COLOR_BEFORE_TRANSPARENCY)
+            input.dxgiFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    x.f.rrOutput.dxgiFormat = x.f.fallbackColor.dxgiFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    registerSet(8, 40, 30, 80, 60, GLX_RR_MODE_PERFORMANCE, n4::RegistrationStorage::UnityExecution, &unityWork);
+    const GlxRRGenerationKey key{dg, 8, view.viewportId};
+    x.f.constants.reset = 1;
+    const auto bootstrapFrame = x.f.frameIndex;
+    CHECK(unityWork.prepareAllocationOnly(dg, 8, view, x.f, handle, first) == GLX_RR_E_UNAVAILABLE);
+    CHECK(!handle && !first.create && !first.allocate && !first.evaluate);
+    CHECK(unityWork.prepareFirst(dg, 8, view, x.f, handle, first) == GLX_RR_OK);
+    CHECK(handle && first.create == 1 && first.allocate == 2 && first.evaluate == 3);
+    n4::EvaluationReceipt evidence{};
+    CHECK(unityWork.evaluationReceipt(key, handle, bootstrapFrame, first.evaluate, evidence) == GLX_RR_E_PENDING);
+    CHECK(unityWork.evaluationReceipt(key, handle, bootstrapFrame, first.allocate, evidence) == GLX_RR_E_INVALID_ARG);
+    signal(10);
+    CHECK(unityWork.claim(dg, GLX_RR_EVENT_VIEWPORT_CREATE, first.create));
+    CHECK(unityWork.finish(dg, first.create, success, {completion, 10}));
+    CHECK(unityWork.claim(dg, GLX_RR_EVENT_VIEWPORT_ALLOCATE, first.allocate));
+    CHECK(unityWork.noteAllocationAttempt(dg, first.allocate));
+    CHECK(unityWork.finish(dg, first.allocate, success, {completion, 10}));
+    struct SdkWitness {
+        struct Token final : sl::FrameToken {
+            uint32_t index{};
+            operator uint32_t() const override { return index; }
+        } token;
+        const n4::FrameWork* work{};
+        n4::EditorRunBudget budget;
+        unsigned expectedCount{};
+        sl::Result evaluateResult{}, tagResult{};
+        std::string order;
+    } witness;
+    static SdkWitness* current;
+    current = &witness;
+    const n4::EditorEvaluationApi sdk{
+        [](sl::FrameToken*& token, const uint32_t* index) {
+            CHECK(index && *index == current->work->frame.index);
+            current->order += 'T';
+            current->token.index = *index;
+            token = &current->token;
+            return sl::Result::eOk;
+        },
+        [](const sl::Constants& constants, const sl::FrameToken& token, const sl::ViewportHandle& viewport) {
+            CHECK(&constants == &current->work->frame.constants && &token == &current->token &&
+                uint32_t(viewport) == current->work->frame.handle);
+            current->order += 'C';
+            return sl::Result::eOk;
+        },
+        [](const sl::ViewportHandle& viewport, const sl::DLSSDOptions& options) {
+            CHECK(&options == &current->work->frame.perFrame && uint32_t(viewport) == current->work->frame.handle);
+            current->order += 'O';
+            return sl::Result::eOk;
+        },
+        [](const sl::FrameToken& token, const sl::ViewportHandle& viewport, const sl::ResourceTag* tags,
+            uint32_t count, sl::CommandBuffer* cmd) {
+            CHECK(cmd == current && &token == &current->token && uint32_t(viewport) == current->work->frame.handle);
+            CHECK(count == current->work->frame.tagCount && count == 9);
+            for (uint32_t i = 1; i <= count; ++i) {
+                const auto& desc = current->work->frame.slots[i];
+                const auto& tag = tags[i - 1];
+                const auto* texture = current->work->textures.slots[i].Get();
+                CHECK(tag.type == n3::types[i] && tag.lifecycle == sl::ResourceLifecycle::eValidUntilPresent);
+                CHECK(tag.resource->native == texture && tag.resource->state == desc.resourceState &&
+                    tag.resource->width == desc.width && tag.resource->height == desc.height);
+            }
+            current->order += 'G';
+            return current->tagResult;
+        },
+        [](sl::Feature kind, const sl::FrameToken& token, const sl::BaseStructure** inputs, uint32_t count,
+            sl::CommandBuffer* cmd) {
+            CHECK(kind == sl::kFeatureDLSS_RR && &token == &current->token && cmd == current && count == 1);
+            CHECK(uint32_t(*static_cast<const sl::ViewportHandle*>(inputs[0])) == current->work->frame.handle);
+            CHECK(current->budget.evaluateCalls() == current->expectedCount);
+            current->order += 'E';
+            return current->evaluateResult;
+        }
+    };
+    const auto recordFrame = [&](uint32_t ordinal, int32_t ticket, bool allocated = true, bool restore = true) {
+        witness.order.clear();
+        return n4::recordEditorEvaluation(*witness.work, &witness, allocated, sdk, &witness.budget, ordinal, ticket,
+            [&](bool enter) {
+                witness.order += enter ? 'I' : 'R';
+                return enter || restore ? ok : Status{GLX_RR_E_DEVICE, "simulated unsafe restore"};
+            }, [&] { witness.order += 'F'; return ok; });
+    };
+    const auto claimFrame = [&](int32_t ticket) {
+        const auto* item = unityWork.claim(dg, GLX_RR_EVENT_EVALUATE, ticket);
+        CHECK(item && std::holds_alternative<n4::FrameWork>(*item));
+        witness.work = &std::get<n4::FrameWork>(*item);
+    };
+    CHECK(witness.budget.begin(n4::EditorRunBudget::Stage::R5b));
+    CHECK(witness.budget.admitFrame(1, bootstrapFrame, view.viewportId));
+    claimFrame(first.evaluate);
+    const auto wrongFrame = recordFrame(2, first.evaluate);
+    CHECK(wrongFrame.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK && !wrongFrame.sdkResult && witness.order == "F");
+    const auto unallocated = recordFrame(1, first.evaluate, false);
+    CHECK(unallocated.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK && !unallocated.sdkResult && witness.order == "F");
+    witness.tagResult = sl::Result::eErrorInvalidParameter;
+    const auto notRestored = recordFrame(1, first.evaluate, true, false);
+    CHECK(notRestored.status.code == GLX_RR_E_DEVICE && notRestored.outcome == GLX_RR_OUTCOME_NOT_SUBMITTED &&
+        !notRestored.sdkResult && witness.budget.evaluateCalls() == 0 && witness.order == "TCOIGR");
+    witness.tagResult = sl::Result::eOk;
+    witness.expectedCount = 1;
+    const auto firstRecorded = recordFrame(1, first.evaluate);
+    CHECK(firstRecorded.status.code == GLX_RR_OK && firstRecorded.outcome == GLX_RR_OUTCOME_SUCCESS &&
+        firstRecorded.sdkResult == 0 && witness.order == "TCOIGER");
+    CHECK(unityWork.finish(dg, first.evaluate, {firstRecorded.status.code, firstRecorded.outcome}, {completion, 10}, firstRecorded.sdkResult));
+    CHECK(unityWork.result(dg, first.evaluate, outcome, failure) == GLX_RR_OK && outcome == GLX_RR_OUTCOME_SUCCESS);
+    CHECK(unityWork.evaluationReceipt(key, handle, bootstrapFrame, first.evaluate, evidence) == GLX_RR_E_PENDING);
+    CHECK(!evidence.target && !evidence.completed && !evidence.sdkResult);
+
+    const auto laterFrame = ++x.f.frameIndex;
+    x.f.constants.reset = 0;
+    CHECK(unityWork.submit(dg, handle, 8, x.f, next) == GLX_RR_OK && next == 4);
+    const auto laterTicket = next;
+    CHECK(witness.budget.admitFrame(2, laterFrame, view.viewportId));
+    claimFrame(laterTicket);
+    signal(11);
+    witness.evaluateResult = sl::Result::eErrorInvalidParameter;
+    witness.expectedCount = 2;
+    const auto failed = recordFrame(2, laterTicket);
+    CHECK(failed.status.code == GLX_RR_E_STREAMLINE && failed.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK &&
+        failed.sdkResult == static_cast<int32_t>(witness.evaluateResult) && witness.order == "TCOIGERF");
+    const n3::Result fallbackResult{failed.status.code, failed.outcome};
+    CHECK(unityWork.finish(dg, laterTicket, fallbackResult, {completion, 11}, failed.sdkResult));
+    ++x.f.frameIndex;
+    CHECK(unityWork.submit(dg, handle, 8, x.f, next) == GLX_RR_E_INVALID_ARG && !next);
+    drain(10);
+    CHECK(unityWork.evaluationReceipt(key, handle, bootstrapFrame, first.evaluate, evidence) == GLX_RR_OK);
+    CHECK(evidence.identity.frame == bootstrapFrame && evidence.target == 10 && evidence.completed == 10 &&
+        evidence.result.outcome == GLX_RR_OUTCOME_SUCCESS && evidence.sdkResult == 0);
+    CHECK(unityWork.evaluationReceipt(key, handle, laterFrame, first.evaluate, evidence) == GLX_RR_E_INVALID_ARG);
+    CHECK(!evidence.target && !evidence.sdkResult);
+    CHECK(unityWork.evaluationReceipt(key, handle, laterFrame, laterTicket, evidence) == GLX_RR_E_PENDING);
+    auto wrongKey = key;
+    ++wrongKey.deviceGeneration;
+    CHECK(unityWork.evaluationReceipt(wrongKey, handle, bootstrapFrame, first.evaluate, evidence) == GLX_RR_E_INVALID_ARG);
+    wrongKey = key;
+    ++wrongKey.resourceGeneration;
+    CHECK(unityWork.evaluationReceipt(wrongKey, handle, bootstrapFrame, first.evaluate, evidence) == GLX_RR_E_INVALID_ARG);
+    CHECK(unityWork.beginRetirement(dg, handle, 8) == GLX_RR_OK);
+    CHECK(unityWork.destroy(dg, handle, 8, next) == GLX_RR_E_PENDING);
+    drain(11);
+    CHECK(unityWork.evaluationReceipt(key, handle, laterFrame, laterTicket, evidence) == GLX_RR_OK);
+    CHECK(evidence.identity.frame == laterFrame && evidence.target == 11 && evidence.completed == 11 &&
+        evidence.result.code == fallbackResult.code && evidence.result.outcome == fallbackResult.outcome &&
+        evidence.sdkResult == failed.sdkResult && witness.budget.evaluateCalls() == 2);
+    CHECK(unityWork.destroy(dg, handle, 8, next) == GLX_RR_OK && next == 5);
+    CHECK(unityWork.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next) && unityWork.noteSdkFreed(dg, next));
+    signal(12);
+    CHECK(unityWork.finish(dg, next, success, {completion, 12}));
+    drain(12);
+    CHECK(unityWork.receipt(dg, handle, 8, next) == GLX_RR_OK && unityWork.acknowledge(dg, handle, 8, next));
+    CHECK(unityWork.evaluationReceipt(key, handle, laterFrame, laterTicket, evidence) == GLX_RR_E_INVALID_ARG);
+    CHECK(!evidence.target && !evidence.sdkResult && unityWork.canShutdown(dg) && !session.module);
+    std::puts("Unity typeless resources: three-ticket bootstrap, later evaluate/fallback, matched WARP receipts and release; SDK codes simulated, zero SDK calls");
 }
 
 void warpOrderedRelease()
@@ -1303,6 +1522,10 @@ void warpFallback()
 #endif
 }
 int main(int argc, char** argv) {
+    if (argc == 2 && !std::strcmp(argv[1], "--editor-budget")) {
+        editorRunBudget();
+        return 0;
+    }
     if (argc == 2 && !std::strcmp(argv[1], "--queue")) {
         submissionRing();
         bootstrapPair();

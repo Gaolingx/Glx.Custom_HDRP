@@ -315,6 +315,57 @@ namespace UnityEngine.Rendering.HighDefinition
             HDUtils.CheckRTCreated(m_DebugExposureData.rt);
         }
 
+#if UNITY_EDITOR_WIN
+        internal static Action<HDCamera, int, HDCamera.RRExposureInputProof> rrExposureInputProofObserved;
+        RRExposureInputWitness m_RRExposureInputWitness;
+
+        sealed class RRExposureInputWitness
+        {
+            internal readonly HDCamera camera;
+            internal readonly RTHandle bound;
+            internal readonly int frame;
+            internal readonly HDCamera.RRExposureInputProof frozen;
+            internal RTHandle copiedSource, copiedDestination;
+
+            internal RRExposureInputWitness(HDCamera camera, RTHandle bound)
+            {
+                this.camera = camera;
+                this.bound = bound;
+                frame = Time.frameCount;
+                frozen = camera.FreezeRRExposureInput(bound);
+            }
+        }
+
+        sealed class RRExposureInputPassData
+        {
+            internal RRExposureInputWitness witness;
+            internal TextureHandle actualBound;
+            internal Action<HDCamera, int, HDCamera.RRExposureInputProof> observe;
+        }
+
+        void ObserveRRExposureInput(RenderGraph graph, HDCamera camera, TextureHandle hdrInput)
+        {
+            var witness = m_RRExposureInputWitness;
+            var observe = rrExposureInputProofObserved;
+            if (observe == null || witness?.camera != camera) return;
+            using (var builder = graph.AddRenderPass<RRExposureInputPassData>("RR exposure input proof", out var pass))
+            {
+                pass.witness = witness;
+                pass.observe = observe;
+                pass.actualBound = builder.ReadTexture(graph.ImportTexture(GetExposureTexture(camera)));
+                builder.ReadTexture(hdrInput);
+                builder.AllowPassCulling(false);
+                builder.SetRenderFunc((RRExposureInputPassData data, RenderGraphContext _) =>
+                {
+                    var w = data.witness;
+                    bool valid = w.frozen != null && w.bound == (RTHandle)data.actualBound &&
+                        w.frozen.Matches(data.actualBound, w.copiedSource, w.copiedDestination);
+                    data.observe(w.camera, w.frame, valid ? w.frozen : null);
+                });
+            }
+        }
+#endif
+
         void BeginPostProcessFrame(CommandBuffer cmd, HDCamera camera, HDRenderPipeline hdInstance)
         {
             m_PostProcessEnabled = camera.frameSettings.IsEnabled(FrameSettingsField.Postprocess) && CoreUtils.ArePostProcessesEnabled(camera.camera);
@@ -391,7 +442,12 @@ namespace UnityEngine.Rendering.HighDefinition
                     }
                 }
 
-                cmd.SetGlobalTexture(HDShaderIDs._ExposureTexture, GetExposureTexture(camera));
+                var boundExposure = GetExposureTexture(camera);
+                cmd.SetGlobalTexture(HDShaderIDs._ExposureTexture, boundExposure);
+#if UNITY_EDITOR_WIN
+                m_RRExposureInputWitness = rrExposureInputProofObserved != null && HDCamera.RRExposureFenceWitness.enabled
+                    ? new RRExposureInputWitness(camera, boundExposure) : null;
+#endif
                 cmd.SetGlobalTexture(HDShaderIDs._PrevExposureTexture, GetPreviousExposureTexture(camera));
             }
 
@@ -526,6 +582,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 source = StopNaNsPass(renderGraph, hdCamera, source);
 
                 source = DynamicExposurePass(renderGraph, hdCamera, source);
+#if UNITY_EDITOR_WIN
+                ObserveRRExposureInput(renderGraph, hdCamera, source);
+#endif
 
                 TextureHandle rrOutput = default;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -4855,6 +4914,9 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
             public int rrCameraId;
 #endif
+#if UNITY_EDITOR_WIN
+            public RRGuideCapture rrExecutionCapture;
+#endif
         }
 
         TextureHandle UberPass(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle logLut, TextureHandle bloomTexture, TextureHandle source)
@@ -4922,6 +4984,9 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
                 passData.rrCameraId = RRGuideCapture.UberInput != null ? hdCamera.camera.GetInstanceID() : 0;
 #endif
+#if UNITY_EDITOR_WIN
+                passData.rrExecutionCapture = m_RRGuideCapture;
+#endif
                 passData.bloomTexture = builder.ReadTexture(bloomTexture);
                 passData.logLut = builder.ReadTexture(logLut);
                 passData.destination = builder.WriteTexture(dest);
@@ -4967,6 +5032,10 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
                         if (data.rrCameraId != 0)
                             RRGuideCapture.UberInput?.Invoke(data.rrCameraId, data.source, new Vector2Int(data.width, data.height), ctx.cmd);
+#endif
+#if UNITY_EDITOR_WIN
+                        if (data.rrExecutionCapture is { executionSubmitted: true } capture)
+                            capture.ReadExecutionPixels(ctx.cmd, data.source, new Vector2Int(data.width, data.height), "UberInput");
 #endif
                     });
 

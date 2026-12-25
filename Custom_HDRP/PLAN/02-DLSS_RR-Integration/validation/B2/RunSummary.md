@@ -4,6 +4,22 @@
 
 **2026-12-24 current baseline note:** This file also records the isolated/controlled evidence included in the baseline: W2b non-evaluate retirement ABI and Unity-owned allocation-only backing controls, C5 fixed/physical exposure source and Native snapshot, external Sponza scope/registry-to-CoverageReport controls, and SDK bootstrap tag binding. All remain isolated/external evidence; B2 is NOT PASSED and production options, Player, release or redistribution are not approved. A later display request does not change those gates.
 
+## Dedicated Editor execution checkpoint — 2026-12-25
+
+**执行检查点，非验收。** 基于 `e23faed` 的专用 Editor 接线与验证切片。未开启生产默认、普通宿主或 Player，未扩大 Present 范围，未改 C-VAL-01 指标、阈值和样本条件。正式 R5b/D10 与 B2 各使用 **0 会话／0 帧／0 evaluate**；B2 **NOT PASSED**。[11 项 Hard Gates](Summary.md#hard-gates-逐项停靠核对) 均不能由以下隔离结果替代。
+
+| 路线 | 可复用证据 | 不可据此关闭的缺口 |
+|---|---|---|
+| Native 交接、同帧输出与退役 | [Native/WARP 12/12](file:///E:/DLSSRR-Evidence/Build/N4-EditorExecutionBoundary-20261225-184136/CTestFinal.log#L28)：首帧 CREATE→ALLOCATE→EVALUATE、后续 EVALUATE、实际栅栏约束和失败计数（WARP 使用模拟 SDK 接口）。[实际 Editor 三票零 evaluate 对照](file:///E:/DLSSRR-Evidence/B2-EditorFrameHandoffDryRun-20261225-175848/Allocation.xml#L2)：Unity 帧 37、单次交接、`sdkCalled=0`，逐位回退到实际 Uber。托管层记录设备及资源世代、本批交接次数、实际 SDK 返回值（如有），并取五路带纹理身份和尺寸的独立 FP16 读回。 | 尚无真实 SDK 成功或返回失败的同帧回执与像素，不能用零调用诊断替代；必须分别验证从未进入 Unity、未知交接、SDK 返回失败及下一帧 Classic latch，并在实际使用后验证状态恢复、post/UI、匹配 RELEASE fence → RTHandle 销毁 → ACK，以及 resize/reset 和 SR↔RR↔Off。 |
+| C5 自动／继承曝光 | [BeforePost PlayMode 1/1](file:///E:/DLSSRR-Evidence/B2-C5BeforePostExposureProof-20261225-193838/PlayMode.xml#L47)：父帧 1325、子帧 1331 绑定同一内容版本 2 的已完成写入（源帧 1318、设备 1、票 1），子相机经真实 CopyTexture 进入不同目标，乘数 `1.66666663` 与独立 GPU 读回逐位一致。切镜、过期、错槽、同值 fetched scalar 均拒绝。 | 这是来源证明，不是 SDK 消费或 C5 放行。现行规则仍走 Classic；专用 Editor 若要消费该来源，须先审定该候选契约，并在批次冻结前确认同一绑定和已完成栅栏。自动 cut/reset 的同渲染 `ApplyExposure` 仍 fail-closed，不使用旧值、neutral 或纹理标签替代标量。 |
+| 整帧 fresh-noisy、材质与 CoverageReport | [整帧 PlayMode 1/1](file:///E:/DLSSRR-Evidence/B2-WholeFrameFreshNoisy-20261225-190856/PlayMode.xml#L36)：RTR/RTAO/Performance RTGI/RTSSS 和方向／点光阴影在同一相机 HDR 合成，Noisy 保留 trace/compose、不写 Classic history，四帧各 57,600 像素与对应 InputColor 逐位一致。[Forward AlphaTest PlayMode 1/1](file:///E:/DLSSRR-Evidence/B2-C5ForwardCutoutCoverage-20261225-194819/PlayMode.xml#L33)：双类别认证，`required=ready=scheduled=0xCD`，1,350 个有效表面像素，独立 1,040 像素镂空 ROI 保持默认。 | Noisy 是专用夹具，不是 active RR；Forward 镂空是标准 `HDRP/Lit` 正例，不是 Sponza 完整报告。混合 ForwardOnly、StackLit、透明折射及签收 `Sponza_2 / Camera_1` 的正式完整正向报告／失败回退尚欠；V4a/V4b/G8 和完整 C-RT 签收未闭合。 |
+| 计数、账本与 C-VAL-01 | [C# 写入端 → Python 审计](file:///E:/DLSSRR-Evidence/Build/N4-EditorExecutionLedger-20261225-192919/BuildSummary.txt#L2)：诊断 96/0、R5b 128 与 B2 2100 帧上限有离线见证；可区分计入预算的 SDK 错误、只写诊断的零调用，以及计入预算但取证无效的缺失读回／未知交接。Native 的 evaluate 硬停及离线审计另有上述 Native/WARP 和 [20 项回归](file:///E:/DLSSRR-Evidence/Editor-RR-Checkpoint-20261225-195347/BudgetOffline.log#L23)。 | 账本组件尚未接入正式场景驱动；现有 `Run-EditorHostControl.Start` 仍拒绝 live 标志。须补实际三路采集驱动、反查帧号/轨迹/ROI/曝光并完成该驱动的零 evaluate 干跑；离线合成样本与旧双路归档都不替代 C-VAL-01 三路证据。 |
+| 稳定性（独立，不作替代门） | 下节已记录真实 SDK stop fence / Present restore、驻留模块、标签后的 Unity 引用警告和 CTS 对照。 | 标签引用/公开释放路径、模块最后持有者、CTS 所属和历史设备移除根因均为**待核对**；不把一次成功或未复现写成稳定性通过。 |
+
+**账本验收口径：** live B2 的 `--capture-root` 必须同时提供 `--execution-root`；只有带同帧成功回执和对应 FP16 证据的 RR 样本可参与三路对照。SDK 返回失败仍计入预算，纯计数模式不出具采样证据；两个 live RR admission 不得共享同一 Unity 帧。零 evaluate 干跑和 C-VAL-01 计算口径不变。
+
+**续跑顺序：** 先复用既有签收项，补混合材质与签收相机的 CoverageReport；同时接好专用场景驱动的零 evaluate 账本与取证，不借用现有诊断入口或消耗正式预算。C5/V4a/V4b/G8 及适用的交接、栅栏、回退和退役前置条件均满足后，才按下文单场预算执行 **R5b/D10（128/16）→ B2（2100/700）**，逐项核对 Gate 1–11 和 C-VAL-01，不跳跑固定曝光替代场景。
+
 ## Dedicated Editor production HDRP allocation and retirement — 2026-12-25
 
 Unity 2022.3.62f1, Windows x64 D3D12 Debug, SignedFive Streamline Development SDK 2.14.16, isolated in-memory HDRP asset on signed Sponza Camera_1 (DLAA, 640×360, FP16). Only the owner-approved dedicated Editor host ran; both controls remained `Off/NotSubmitted` with zero SDK evaluate. Protected source and clone snapshots match before/after. This allocation-only control did not use a formal R5b/D10 or B2 session.

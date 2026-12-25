@@ -156,6 +156,9 @@ namespace UnityEngine.Rendering.HighDefinition
         /// </summary>
         public void Reset()
         {
+#if UNITY_EDITOR
+            InvalidateRRExposureHistory();
+#endif
             isFirstFrame = true;
             cameraFrameCount = 0;
             resetPostProcessingHistory = true;
@@ -344,6 +347,9 @@ namespace UnityEngine.Rendering.HighDefinition
         //One example is planar reflection probe volume being pre exposed.
         internal void SetParentCamera(HDCamera parentHdCam, bool useGpuFetchedExposure, float fetchedGpuExposure)
         {
+#if UNITY_EDITOR
+            m_RRExposureParent = parentHdCam;
+#endif
             if (parentHdCam == null)
             {
                 m_ExposureTextures.clear();
@@ -523,45 +529,195 @@ namespace UnityEngine.Rendering.HighDefinition
         private float m_GpuDeExposureValue = 1.0f;
 
 #if UNITY_EDITOR
+#if UNITY_EDITOR_WIN
+        internal static class RRExposureFenceWitness
+        {
+            const string Library = "GlxDLSSRREditorHost";
+            internal static readonly bool enabled = Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRExposureFenceDryRun") >= 0;
+
+            [System.Runtime.InteropServices.DllImport(Library, ExactSpelling = true)]
+            static extern IntPtr glx_rr_editor_host_observation_event(out int eventId, out ulong generation);
+            [System.Runtime.InteropServices.DllImport(Library, ExactSpelling = true)]
+            internal static extern int glx_rr_get_host_device_generation(out ulong generation);
+            [System.Runtime.InteropServices.DllImport(Library, ExactSpelling = true)]
+            internal static extern int glx_rr_editor_host_stage_exposure_fence(out ulong generation, out int ticket, out int eventId, out IntPtr callback);
+            [System.Runtime.InteropServices.DllImport(Library, ExactSpelling = true)]
+            internal static extern int glx_rr_editor_host_exposure_fence_result(ulong generation, int ticket, out ulong target, out ulong completed);
+
+            internal static bool RecordDeviceObservation(CommandBuffer cmd)
+            {
+                if (!enabled) return false;
+                var callback = glx_rr_editor_host_observation_event(out var eventId, out var generation);
+                if (callback == IntPtr.Zero) return false;
+                cmd.IssuePluginEventAndData(callback, eventId, new IntPtr(checked((long)generation)));
+                return true;
+            }
+        }
+#endif
         internal sealed class RRExposureWrite
         {
             internal readonly RTHandle target;
             internal readonly RenderTexture texture;
+            internal readonly HDCamera owner;
+            internal readonly ulong historyGeneration, contentVersion;
             internal readonly int frame;
-            internal float? completedMultiplier;
+            float? m_ReadbackMultiplier;
+            GraphicsFence m_Fence;
+#if UNITY_EDITOR_WIN
+            ulong m_DeviceGeneration;
+            int m_WriteTicket;
 
-            internal RRExposureWrite(RTHandle target, int frame)
+            internal bool TryGetNativeFence(out ulong target, out ulong completed)
             {
+                target = completed = 0;
+                return m_WriteTicket != 0 && RRExposureFenceWitness.glx_rr_editor_host_exposure_fence_result(
+                    m_DeviceGeneration, m_WriteTicket, out target, out completed) == 0 &&
+                    target != 0 && completed >= target && completed != ulong.MaxValue;
+            }
+
+            internal RRExposureInputProof FreezeFor(HDCamera consumer, RTHandle bound)
+            {
+                if (!m_ReadbackMultiplier.HasValue || !TryGetNativeFence(out var target, out var completed)) return null;
+                return new RRExposureInputProof(consumer, bound, this, m_ReadbackMultiplier.Value, m_DeviceGeneration,
+                    m_WriteTicket, target, completed);
+            }
+#endif
+
+            internal float? completedMultiplier
+            {
+                get
+                {
+                    if (!m_ReadbackMultiplier.HasValue) return null;
+#if UNITY_EDITOR_WIN
+                    if (RRExposureFenceWitness.enabled)
+                        return TryGetNativeFence(out _, out _) ? m_ReadbackMultiplier : null;
+#endif
+                    return m_Fence.passed ? m_ReadbackMultiplier : null;
+                }
+            }
+
+            internal RRExposureWrite(HDCamera owner, RTHandle target, ulong historyGeneration, ulong contentVersion)
+            {
+                this.owner = owner;
                 this.target = target;
                 texture = target.rt;
-                this.frame = frame;
+                this.historyGeneration = historyGeneration;
+                this.contentVersion = contentVersion;
+                frame = Time.frameCount;
             }
 
             internal void RecordReadback(CommandBuffer cmd)
             {
+#if UNITY_EDITOR_WIN
+                if (RRExposureFenceWitness.enabled)
+                {
+                    if (RRExposureFenceWitness.glx_rr_editor_host_stage_exposure_fence(out m_DeviceGeneration,
+                        out m_WriteTicket, out var eventId, out var callback) != 0) return;
+                    cmd.IssuePluginEventAndData(callback, eventId, new IntPtr(m_WriteTicket));
+                }
+                else
+#endif
+                {
+                    if (!SystemInfo.supportsGraphicsFence) return;
+                    m_Fence = cmd.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation, SynchronisationStageFlags.AllGPUOperations);
+                }
                 cmd.RequestAsyncReadback(texture, 0, request =>
                 {
                     if (request.hasError) return;
                     float multiplier = request.GetData<float>()[0];
                     if (multiplier > 0f && !float.IsInfinity(multiplier))
-                        completedMultiplier = multiplier;
+                        m_ReadbackMultiplier = multiplier;
                 });
             }
         }
 
-        RRExposureWrite m_RRExposureWrite;
+#if UNITY_EDITOR_WIN
+        internal sealed class RRExposureInputProof
+        {
+            internal readonly HDCamera consumer;
+            internal readonly int frame;
+            internal readonly uint cameraFrame;
+            internal readonly RTHandle bound;
+            internal readonly RenderTexture boundTexture;
+            internal readonly RRExposureWrite writer;
+            internal readonly float preExposure;
+            internal readonly ulong deviceGeneration, fenceTarget, fenceCompleted;
+            internal readonly int writeTicket;
+            internal bool inherited => writer.owner != consumer;
+
+            internal RRExposureInputProof(HDCamera consumer, RTHandle bound, RRExposureWrite writer, float multiplier,
+                ulong deviceGeneration, int writeTicket, ulong target, ulong completed)
+            {
+                this.consumer = consumer;
+                frame = Time.frameCount;
+                cameraFrame = consumer.cameraFrameCount;
+                this.bound = bound;
+                boundTexture = bound.rt;
+                this.writer = writer;
+                preExposure = multiplier;
+                this.deviceGeneration = deviceGeneration;
+                this.writeTicket = writeTicket;
+                fenceTarget = target;
+                fenceCompleted = completed;
+            }
+
+            internal bool Matches(RTHandle actualBound, RTHandle copiedSource, RTHandle copiedDestination) =>
+                frame == Time.frameCount && cameraFrame == consumer.cameraFrameCount && bound == actualBound &&
+                boundTexture && boundTexture == actualBound.rt && writer == consumer.GetRRExposureWriteForCurrentInput(actualBound) &&
+                (inherited ? copiedSource == writer.target && copiedDestination == bound : copiedSource == null && copiedDestination == null);
+        }
+
+        internal RRExposureInputProof FreezeRRExposureInput(RTHandle bound) =>
+            RRExposureFenceWitness.enabled ? GetRRExposureWriteForCurrentInput(bound)?.FreezeFor(this, bound) : null;
+#endif
+
+        HDCamera m_RRExposureParent;
+        ulong m_RRExposureHistoryGeneration, m_RRExposureContentVersion;
+        RRExposureWrite m_RRExposureWrite, m_RRPreviousExposureWrite;
+
+        void InvalidateRRExposureHistory()
+        {
+            ++m_RRExposureHistoryGeneration;
+            m_RRExposureWrite = m_RRPreviousExposureWrite = null;
+        }
 
         internal RRExposureWrite TrackRRExposureWrite(RTHandle target)
         {
-            m_RRExposureWrite = target != null ? new RRExposureWrite(target, Time.frameCount) : null;
-            return m_RRExposureWrite;
+            ++m_RRExposureContentVersion;
+            if (target == null)
+            {
+                m_RRExposureWrite = m_RRPreviousExposureWrite = null;
+                return null;
+            }
+            // The next reduction overwrites only its destination, not the slot this frame's children copy.
+            if (m_RRExposureWrite?.target != target)
+                m_RRPreviousExposureWrite = m_RRExposureWrite;
+            return m_RRExposureWrite = new RRExposureWrite(this, target, m_RRExposureHistoryGeneration, m_RRExposureContentVersion);
         }
+
+        RRExposureWrite MatchRRExposureWrite(RTHandle source)
+        {
+            var write = m_RRExposureWrite?.target == source ? m_RRExposureWrite : m_RRPreviousExposureWrite;
+            return source != null && write != null && write.target == source && write.owner == this &&
+                write.historyGeneration == m_RRExposureHistoryGeneration && write.frame < Time.frameCount &&
+                write.texture && write.texture == source.rt ? write : null;
+        }
+
+        internal RRExposureWrite GetRRExposureWriteForNextInput() => MatchRRExposureWrite(m_ExposureTextures.previous);
 
         internal RRExposureWrite GetRRExposureWriteForCurrentInput(RTHandle bound)
         {
-            var write = m_RRExposureWrite;
-            return write != null && write.frame < Time.frameCount && write.target == bound &&
-                write.texture && write.texture == bound.rt ? write : null;
+            if (!exposureControlFS || resetPostProcessingHistory || bound == null || bound != m_ExposureTextures.current)
+                return null;
+            if (m_ExposureTextures.useCurrentCamera)
+                return MatchRRExposureWrite(bound);
+            var parent = m_RRExposureParent;
+            var source = m_ExposureTextures.parent;
+            if (m_ExposureTextures.useFetchedExposure || parent == null || parent == this || source == null || source == bound ||
+                !parent.exposureControlFS || !parent.m_ExposureTextures.useCurrentCamera || parent.resetPostProcessingHistory ||
+                source != parent.m_ExposureTextures.current)
+                return null;
+            return parent.MatchRRExposureWrite(source);
         }
 #endif
 
@@ -665,6 +821,10 @@ namespace UnityEngine.Rendering.HighDefinition
 
         internal void SetupExposureTextures()
         {
+#if UNITY_EDITOR
+            if (resetPostProcessingHistory || !m_ExposureControlFS)
+                InvalidateRRExposureHistory();
+#endif
             if (!m_ExposureControlFS)
             {
                 m_ExposureTextures.current = null;
@@ -2115,6 +2275,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
         void ReleaseHistoryBuffer()
         {
+#if UNITY_EDITOR
+            InvalidateRRExposureHistory();
+#endif
             m_HistoryRTSystem.ReleaseAll();
 
             foreach (var aovHistory in m_AOVHistoryRTSystem)
@@ -2139,6 +2302,10 @@ namespace UnityEngine.Rendering.HighDefinition
 
         internal void BindHistoryRTHandleSystem(BufferedRTHandleSystem historyRTSystem)
         {
+#if UNITY_EDITOR
+            if (m_HistoryRTSystem != historyRTSystem)
+                InvalidateRRExposureHistory();
+#endif
             m_HistoryRTSystem = historyRTSystem;
         }
 
