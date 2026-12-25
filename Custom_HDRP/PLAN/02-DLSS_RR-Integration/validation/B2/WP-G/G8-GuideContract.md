@@ -31,6 +31,20 @@
 - 回归：[RRPreflightTests03.xml](RRPreflightTests03.xml)/[RRPreflightTests04.xml](RRPreflightTests04.xml) 11/11、[SignedProfileSuiteSameFrame01.xml](SignedProfileSuiteSameFrame01.xml) 17/17、[RRCallsiteTests02.xml](RRCallsiteTests02.xml) 7/7、[RRGuideContractTests02.xml](RRGuideContractTests02.xml) 2/2；C5 运行后的 [Preflight02](file:///E:/DLSSRR-Evidence/B2-P1-C5Exposure01/Preflight02/RRPreflightTests.xml) 与 P0Suite01 亦为 11/11、17/17。
 - **未闭合**：C-RT-02 RR 输出/fallback 内容（无生产 evaluate/host）、fresh-noisy 证明（`ActiveMode=Off` 时 RTR Classic 降噪仍运行，InputColor 源仍缺 clean noisy 语义签收）、AlphaTest/Forward/特殊材质的生产同帧覆盖、C5 自动/继承曝光与同帧可证明性、生产 queue/native 两条回退、V4b/G8 与 Gate 3/4/10/11。本结果证明生产捕获与独立参考一致，不替代上述门或真实 B2。
 
+### C-RT-02 托管回退到实际 Uber 输入
+
+[D3D12 PlayMode 4/4](C5UberInput01.xml#L2) 中的 Sponza 帧 1516：同相机、同世代的候选 Input/Fallback/Output 描述符分别匹配实际操作数，三个资源不别名。Uber `_InputTexture` 绑定的是由持久 Output 写入的 HDRP 适配纹理，消费视口 `640×480`。独立读回验证 Input 的 2× point 放大与 Fallback、持久 Output 和 Uber 输入的 307,200 个 `B10G11R11` 像素逐位一致，非有限像素为 0。GPU 曝光纹理和该帧候选的 `preExposure` 均为 `0.208333328`（EV100 2，`scale=1`，0 FP32 ULP）。[原始读回与哈希](file:///E:/DLSSRR-Evidence/B2-C5UberInput01/Evidence.sha256)。
+
+仅验证 Editor 托管预填、实际 Post 绑定和固定曝光；无 Native 交接、SDK 写入或实际 Native fence，不签收 C-RT-02 的生产回退或 V4a/V4b/G8 整门。
+
+[D3D12 父子曝光对照 1/1](C5InheritedGpu02.xml#L43)：帧 1461 使用父相机 EV100 −2，父纹理和不同子纹理的两个 FP32 字段逐位相同，乘数 `3.33333325`，不是子相机固定 EV100 2 的 `0.208333328`。子相机仍在曝光门 `Off/NotSubmitted`，零批次／viewport／frame 尝试；RR reset 待消费，HDRP 未被再次强制 reset。这证明 GPU 继承及拒绝，不证明票据承诺前的标量或 SDK 消费。[首轮](C5InheritedGpu01.xml#L52) 因跨帧测试相机历史被回收、未进入继承分支而失败；复测仅保留夹具历史，未改 HDRP 曝光策略。[复测证据](file:///E:/DLSSRR-Evidence/B2-C5InheritedGpu02/Evidence.sha256) 包含帧 1451 的 Guide 原始数据和独立复核（C-RT-01/03–10，`errors []`）；不把该静态帧与继承帧拼成一份正向证据。
+
+### C-RT-04 生产同帧 ForceNoMotion 哨兵
+
+[D3D12 PlayMode 1/1](C5MotionSentinel01.xml#L2) 在真实 `Sponza_2 / Camera_1` 帧 1446（输入 `320×240`、签收 Profile、固定 EV100 2）把 213 个可见不透明 Renderer 临时设为 `ForceNoMotion` 并随后还原。生产捕获的 `DepthMotion` 参考读回 75,427 个 `x > 1` 哨兵像素和 1,373 个普通天空像素；对应持久 Guide 中全部哨兵为 mask 7、精确 `(0,0)`，全部普通像素为 mask 3、逐位等于 resolved 源，0 处不匹配。结果为 `Off/NotSubmitted`、`RR fallback copy/state restore not validated.`，零后端 attempt、零真实 evaluate；独立 verifier `PASS`，`GuideMotion.raw` SHA-256 `0023b99298d84da654aa1e6c22be3c00b002ee47cc0cc8630b0cee4b32b2a0d1`，两份 ProjectSettings 与旧临时场景前后哈希不变。[原始读回与清单](file:///E:/DLSSRR-Evidence/B2-C5MotionSentinel01/Evidence.sha256)。
+
+该证据补 V4a/G8 静态/生产同帧的 `forceNoMotion` 哨兵归零项，不替代其它 Guide 参考，也不关闭 V4a/V4b/G8：C-RT-02 Native 输出/回退、整帧 fresh-noisy、自动/继承曝光、生产 Native 交接/fence/状态恢复/退役、resize/清理和 active RR 仍待核对。
+
 ## StackLit 导入探针（Checkpoint01 之后）
 
 外置 `E:/DLSSRR-Evidence/B2-W2a-02/SR03` 副本，Unity D3D12 batchmode。`StackProbe.CreateStackLitGraph` 按 HDRP 菜单默认 blocks 和 StackLitSubTarget 生成 `Project/Assets/RRStack.shadergraph`。Stack01 仅查激活 Pass，列表为空，exit 1。Stack02 同步导入后逐 SubShader 枚举 LightMode，exit 0，`Stack02.log:394` 有 `DepthForwardOnly`、`ForwardOnly`、`GBufferDXR`，无光栅 `GBuffer` 和 `RRForwardGuide`。此副本现含外置探针，不再是 SR04 原始文件集。

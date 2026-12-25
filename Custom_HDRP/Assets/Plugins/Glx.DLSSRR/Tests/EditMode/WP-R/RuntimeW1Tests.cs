@@ -1063,13 +1063,70 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.AreEqual(432, Marshal.OffsetOf<NativeRRFrameDesc>("resources").ToInt32());
             Assert.AreEqual(448, Marshal.OffsetOf<NativeRRFrameDesc>("fallbackColor").ToInt32());
             Assert.AreEqual(280, NativeRRConvert.Support().structSize);
-            var imports = typeof(NativeRR).GetMethods(BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.AreEqual(14, imports.Length);
+            Assert.AreEqual(24, Marshal.SizeOf<NativeRRGenerationKey>());
+            Assert.AreEqual(16, Marshal.OffsetOf<NativeRRGenerationKey>(nameof(NativeRRGenerationKey.viewportId)).ToInt32());
+            Assert.AreEqual(24, Marshal.SizeOf<NativeRRReleaseReceipt>());
+            Assert.AreEqual(16, Marshal.OffsetOf<NativeRRReleaseReceipt>(nameof(NativeRRReleaseReceipt.completed)).ToInt32());
+            Assert.AreEqual(8, Marshal.SizeOf<NativeRRAllocationTickets>());
+            Assert.AreEqual(4, Marshal.OffsetOf<NativeRRAllocationTickets>(nameof(NativeRRAllocationTickets.allocate)).ToInt32());
+            Assert.AreEqual(typeof(int), Enum.GetUnderlyingType(typeof(RRResult)));
+            Assert.AreEqual(typeof(int), Enum.GetUnderlyingType(typeof(DlssRRExecutionOutcome)));
+
+            // Pin rev7 and the signed-off W2b non-evaluate extensions independently of the declarations.
+            var expected = new[]
+            {
+                "RRResult glx_rr_init(in NativeRRInitDesc)",
+                "RRResult glx_rr_shutdown()",
+                "RRResult glx_rr_set_d3d12_device(IntPtr)",
+                "RRResult glx_rr_query_support(in NativeRRAdapterInfo, ref NativeRRSupport)",
+                "RRResult glx_rr_create_viewport(in NativeRRViewportDesc, out UInt32, out Int32)",
+                "RRResult glx_rr_allocate_viewport(UInt32, out Int32)",
+                "RRResult glx_rr_update_viewport(UInt32, in NativeRRViewportDesc, out Int32)",
+                "RRResult glx_rr_destroy_viewport(UInt32, out Int32)",
+                "RRResult glx_rr_get_optimal_settings(in NativeRRViewportDesc, out UInt32, out UInt32)",
+                "RRResult glx_rr_get_state(UInt32, out UInt64)",
+                "RRResult glx_rr_submit_frame(in NativeRRFrameDesc, out Int32)",
+                "RRResult glx_rr_get_submission_result(Int32, out DlssRRExecutionOutcome, out Int32)",
+                "RRResult glx_rr_get_last_error(IntPtr, UInt32)",
+                "NativeRRRenderEventFunc glx_rr_get_render_event_func()",
+                "RRResult glx_rr_get_host_device_generation(out UInt64)",
+                "RRResult glx_rr_register_resource_generation(in NativeRRGenerationKey, in NativeRRViewportDesc, NativeRRResourceDesc*, UInt32)",
+                "RRResult glx_rr_prepare_allocation_only(in NativeRRGenerationKey, in NativeRRFrameDesc, out UInt32, out NativeRRAllocationTickets)",
+                "RRResult glx_rr_prepare_shutdown(UInt64, out Int32)",
+                "RRResult glx_rr_cancel_unhanded_batch(in NativeRRGenerationKey, Int32*, UInt32)",
+                "RRResult glx_rr_begin_retirement(in NativeRRGenerationKey, UInt32)",
+                "RRResult glx_rr_prepare_release(in NativeRRGenerationKey, UInt32, out Int32)",
+                "RRResult glx_rr_get_release_receipt(in NativeRRGenerationKey, UInt32, Int32, out NativeRRReleaseReceipt)",
+                "RRResult glx_rr_ack_host_retired(in NativeRRGenerationKey, UInt32, Int32)"
+            };
+            var imports = typeof(NativeRR).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+                .Where(m => m.IsDefined(typeof(DllImportAttribute), false)).ToArray();
+            CollectionAssert.AreEquivalent(expected, imports.Select(InteropSignature).ToArray());
             foreach (var method in imports)
-                Assert.AreEqual(CallingConvention.StdCall, method.GetCustomAttribute<DllImportAttribute>().CallingConvention);
+            {
+                var import = method.GetCustomAttribute<DllImportAttribute>();
+                Assert.AreEqual("GlxDLSSRR", import.Value, method.Name);
+                Assert.AreEqual(method.Name, import.EntryPoint, method.Name);
+                Assert.IsTrue(import.ExactSpelling, method.Name);
+                Assert.AreEqual(CallingConvention.StdCall, import.CallingConvention, method.Name);
+            }
+
             var callback = imports.Single(m => m.Name == "glx_rr_get_render_event_func");
-            Assert.AreEqual(UnmanagedType.FunctionPtr, callback.ReturnParameter.GetCustomAttribute<MarshalAsAttribute>().Value);
-            Assert.AreEqual(CallingConvention.StdCall, callback.ReturnType.GetCustomAttribute<UnmanagedFunctionPointerAttribute>().CallingConvention);
+            Assert.AreEqual(typeof(NativeRRRenderEventFunc), callback.ReturnType);
+            Assert.AreEqual(UnmanagedType.FunctionPtr, callback.ReturnParameter.GetCustomAttribute<MarshalAsAttribute>()?.Value);
+            Assert.AreEqual(CallingConvention.StdCall, callback.ReturnType.GetCustomAttribute<UnmanagedFunctionPointerAttribute>()?.CallingConvention);
+            Assert.AreEqual("Void Invoke(Int32, IntPtr)", InteropSignature(callback.ReturnType.GetMethod("Invoke")));
+        }
+
+        static string InteropSignature(MethodInfo method)
+        {
+            var parameters = method.GetParameters().Select(parameter =>
+            {
+                var type = parameter.ParameterType;
+                string direction = parameter.IsIn ? (parameter.IsOut ? "in/out " : "in ") : parameter.IsOut ? "out " : type.IsByRef ? "ref " : "";
+                return direction + (type.IsByRef ? type.GetElementType().Name : type.Name);
+            });
+            return $"{method.ReturnType.Name} {method.Name}({string.Join(", ", parameters)})";
         }
 
         [Test]

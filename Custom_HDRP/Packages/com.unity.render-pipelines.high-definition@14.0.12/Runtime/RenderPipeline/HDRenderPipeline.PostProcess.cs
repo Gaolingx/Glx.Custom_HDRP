@@ -4835,6 +4835,9 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle destination;
             public TextureHandle logLut;
             public TextureHandle bloomTexture;
+#if UNITY_EDITOR
+            public int rrCameraId;
+#endif
         }
 
         TextureHandle UberPass(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle logLut, TextureHandle bloomTexture, TextureHandle source)
@@ -4899,6 +4902,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 PrepareAlphaScaleParameters(passData, hdCamera);
 
                 passData.source = builder.ReadTexture(source);
+#if UNITY_EDITOR
+                passData.rrCameraId = RRGuideCapture.UberInput != null ? hdCamera.camera.GetInstanceID() : 0;
+#endif
                 passData.bloomTexture = builder.ReadTexture(bloomTexture);
                 passData.logLut = builder.ReadTexture(logLut);
                 passData.destination = builder.WriteTexture(dest);
@@ -4941,6 +4947,10 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetComputeTextureParam(data.uberPostCS, data.uberPostKernel, HDShaderIDs._InputTexture, data.source);
                         ctx.cmd.SetComputeTextureParam(data.uberPostCS, data.uberPostKernel, HDShaderIDs._OutputTexture, data.destination);
                         ctx.cmd.DispatchCompute(data.uberPostCS, data.uberPostKernel, (data.width + 7) / 8, (data.height + 7) / 8, data.viewCount);
+#if UNITY_EDITOR
+                        if (data.rrCameraId != 0)
+                            RRGuideCapture.UberInput?.Invoke(data.rrCameraId, data.source, new Vector2Int(data.width, data.height), ctx.cmd);
+#endif
                     });
 
                 source = passData.destination;

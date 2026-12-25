@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-25 05:06:59Z" end-time="2026-12-25 05:07:05Z" duration="5.8402455">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="203" result="Passed" start-time="2026-12-25 05:06:59Z" end-time="2026-12-25 05:07:05Z" duration="5.840246" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1069" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-25 05:06:59Z" end-time="2026-12-25 05:07:05Z" duration="5.829966" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="61132" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1070" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-25 05:06:59Z" end-time="2026-12-25 05:07:05Z" duration="5.828583" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1071" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-25 05:06:59Z" end-time="2026-12-25 05:07:05Z" duration="5.827459" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1072" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-25 05:06:59Z" end-time="2026-12-25 05:07:05Z" duration="5.826212" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1073" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="61" result="Passed" start-time="2026-12-25 05:06:59Z" end-time="2026-12-25 05:07:05Z" duration="5.825036" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1075" name="WPG" fullname="Glx.DLSSRR.Tests.PlayMode.WPG" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-25 05:06:59Z" end-time="2026-12-25 05:07:05Z" duration="5.823806" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1029" name="ProductionGuideCaptureTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-12-25 05:06:59Z" end-time="2026-12-25 05:07:05Z" duration="5.822420" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1041" name="SponzaRejectsHistoricalSsgiBeforeGuideLeaseWithoutDisablingClassicGi" fullname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests.SponzaRejectsHistoricalSsgiBeforeGuideLeaseWithoutDisablingClassicGi" methodname="SponzaRejectsHistoricalSsgiBeforeGuideLeaseWithoutDisablingClassicGi" classname="Glx.DLSSRR.Tests.PlayMode.WPG.ProductionGuideCaptureTests" runstate="Runnable" seed="2055978166" result="Passed" start-time="2026-12-25 05:06:59Z" end-time="2026-12-25 05:07:05Z" duration="5.810084" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="C5SsgiPreflight" />
+                    </properties>
+                    <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+[P1 production setup] ssr=True tracing=RayTracing mode=Performance full=True rtField=True ssrField=True sssField=True
+[Glx.DLSSRR] camera=31278 -1: RR does not support screen-space GI that uses previous-frame color.
+[C5 SSGI preflight] cold SSGI frame=1447 actual=Off withValidHistory=ScreenSpace lease=0->0 trace/denoise/upscale=0/0/0 rtgiTrace=0 Off/NotSubmitted evaluate=0
+[C5 SSGI preflight] warm SSGI frame=1448 actual=ScreenSpace withValidHistory=ScreenSpace lease=0->0 trace/denoise/upscale=1/1/1 rtgiTrace=0 Off/NotSubmitted evaluate=0
+[C5 SSGI preflight] cold DXR fallback frame=1449 actual=Off withValidHistory=ScreenSpace lease=0->0 trace/denoise/upscale=0/0/0 rtgiTrace=0 Off/NotSubmitted evaluate=0
+[C5 SSGI preflight] warm DXR fallback frame=1450 actual=ScreenSpace withValidHistory=ScreenSpace lease=0->0 trace/denoise/upscale=1/1/1 rtgiTrace=0 Off/NotSubmitted evaluate=0
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 SSGI preflight] DXR restored frame=1451 actual=RayTraced withValidHistory=RayTraced lease=0->1 trace/denoise/upscale=0/0/0 rtgiTrace=1 Off/NotSubmitted evaluate=0
+[Glx.DLSSRR] camera=31278 -1: RR fallback copy/state restore not validated.
+[C5 SSGI preflight] GI disabled frame=1452 actual=Off withValidHistory=Off lease=1->2 trace/denoise/upscale=0/0/0 rtgiTrace=0 Off/NotSubmitted evaluate=0
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -28,11 +28,14 @@ namespace UnityEngine.Rendering.HighDefinition
             if (m_RRGuideProductionCamera == camera.GetInstanceID())
                 RetireRRGuideProductionLease();
 #endif
-            if (!hdCamera.RRRequestedCandidate)
+            var service = DlssRRServiceRegistry.Service;
+            if (!hdCamera.RRRequestedCandidate || service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
                 return DlssRRActiveMode.Off;
+
+            // A cold camera can report Off now and still select historical SSGI next frame.
+            var indirectDiffuseWithHistory = GetIndirectDiffuseMode(hdCamera, allowSsgi: true);
 #if UNITY_EDITOR
-            if (RRPreflight.IndirectDiffuseObserved != null)
-                RRPreflight.IndirectDiffuseObserved(hdCamera, GetIndirectDiffuseMode(hdCamera), GetIndirectDiffuseMode(hdCamera, true));
+            RRPreflight.IndirectDiffuseObserved?.Invoke(hdCamera, GetIndirectDiffuseMode(hdCamera), indirectDiffuseWithHistory);
 #endif
             var reflections = hdCamera.volumeStack.GetComponent<ScreenSpaceReflection>();
             var inputs = new RRPreflightInputs
@@ -59,9 +62,13 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             RRPreflight.ExposureObserved?.Invoke(inputs.cameraId, inputs.preExposure, inputs.exposureScale, exposureResolved, inputs.exposureReset);
 #endif
-            var service = DlssRRServiceRegistry.Service;
             if (inputs.exposureReset && service is DLSSRRRuntimeService runtime)
                 runtime.StageFrameReset(inputs.cameraId);
+            // The route can change next frame without a settings revision; keep the early gate eligible.
+            if (indirectDiffuseWithHistory == IndirectDiffuseMode.ScreenSpace)
+                return new DLSSPass.RRPreflightAdapter(service, inputs.cameraId)
+                    .Reject("RR does not support screen-space GI that uses previous-frame color.", availability: DlssRRAvailability.Ready);
+
             bool sss = hdCamera.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering);
             bool rtSss = sss && hdCamera.frameSettings.IsEnabled(FrameSettingsField.RayTracing) &&
                 hdCamera.volumeStack.GetComponent<SubSurfaceScattering>().rayTracing.value && GetRayTracingState();

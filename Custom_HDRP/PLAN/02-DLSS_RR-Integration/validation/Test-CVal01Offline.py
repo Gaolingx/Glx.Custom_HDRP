@@ -98,6 +98,48 @@ class GateTests(unittest.TestCase):
             with self.assertRaises(tool['FrameError']):
                 tool['run_static'](noisy=folder, width=8, height=8, require_frames=3)
 
+    def test_static_measures_rr_with_paired_diagnostic_controls(self):
+        stable = rgba(8, 8, lambda x, y: (64, 96, 128))
+        flicker = rgba(8, 8, lambda x, y: (96, 96, 128))
+        with tempfile.TemporaryDirectory() as noisy, tempfile.TemporaryDirectory() as classic, \
+                tempfile.TemporaryDirectory() as rr:
+            for folder in (noisy, classic, rr):
+                write_frame(folder, 30, stable)
+                write_frame(folder, 31, stable)
+            write_frame(noisy, 31, flicker)
+            args = dict(noisy=noisy, classic=classic, rr=rr, width=8, height=8, require_frames=2)
+            result, rows = tool['run_static'](**args)
+            self.assertEqual(result['verdictScope'], 'rr')
+            self.assertEqual(result['verdict'], 'PASS')
+            self.assertEqual(result['modes']['noisy']['verdict'], 'FAIL')
+            self.assertEqual([row['ordinal'] for row in rows if row['mode'] == 'rr'], [30, 31])
+            write_frame(rr, 31, flicker)
+            result, _ = tool['run_static'](**args)
+            self.assertEqual(result['verdict'], 'FAIL')
+            self.assertEqual(result['modes']['rr']['overThreshold'], 1)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(run('static', '--noisy', noisy, '--classic', classic, '--rr', rr,
+                                     '--size', '8x8', '--require-frames', '2'), 1)
+
+    def test_static_rejects_mismatched_missing_and_gapped_rr_samples(self):
+        stable = rgba(4, 4, lambda x, y: (64, 96, 128))
+        with tempfile.TemporaryDirectory() as noisy, tempfile.TemporaryDirectory() as classic, \
+                tempfile.TemporaryDirectory() as rr:
+            for folder in (noisy, classic, rr):
+                write_frame(folder, 30, stable)
+                write_frame(folder, 32, stable)
+            args = dict(noisy=noisy, classic=classic, rr=rr, width=4, height=4, require_frames=2)
+            with self.assertRaisesRegex(tool['FrameError'], 'both --noisy and --classic'):
+                tool['run_static'](**dict(args, noisy=None))
+            with self.assertRaisesRegex(tool['FrameError'], 'consecutive frames'):
+                tool['run_static'](**args)
+            (Path(rr) / '032-LDR.raw').rename(Path(rr) / '031-LDR.raw')
+            with self.assertRaisesRegex(tool['FrameError'], 'unpaired frames'):
+                tool['run_static'](**args)
+            (Path(rr) / '0030-LDR.raw').write_bytes(stable)
+            with self.assertRaisesRegex(tool['FrameError'], 'duplicate frame ordinal 30'):
+                tool['run_static'](**args)
+
     def test_static_fails_on_all_black_frame(self):
         with tempfile.TemporaryDirectory() as folder:
             black = rgba(4, 4, lambda x, y: (0, 0, 0))
@@ -177,6 +219,21 @@ class GateTests(unittest.TestCase):
             result, _ = tool['run_exposure'](classic, rr, 10, 10)
             self.assertEqual(result['verdict'], 'FAIL')
             self.assertGreater(result['ratioMax'], 1.02)
+
+    def test_exposure_fails_on_temporal_change_with_both_ratios_in_range(self):
+        baseline = rgba(8, 8, lambda x, y: (192, 192, 192))
+        brighter = rgba(8, 8, lambda x, y: (193, 193, 193))
+        with tempfile.TemporaryDirectory() as classic, tempfile.TemporaryDirectory() as rr:
+            for folder in (classic, rr):
+                write_frame(folder, 0, baseline)
+                write_frame(folder, 1, baseline)
+            write_frame(rr, 1, brighter)
+            result, _ = tool['run_exposure'](classic, rr, 8, 8)
+            self.assertGreaterEqual(result['ratioMin'], 0.98)
+            self.assertLessEqual(result['ratioMax'], 1.02)
+            self.assertGreater(result['maxFrameChangeRR'], 0.005)
+            self.assertEqual(result['badFrames'], [1])
+            self.assertEqual(result['verdict'], 'FAIL')
 
     def test_coverage_area_delta_and_retention(self):
         with tempfile.TemporaryDirectory() as folder:

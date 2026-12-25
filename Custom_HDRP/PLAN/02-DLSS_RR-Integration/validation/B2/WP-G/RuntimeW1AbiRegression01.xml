@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="58" result="Passed" total="58" passed="58" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:38Z" duration="1.1910757">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="402" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:38Z" duration="1.191076" total="58" passed="58" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1087" name="Glx.DLSSRR.EditModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.EditModeTests.dll" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:38Z" duration="0.431286" total="58" passed="58" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="63296" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1088" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:38Z" duration="0.430513" total="58" passed="58" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1089" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:38Z" duration="0.429941" total="58" passed="58" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1090" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:38Z" duration="0.429383" total="58" passed="58" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1091" name="EditMode" fullname="Glx.DLSSRR.Tests.EditMode" runstate="Runnable" testcasecount="72" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:38Z" duration="0.428734" total="58" passed="58" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1093" name="WPR" fullname="Glx.DLSSRR.Tests.EditMode.WPR" runstate="Runnable" testcasecount="67" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:38Z" duration="0.427829" total="58" passed="58" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1005" name="RuntimeW1Tests" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="58" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:38Z" duration="0.426269" total="58" passed="58" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="ParameterizedMethod" id="1071" name="AutomaticResetRejectsUnrepresentableExposureProduct" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetRejectsUnrepresentableExposureProduct" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:37Z" duration="0.002496" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1069" name="AutomaticResetRejectsUnrepresentableExposureProduct(float.MaxValue,2.0f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetRejectsUnrepresentableExposureProduct(float.MaxValue,2.0f)" methodname="AutomaticResetRejectsUnrepresentableExposureProduct" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1546495268" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.012091" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1070" name="AutomaticResetRejectsUnrepresentableExposureProduct(1.401298E-45f,1.401298E-45f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetRejectsUnrepresentableExposureProduct(1.401298E-45f,1.401298E-45f)" methodname="AutomaticResetRejectsUnrepresentableExposureProduct" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="677665405" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000129" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-suite type="ParameterizedMethod" id="1068" name="AutomaticResetUsesBothProvenExposureMultipliers" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetUsesBothProvenExposureMultipliers" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:37Z" duration="0.000247" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1066" name="AutomaticResetUsesBothProvenExposureMultipliers(0.5f,8.0f,4.0f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetUsesBothProvenExposureMultipliers(0.5f,8.0f,4.0f)" methodname="AutomaticResetUsesBothProvenExposureMultipliers" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="284137634" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000476" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1067" name="AutomaticResetUsesBothProvenExposureMultipliers(4.0f,0.0625f,0.25f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.AutomaticResetUsesBothProvenExposureMultipliers(4.0f,0.0625f,0.25f)" methodname="AutomaticResetUsesBothProvenExposureMultipliers" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="410627511" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000108" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1025" name="BatchCapacityFailurePublishesNothingAndCannotReuseCancelledGeneration" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.BatchCapacityFailurePublishesNothingAndCannotReuseCancelledGeneration" methodname="BatchCapacityFailurePublishesNothingAndCannotReuseCancelledGeneration" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="364537314" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.010875" asserts="0">
+                    <properties>
+                      <property name="Category" value="C5AtomicBatch" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1024" name="BatchRequestFreezesCallerArraysAndReuseNeedsRecordedBootstrap" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.BatchRequestFreezesCallerArraysAndReuseNeedsRecordedBootstrap" methodname="BatchRequestFreezesCallerArraysAndReuseNeedsRecordedBootstrap" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1237853549" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.002689" asserts="0">
+                    <properties>
+                      <property name="Category" value="C5AtomicBatch" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1016" name="CameraBindingRequiresMatchingOwnerInventoryAndCurrentAsset" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.CameraBindingRequiresMatchingOwnerInventoryAndCurrentAsset" methodname="CameraBindingRequiresMatchingOwnerInventoryAndCurrentAsset" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="262964572" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.004975" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1011" name="CapabilityFailureCachedUntilRetry" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.CapabilityFailureCachedUntilRetry" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:37Z" duration="0.000308" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1008" name="CapabilityFailureCachedUntilRetry(False,2,Faulted)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.CapabilityFailureCachedUntilRetry(False,2,Faulted)" methodname="CapabilityFailureCachedUntilRetry" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1459498956" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000919" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1009" name="CapabilityFailureCachedUntilRetry(True,3,Unsupported)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.CapabilityFailureCachedUntilRetry(True,3,Unsupported)" methodname="CapabilityFailureCachedUntilRetry" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1190659123" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000134" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1010" name="CapabilityFailureCachedUntilRetry(True,5,Faulted)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.CapabilityFailureCachedUntilRetry(True,5,Faulted)" methodname="CapabilityFailureCachedUntilRetry" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1102066773" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000094" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-suite type="ParameterizedMethod" id="1034" name="CompactFrameInputsMarshalWithoutAliasingOutputOrFallback" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.CompactFrameInputsMarshalWithoutAliasingOutputOrFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:37Z" duration="0.000195" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1032" name="CompactFrameInputsMarshalWithoutAliasingOutputOrFallback(False)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.CompactFrameInputsMarshalWithoutAliasingOutputOrFallback(False)" methodname="CompactFrameInputsMarshalWithoutAliasingOutputOrFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="980774791" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.001477" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1033" name="CompactFrameInputsMarshalWithoutAliasingOutputOrFallback(True)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.CompactFrameInputsMarshalWithoutAliasingOutputOrFallback(True)" methodname="CompactFrameInputsMarshalWithoutAliasingOutputOrFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="402461677" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.001199" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1012" name="ConfigurationAndCliOverrideOnlySpecifiedFields" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.ConfigurationAndCliOverrideOnlySpecifiedFields" methodname="ConfigurationAndCliOverrideOnlySpecifiedFields" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1080297537" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.001596" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1051" name="DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:37Z" duration="0.000206" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1049" name="DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket(False)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket(False)" methodname="DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="556282054" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.001733" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1050" name="DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket(True)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket(True)" methodname="DeviceChangeOrDisposeStopsIntakeButRetainsOldTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="343087243" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000608" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1013" name="ExactSizePinnedUntilRevisionAndNoUnverifiedPresets" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.ExactSizePinnedUntilRevisionAndNoUnverifiedPresets" methodname="ExactSizePinnedUntilRevisionAndNoUnverifiedPresets" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1026010038" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.003451" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1064" name="ExposureMatchesBeforePost" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.ExposureMatchesBeforePost" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:37Z" duration="0.000359" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1060" name="ExposureMatchesBeforePost(True,False,0.1f,8.0f,0.1f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.ExposureMatchesBeforePost(True,False,0.1f,8.0f,0.1f)" methodname="ExposureMatchesBeforePost" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="58820804" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000460" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1061" name="ExposureMatchesBeforePost(True,True,4.0f,8.0f,4.0f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.ExposureMatchesBeforePost(True,True,4.0f,8.0f,4.0f)" methodname="ExposureMatchesBeforePost" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="905811654" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000107" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1062" name="ExposureMatchesBeforePost(False,False,4.0f,8.0f,4.0f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.ExposureMatchesBeforePost(False,False,4.0f,8.0f,4.0f)" methodname="ExposureMatchesBeforePost" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="838400432" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000081" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1063" name="ExposureMatchesBeforePost(False,True,1.0f,8.0f,8.0f)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.ExposureMatchesBeforePost(False,True,1.0f,8.0f,8.0f)" methodname="ExposureMatchesBeforePost" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="146455636" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000079" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1027" name="FrameResetSurvivesCapacityRejectionAndConfirmedCancellation" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.FrameResetSurvivesCapacityRejectionAndConfirmedCancellation" methodname="FrameResetSurvivesCapacityRejectionAndConfirmedCancellation" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="992450300" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000457" asserts="0">
+                    <properties>
+                      <property name="Category" value="C5ResetLifecycle" />
+                    </properties>
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1030" name="FrameResetSurvivesWrongEpochOrFallbackReceipt" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.FrameResetSurvivesWrongEpochOrFallbackReceipt" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:37Z" duration="0.000194" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties>
+                      <property name="Category" value="C5ResetLifecycle" />
+                    </properties>
+                    <test-case id="1028" name="FrameResetSurvivesWrongEpochOrFallbackReceipt(False)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.FrameResetSurvivesWrongEpochOrFallbackReceipt(False)" methodname="FrameResetSurvivesWrongEpochOrFallbackReceipt" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1300435541" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000312" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1029" name="FrameResetSurvivesWrongEpochOrFallbackReceipt(True)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.FrameResetSurvivesWrongEpochOrFallbackReceipt(True)" methodname="FrameResetSurvivesWrongEpochOrFallbackReceipt" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1729969198" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000112" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1026" name="FrameResetWaitsForTheMatchingEvaluateAndPreservesANewerRequest" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.FrameResetWaitsForTheMatchingEvaluateAndPreservesANewerRequest" methodname="FrameResetWaitsForTheMatchingEvaluateAndPreservesANewerRequest" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1993162636" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000733" asserts="0">
+                    <properties>
+                      <property name="Category" value="C5ResetLifecycle" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1073" name="InteropRejectsInvalidEnumsAndMalformedBuffers" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InteropRejectsInvalidEnumsAndMalformedBuffers" methodname="InteropRejectsInvalidEnumsAndMalformedBuffers" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="456690725" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000477" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1045" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-25 05:09:37Z" end-time="2026-12-25 05:09:37Z" duration="0.000937" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1035" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;missing&quot;)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;missing&quot;)" methodname="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="503509812" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000859" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1036" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;output slot&quot;)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;output slot&quot;)" methodname="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1723420912" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000122" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1037" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;fallback slot&quot;)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;fallback slot&quot;)" methodname="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="82058194" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000098" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1038" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;duplicate guide&quot;)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;duplicate guide&quot;)" methodname="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="868244913" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000097" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1039" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;aliased output&quot;)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;aliased output&quot;)" methodname="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1412333776" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000099" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1040" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;aliased fallback&quot;)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;aliased fallback&quot;)" methodname="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="776367397" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000091" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1041" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;aliased guide&quot;)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;aliased guide&quot;)" methodname="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="994647024" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000102" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1042" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;stale generation&quot;)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;stale generation&quot;)" methodname="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="639824113" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000092" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1043" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;wrong dimensions&quot;)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;wrong dimensions&quot;)" methodname="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1872675586" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000090" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1044" name="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;wrong format&quot;)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor(&quot;wrong format&quot;)" methodname="InvalidFrameInputsNeverReachBatchReservationOrProduceAbiDescriptor" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1874380441" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.000098" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1018" name="InvalidProfileDeclarationsCannotBeCertified" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.InvalidProfileDeclarationsCannotBeCertified" methodname="InvalidProfileDeclarationsCannotBeCertified" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="677499089" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.002015" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1015" name="LiveDynamicSlotsRequireIndependentInventoryAndReattestation" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.LiveDynamicSlotsRequireIndependentInventoryAndReattestation" methodname="LiveDynamicSlotsRequireIndependentInventoryAndReattestation" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1082949934" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:34Z" duration="0.028357" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1017" name="LoadedSceneChangesRevokeCoverageUntilReattested" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.LoadedSceneChangesRevokeCoverageUntilReattested" methodname="LoadedSceneChangesRevokeCoverageUntilReattested" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="174892953" result="Passed" start-time="2026-12-25 05:09:34Z" end-time="2026-12-25 05:09:38Z" duration="3.157625" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    </properties>
+                    <output><![CDATA[There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+[RR coverage] additive load: stale certification rejected; provisional registration cleared
+[RR coverage] active scene switch: stale certification rejected; provisional registration cleared
+[RR coverage] additive unload: stale certification rejected; provisional registration cleared
+GfxDevice renderer is null. Unity cannot update the Ambient Probe and Reflection Probes that the SkyManager generates. Run the Editor without the -nographics argument or generate lighting for your scene.
+]]></output>
+                  </test-case>
+                  <test-case id="1007" name="NoBackendDoesNotProbeNative" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.NoBackendDoesNotProbeNative" methodname="NoBackendDoesNotProbeNative" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="2102242732" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.001802" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1022" name="PendingCodeRetainsTicketAndStaleFaultCannotPoisonRetry" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingCodeRetainsTicketAndStaleFaultCannotPoisonRetry" methodname="PendingCodeRetainsTicketAndStaleFaultCannotPoisonRetry" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1182736005" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.004688" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1059" name="PendingDoesNotFaultAndTerminalResultUsesFrameTicket" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingDoesNotFaultAndTerminalResultUsesFrameTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.003058" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1056" name="PendingDoesNotFaultAndTerminalResultUsesFrameTicket(Success)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingDoesNotFaultAndTerminalResultUsesFrameTicket(Success)" methodname="PendingDoesNotFaultAndTerminalResultUsesFrameTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="469567233" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.001059" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1057" name="PendingDoesNotFaultAndTerminalResultUsesFrameTicket(SpatialFallback)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingDoesNotFaultAndTerminalResultUsesFrameTicket(SpatialFallback)" methodname="PendingDoesNotFaultAndTerminalResultUsesFrameTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="709722481" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000430" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1058" name="PendingDoesNotFaultAndTerminalResultUsesFrameTicket(QueueFailed)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.PendingDoesNotFaultAndTerminalResultUsesFrameTicket(QueueFailed)" methodname="PendingDoesNotFaultAndTerminalResultUsesFrameTicket" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="417970323" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000125" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1014" name="ProfileAndDynamicDeclarationsFailClosed" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.ProfileAndDynamicDeclarationsFailClosed" methodname="ProfileAndDynamicDeclarationsFailClosed" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="307822829" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.029343" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-suite type="ParameterizedMethod" id="1055" name="QueryFailureRetainsTicketAndDoesNotClaimFallback" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.002153" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1052" name="QueryFailureRetainsTicketAndDoesNotClaimFallback(False,5)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback(False,5)" methodname="QueryFailureRetainsTicketAndDoesNotClaimFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1611581878" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.001086" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1053" name="QueryFailureRetainsTicketAndDoesNotClaimFallback(False,6)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback(False,6)" methodname="QueryFailureRetainsTicketAndDoesNotClaimFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1671836394" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000133" asserts="0">
+                      <properties />
+                    </test-case>
+                    <test-case id="1054" name="QueryFailureRetainsTicketAndDoesNotClaimFallback(True,5)" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueryFailureRetainsTicketAndDoesNotClaimFallback(True,5)" methodname="QueryFailureRetainsTicketAndDoesNotClaimFallback" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1489371709" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000111" asserts="0">
+                      <properties />
+                    </test-case>
+                  </test-suite>
+                  <test-case id="1021" name="QueueFaultSurvivesReportsAndResetButRevisionRechecksSupport" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.QueueFaultSurvivesReportsAndResetButRevisionRechecksSupport" methodname="QueueFaultSurvivesReportsAndResetButRevisionRechecksSupport" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1230211704" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000445" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1006" name="RegistrationIsIdempotentAndDoesNotUnregisterReplacement" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.RegistrationIsIdempotentAndDoesNotUnregisterReplacement" methodname="RegistrationIsIdempotentAndDoesNotUnregisterReplacement" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1310480227" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000463" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1047" name="ReleaseWaitsForOldObservationsAndDoesNotReplayFailedAttempt" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.ReleaseWaitsForOldObservationsAndDoesNotReplayFailedAttempt" methodname="ReleaseWaitsForOldObservationsAndDoesNotReplayFailedAttempt" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1487311146" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000439" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1019" name="SignedSponzaDeclarationBindsAndCertifiesStaticOnlyContent" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.SignedSponzaDeclarationBindsAndCertifiesStaticOnlyContent" methodname="SignedSponzaDeclarationBindsAndCertifiesStaticOnlyContent" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="35660260" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000464" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1046" name="StopKeepsViewportReservedThroughReleaseRecording" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.StopKeepsViewportReservedThroughReleaseRecording" methodname="StopKeepsViewportReservedThroughReleaseRecording" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1985810714" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000622" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1048" name="UnbindingProfileStopsOnlyItsViewportIntake" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.UnbindingProfileStopsOnlyItsViewportIntake" methodname="UnbindingProfileStopsOnlyItsViewportIntake" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1354666352" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000485" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1031" name="UnknownResetReceiptBlocksFurtherBatchesWithoutConsumingReset" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.UnknownResetReceiptBlocksFurtherBatchesWithoutConsumingReset" methodname="UnknownResetReceiptBlocksFurtherBatchesWithoutConsumingReset" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="2032609070" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.004483" asserts="0">
+                    <properties>
+                      <property name="Category" value="C5ResetLifecycle" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1065" name="UnprovenExposureRejectsWithoutGuessing" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.UnprovenExposureRejectsWithoutGuessing" methodname="UnprovenExposureRejectsWithoutGuessing" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1873030587" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000630" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1020" name="VramAndReportsArePerCamera" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.VramAndReportsArePerCamera" methodname="VramAndReportsArePerCamera" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="143997463" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000505" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1023" name="WrongEventAndDuplicateTicketFailClosed" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.WrongEventAndDuplicateTicketFailClosed" methodname="WrongEventAndDuplicateTicketFailClosed" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1627483696" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.000379" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1072" name="X64LayoutAndImportMetadataWithoutLoadingLibrary" fullname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests.X64LayoutAndImportMetadataWithoutLoadingLibrary" methodname="X64LayoutAndImportMetadataWithoutLoadingLibrary" classname="Glx.DLSSRR.Tests.EditMode.WPR.RuntimeW1Tests" runstate="Runnable" seed="1125574022" result="Passed" start-time="2026-12-25 05:09:38Z" end-time="2026-12-25 05:09:38Z" duration="0.005181" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

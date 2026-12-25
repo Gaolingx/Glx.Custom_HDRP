@@ -169,7 +169,10 @@ def list_frames(folder):
     for path in sorted(folder.iterdir()):
         match = FRAME_RE.match(path.name)
         if match:
-            frames[int(match.group(1))] = path
+            ordinal = int(match.group(1))
+            if ordinal in frames:
+                raise FrameError(f'{folder}: duplicate frame ordinal {ordinal}')
+            frames[ordinal] = path
     if not frames:
         raise FrameError(f'{folder}: no NNN-LDR.raw frames')
     return frames
@@ -198,17 +201,22 @@ def header(item, roi, width, height):
             'roi': roi_record(roi, width, height), 'experiment': 'RGBA8 NNN-LDR.raw'}
 
 
-def run_static(noisy=None, classic=None, width=None, height=None, roi=None, require_frames=None, csv_path=None):
-    modes = {name: folder for name, folder in (('noisy', noisy), ('classic', classic)) if folder}
+def run_static(noisy=None, classic=None, width=None, height=None, roi=None, require_frames=None, csv_path=None, *, rr=None):
+    if rr and not (noisy and classic):
+        raise FrameError('static with --rr requires both --noisy and --classic')
+    modes = {name: list_frames(folder) for name, folder in (('noisy', noisy), ('classic', classic), ('rr', rr)) if folder}
     if not modes:
         raise FrameError('static needs --noisy and/or --classic')
+    if rr:
+        ordinals = common_ordinals(modes)
+        if any(b != a + 1 for a, b in zip(ordinals, ordinals[1:])):
+            raise FrameError('static with --rr requires consecutive frames')
     result = header(1, roi, width, height)
     result['name'] = 'static flicker'
     result['modes'] = {}
     rows = []
     failed = False
-    for name, folder in modes.items():
-        frames = list_frames(folder)
+    for name, frames in modes.items():
         ordinals = sorted(frames)
         if require_frames is not None and len(ordinals) != require_frames:
             raise FrameError(f'{name}: {len(ordinals)} frames, require {require_frames}')
@@ -249,7 +257,8 @@ def run_static(noisy=None, classic=None, width=None, height=None, roi=None, requ
             'nonFinite': 'N/A (RGBA8 LDR)', 'verdict': 'FAIL' if mode_fail else 'PASS'}
     result['thresholds'] = {'relativeLumaChange': FROZEN['static.rel_luma_change'],
                             'temporalMAD': FROZEN['static.temporal_mad']}
-    result['verdict'] = 'FAIL' if failed else 'PASS'
+    result['verdictScope'] = 'rr' if rr else 'all measured modes'
+    result['verdict'] = result['modes']['rr']['verdict'] if rr else ('FAIL' if failed else 'PASS')
     if csv_path:
         write_csv(csv_path, rows, ['ordinal', 'mode', 'meanY', 'lapVar', 'relativeLumaChange', 'temporalMAD'])
     return result, rows
@@ -472,6 +481,7 @@ def build_parser():
     common(static)
     static.add_argument('--noisy')
     static.add_argument('--classic')
+    static.add_argument('--rr', help='measure RR alongside paired Noisy and Classic frames')
     static.add_argument('--require-frames', type=int)
 
     moving = subs.add_parser('moving', help='item 2 moving camera/object')
@@ -505,7 +515,7 @@ def main(argv=None):
         width, height = parse_size(args.size)
         roi = parse_roi(args.roi, width, height) if args.roi else None
         if args.item == 'static':
-            result, _ = run_static(args.noisy, args.classic, width, height, roi, args.require_frames, args.csv_path)
+            result, _ = run_static(args.noisy, args.classic, width, height, roi, args.require_frames, args.csv_path, rr=args.rr)
         elif args.item == 'moving':
             result, _ = run_moving(args.noisy, args.classic, args.rr, width, height, roi, args.require_frames,
                                    args.csv_path)

@@ -176,6 +176,8 @@ namespace UnityEngine.Rendering.HighDefinition
         internal static Action<string, AsyncGPUReadbackRequest> ProductionReference;
         internal static Camera ProductionFallbackWitnessCamera, ProductionBatchWitnessCamera;
         internal static Action<HDCamera, DlssRRViewportDesc, DlssRRFrameSubmission> ProductionBatchWitness;
+        internal static Action<Texture, Texture, Texture, Texture> BeforePostOperands;
+        internal static Action<int, Texture, Vector2Int, CommandBuffer> UberInput;
         internal bool fallbackWitness;
 #endif
         internal Action<RenderGraph, RRGuideCapture> preview;
@@ -735,6 +737,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     CoreUtils.SetRenderTarget(cmd, (RTHandle)d.postSource, depthSlice: 0);
                     cmd.SetViewport(d.outputViewport);
                     Blitter.BlitTexture2D(cmd, d.output, new Vector4(1, 1, 0, 0), 0, false);
+                    BeforePostOperands?.Invoke(d.input, d.fallback, d.output, d.postSource);
                     var readback = d.readback;
                     if (readback == null) return;
                     cmd.RequestAsyncReadback((Texture)d.input, 0, result => readback(Slot.InputColor, result));
