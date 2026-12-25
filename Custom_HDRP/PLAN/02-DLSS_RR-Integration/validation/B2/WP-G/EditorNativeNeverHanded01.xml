@@ -1,0 +1,5 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<editor-resource-allocation result="CancelledNeverHanded" evaluate="0" colorBufferFormat="R16G16B16A16" cameraRenders="38" active="Off" outcome="NotSubmitted">
+  <registration deviceGeneration="1" viewportId="33980" resourceGeneration="1" ticket="1" target="125" completed="129" />
+  <cancelled handle="1" createTicket="1" allocationTicket="2" target="132" completed="133" cameraRender="37" beforePostFrame="37" uberFrame="37" beforePostCalls="1" uberCalls="1" outputId="-12816" postId="-12970" uberId="-12970" width="640" height="360" format="R16G16B16A16_SFloat" />
+</editor-resource-allocation>

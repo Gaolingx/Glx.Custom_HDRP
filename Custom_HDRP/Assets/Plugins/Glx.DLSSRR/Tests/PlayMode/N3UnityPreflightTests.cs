@@ -1147,13 +1147,7 @@ namespace Glx.DLSSRR.Tests.PlayMode
                     var output = resources.Get(lease, GuideSlot.OutputColor).rt;
                     var generation = resources.HoldNativeLease(lease);
                     Assert.That(generation, Is.GreaterThan(oldGeneration));
-                    var descs = new RegistryResource[(int)GuideSlot.FallbackColor + 1];
-                    for (int i = 1; i < descs.Length; ++i)
-                    {
-                        var slot = (GuideSlot)i;
-                        if (layout.Includes(slot)) descs[i] = new RegistryResource(resources.Describe(lease, slot,
-                            slot == GuideSlot.OutputColor ? 8 : slot == GuideSlot.FallbackColor ? 0x800 : 0x40));
-                    }
+                    int ResourceState(GuideSlot slot) => slot == GuideSlot.OutputColor ? 8 : slot == GuideSlot.FallbackColor ? 0x800 : 0x40;
                     var codes = new int[3];
                     var tickets = new int[3];
                     uint handle = 0;
@@ -1173,23 +1167,19 @@ namespace Glx.DLSSRR.Tests.PlayMode
                             outputWidth = (uint)layout.output.x, outputHeight = (uint)layout.output.y,
                             mode = 1, preset = 3, packed = 1, hdr = 1, world = matrix, camera = matrix
                         };
-                        var count = descs.Length - (layout.sss ? 1 : 2);
-                        var compact = new RegistryResource[count];
-                        var buffers = new IntPtr[count];
-                        int next = 0, fallbackIndex = -1, outputIndex = -1;
-                        for (int i = descs.Length - 1; i > 0; --i)
-                        {
-                            var slot = (GuideSlot)i;
-                            if (!layout.Includes(slot)) continue;
-                            var rt = resources.Get(lease, slot).rt;
-                            compact[next] = descs[i];
-                            buffers[next] = (slot == GuideSlot.Depth ? rt.depthBuffer : rt.colorBuffer).GetNativeRenderBufferPtr();
-                            Assert.That(buffers[next], Is.Not.EqualTo(IntPtr.Zero), slot.ToString());
-                            if (slot == GuideSlot.OutputColor) outputIndex = next;
-                            if (slot == GuideSlot.FallbackColor) fallbackIndex = next;
-                            ++next;
-                        }
-                        Assert.That(next, Is.EqualTo(count));
+                        Assert.That(resources.TrySnapshotUnityRenderBuffers(lease, generation + 1, ResourceState,
+                            out var rejectedDescriptors, out var rejectedBuffers), Is.False);
+                        Assert.That(rejectedDescriptors, Is.Null);
+                        Assert.That(rejectedBuffers, Is.Null);
+                        Assert.That(resources.TrySnapshotUnityRenderBuffers(lease, generation, ResourceState,
+                            out var descriptors, out var buffers), Is.True);
+                        var count = descriptors.Length;
+                        Assert.That(count, Is.EqualTo((int)GuideSlot.FallbackColor - (layout.sss ? 0 : 1)));
+                        Array.Reverse(descriptors);
+                        Array.Reverse(buffers);
+                        var compact = Array.ConvertAll(descriptors, d => new RegistryResource(d));
+                        int fallbackIndex = Array.FindIndex(descriptors, d => d.Semantic == GuideSlot.FallbackColor);
+                        int outputIndex = Array.FindIndex(descriptors, d => d.Semantic == GuideSlot.OutputColor);
                         var swapped = (IntPtr[])buffers.Clone();
                         (swapped[outputIndex], swapped[fallbackIndex]) = (swapped[fallbackIndex], swapped[outputIndex]);
                         eventBase = 0;
@@ -1240,6 +1230,12 @@ namespace Glx.DLSSRR.Tests.PlayMode
                     }
                     else
                     {
+                        var descs = new RegistryResource[(int)GuideSlot.FallbackColor + 1];
+                        for (int i = 1; i < descs.Length; ++i)
+                        {
+                            var slot = (GuideSlot)i;
+                            if (layout.Includes(slot)) descs[i] = new RegistryResource(resources.Describe(lease, slot, ResourceState(slot)));
+                        }
                         callback = allocationOnly
                             ? glx_rr_test_generation_register_allocation_lease(generation, descs, (uint)descs.Length, out eventBase, codes, out handle, tickets)
                             : glx_rr_test_generation_register_lifetime(generation, descs, (uint)descs.Length, out eventBase, codes);

@@ -160,6 +160,56 @@ namespace Glx.DLSSRR.Runtime
         internal static extern NativeRRRenderEventFunc glx_rr_get_render_event_func();
     }
 
+#if UNITY_EDITOR_WIN
+    internal static class NativeRREditorHost
+    {
+        const string Library = "GlxDLSSRREditorHost";
+        const CallingConvention Call = CallingConvention.StdCall;
+
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_query_support(ulong generation, ref NativeRRSupport support);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_get_optimal_settings(in NativeRRViewportDesc desc, out uint width, out uint height);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern unsafe RRResult glx_rr_editor_host_stage_registration(in NativeRRGenerationKey key,
+            in NativeRRViewportDesc desc, NativeRRResourceDesc* resources, IntPtr* buffers, uint count,
+            out int eventId, out int ticket, out IntPtr callback);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_cancel_unhanded_registration(in NativeRRGenerationKey key, int ticket);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_registration_result(in NativeRRGenerationKey key, int ticket,
+            out ulong target, out ulong completed);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_discard_unpublished_registration(in NativeRRGenerationKey key, int ticket);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern unsafe RRResult glx_rr_editor_host_stage_allocation_registration(in NativeRRGenerationKey key,
+            in NativeRRViewportDesc desc, NativeRRResourceDesc* resources, IntPtr* buffers, uint count,
+            out int eventId, out int ticket, out IntPtr callback);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_prepare_allocation(in NativeRRGenerationKey key, int registrationTicket,
+            in NativeRRFrameDesc frame, out uint handle, out NativeRRAllocationTickets tickets, out int allocationEvent,
+            out int boundaryEvent, out IntPtr callback);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_cancel_unhanded_allocation(in NativeRRGenerationKey key, int registrationTicket,
+            uint handle, in NativeRRAllocationTickets tickets);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_cancelled_allocation_result(in NativeRRGenerationKey key, int registrationTicket,
+            uint handle, in NativeRRAllocationTickets tickets, out ulong target, out ulong completed);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_allocation_result(in NativeRRGenerationKey key, int registrationTicket,
+            uint handle, int allocationTicket, out ulong target, out ulong boundary, out ulong completed, out RRResult sdkResult, out int sdkCode);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_prepare_allocation_release(in NativeRRGenerationKey key, int registrationTicket,
+            uint handle, out int releaseTicket, out int releaseEvent, out IntPtr callback);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_allocation_release_receipt(in NativeRRGenerationKey key, int registrationTicket,
+            uint handle, int releaseTicket, out NativeRRReleaseReceipt receipt);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_ack_allocation_retired(in NativeRRGenerationKey key, int registrationTicket,
+            uint handle, int releaseTicket);
+    }
+#endif
+
     internal static unsafe class NativeRRConvert
     {
         internal static NativeRRInitDesc Init() => new NativeRRInitDesc { structSize = (uint)sizeof(NativeRRInitDesc) };

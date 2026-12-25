@@ -38,7 +38,10 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             if (m_RRGuideProductionLease != 0)
             {
-                m_RRGuideResources?.Retire(m_RRGuideProductionLease);
+#if UNITY_EDITOR_WIN
+                if (m_RREditorAllocationLease != m_RRGuideProductionLease)
+#endif
+                    m_RRGuideResources?.Retire(m_RRGuideProductionLease);
                 m_RRGuideProductionLease = 0;
             }
             m_RRGuideProductionCamera = 0;
@@ -112,10 +115,24 @@ namespace UnityEngine.Rendering.HighDefinition
             bool sss = hdCamera.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering);
             var layout = new RRInputCapture(hdCamera.RRTargetSize,
                 new Vector2Int(hdCamera.camera.pixelWidth, hdCamera.camera.pixelHeight), format, sss);
-            if (!layout.valid || !m_RRGuideResources.TryAcquire(layout, out ulong lease)) return false;
+            ulong lease;
+#if UNITY_EDITOR_WIN
+            if (m_RREditorAllocationLease != 0 &&
+                DlssRRServiceRegistry.Service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService runtime &&
+                runtime.EditorRegistration?.MatchesAllocation(unchecked((uint)hdCamera.camera.GetInstanceID()), m_RREditorAllocationGeneration) == true)
+            {
+                lease = m_RREditorAllocationLease;
+                if (!m_RRGuideResources.Layout(lease).Matches(layout)) return false;
+            }
+            else
+#endif
+            if (!layout.valid || !m_RRGuideResources.TryAcquire(layout, out lease)) return false;
             if (!ValidateRRProductionDescriptors(lease, layout))
             {
-                m_RRGuideResources.Retire(lease);
+#if UNITY_EDITOR_WIN
+                if (lease != m_RREditorAllocationLease)
+#endif
+                    m_RRGuideResources.Retire(lease);
                 return false;
             }
             m_RRGuideProductionLease = lease;
@@ -123,6 +140,99 @@ namespace UnityEngine.Rendering.HighDefinition
             m_RRGuideProductionFrame = Time.frameCount;
             return true;
         }
+
+#if UNITY_EDITOR_WIN
+        DlssRRViewportDesc m_RREditorRegistrationViewport;
+        ulong m_RREditorAllocationLease, m_RREditorAllocationGeneration;
+        Func<ScriptableRenderContext, CommandBuffer, bool> m_RREditorBeforePostAllocation;
+        Action<string, byte[]> m_RREditorAllocationReadback;
+        RRProducer m_RREditorRequiredProducers;
+
+        static int RREditorAllocationState(Slot slot) => slot == Slot.OutputColor ? 0x8 : slot == Slot.FallbackColor ? 0x800 : 0x40;
+
+        void StageRREditorBeforePost(HDCamera camera, in RRPreflightInputs input, RRProducer required,
+            Glx.DLSSRR.Runtime.DlssRREditorRegistrationBackend editor)
+        {
+            var lease = m_RRGuideProductionLease;
+            if (lease == 0 || lease != m_RREditorAllocationLease) return;
+            var resources = m_RRGuideResources;
+            var layout = resources.Layout(lease);
+            var bindings = new System.Collections.Generic.List<DlssRRResourceDesc>(layout.sss ? 9 : 8);
+            for (var slot = Slot.InputColor; slot < Slot.FallbackColor; ++slot)
+                if (slot != Slot.OutputColor && layout.Includes(slot))
+                    bindings.Add(resources.Describe(lease, slot, RREditorAllocationState(slot)));
+            var frame = new DlssRRFrameSubmission(input.viewport.ViewportId, input.frameIndex, input.preExposure,
+                input.exposureScale, CreateRRFrameConstants(camera, true), bindings.ToArray(),
+                resources.Describe(lease, Slot.FallbackColor, RREditorAllocationState(Slot.FallbackColor)),
+                resources.Describe(lease, Slot.OutputColor, RREditorAllocationState(Slot.OutputColor)));
+            m_RREditorRequiredProducers = required;
+            m_RREditorAllocationReadback = editor.AllocationReadback;
+            m_RREditorBeforePostAllocation = (context, commands) => editor.TrySubmitAllocation(context, commands, frame);
+        }
+
+        void RegisterRREditorResources(HDCamera camera, ScriptableRenderContext context)
+        {
+            var viewport = m_RREditorRegistrationViewport;
+            m_RREditorRegistrationViewport = default;
+            if (viewport.ViewportId != unchecked((uint)camera.camera.GetInstanceID()) ||
+                !(DlssRRServiceRegistry.Service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService runtime) ||
+                runtime.EditorRegistration?.WantsRegistration != true || m_RRGuideProductionLease == 0 ||
+                m_RRGuideProductionFrame != Time.frameCount) return;
+
+            var resources = m_RRGuideResources;
+            var editor = runtime.EditorRegistration;
+            var lease = m_RRGuideProductionLease;
+            var generation = resources.HoldNativeLease(lease);
+            m_RRGuideProductionLease = 0;
+            m_RRGuideProductionCamera = m_RRGuideProductionFrame = 0;
+            void ClearAllocationLease()
+            {
+                m_RREditorAllocationLease = m_RREditorAllocationGeneration = 0;
+            }
+            void ReturnUnpublished()
+            {
+                resources.ReturnUnpublishedNativeLease(lease, generation);
+                if (editor.AllocationOnly) ClearAllocationLease();
+            }
+            DlssRRResourceDesc[] descriptors;
+            IntPtr[] buffers;
+            try
+            {
+                Func<Slot, int> state = editor.AllocationOnly ? RREditorAllocationState : _ => 0;
+                if (!resources.TrySnapshotUnityRenderBuffers(lease, generation, state, out descriptors, out buffers))
+                    throw new InvalidOperationException("RR registration requires every Unity RenderBuffer.");
+            }
+            catch
+            {
+                ReturnUnpublished();
+                throw;
+            }
+            if (!editor.AllocationOnly)
+            {
+                editor.Register(context, viewport, generation, descriptors, buffers, ReturnUnpublished);
+                return;
+            }
+            m_RREditorAllocationLease = lease;
+            m_RREditorAllocationGeneration = generation;
+            editor.Register(context, viewport, generation, descriptors, buffers, ReturnUnpublished,
+                ticket =>
+                {
+                    resources.Invalidate();
+                    if (!resources.RecordNativeRelease(lease, generation, ticket))
+                        throw new InvalidOperationException("RR release ticket does not match the retained lease.");
+                }, ticket =>
+                {
+                    if (!resources.TryReleaseNativeLease(lease, generation, ticket, (g, t) => g == generation && t == ticket))
+                        throw new InvalidOperationException("RR release receipt does not match the retained lease.");
+                }, (ticket, acknowledge) =>
+                {
+                    if (!resources.TryAcknowledgeNativeLease(lease, generation, ticket, (g, t) =>
+                        g == generation && t == ticket && acknowledge())) return false;
+                    ClearAllocationLease();
+                    return true;
+                });
+        }
+#endif
 
 #if UNITY_EDITOR
         void ObserveRRBatchCandidate(HDCamera camera, in RRPreflightInputs input,
@@ -150,6 +260,11 @@ namespace UnityEngine.Rendering.HighDefinition
                 RRGuideCapture.ProductionReadback, m_RRGuideProductionUnpack, RRGuideCapture.ProductionCoverage);
 #if UNITY_EDITOR
             capture.fallbackWitness = RRGuideCapture.ProductionFallbackWitnessCamera == hdCamera.camera;
+#if UNITY_EDITOR_WIN
+            capture.beforePostAllocation = m_RREditorBeforePostAllocation;
+            capture.allocationReadback = m_RREditorAllocationReadback;
+            capture.allocationRequiredProducers = m_RREditorRequiredProducers;
+#endif
             if (RRGuideCapture.ProductionReference != null)
             {
                 capture.opaqueStencil = result => RRGuideCapture.ProductionReference?.Invoke("stencil", result);
@@ -692,17 +807,33 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
 #if UNITY_EDITOR
+        internal Func<ScriptableRenderContext, CommandBuffer, bool> beforePostAllocation;
+        internal Action<string, byte[]> allocationReadback;
+        internal RRProducer allocationRequiredProducers;
+        internal static Action<Texture, Texture, Vector2Int> AllocationInputObserved;
+
+        static void ReadAllocationPixels(CommandBuffer commands, Texture texture, Rect viewport, string name, Action<string, byte[]> read)
+        {
+            if (read != null)
+                commands.RequestAsyncReadback(texture, 0, 0, (int)viewport.width, 0, (int)viewport.height, 0, 1,
+                    result => read(name, result.hasError ? null : result.GetData<byte>().ToArray()));
+        }
+
         sealed class BeforePostData
         {
             internal TextureHandle source, input, fallback, output, postSource;
             internal Rect inputViewport, outputViewport;
             internal Material material;
             internal Action<Slot, AsyncGPUReadbackRequest> readback;
+            internal Func<ScriptableRenderContext, CommandBuffer, bool> allocate;
+            internal Action<string, byte[]> allocationReadback;
         }
 
         internal TextureHandle RRBeforePostPass(RenderGraph graph, TextureHandle source, Vector2Int outputSize)
         {
-            if (!fallbackWitness || !m_Used || !source.IsValid() || !m_Targets.input.IsValid() ||
+            bool allocate = beforePostAllocation != null &&
+                ((scheduled | RRProducer.Input) & allocationRequiredProducers) == allocationRequiredProducers;
+            if ((!fallbackWitness && !allocate) || !m_Used || !source.IsValid() || !m_Targets.input.IsValid() ||
                 !m_Targets.fallback.IsValid() || !m_Targets.output.IsValid() || Layout.output != outputSize)
                 return default;
 
@@ -718,6 +849,19 @@ namespace UnityEngine.Rendering.HighDefinition
                 data.fallback = builder.WriteTexture(m_Targets.fallback);
                 data.output = builder.WriteTexture(m_Targets.output);
                 data.postSource = builder.WriteTexture(postSource);
+                data.allocate = allocate ? beforePostAllocation : null;
+                data.allocationReadback = allocate ? allocationReadback : null;
+                if (allocate)
+                {
+                    builder.ReadTexture(m_Targets.depth);
+                    builder.ReadTexture(m_Targets.motion);
+                    builder.ReadTexture(m_Targets.albedo);
+                    builder.ReadTexture(m_Targets.specular);
+                    builder.ReadTexture(m_Targets.normalRoughness);
+                    builder.ReadTexture(m_Targets.hitDistance);
+                    builder.ReadTexture(m_Targets.beforeTransparency);
+                    if (Layout.sss) builder.ReadTexture(m_Targets.sss);
+                }
                 data.inputViewport = new Rect(0, 0, m_Size.x, m_Size.y);
                 data.outputViewport = new Rect(0, 0, outputSize.x, outputSize.y);
                 data.material = m_Material;
@@ -727,16 +871,36 @@ namespace UnityEngine.Rendering.HighDefinition
                     var cmd = ctx.cmd;
                     var props = ctx.renderGraphPool.GetTempMaterialPropertyBlock();
                     props.SetTexture("_RRSource", (Texture)d.source);
+                    var observeInput = d.allocate != null ? AllocationInputObserved : null;
+                    if (observeInput != null)
+                    {
+                        observeInput(d.source, d.input, new Vector2Int((int)d.inputViewport.width, (int)d.inputViewport.height));
+                        ReadAllocationPixels(cmd, d.source, d.inputViewport, "HdrCompositeSource", d.allocationReadback);
+                    }
                     CoreUtils.SetRenderTarget(cmd, (RTHandle)d.input);
                     cmd.SetViewport(d.inputViewport);
                     cmd.DrawProcedural(Matrix4x4.identity, d.material, (int)Pass.Snapshot, MeshTopology.Triangles, 3, 1, props);
+                    if (observeInput != null)
+                        ReadAllocationPixels(cmd, d.input, d.inputViewport, "InputColor", d.allocationReadback);
                     CoreUtils.SetRenderTarget(cmd, (RTHandle)d.fallback);
                     cmd.SetViewport(d.outputViewport);
                     Blitter.BlitTexture2D(cmd, d.input, new Vector4(1, 1, 0, 0), 0, false);
-                    cmd.CopyTexture((Texture)d.fallback, (Texture)d.output);
+                    if (d.allocate != null)
+                    {
+                        CoreUtils.SetRenderTarget(cmd, (RTHandle)d.output, ClearFlag.Color, Color.clear);
+                        ReadAllocationPixels(cmd, d.output, d.outputViewport, "BeforeNative", d.allocationReadback);
+                    }
+                    bool nativeSubmitted = d.allocate != null && d.allocate(ctx.renderContext, cmd);
+                    if (!nativeSubmitted) cmd.CopyTexture((Texture)d.fallback, (Texture)d.output);
                     CoreUtils.SetRenderTarget(cmd, (RTHandle)d.postSource, depthSlice: 0);
                     cmd.SetViewport(d.outputViewport);
                     Blitter.BlitTexture2D(cmd, d.output, new Vector4(1, 1, 0, 0), 0, false);
+                    if (d.allocate != null)
+                    {
+                        ReadAllocationPixels(cmd, d.fallback, d.outputViewport, "Fallback", d.allocationReadback);
+                        ReadAllocationPixels(cmd, d.output, d.outputViewport, nativeSubmitted ? "NativeOutput" : "ManagedOutput", d.allocationReadback);
+                        ReadAllocationPixels(cmd, d.postSource, d.outputViewport, "BeforePost", d.allocationReadback);
+                    }
                     BeforePostOperands?.Invoke(d.input, d.fallback, d.output, d.postSource);
                     var readback = d.readback;
                     if (readback == null) return;

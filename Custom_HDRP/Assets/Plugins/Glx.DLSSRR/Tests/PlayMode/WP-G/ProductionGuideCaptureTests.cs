@@ -341,6 +341,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
         [UnityTest, Category("C5ResetLifecycle")]
         public IEnumerator SponzaRejectedAutoExposureRetainsRROnlyResetWhenFixedReturns() => CaptureSponza(false, resetWitness: true);
 
+        [UnityTest, Category("C5AutomaticExposureHistory")]
+        public IEnumerator SponzaObservesAutomaticExposureHistoryWithoutSubmittingRR() => CaptureSponza(false, automaticHistoryWitness: true);
+
         [UnityTest, Category("C5FreshNoisyRTAO")]
         public IEnumerator SponzaNoisyRTAOComposesCurrentTraceWithoutUpdatingClassicHistory() => CaptureSponza(false, aoWitness: true);
 
@@ -363,7 +366,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
         static IEnumerator CaptureSponza(bool fallbackOutput, int batchCapacity = 0, bool rtrWitness = false, bool alphaWitness = false,
             bool ssgiWitness = false, bool resetWitness = false, bool aoWitness = false, RayCastingMode? giWitness = null,
             bool qualityGi = false, bool rtsssWitness = false, bool transparencyGeometry = false, bool descriptorWitness = false,
-            bool cameraConstantsWitness = false, bool motionSentinelWitness = false)
+            bool cameraConstantsWitness = false, bool motionSentinelWitness = false, bool automaticHistoryWitness = false)
         {
 #if !UNITY_EDITOR
             Assert.Ignore("Production guide shader assets are loaded from the Editor package path in this wiring.");
@@ -574,6 +577,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     yield return VerifyRtrWitness(camera, cameraId);
                 else if (resetWitness)
                     yield return VerifyResetLifecycle(camera, cameraId);
+                else if (automaticHistoryWitness)
+                    yield return VerifyAutomaticExposureHistory(camera, cameraId);
                 else if (aoWitness)
                     yield return VerifyRtaoWitness(camera, cameraId);
                 else if (giWitness.HasValue)
@@ -964,6 +969,57 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     for (int i = 0; i < renderers.Length; ++i)
                         if (renderers[i] != null) renderers[i].motionVectorGenerationMode = modes[i];
                 }
+            }
+
+            IEnumerator VerifyAutomaticExposureHistory(Camera camera, int id)
+            {
+                var hd = HDCamera.GetOrCreate(camera);
+                int observations = 0, ready = 0, previousFrame = -1;
+                int? writerFrame = null;
+                float? multiplier = null;
+                exposureOverride.mode.Override(ExposureMode.AutomaticHistogram);
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+                HDRenderPipeline.rrAutomaticExposureObserved = (candidate, frame, value) =>
+                {
+                    if (candidate.camera != camera) return;
+                    ++observations;
+                    writerFrame = frame;
+                    multiplier = value;
+                };
+                try
+                {
+                    for (int sample = 0; sample < 6; ++sample)
+                    {
+                        if (sample == 0 || sample == 5) hd.resetPostProcessingHistory = true;
+                        int before = observations;
+                        service.RequestRetry(id);
+                        camera.enabled = true;
+                        try { camera.Render(); }
+                        finally { camera.enabled = false; }
+                        Assert.AreEqual(before + 1, observations);
+                        if (sample == 0 || sample == 5)
+                        {
+                            Assert.IsNull(writerFrame, "Reset cannot use history for the immediate exposure pass.");
+                            Assert.IsNull(multiplier);
+                        }
+                        else
+                        {
+                            Assert.AreEqual(previousFrame, writerFrame, "Only the writer of the bound history slot is eligible.");
+                            if (multiplier.HasValue) ++ready;
+                        }
+                        var snapshot = service.GetCameraSnapshot(id);
+                        Assert.AreEqual("RR current-frame exposure unavailable or invalid.", snapshot.FailureReason);
+                        Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode);
+                        Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome);
+                        Debug.Log($"[C5 automatic exposure history] frame={Time.frameCount} writer={writerFrame} ready={multiplier.HasValue} multiplier={multiplier:R}");
+                        previousFrame = Time.frameCount;
+                        yield return null;
+                    }
+                    Assert.Zero(backend.BatchAttempts);
+                    Assert.Zero(backend.FrameAttempts);
+                    Debug.Log($"[C5 automatic exposure history] completed before preflight={ready}/4; SDK evaluate=0");
+                }
+                finally { HDRenderPipeline.rrAutomaticExposureObserved = null; }
             }
 
             IEnumerator VerifyResetLifecycle(Camera camera, int id)

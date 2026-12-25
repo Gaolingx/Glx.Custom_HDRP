@@ -194,4 +194,326 @@ namespace Glx.DLSSRR.Runtime
             return Report(queried, stage + ": " + detail);
         }
     }
+
+#if UNITY_EDITOR_WIN
+    public sealed class DlssRREditorRegistrationBackend : IDlssRRBackend
+    {
+        readonly ulong deviceGeneration;
+        NativeRRGenerationKey key;
+        Action returnLease;
+        Action<int> beginRetirement, destroyTextures;
+        Func<int, Func<bool>, bool> acknowledgeTextures;
+        static DlssRREditorRegistrationBackend s_PinnedUnresolvedLease;
+        readonly bool cancelBeforeHandoff, suppressAllocationAcknowledgment;
+        enum AllocationHandoff { NotEntered, Unknown, Accepted, Fenced }
+        AllocationHandoff allocationHandoff;
+        bool attempted, handed, registered, allocationAttempted, allocationCancelled, destroyed, retired;
+        int allocationHandoffEntries;
+        int cancellationBoundaryEvent;
+        IntPtr cancellationCallback;
+        int ticket, releaseTicket;
+        uint handle;
+        NativeRRAllocationTickets allocationTickets;
+        NativeRRReleaseReceipt releaseReceipt;
+
+        public DlssRREditorRegistrationBackend(ulong deviceGeneration, bool allocationOnly = false)
+        {
+            this.deviceGeneration = deviceGeneration;
+            AllocationOnly = allocationOnly;
+            var args = Environment.GetCommandLineArgs();
+            cancelBeforeHandoff = allocationOnly && Array.IndexOf(args, "-glxRRCancelAllocationControl") >= 0;
+            suppressAllocationAcknowledgment = allocationOnly && Array.IndexOf(args, "-glxRRUnknownAllocationHandoffControl") >= 0;
+        }
+
+        public bool AllocationOnly { get; }
+        public bool AllocationHandoffUnknown => allocationHandoff == AllocationHandoff.Unknown;
+        public int AllocationHandoffEntries => allocationHandoffEntries;
+        public (uint handle, int create, int allocate) AllocationHandoffIdentity =>
+            (handle, allocationTickets.create, allocationTickets.allocate);
+        public Action<string, byte[]> AllocationReadback { get; set; }
+        public bool WantsRegistration => !attempted && s_PinnedUnresolvedLease == null;
+        public bool WantsAllocation => AllocationOnly && registered && !allocationAttempted;
+        public bool MatchesAllocation(uint viewport, ulong generation) => WantsAllocation &&
+            key.viewportId == viewport && key.resourceGeneration == generation;
+
+        public bool OwnsAllocationLeaseWithoutCapture(uint viewport) => AllocationOnly &&
+            returnLease != null && key.viewportId == viewport && !WantsAllocation;
+
+        static bool Report(RRResult status, out int code, out string reason)
+        {
+            code = (int)status;
+            reason = status == RRResult.Ok ? string.Empty : status.ToString();
+            return status == RRResult.Ok;
+        }
+
+        public bool TryInitialize(out int code, out string reason) => QuerySupport(out code, out reason);
+
+        public bool QuerySupport(out int code, out string reason)
+        {
+            var support = NativeRRConvert.Support();
+            return Report(NativeRREditorHost.glx_rr_editor_host_query_support(deviceGeneration, ref support), out code, out reason);
+        }
+
+        public bool TryGetOptimalSettings(uint outputWidth, uint outputHeight, DlssRRQualityMode mode,
+            out uint width, out uint height, out int code, out string reason)
+        {
+            width = height = 0;
+            if (!NativeRRConvert.OptimalSettings(outputWidth, outputHeight, mode, DlssRRPreset.Default, out var desc))
+                return Report(RRResult.InvalidArg, out code, out reason);
+            return Report(NativeRREditorHost.glx_rr_get_optimal_settings(desc, out width, out height), out code, out reason);
+        }
+
+        public unsafe void Register(UnityEngine.Rendering.ScriptableRenderContext context, in DlssRRViewportDesc view,
+            ulong generation, DlssRRResourceDesc[] resources, IntPtr[] buffers, Action endLease,
+            Action<int> beginRelease = null, Action<int> destroy = null, Func<int, Func<bool>, bool> acknowledge = null)
+        {
+            if (!WantsRegistration) throw new InvalidOperationException("Editor registration intake closed.");
+            attempted = true;
+            key = new NativeRRGenerationKey { deviceGeneration = deviceGeneration, resourceGeneration = generation, viewportId = view.ViewportId };
+            returnLease = endLease;
+            s_PinnedUnresolvedLease = this;
+            beginRetirement = beginRelease;
+            destroyTextures = destroy;
+            acknowledgeTextures = acknowledge;
+            try
+            {
+                if ((resources.Length != 10 && resources.Length != 11) || resources.Length != buffers.Length ||
+                    !NativeRRConvert.Viewport(view, out var desc))
+                    throw new ArgumentException("Invalid Editor registration snapshot.");
+                NativeRRResourceDesc* packed = stackalloc NativeRRResourceDesc[resources.Length];
+                for (var i = 0; i < resources.Length; ++i)
+                    if (!NativeRRConvert.Resource(resources[i], out packed[i]))
+                        throw new ArgumentException("Invalid Editor registration resource.");
+                int id;
+                IntPtr callback;
+                if (AllocationOnly && (beginRelease == null || destroy == null || acknowledge == null))
+                    throw new ArgumentException("Allocation requires a retirement owner.");
+                fixed (IntPtr* renderBuffers = buffers)
+                    Require(AllocationOnly
+                        ? NativeRREditorHost.glx_rr_editor_host_stage_allocation_registration(key, desc, packed, renderBuffers,
+                            (uint)resources.Length, out id, out ticket, out callback)
+                        : NativeRREditorHost.glx_rr_editor_host_stage_registration(key, desc, packed, renderBuffers,
+                            (uint)resources.Length, out id, out ticket, out callback), "stage");
+
+                using var commands = new UnityEngine.Rendering.CommandBuffer { name = "RR Editor resource registration" };
+                commands.IssuePluginEventAndData(callback, id, new IntPtr(ticket));
+                handed = true;
+                context.ExecuteCommandBuffer(commands);
+            }
+            catch
+            {
+                if (!handed)
+                {
+                    if (ticket != 0)
+                        Require(NativeRREditorHost.glx_rr_editor_host_cancel_unhanded_registration(key, ticket), "cancel unhanded");
+                    ReturnLease();
+                }
+                throw;
+            }
+        }
+
+        public bool TryFinishRegistration(out ulong generation, out int registrationTicket, out ulong target, out ulong completed)
+        {
+            generation = key.resourceGeneration;
+            registrationTicket = ticket;
+            target = completed = 0;
+            if (!handed || ticket == 0) return false;
+            var status = NativeRREditorHost.glx_rr_editor_host_registration_result(key, ticket, out target, out completed);
+            if (status == RRResult.Pending) return false;
+            if (target == 0 || completed < target || completed == ulong.MaxValue)
+                throw new InvalidOperationException($"Editor registration has no completed Unity fence: {status}.");
+            if (!AllocationOnly || status != RRResult.Ok)
+            {
+                Require(NativeRREditorHost.glx_rr_editor_host_discard_unpublished_registration(key, ticket), "discard unpublished");
+                ReturnLease();
+            }
+            Require(status, "registration result");
+            registered = true;
+            return true;
+        }
+
+        public unsafe bool TrySubmitAllocation(UnityEngine.Rendering.ScriptableRenderContext context,
+            UnityEngine.Rendering.CommandBuffer producers, in DlssRRFrameSubmission frame)
+        {
+            if (!WantsAllocation || frame.ViewportId != key.viewportId || frame.RrOutput.ResourceGeneration != key.resourceGeneration)
+                return false;
+            allocationAttempted = true;
+            NativeRRResourceDesc* scratch = stackalloc NativeRRResourceDesc[9];
+            try
+            {
+                if (!NativeRRConvert.Frame(frame, scratch, 9, out var native))
+                    throw new ArgumentException("Invalid Editor allocation frame.");
+                Require(NativeRREditorHost.glx_rr_editor_host_prepare_allocation(key, ticket, native, out handle,
+                    out allocationTickets, out var allocationEvent, out var boundaryEvent, out var callback), "prepare allocation");
+                using var batch = new UnityEngine.Rendering.CommandBuffer { name = "RR Editor CREATE/ALLOCATE and post boundary" };
+                var payload = new IntPtr(allocationTickets.allocate);
+                batch.IssuePluginEventAndData(callback, allocationEvent, payload);
+                batch.IssuePluginEventAndData(callback, boundaryEvent, payload);
+                if (cancelBeforeHandoff)
+                {
+                    var wrong = new NativeRRAllocationTickets { create = allocationTickets.allocate, allocate = allocationTickets.create };
+                    var wrongGeneration = key;
+                    wrongGeneration.resourceGeneration ^= 1UL << 63;
+                    RRResult Cancel(in NativeRRGenerationKey identity, in NativeRRAllocationTickets pair) =>
+                        NativeRREditorHost.glx_rr_editor_host_cancel_unhanded_allocation(identity, ticket, handle, pair);
+                    if (Cancel(key, wrong) != RRResult.InvalidArg || Cancel(wrongGeneration, allocationTickets) != RRResult.InvalidArg)
+                        throw new InvalidOperationException("Editor allocation accepted a wrong ticket pair or generation.");
+                    Require(Cancel(key, allocationTickets), "cancel never-handed allocation");
+                    allocationCancelled = true;
+                    if (Cancel(key, allocationTickets) != RRResult.Unavailable ||
+                        NativeRREditorHost.glx_rr_editor_host_discard_unpublished_registration(key, ticket) != RRResult.Pending)
+                        throw new InvalidOperationException("Editor allocation accepted cancellation replay or early discard.");
+                    cancellationBoundaryEvent = boundaryEvent;
+                    cancellationCallback = callback;
+                    return false;
+                }
+                context.ExecuteCommandBuffer(producers);
+                producers.Clear();
+                allocationHandoff = AllocationHandoff.Unknown;
+                ++allocationHandoffEntries;
+                context.ExecuteCommandBuffer(batch);
+                if (!suppressAllocationAcknowledgment) allocationHandoff = AllocationHandoff.Accepted;
+                return true;
+            }
+            catch
+            {
+                // Producer commands may already use the lease even if this batch never reached Unity.
+                if (allocationHandoff == AllocationHandoff.NotEntered && !allocationCancelled && handle != 0)
+                    Require(NativeRREditorHost.glx_rr_editor_host_cancel_unhanded_allocation(key, ticket, handle,
+                        allocationTickets), "cancel unhanded allocation");
+                throw;
+            }
+        }
+
+        public bool TrySubmitCancelledAllocationBoundary()
+        {
+            if (!allocationCancelled || cancellationCallback == IntPtr.Zero) return false;
+            using var commands = new UnityEngine.Rendering.CommandBuffer { name = "RR Editor cancelled allocation fallback fence" };
+            commands.IssuePluginEventAndData(cancellationCallback, cancellationBoundaryEvent, new IntPtr(-allocationTickets.allocate));
+            cancellationCallback = IntPtr.Zero;
+            UnityEngine.Graphics.ExecuteCommandBuffer(commands);
+            return true;
+        }
+
+        public bool TryFinishCancelledAllocation(out uint cancelledHandle, out int createTicket, out int allocateTicket,
+            out ulong target, out ulong completed)
+        {
+            cancelledHandle = handle;
+            createTicket = allocationTickets.create;
+            allocateTicket = allocationTickets.allocate;
+            target = completed = 0;
+            if (!allocationCancelled || allocationHandoff != AllocationHandoff.NotEntered || returnLease == null) return false;
+            var status = NativeRREditorHost.glx_rr_editor_host_cancelled_allocation_result(key, ticket, handle, allocationTickets,
+                out target, out completed);
+            if (status == RRResult.Pending) return false;
+            Require(status, "cancelled allocation fallback fence");
+            if (target == 0 || completed < target || completed == ulong.MaxValue)
+                throw new InvalidOperationException("Invalid cancelled allocation fallback fence.");
+            Require(NativeRREditorHost.glx_rr_editor_host_discard_unpublished_registration(key, ticket), "discard cancelled allocation");
+            ReturnLease();
+            return true;
+        }
+
+        public bool TryFinishAllocation(out uint allocatedHandle, out int createTicket, out int allocateTicket,
+            out ulong target, out ulong boundary, out ulong completed, out int sdkResult, out int sdkCode)
+        {
+            allocatedHandle = handle;
+            createTicket = allocationTickets.create;
+            allocateTicket = allocationTickets.allocate;
+            target = boundary = completed = 0;
+            sdkResult = (int)RRResult.Pending;
+            sdkCode = -1;
+            if (allocationHandoff != AllocationHandoff.Unknown && allocationHandoff != AllocationHandoff.Accepted) return false;
+            var status = NativeRREditorHost.glx_rr_editor_host_allocation_result(key, ticket, handle, allocateTicket,
+                out target, out boundary, out completed, out var sdk, out sdkCode);
+            if (status == RRResult.Pending) return false;
+            Require(status, "allocation and post fence");
+            if (target == 0 || boundary < target || completed < boundary || completed == ulong.MaxValue)
+                throw new InvalidOperationException("Invalid allocation and post fence receipt.");
+            sdkResult = (int)sdk;
+            allocationHandoff = AllocationHandoff.Fenced;
+            return true;
+        }
+
+        public bool TrySubmitRelease()
+        {
+            if (allocationHandoff != AllocationHandoff.Fenced || releaseTicket != 0) return false;
+            using var command = new UnityEngine.Rendering.CommandBuffer { name = "RR Editor RELEASE" };
+            var status = NativeRREditorHost.glx_rr_editor_host_prepare_allocation_release(key, ticket, handle,
+                out releaseTicket, out var eventId, out var callback);
+            if (status == RRResult.Pending) return false;
+            Require(status, "prepare release");
+            beginRetirement(releaseTicket);
+            command.IssuePluginEventAndData(callback, eventId, new IntPtr(releaseTicket));
+            UnityEngine.Graphics.ExecuteCommandBuffer(command);
+            return true;
+        }
+
+        public bool TryFinishRetirement(out int releasedTicket, out ulong lastWork, out ulong target, out ulong completed)
+        {
+            releasedTicket = releaseTicket;
+            lastWork = target = completed = 0;
+            if (releaseTicket == 0) return false;
+            if (!destroyed)
+            {
+                var status = NativeRREditorHost.glx_rr_editor_host_allocation_release_receipt(key, ticket, handle,
+                    releaseTicket, out releaseReceipt);
+                if (status == RRResult.Pending) return false;
+                Require(status, "release receipt");
+                if (releaseReceipt.lastWorkTarget == 0 || releaseReceipt.releaseTarget <= releaseReceipt.lastWorkTarget ||
+                    releaseReceipt.completed < releaseReceipt.releaseTarget || releaseReceipt.completed == ulong.MaxValue)
+                    throw new InvalidOperationException("Invalid release fence receipt.");
+                destroyTextures(releaseTicket);
+                destroyed = true;
+            }
+            if (!retired)
+            {
+                if (!acknowledgeTextures(releaseTicket, () =>
+                {
+                    Require(NativeRREditorHost.glx_rr_editor_host_ack_allocation_retired(key, ticket, handle, releaseTicket), "ack retirement");
+                    return true;
+                })) return false;
+                retired = true;
+                ClearLease();
+            }
+            lastWork = releaseReceipt.lastWorkTarget;
+            target = releaseReceipt.releaseTarget;
+            completed = releaseReceipt.completed;
+            return true;
+        }
+
+        void ReturnLease()
+        {
+            returnLease();
+            ClearLease();
+        }
+
+        void ClearLease()
+        {
+            returnLease = null;
+            beginRetirement = destroyTextures = null;
+            acknowledgeTextures = null;
+            s_PinnedUnresolvedLease = null;
+            ticket = 0;
+        }
+
+        static void Require(RRResult status, string stage)
+        {
+            if (status != RRResult.Ok) throw new InvalidOperationException($"Editor registration {stage}: {status}.");
+        }
+
+        public bool TryGetVram(int cameraId, out ulong bytes, out int code, out string reason)
+        { bytes = 0; return Report(RRResult.Unavailable, out code, out reason); }
+
+        public bool TryQueueViewportCommand(DlssRRViewportCommand command, uint cameraId, DlssRRViewportDesc viewport,
+            out DlssRRRenderEventTicket submission, out int code, out string reason)
+        { submission = default; return Report(RRResult.Unavailable, out code, out reason); }
+
+        public bool TryQueueFrame(DlssRRFrameSubmission submission, out DlssRRRenderEventTicket submissionTicket, out int code, out string reason)
+        { submissionTicket = default; return Report(RRResult.Unavailable, out code, out reason); }
+
+        public bool TryGetSubmissionResult(int id, out DlssRRExecutionOutcome outcome, out int code, out string reason)
+        { outcome = DlssRRExecutionOutcome.NotSubmitted; return Report(RRResult.Unavailable, out code, out reason); }
+    }
+#endif
 }

@@ -209,6 +209,46 @@ namespace UnityEngine.Rendering.HighDefinition
             return m_NativeGeneration = m_Generation;
         }
 
+#if UNITY_EDITOR_WIN
+        internal void ReturnUnpublishedNativeLease(ulong lease, ulong generation)
+        {
+            if (!MatchesNativeLease(lease, generation) || m_ReleaseTicket != 0)
+                throw new InvalidOperationException("Stale or published RR lease");
+            m_NativeGeneration = 0;
+            Retire(lease);
+        }
+#endif
+
+#if UNITY_EDITOR
+        internal bool TrySnapshotUnityRenderBuffers(ulong lease, ulong generation, Func<Slot, int> state,
+            out DlssRRResourceDesc[] descriptors, out IntPtr[] buffers)
+        {
+            descriptors = null;
+            buffers = null;
+            if (!MatchesNativeLease(lease, generation) || m_Generation != generation || m_PendingRelease || !Created())
+                return false;
+
+            int count = Count - (m_Layout.sss ? 1 : 2);
+            var snapshot = new DlssRRResourceDesc[count];
+            var renderBuffers = new IntPtr[count];
+            int index = 0;
+            for (int i = 1; i < Count; ++i)
+            {
+                var slot = (Slot)i;
+                if (!m_Layout.Includes(slot)) continue;
+                var texture = m_Textures[i].rt;
+                var buffer = slot == Slot.Depth ? texture.depthBuffer : texture.colorBuffer;
+                var nativeBuffer = buffer.GetNativeRenderBufferPtr();
+                if (nativeBuffer == IntPtr.Zero) return false;
+                snapshot[index] = m_Layout.Describe(slot, m_Pointers[i], generation, state(slot));
+                renderBuffers[index++] = nativeBuffer;
+            }
+            descriptors = snapshot;
+            buffers = renderBuffers;
+            return true;
+        }
+#endif
+
         internal bool RecordNativeRelease(ulong lease, ulong generation, int ticket)
         {
             if (!MatchesNativeLease(lease, generation) || !m_PendingRelease || m_ReleaseTicket != 0 || ticket <= 0)

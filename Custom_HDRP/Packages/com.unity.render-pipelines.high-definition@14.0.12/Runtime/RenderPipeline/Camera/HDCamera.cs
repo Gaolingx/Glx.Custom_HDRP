@@ -522,6 +522,49 @@ namespace UnityEngine.Rendering.HighDefinition
         private float m_GpuExposureValue = 1.0f;
         private float m_GpuDeExposureValue = 1.0f;
 
+#if UNITY_EDITOR
+        internal sealed class RRExposureWrite
+        {
+            internal readonly RTHandle target;
+            internal readonly RenderTexture texture;
+            internal readonly int frame;
+            internal float? completedMultiplier;
+
+            internal RRExposureWrite(RTHandle target, int frame)
+            {
+                this.target = target;
+                texture = target.rt;
+                this.frame = frame;
+            }
+
+            internal void RecordReadback(CommandBuffer cmd)
+            {
+                cmd.RequestAsyncReadback(texture, 0, request =>
+                {
+                    if (request.hasError) return;
+                    float multiplier = request.GetData<float>()[0];
+                    if (multiplier > 0f && !float.IsInfinity(multiplier))
+                        completedMultiplier = multiplier;
+                });
+            }
+        }
+
+        RRExposureWrite m_RRExposureWrite;
+
+        internal RRExposureWrite TrackRRExposureWrite(RTHandle target)
+        {
+            m_RRExposureWrite = target != null ? new RRExposureWrite(target, Time.frameCount) : null;
+            return m_RRExposureWrite;
+        }
+
+        internal RRExposureWrite GetRRExposureWriteForCurrentInput(RTHandle bound)
+        {
+            var write = m_RRExposureWrite;
+            return write != null && write.frame < Time.frameCount && write.target == bound &&
+                write.texture && write.texture == bound.rt ? write : null;
+        }
+#endif
+
         private struct ExposureGpuReadbackRequest
         {
             public bool isDeExposure;

@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<editor-resource-allocation result="Completed" evaluate="0" colorBufferFormat="R16G16B16A16" outputTargetId="-13354" registrationCameraRender="43" cameraRenders="47" active="Off" outcome="NotSubmitted" hostAckCameraRender="47" samePipeline="true">
+  <registration deviceGeneration="1" viewportId="33972" resourceGeneration="2" ticket="2" target="136" completed="137" />
+  <allocation handle="2" createTicket="4" ticket="5" target="140" boundary="140" completed="141" sdkResult="0" sdkCode="0" />
+  <release handle="2" ticket="6" lastWork="140" target="144" completed="144" />
+  <copyReadback width="768" height="432" />
+  <uberInput viewportId="33972" resourceGeneration="2" allocationTicket="5" cameraRender="44" beforePostFrame="44" uberFrame="44" beforePostCalls="1" uberCalls="1" nativeTextureId="-13372" postTextureId="-12920" uberTextureId="-12920" format="R16G16B16A16_SFloat" width="768" height="432" />
+</editor-resource-allocation>

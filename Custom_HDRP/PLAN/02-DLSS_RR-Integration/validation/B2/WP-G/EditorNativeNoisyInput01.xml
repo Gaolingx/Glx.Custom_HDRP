@@ -1,0 +1,30 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<editor-resource-allocation result="Completed" evaluate="0" colorBufferFormat="R16G16B16A16" cameraRenders="41" active="Off" outcome="NotSubmitted">
+  <registration deviceGeneration="1" viewportId="33974" resourceGeneration="1" ticket="1" target="122" completed="125" />
+  <allocation handle="1" createTicket="1" ticket="2" target="129" boundary="129" completed="130" sdkResult="0" sdkCode="0" />
+  <release handle="1" ticket="3" lastWork="129" target="133" completed="134" />
+  <copyReadback width="640" height="360" />
+  <uberInput viewportId="33974" resourceGeneration="1" allocationTicket="2" cameraRender="36" beforePostFrame="35" uberFrame="35" beforePostCalls="1" uberCalls="1" nativeTextureId="-13006" postTextureId="-13158" uberTextureId="-13158" format="R16G16B16A16_SFloat" width="640" height="360" />
+  <noisyInput viewportId="33974" resourceGeneration="1" allocationTicket="2" cameraRender="36" unityFrame="35" calls="1" sourceId="-13066" inputId="-13004" sourceFormat="R16G16B16A16_SFloat" inputFormat="R16G16B16A16_SFloat" width="640" height="360">
+    <branches mode="NoisyCaptureOverride" cameraRender="36" unityFrame="35">
+      <RTR noisy="true" dispatches="1" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" rtrAdjustWeightDispatches="1" rtrTemporalDispatches="0" rtrHistoryCopyDispatches="0" rtrUpscaleDispatches="0" />
+      <RTAO noisy="true" dispatches="1" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" rtaoComposeDispatches="1" />
+      <SSGI noisy="false" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" indirectDiffuseSelections="1" indirectDiffuseRoute="Off" predictedIndirectDiffuseRoute="Off" antialiasing="None" />
+      <RTGI noisy="true" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" rtgiTraceDispatches="0" rtgiLightDispatches="0" rtgiUpscaleDispatches="0" />
+      <RTSSS noisy="true" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" rtsssTraceDispatches="0" rtsssCombineDispatches="0" rtsssCompositeDraws="0" />
+      <Shadow noisy="true" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" shadowWrites="0" />
+      <PunctualShadow noisy="true" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" shadowWrites="0" />
+      <AreaShadow noisy="false" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" shadowWrites="0" areaResolves="0" areaHistoryWrites="0" />
+    </branches>
+    <branches mode="Classic" cameraRender="41" unityFrame="40">
+      <RTR noisy="false" dispatches="1" denoiseCalls="1" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" rtrAdjustWeightDispatches="1" rtrTemporalDispatches="1" rtrHistoryCopyDispatches="1" rtrUpscaleDispatches="0" />
+      <RTAO noisy="false" dispatches="1" denoiseCalls="1" upscaleCalls="0" temporalDispatches="1" historyCopyDispatches="1" diffuseDispatches="1" rtaoComposeDispatches="1" />
+      <SSGI noisy="false" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" indirectDiffuseSelections="1" indirectDiffuseRoute="Off" predictedIndirectDiffuseRoute="unobserved" antialiasing="None" />
+      <RTGI noisy="false" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" rtgiTraceDispatches="0" rtgiLightDispatches="0" rtgiUpscaleDispatches="0" />
+      <RTSSS noisy="false" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" rtsssTraceDispatches="0" rtsssCombineDispatches="0" rtsssCompositeDraws="0" />
+      <Shadow noisy="false" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" shadowWrites="0" />
+      <PunctualShadow noisy="false" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" shadowWrites="0" />
+      <AreaShadow noisy="false" dispatches="0" denoiseCalls="0" upscaleCalls="0" temporalDispatches="0" historyCopyDispatches="0" diffuseDispatches="0" shadowWrites="0" areaResolves="0" areaHistoryWrites="0" />
+    </branches>
+  </noisyInput>
+</editor-resource-allocation>

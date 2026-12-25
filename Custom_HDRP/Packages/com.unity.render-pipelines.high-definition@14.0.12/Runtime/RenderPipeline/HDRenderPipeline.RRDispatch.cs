@@ -24,6 +24,11 @@ namespace UnityEngine.Rendering.HighDefinition
         private DlssRRActiveMode FinalizeRRPreflight(HDCamera hdCamera, DecalSystem.CullResult decals)
         {
             var camera = hdCamera.camera;
+#if UNITY_EDITOR_WIN
+            m_RREditorRegistrationViewport = default;
+            m_RREditorBeforePostAllocation = null;
+            m_RREditorAllocationReadback = null;
+#endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (m_RRGuideProductionCamera == camera.GetInstanceID())
                 RetireRRGuideProductionLease();
@@ -31,11 +36,18 @@ namespace UnityEngine.Rendering.HighDefinition
             var service = DlssRRServiceRegistry.Service;
             if (!hdCamera.RRRequestedCandidate || service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
                 return DlssRRActiveMode.Off;
+#if UNITY_EDITOR_WIN
+            if (service is DLSSRRRuntimeService { EditorRegistration: { } leaseOwner } &&
+                leaseOwner.OwnsAllocationLeaseWithoutCapture(unchecked((uint)camera.GetInstanceID())))
+                return DlssRRActiveMode.Off;
+#endif
 
             // A cold camera can report Off now and still select historical SSGI next frame.
             var indirectDiffuseWithHistory = GetIndirectDiffuseMode(hdCamera, allowSsgi: true);
 #if UNITY_EDITOR
             RRPreflight.IndirectDiffuseObserved?.Invoke(hdCamera, GetIndirectDiffuseMode(hdCamera), indirectDiffuseWithHistory);
+            if (RRBranchProbe.For(hdCamera, "SSGI") is { countersOnly: true } probe)
+                probe.predictedIndirectDiffuseRoute = indirectDiffuseWithHistory.ToString();
 #endif
             var reflections = hdCamera.volumeStack.GetComponent<ScreenSpaceReflection>();
             var inputs = new RRPreflightInputs
@@ -94,6 +106,21 @@ namespace UnityEngine.Rendering.HighDefinition
                 inputs.descriptorsValid = PrepareRRProductionCapture(hdCamera, GetColorBufferFormat());
 #endif
             }
+#if UNITY_EDITOR_WIN
+            if (service is DLSSRRRuntimeService registrationRuntime && registrationRuntime.EditorRegistration is { } editor)
+            {
+                if (editor.WantsRegistration)
+                {
+                    var viewport = inputs.viewport;
+                    return RRPreflight.Evaluate(service, inputs, coverage, () => m_RREditorRegistrationViewport = viewport,
+                        keepFallbackCandidate: editor.AllocationOnly);
+                }
+                if (editor.MatchesAllocation(inputs.viewport.ViewportId, m_RREditorAllocationGeneration))
+                    return RRPreflight.Evaluate(service, inputs, coverage, () =>
+                        StageRREditorBeforePost(hdCamera, inputs, (RRProducer)coverage.RequiredProducerMask, editor),
+                        keepFallbackCandidate: true);
+            }
+#endif
 #if UNITY_EDITOR
             var witness = RRGuideCapture.ProductionBatchWitness;
             if (witness != null && RRGuideCapture.ProductionBatchWitnessCamera == camera)
@@ -101,6 +128,10 @@ namespace UnityEngine.Rendering.HighDefinition
 #endif
             return RRPreflight.Evaluate(service, inputs, coverage);
         }
+
+#if UNITY_EDITOR
+        internal static Action<HDCamera, int?, float?> rrAutomaticExposureObserved;
+#endif
 
         bool TryResolveRRExposure(HDCamera hdCamera, out float preExposure, out float exposureScale, out bool reset)
         {
@@ -111,6 +142,17 @@ namespace UnityEngine.Rendering.HighDefinition
                     out preExposure, out exposureScale, out reset);
             if (!TryGetRRFixedExposure(hdCamera, out var fixedMultiplier, out _))
             {
+#if UNITY_EDITOR
+                if (rrAutomaticExposureObserved != null && hdCamera.currentExposureTextures.useCurrentCamera)
+                {
+                    var mode = hdCamera.volumeStack.GetComponent<Exposure>().mode.value;
+                    if (mode != ExposureMode.Fixed && mode != ExposureMode.UsePhysicalCamera)
+                    {
+                        var write = reset ? null : hdCamera.GetRRExposureWriteForCurrentInput(GetExposureTexture(hdCamera));
+                        rrAutomaticExposureObserved(hdCamera, write?.frame, write?.completedMultiplier);
+                    }
+                }
+#endif
                 reset = true;
                 return false;
             }
@@ -174,7 +216,8 @@ namespace UnityEngine.Rendering.HighDefinition
 #endif
 
         internal static DlssRRActiveMode Evaluate(IDlssRRRuntimeService service,
-            in HDRenderPipeline.RRPreflightInputs input, DlssRRGuideCoverageReport? coverage, Action fallbackWitness = null)
+            in HDRenderPipeline.RRPreflightInputs input, DlssRRGuideCoverageReport? coverage, Action fallbackWitness = null,
+            bool keepFallbackCandidate = false)
         {
             // Leave early rejections and Classic/SR snapshots untouched.
             if (input.target == Vector2Int.zero || service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
@@ -224,7 +267,8 @@ namespace UnityEngine.Rendering.HighDefinition
                 return adapter.Reject("RR current-frame exposure unavailable or invalid.", availability: DlssRRAvailability.WaitingForResources);
             if (!input.queueFallbackValidated || !input.nativeFallbackValidated)
             {
-                var result = adapter.Reject("RR fallback copy/state restore not validated.");
+                var result = adapter.Reject("RR fallback copy/state restore not validated.", availability:
+                    keepFallbackCandidate ? DlssRRAvailability.Ready : DlssRRAvailability.Unsupported);
 #if UNITY_EDITOR
                 fallbackWitness?.Invoke();
 #endif

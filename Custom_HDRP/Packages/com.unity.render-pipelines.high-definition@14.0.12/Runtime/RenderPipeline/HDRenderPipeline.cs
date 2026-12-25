@@ -2495,6 +2495,14 @@ namespace UnityEngine.Rendering.HighDefinition
                 try
                 {
                     ExecuteWithRenderGraph(renderRequest, aovRequest, aovBuffers, aovCustomPassBuffers, renderContext, cmd);
+#if UNITY_EDITOR_WIN
+                    if (!aovRequest.isValid && m_RREditorRegistrationViewport.ViewportId != 0)
+                    {
+                        renderContext.ExecuteCommandBuffer(cmd);
+                        cmd.Clear();
+                        RegisterRREditorResources(hdCamera, renderContext);
+                    }
+#endif
                 }
                 catch (Exception e)
                 {

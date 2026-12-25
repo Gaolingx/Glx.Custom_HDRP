@@ -66,6 +66,9 @@ namespace Glx.DLSSRR.Runtime
         uint revision;
         public DlssRRSupport Support { get; private set; }
         public uint Revision => revision;
+#if UNITY_EDITOR_WIN
+        public DlssRREditorRegistrationBackend EditorRegistration => backend as DlssRREditorRegistrationBackend;
+#endif
 
         public DLSSRRRuntimeService(IDlssRRBackend backend = null, DlssRRRequirements? requirements = null, Action<string> log = null)
         {

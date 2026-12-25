@@ -509,7 +509,16 @@ namespace UnityEngine.Rendering.HighDefinition
         TextureHandle RenderScreenSpaceIndirectDiffuse(HDCamera hdCamera, in PrepassOutput prepassOutput, TextureHandle rayCountTexture, TextureHandle historyValidationTexture, ComputeBufferHandle lightList)
         {
             TextureHandle result;
-            switch (GetIndirectDiffuseMode(hdCamera))
+            var mode = GetIndirectDiffuseMode(hdCamera);
+#if UNITY_EDITOR
+            if (RRBranchProbe.For(hdCamera, "SSGI") is { countersOnly: true } probe)
+            {
+                probe.indirectDiffuseSelections++;
+                probe.indirectDiffuseRoute = mode.ToString();
+                probe.antialiasing = hdCamera.antialiasing.ToString();
+            }
+#endif
+            switch (mode)
             {
                 case IndirectDiffuseMode.ScreenSpace:
                     result = RenderSSGI(m_RenderGraph, hdCamera, prepassOutput.depthPyramidTexture, prepassOutput.depthBuffer, prepassOutput.normalBuffer, prepassOutput.resolvedMotionVectorsBuffer, historyValidationTexture, m_ShaderVariablesRayTracingCB, hdCamera.depthBufferMipChainInfo, lightList);

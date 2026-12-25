@@ -379,6 +379,10 @@ namespace UnityEngine.Rendering.HighDefinition
                 // Fix exposure is store in Exposure Textures at the beginning of the frame as there is no need for color buffer
                 // Dynamic exposure (Auto, curve) is store in Exposure Textures at the end of the frame (as it rely on color buffer)
                 // Texture current and previous are swapped at the beginning of the frame.
+#if UNITY_EDITOR
+                if (!camera.exposureControlFS || IsExposureFixed(camera) || !camera.currentExposureTextures.useCurrentCamera)
+                    camera.TrackRRExposureWrite(null);
+#endif
                 if (CanRunFixedExposurePass(camera))
                 {
                     using (new ProfilingScope(cmd, ProfilingSampler.Get(HDProfileId.FixedExposure)))
@@ -1212,6 +1216,10 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             GrabExposureRequiredTextures(hdCamera, out var prevExposure, out var nextExposure);
+#if UNITY_EDITOR
+            bool observe = rrAutomaticExposureObserved != null && hdCamera.RRRequestedCandidate && hdCamera.currentExposureTextures.useCurrentCamera;
+            passData.rrExposureWrite = hdCamera.TrackRRExposureWrite(observe ? nextExposure : null);
+#endif
 
             passData.source = builder.ReadTexture(source);
             passData.prevExposure = builder.ReadTexture(renderGraph.ImportTexture(prevExposure));
@@ -1362,6 +1370,9 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle exposureDebugData;
             public TextureHandle tmpTarget1024;
             public TextureHandle tmpTarget32;
+#if UNITY_EDITOR
+            public HDCamera.RRExposureWrite rrExposureWrite;
+#endif
         }
 
         class ApplyExposureData
@@ -1403,6 +1414,9 @@ namespace UnityEngine.Rendering.HighDefinition
                             (DynamicExposureData data, RenderGraphContext ctx) =>
                             {
                                 DoHistogramBasedExposure(data, ctx.cmd);
+#if UNITY_EDITOR
+                                data.rrExposureWrite?.RecordReadback(ctx.cmd);
+#endif
                             });
                         exposureForImmediateApplication = passData.nextExposure;
                     }
@@ -1417,6 +1431,9 @@ namespace UnityEngine.Rendering.HighDefinition
                             (DynamicExposureData data, RenderGraphContext ctx) =>
                             {
                                 DoDynamicExposure(data, ctx.cmd);
+#if UNITY_EDITOR
+                                data.rrExposureWrite?.RecordReadback(ctx.cmd);
+#endif
                             });
                         exposureForImmediateApplication = passData.nextExposure;
                     }

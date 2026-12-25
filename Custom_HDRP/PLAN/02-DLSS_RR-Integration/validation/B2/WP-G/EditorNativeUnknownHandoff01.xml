@@ -1,0 +1,9 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<editor-resource-allocation result="Completed" evaluate="0" colorBufferFormat="R16G16B16A16" cameraRenders="41" active="Off" outcome="NotSubmitted">
+  <registration deviceGeneration="1" viewportId="33976" resourceGeneration="1" ticket="1" target="121" completed="124" />
+  <allocation handle="1" createTicket="1" ticket="2" target="128" boundary="128" completed="129" sdkResult="0" sdkCode="0" />
+  <release handle="1" ticket="3" lastWork="128" target="132" completed="133" />
+  <copyReadback width="640" height="360" />
+  <uberInput viewportId="33976" resourceGeneration="1" allocationTicket="2" cameraRender="37" beforePostFrame="36" uberFrame="36" beforePostCalls="1" uberCalls="1" nativeTextureId="-13150" postTextureId="-13304" uberTextureId="-13304" format="R16G16B16A16_SFloat" width="640" height="360" />
+  <unknownHandoff control="SuppressManagedAcknowledgment" entries="1" handle="1" createTicket="1" allocationTicket="2" viewportId="33976" resourceGeneration="1" cameraRender="37" unityFrame="36" preFence="UnknownPinnedReleaseRejected" postFence="FencedPinned" retirement="ReleaseAcknowledgedUnpinned" releaseTicket="3" />
+</editor-resource-allocation>

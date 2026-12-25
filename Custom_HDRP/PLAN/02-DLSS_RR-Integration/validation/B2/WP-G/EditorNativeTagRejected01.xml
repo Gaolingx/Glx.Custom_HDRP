@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<editor-resource-allocation result="SdkFailed" evaluate="0" colorBufferFormat="R16G16B16A16" cameraRenders="41" active="Off" outcome="NotSubmitted">
+  <registration deviceGeneration="1" viewportId="33976" resourceGeneration="1" ticket="1" target="120" completed="123" />
+  <allocation handle="1" createTicket="1" ticket="2" target="127" boundary="127" completed="128" sdkResult="6" sdkCode="19" />
+  <release handle="1" ticket="3" lastWork="127" target="131" completed="133" />
+  <copyReadback width="640" height="360" />
+</editor-resource-allocation>

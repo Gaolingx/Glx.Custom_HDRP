@@ -29,12 +29,16 @@ namespace UnityEngine.Rendering.HighDefinition
         internal Vector2Int groups, expected;
 
         internal RRBranchProbe paired;
+        internal bool countersOnly;
+        internal int indirectDiffuseSelections;
+        internal string indirectDiffuseRoute, predictedIndirectDiffuseRoute, antialiasing;
 
         internal static RRBranchProbe For(HDCamera hd, string effect)
         {
             if (current == null || current.camera != hd.camera) return null;
-            if (current.branch == effect) return current;
-            return current.paired?.branch == effect ? current.paired : null;
+            for (var probe = current; probe != null; probe = probe.paired)
+                if (probe.branch == effect) return probe;
+            return null;
         }
 
         internal void Dispatch(CommandBuffer cmd, Texture output, int x, int y, int tile)
@@ -43,6 +47,7 @@ namespace UnityEngine.Rendering.HighDefinition
             groups = new Vector2Int(x, y);
             var hd = HDCamera.GetOrCreate(camera);
             expected = new Vector2Int((hd.actualWidth + tile - 1) / tile, (hd.actualHeight + tile - 1) / tile);
+            if (countersOnly) return;
             cmd.RequestAsyncReadback(output, 0, r =>
             {
                 if (r.hasError || r.GetData<byte>().Length == 0) return;
