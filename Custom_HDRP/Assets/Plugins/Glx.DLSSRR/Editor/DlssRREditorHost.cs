@@ -211,12 +211,6 @@ namespace Glx.DLSSRR.Editor
         static IEnumerator s_Run;
         static EditorWindow s_Window;
         static RenderTexture s_Target;
-        static Camera s_Camera;
-        static Camera[] s_OriginalCameras;
-        static bool[] s_OriginalEnabled;
-        static RenderTexture[] s_OriginalTargets;
-        static GameObject s_VolumeObject;
-        static VolumeProfile s_VolumeProfile;
         static DlssRREditorRegistrationBackend s_Backend;
         static FieldInfo s_FreshInputField;
         static string s_StopReason;
@@ -970,12 +964,11 @@ namespace Glx.DLSSRR.Editor
             int cameraId = 0;
             bool contentCertified = false;
             Rect cameraRect = default;
-            bool cameraDynamicResolution = false;
+            bool expectedCustomRenderingSettings = false;
             FrameSettings expectedCameraSettings = default;
             FrameSettingsOverrideMask expectedCameraMask = default;
             var activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             Action restoreCamera = null;
-            var originalRunInBackground = Application.runInBackground;
             var initialSettings = pipeline.currentPlatformRenderPipelineSettings;
             int qualityLevel = QualitySettings.GetQualityLevel();
             var qualityAsset = QualitySettings.renderPipeline;
@@ -1011,12 +1004,10 @@ namespace Glx.DLSSRR.Editor
                 var expectedTarget = gameView ? null : s_Target;
                 if (binding && (!camera || !binding.isActiveAndEnabled || !hd || !hd.isActiveAndEnabled ||
                     !camera.gameObject.activeInHierarchy || !camera.CompareTag("MainCamera") || camera.targetTexture != expectedTarget ||
-                    camera.enabled != gameView || Camera.main != (gameView ? camera : null) || camera.rect != cameraRect || camera.allowDynamicResolution != cameraDynamicResolution ||
-                    hd.xrRendering || hd.allowDynamicResolution || hd.allowDeepLearningSuperSampling ||
-                    (!gameView && !s_Target) || (!gameView && !s_Target.IsCreated())))
+                    camera.enabled != gameView || Camera.main != (gameView ? camera : null) || camera.rect != cameraRect ||
+                    (!gameView && (!hd.hasPersistentHistory || !s_Target || !s_Target.IsCreated()))))
                     return "RR camera or target changed";
-                if (contentCertified && (!hd.customRenderingSettings || !hd.hasPersistentHistory ||
-                    hd.antialiasing != HDAdditionalCameraData.AntialiasingMode.None ||
+                if (contentCertified && (hd.customRenderingSettings != expectedCustomRenderingSettings ||
                     !hd.renderingPathCustomFrameSettings.Equals(expectedCameraSettings) ||
                     !hd.renderingPathCustomFrameSettingsOverrideMask.mask.Equals(expectedCameraMask.mask)))
                     return "HDRP camera frame settings changed";
@@ -1035,7 +1026,6 @@ namespace Glx.DLSSRR.Editor
 
             IEnumerator<object> Execute()
             {
-                Application.runInBackground = true;
                 var outputWidth = DlssRREditorHostSettings.OutputWidth;
                 var outputHeight = DlssRREditorHostSettings.OutputHeight;
                 if (!gameView)
@@ -1066,64 +1056,48 @@ namespace Glx.DLSSRR.Editor
                 camera = Camera.main;
                 Require(camera && Camera.allCameras.Count(candidate => candidate.CompareTag("MainCamera")) == 1,
                     "The RR Editor host requires exactly one enabled MainCamera.");
-                s_Camera = camera;
                 binding = camera.GetComponent<DlssRRCameraBinding>();
                 Require(binding && binding.profile && binding.profile.certified,
                     "The primary camera requires the certified Sponza Camera_1 content profile.");
                 hd = camera.GetComponent<HDAdditionalCameraData>();
                 Require(hd != null, "The primary camera requires HDAdditionalCameraData.");
                 cameraRect = camera.rect;
-                cameraDynamicResolution = camera.allowDynamicResolution;
-                var stereo = camera.stereoTargetEye;
-                var xr = hd.xrRendering;
-                var dynamicResolution = hd.allowDynamicResolution;
-                var dlss = hd.allowDeepLearningSuperSampling;
-                var aa = hd.antialiasing;
-                var persistent = hd.hasPersistentHistory;
-                var custom = hd.customRenderingSettings;
-                var frameSettings = hd.renderingPathCustomFrameSettings;
-                var mask = hd.renderingPathCustomFrameSettingsOverrideMask;
-                var disabled = gameView ? Array.Empty<MonoBehaviour>() :
-                    camera.GetComponents<MonoBehaviour>().Where(b => b && b.enabled && b != hd && b != binding).ToArray();
-                restoreCamera = () =>
-                {
-                    if (camera) camera.stereoTargetEye = stereo;
-                    if (hd)
-                    {
-                        hd.xrRendering = xr;
-                        hd.allowDynamicResolution = dynamicResolution;
-                        hd.allowDeepLearningSuperSampling = dlss;
-                        hd.antialiasing = aa;
-                        hd.hasPersistentHistory = persistent;
-                        hd.customRenderingSettings = custom;
-                        hd.renderingPathCustomFrameSettings = frameSettings;
-                        hd.renderingPathCustomFrameSettingsOverrideMask = mask;
-                    }
-                    foreach (var behaviour in disabled)
-                        if (behaviour) behaviour.enabled = true;
-                };
-
-                s_OriginalCameras = UnityEngine.Object.FindObjectsOfType<Camera>();
-                s_OriginalEnabled = new bool[s_OriginalCameras.Length];
-                s_OriginalTargets = new RenderTexture[s_OriginalCameras.Length];
-                for (int i = 0; i < s_OriginalCameras.Length; ++i)
-                {
-                    s_OriginalEnabled[i] = s_OriginalCameras[i].enabled;
-                    s_OriginalTargets[i] = s_OriginalCameras[i].targetTexture;
-                    if (!gameView && s_OriginalCameras[i] != camera) s_OriginalCameras[i].enabled = false;
-                }
-                foreach (var behaviour in disabled) behaviour.enabled = false;
-                if (!gameView) camera.enabled = false;
-                hd.xrRendering = hd.allowDynamicResolution = hd.allowDeepLearningSuperSampling = false;
-                camera.stereoTargetEye = StereoTargetEyeMask.None;
 
                 if (gameView)
                 {
-                    camera.targetTexture = null;
+                    var originalTarget = camera.targetTexture;
+                    if (originalTarget != null)
+                    {
+                        camera.targetTexture = null;
+                        restoreCamera = () =>
+                        {
+                            if (camera) camera.targetTexture = originalTarget;
+                        };
+                    }
                     TargetWidth = TargetHeight = 0;
                 }
                 else
                 {
+                    var originalEnabled = camera.enabled;
+                    var originalTarget = camera.targetTexture;
+                    var persistent = hd.hasPersistentHistory;
+                    var otherCameras = UnityEngine.Object.FindObjectsOfType<Camera>()
+                        .Where(other => other != camera && other.enabled).ToArray();
+                    restoreCamera = () =>
+                    {
+                        if (camera)
+                        {
+                            camera.enabled = originalEnabled;
+                            camera.targetTexture = originalTarget;
+                        }
+                        if (hd) hd.hasPersistentHistory = persistent;
+                        foreach (var other in otherCameras)
+                            if (other) other.enabled = true;
+                    };
+                    foreach (var other in otherCameras) other.enabled = false;
+                    // The camera is disabled between manual renders, but its HDRP history must survive.
+                    hd.hasPersistentHistory = true;
+                    camera.enabled = false;
                     s_Target = new RenderTexture(outputWidth, outputHeight, 0, GraphicsFormat.R8G8B8A8_SRGB);
                     Require(s_Target.Create(), "Could not create the RR preview target.");
                     TargetWidth = s_Target.width;
@@ -1253,52 +1227,6 @@ namespace Glx.DLSSRR.Editor
                     Debug.Log($"[Glx.DLSSRR] Reusing SDK session for device generation {generation}.");
                 }
 
-                State = "ConfiguringContent";
-                hd.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
-                s_VolumeObject = new GameObject("GLX Editor RR Configuration");
-                var volume = s_VolumeObject.AddComponent<Volume>();
-                volume.isGlobal = true;
-                volume.priority = 10000;
-                s_VolumeProfile = volume.profile;
-                var reflections = s_VolumeProfile.Add<ScreenSpaceReflection>(true);
-                reflections.enabled.Override(true);
-                reflections.tracing.Override(RayCastingMode.RayTracing);
-                reflections.mode.Override(UnityEngine.Rendering.HighDefinition.RayTracingMode.Performance);
-                reflections.quality.levelAndOverride = (0, true);
-                reflections.fullResolution = true;
-                reflections.minSmoothness = 0f;
-                reflections.smoothnessFadeStart = .05f;
-                reflections.rayLength = 100f;
-                reflections.layerMask.Override(-1);
-                s_VolumeProfile.Add<SubSurfaceScattering>(true).rayTracing.Override(false);
-                var exposure = s_VolumeProfile.Add<Exposure>(true);
-                exposure.mode.Override(ExposureMode.Fixed);
-                exposure.fixedExposure.Override(10f);
-                exposure.compensation.Override(0f);
-                s_VolumeProfile.Add<Tonemapping>(true).mode.Override(TonemappingMode.Neutral);
-                foreach (var field in new[] { FrameSettingsField.DepthOfField, FrameSettingsField.MotionBlur,
-                    FrameSettingsField.PaniniProjection, FrameSettingsField.LensFlareDataDriven,
-                    FrameSettingsField.CustomPostProcess, FrameSettingsField.ColorGrading })
-                {
-                    hd.renderingPathCustomFrameSettings.SetEnabled(field, field == FrameSettingsField.ColorGrading);
-                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
-                }
-                foreach (var field in new[] { FrameSettingsField.Antialiasing, FrameSettingsField.Dithering,
-                             FrameSettingsField.FilmGrain, FrameSettingsField.Bloom })
-                {
-                    hd.renderingPathCustomFrameSettings.SetEnabled(field, false);
-                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
-                }
-                hd.hasPersistentHistory = true;
-                hd.customRenderingSettings = true;
-                foreach (var field in new[] { FrameSettingsField.Postprocess, FrameSettingsField.MotionVectors,
-                    FrameSettingsField.ObjectMotionVectors, FrameSettingsField.RayTracing, FrameSettingsField.SSR,
-                    FrameSettingsField.SubsurfaceScattering, FrameSettingsField.ExposureControl, FrameSettingsField.SSGI })
-                {
-                    hd.renderingPathCustomFrameSettings.SetEnabled(field, field != FrameSettingsField.SSGI);
-                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
-                }
-
                 State = "InstallingBackend";
                 var backend = DlssRREditorRegistrationBackend.BeginExecution(generation,
                     DlssRREditorRegistrationBackend.ExecutionStage.User);
@@ -1347,6 +1275,7 @@ namespace Glx.DLSSRR.Editor
                     $"RR input {inputW}x{inputH} cannot be pinned with software DRS for output {outputSize.x}x{outputSize.y}; keep the input aspect close to the output.");
 
                 cameraId = camera.GetInstanceID();
+                expectedCustomRenderingSettings = hd.customRenderingSettings;
                 expectedCameraSettings = hd.renderingPathCustomFrameSettings;
                 expectedCameraMask = hd.renderingPathCustomFrameSettingsOverrideMask;
                 contentCertified = true;
@@ -1627,28 +1556,9 @@ namespace Glx.DLSSRR.Editor
                 s_ReadbackFrame = 0;
                 s_Reads.Clear();
                 if (!keepSession) ClosePreviewWindow();
-                DestroyHostObject(s_VolumeObject);
-                s_VolumeObject = null;
-                DestroyHostObject(s_VolumeProfile);
-                s_VolumeProfile = null;
-                if (s_Camera && s_Camera.targetTexture == s_Target) s_Camera.targetTexture = null;
+                restoreCamera?.Invoke();
                 DestroyHostObject(s_Target);
                 s_Target = null;
-                restoreCamera?.Invoke();
-                Application.runInBackground = originalRunInBackground;
-                if (s_OriginalCameras != null)
-                {
-                    for (int i = 0; i < s_OriginalCameras.Length; ++i)
-                    {
-                        if (!s_OriginalCameras[i]) continue;
-                        s_OriginalCameras[i].targetTexture = s_OriginalTargets[i];
-                        s_OriginalCameras[i].enabled = s_OriginalEnabled[i];
-                    }
-                }
-                s_OriginalCameras = null;
-                s_OriginalEnabled = null;
-                s_OriginalTargets = null;
-                s_Camera = null;
                 if (keepSession || HostResetStatus == 0)
                     service.TryInstallBackend(new DeferredBackend(), out _);
             }

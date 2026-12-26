@@ -2153,7 +2153,6 @@ namespace UnityEngine.Rendering.HighDefinition
                     bool rrPinned = rrTarget != Vector2Int.zero;
                     if (rrPinned)
                     {
-                        hdCam.cameraCanRenderDLSS = false;
                         cameraRequestedDynamicRes = true;
                         // Select with forced settings immediately: cached settings could invoke a dynamic scaler.
                         DynamicResolutionHandler.UpdateAndUseCamera(camera, drsSettings);
@@ -2634,7 +2633,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
             //Forcefully disable antialiasing if DLSS is enabled.
             if (additionalCameraData != null)
-                currentFrameSettings.SetEnabled(FrameSettingsField.Antialiasing, currentFrameSettings.IsEnabled(FrameSettingsField.Antialiasing) && !additionalCameraData.cameraCanRenderDLSS && !hdCamera.RRRequestedCandidate);
+                currentFrameSettings.SetEnabled(FrameSettingsField.Antialiasing, currentFrameSettings.IsEnabled(FrameSettingsField.Antialiasing) && !additionalCameraData.cameraCanRenderDLSS);
 
             // From this point, we should only use frame settings from the camera
             hdCamera.Update(currentFrameSettings, this, xrPass);

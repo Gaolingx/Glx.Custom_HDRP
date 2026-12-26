@@ -445,7 +445,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                         Assert.AreEqual(false, typeof(HDCamera).GetMethod("IsDLSSRREnabled", PrivateInstance).Invoke(hd, null));
                         if (pin)
                         {
-                            Assert.IsFalse(hd.frameSettings.IsEnabled(FrameSettingsField.Antialiasing));
+                            Assert.AreEqual(HDAdditionalCameraData.AntialiasingMode.None,
+                                typeof(HDCamera).GetProperty("antialiasing", PrivateInstance).GetValue(hd));
                             Assert.AreNotEqual(Vector4.zero, hd.taaJitter);
                         }
                     }

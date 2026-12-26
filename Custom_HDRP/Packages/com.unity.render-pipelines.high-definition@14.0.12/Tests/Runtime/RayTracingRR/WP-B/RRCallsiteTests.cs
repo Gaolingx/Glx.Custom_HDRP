@@ -40,8 +40,8 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                 "RRProductionProducerMask(", "RRGuideCoverageBuilder.Build(",
                 "ready, customPass, decalProjector);", "CreateRRViewport(", "PrepareRRProductionCapture(",
                 "RRPreflight.Evaluate(");
-            Ordered(pipeline, "hdCamera.BeginRRFrame(rrTarget);", "FrameSettingsField.Antialiasing", "!hdCamera.RRRequestedCandidate", "hdCamera.Update(");
-            Ordered(pipeline, "if (rrPinned)", "hdCam.cameraCanRenderDLSS = false;", "cameraRequestedDynamicRes = true;",
+            Ordered(pipeline, "hdCamera.BeginRRFrame(rrTarget);", "FrameSettingsField.Antialiasing", "!additionalCameraData.cameraCanRenderDLSS", "hdCamera.Update(");
+            Ordered(pipeline, "if (rrPinned)", "cameraRequestedDynamicRes = true;",
                 "UpdateAndUseCamera(camera, drsSettings);", "else", "SetupDLSSForCameraDataAndDynamicResHandler(");
             Ordered(Source("RenderPipeline/Camera/HDCamera"), "RRRequestedCandidate ? 32 : 8", "++taaFrameIndex", "UpdateAllViewConstants();");
         }
