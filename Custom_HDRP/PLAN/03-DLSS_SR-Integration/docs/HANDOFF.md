@@ -9,6 +9,15 @@
 
 ---
 
+## 本轮交付记录（2026-12-26，本地 DLSS-RR 显式用户开关链）
+
+- 提交：`babd650`（`feat(dlss-rr): deliver explicit user opt-in chain for local Editor RR`）。
+- 已交付主工程本地 Editor 链：HDRP Pipeline Asset `allowDLSSRayReconstruction` 权限开关与 UI 说明；默认关闭的 `DlssRRUserSettings` 用户选项和 `DlssRRConfiguration` 默认资源（Off/Quality/Default）；`DlssRRBackendRegistry` 注册/延迟安装与失败回退 Classic；Editor 专用宿主 `DlssRREditorHost` 及本地验收驱动 `DlssRRLocalAcceptance`；原生 `User` 执行阶段与 Editor/Player 共用平台门。开关只由显式用户选项驱动，capability 不代替用户选项。
+- 已验证：EditMode `RuntimeUserSwitchTests` 7/7；PlayMode `W2UserOption` 2/2；PlayMode `W2AssetGate` 1/1。本地 Windows Editor 图形会话验收（隔离工程副本，避免触碰用户 ProjectSettings）输出 `LocalPass`：4 帧真实 RR 成功、`lastSdkResult=0`、`visibleProofVerified=true`、释放/退役票据覆盖最终帧、`sdkStopStatus=0`、`presentRestoreStatus=0`；证据在 `E:/DLSSRR-Evidence/RR-LocalUserSwitch-20261226-140146/`（`Acceptance.xml`、`FirstRR.png`、`Editor.log`）。该次验收使用 `-force-d3d12-debug`，因为原生的 Editor 资源状态断言依赖 D3D12 debug layer；`nvngx_dlssd.dll` 停机后仍驻留（`sdkUnloadStatus=1`），未视为干净卸载。
+- 作用域限制：以上只证明主工程**本地 Windows Editor** 的显式开启链、可见原生 RR 帧与 release/retire/Present 恢复；不证明 Player 运行时 RR、生产默认放行、发布或再分发范围。主工程 Player 侧目前只有共享用户开关、平台门和 Classic 回退语义，尚无 Player RR 后端/present 宿主实现；Player 请求 RR 会因缺少后端或 preflight 拒绝而回退 Classic。任何 Player Mode 拼图只能作为外部隔离 fixture 的验证证据另行标注，不得反向写成主工程 Player 支持或 B2/生产通过。
+
+---
+
 ## 1. 当前结论
 
 - 目标是逐步将 HDRP DLSS-SR 从 NVUnityPlugin 迁移到 Streamline SDK。
