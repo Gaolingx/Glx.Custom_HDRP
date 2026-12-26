@@ -3382,7 +3382,8 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_stage_exposure_
     static const bool liveOptIn = (editorDevHostOptedIn(L"-glxRRLiveEvaluation") || editorDevHostOptedIn(L"-glxRRBeforeEvaluateProof")) &&
         editorDevHostOptedIn(L"-glxRRLiveExposureFence");
     const auto current = unityHost.generation;
-    const bool boundLiveSession = liveOptIn && current != 0 && editorExecutionDevice == current &&
+    const bool boundLiveSession = (liveOptIn || editorExecutionBudget.userOptIn()) &&
+        current != 0 && editorExecutionDevice == current &&
         session.bound && editorSdk.end.id < 0;
     if (!(dryOptIn || boundLiveSession) || lastEditorExposureTicket == INT32_MAX) return GLX_RR_E_UNAVAILABLE;
     const auto status = editorPresentDevice(current);

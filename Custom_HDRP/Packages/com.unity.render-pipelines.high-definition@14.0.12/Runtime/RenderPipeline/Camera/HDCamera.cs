@@ -540,7 +540,9 @@ namespace UnityEngine.Rendering.HighDefinition
             internal static bool enabled => dryRun || live;
 
             internal static bool AppliesTo(Glx.DLSSRR.Runtime.DlssRREditorRegistrationBackend editor, uint viewport) =>
-                (dryRun && editor is { FrameControl: true }) || (live && editor?.OwnsExecutionViewport(viewport) == true);
+                (dryRun && editor is { FrameControl: true }) ||
+                ((live || editor?.BoundExecutionStage == Glx.DLSSRR.Runtime.DlssRREditorRegistrationBackend.ExecutionStage.User) &&
+                    editor?.OwnsExecutionViewport(viewport) == true);
 
             [System.Runtime.InteropServices.DllImport(Library, ExactSpelling = true)]
             static extern IntPtr glx_rr_editor_host_observation_event(out int eventId, out ulong generation);
@@ -582,8 +584,15 @@ namespace UnityEngine.Rendering.HighDefinition
                     target != 0 && completed >= target && completed != ulong.MaxValue;
             }
 
-            internal RRExposureInputProof FreezeFor(HDCamera consumer, RTHandle bound)
+            internal RRExposureInputProof FreezeFor(HDCamera consumer, RTHandle bound, bool waitForReadback = false)
             {
+                if (!m_ReadbackMultiplier.HasValue && waitForReadback && m_WriteTicket != 0)
+                {
+                    // HDRP uses this exposure slot for one frame before the ping-pong writer replaces it.
+                    var request = AsyncGPUReadback.Request(texture, 0);
+                    request.WaitForCompletion();
+                    StoreMultiplier(request);
+                }
                 if (!m_ReadbackMultiplier.HasValue || !TryGetNativeFence(out var target, out var completed)) return null;
                 return new RRExposureInputProof(consumer, bound, this, m_ReadbackMultiplier.Value, m_DeviceGeneration,
                     m_WriteTicket, target, completed);
@@ -596,7 +605,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 {
                     if (!m_ReadbackMultiplier.HasValue) return null;
 #if UNITY_EDITOR_WIN
-                    if (RRExposureFenceWitness.enabled)
+                    if (m_WriteTicket != 0)
                         return TryGetNativeFence(out _, out _) ? m_ReadbackMultiplier : null;
 #endif
                     return m_Fence.passed ? m_ReadbackMultiplier : null;
@@ -613,10 +622,10 @@ namespace UnityEngine.Rendering.HighDefinition
                 frame = Time.frameCount;
             }
 
-            internal void RecordReadback(CommandBuffer cmd)
+            internal void RecordReadback(CommandBuffer cmd, bool useNativeFence)
             {
 #if UNITY_EDITOR_WIN
-                if (RRExposureFenceWitness.enabled)
+                if (useNativeFence)
                 {
                     if (RRExposureFenceWitness.glx_rr_editor_host_stage_exposure_fence(out m_DeviceGeneration,
                         out m_WriteTicket, out var eventId, out var callback) != 0) return;
@@ -628,13 +637,15 @@ namespace UnityEngine.Rendering.HighDefinition
                     if (!SystemInfo.supportsGraphicsFence) return;
                     m_Fence = cmd.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation, SynchronisationStageFlags.AllGPUOperations);
                 }
-                cmd.RequestAsyncReadback(texture, 0, request =>
-                {
-                    if (request.hasError) return;
-                    float multiplier = request.GetData<float>()[0];
-                    if (multiplier > 0f && !float.IsInfinity(multiplier))
-                        m_ReadbackMultiplier = multiplier;
-                });
+                cmd.RequestAsyncReadback(texture, 0, StoreMultiplier);
+            }
+
+            void StoreMultiplier(AsyncGPUReadbackRequest request)
+            {
+                if (request.hasError) return;
+                float multiplier = request.GetData<float>()[0];
+                if (multiplier > 0f && !float.IsInfinity(multiplier))
+                    m_ReadbackMultiplier = multiplier;
             }
         }
 

@@ -1288,8 +1288,7 @@ namespace Glx.DLSSRR.Editor
                 if (gameView)
                     backend.AdmitPipelineFrame = rendered =>
                     {
-                        if (rendered != camera || s_StopReason != null || EditorApplication.isPaused ||
-                            !EditorApplication.isPlayingOrWillChangePlaymode || Time.frameCount <= lastAdmittedFrame)
+                        if (rendered != camera || s_StopReason != null || !EditorApplication.isPlayingOrWillChangePlaymode)
                             return false;
                         if (rendered.pixelWidth != TargetWidth || rendered.pixelHeight != TargetHeight)
                         {
@@ -1297,7 +1296,10 @@ namespace Glx.DLSSRR.Editor
                             RequestStop("Game View resolution changed");
                             return false;
                         }
-                        if (!executionArmed && (State != "Registering" || backend.HasActiveRegistration)) return false;
+                        // Keep the RR layout while the fences are pending; switching layouts resets exposure history.
+                        if (EditorApplication.isPaused || Time.frameCount <= lastAdmittedFrame ||
+                            (!executionArmed && (State != "Registering" || backend.HasActiveRegistration)))
+                            return true;
                         if (executionArmed)
                         {
                             executionArmed = false;
@@ -1309,13 +1311,6 @@ namespace Glx.DLSSRR.Editor
                         backend.AdmitExecutionRender((uint)++frames, (uint)lastAdmittedFrame, unchecked((uint)cameraId));
                         return true;
                     };
-                else
-                {
-                    yield return null;
-                    lastAdmittedFrame = Time.frameCount;
-                    backend.AdmitExecutionRender((uint)++frames, (uint)lastAdmittedFrame, unchecked((uint)cameraId));
-                    RenderRaw(camera);
-                }
                 ulong registrationGeneration = 0, registrationTarget = 0, registrationCompleted = 0;
                 int registrationTicket = 0;
                 bool registered = false;
@@ -1327,6 +1322,12 @@ namespace Glx.DLSSRR.Editor
                     {
                         registered = true;
                         break;
+                    }
+                    if (!gameView && !backend.HasActiveRegistration && !EditorApplication.isPaused && Time.frameCount > lastAdmittedFrame)
+                    {
+                        lastAdmittedFrame = Time.frameCount;
+                        backend.AdmitExecutionRender((uint)++frames, (uint)lastAdmittedFrame, unchecked((uint)cameraId));
+                        RenderRaw(camera);
                     }
                     var cameraState = service.GetCameraSnapshot(cameraId);
                     if (!string.IsNullOrEmpty(cameraState.FailureReason)) cameraRejection = cameraState.FailureReason;
@@ -1386,7 +1387,7 @@ namespace Glx.DLSSRR.Editor
                         }
                         yield return null;
                     }
-                    Require(finished, "RR execution receipt did not complete.");
+                    Require(finished, "RR execution receipt did not complete. Camera state: " + service.GetCameraSnapshot(cameraId).FailureReason);
                     LastOrdinal = (int)receipt.ordinal;
                     LastUnityFrame = (int)receipt.frame;
                     LastViewport = receipt.viewport;

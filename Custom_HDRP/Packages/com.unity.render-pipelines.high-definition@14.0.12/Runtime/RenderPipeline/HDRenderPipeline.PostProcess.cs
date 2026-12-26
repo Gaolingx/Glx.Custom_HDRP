@@ -1280,10 +1280,12 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
             bool observe = rrAutomaticExposureObserved != null && hdCamera.RRRequestedCandidate;
 #if UNITY_EDITOR_WIN
-            observe |= hdCamera.camera.cameraType == CameraType.Game &&
+            bool editorExposureControl = hdCamera.camera.cameraType == CameraType.Game &&
                 Glx.DLSSRR.Contracts.DlssRRServiceRegistry.Service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService
                 { RequestedMode: Glx.DLSSRR.Contracts.DlssRRRequestedMode.RayReconstruction, EditorRegistration: { } editor } &&
                 HDCamera.RRExposureFenceWitness.AppliesTo(editor, unchecked((uint)hdCamera.camera.GetInstanceID()));
+            passData.rrExposureNativeFence = editorExposureControl || (observe && HDCamera.RRExposureFenceWitness.enabled);
+            observe |= editorExposureControl;
 #endif
             passData.rrExposureWrite = hdCamera.TrackRRExposureWrite(
                 observe && hdCamera.currentExposureTextures.useCurrentCamera ? nextExposure : null);
@@ -1440,6 +1442,7 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle tmpTarget32;
 #if UNITY_EDITOR
             public HDCamera.RRExposureWrite rrExposureWrite;
+            public bool rrExposureNativeFence;
 #endif
         }
 
@@ -1490,7 +1493,7 @@ namespace UnityEngine.Rendering.HighDefinition
                                     data.nextExposure, data.histogramBuffer, data.viewportSize, applyExposure);
 #endif
 #if UNITY_EDITOR
-                                data.rrExposureWrite?.RecordReadback(ctx.cmd);
+                                data.rrExposureWrite?.RecordReadback(ctx.cmd, data.rrExposureNativeFence);
 #endif
                             });
                         exposureForImmediateApplication = passData.nextExposure;
@@ -1507,7 +1510,7 @@ namespace UnityEngine.Rendering.HighDefinition
                             {
                                 DoDynamicExposure(data, ctx.cmd);
 #if UNITY_EDITOR
-                                data.rrExposureWrite?.RecordReadback(ctx.cmd);
+                                data.rrExposureWrite?.RecordReadback(ctx.cmd, data.rrExposureNativeFence);
 #endif
                             });
                         exposureForImmediateApplication = passData.nextExposure;

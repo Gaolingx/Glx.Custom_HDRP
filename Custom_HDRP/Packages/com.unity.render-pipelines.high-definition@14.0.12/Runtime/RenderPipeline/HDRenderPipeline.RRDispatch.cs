@@ -39,8 +39,11 @@ namespace UnityEngine.Rendering.HighDefinition
             if (!hdCamera.RRRequestedCandidate || service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
                 return DlssRRActiveMode.Off;
 #if UNITY_EDITOR_WIN
-            if (service is DLSSRRRuntimeService { EditorRegistration: { } leaseOwner } &&
-                leaseOwner.OwnsAllocationLeaseWithoutCapture(unchecked((uint)camera.GetInstanceID()), unchecked((uint)Time.frameCount)))
+            var editor = (service as DLSSRRRuntimeService)?.EditorRegistration;
+            uint viewportId = unchecked((uint)camera.GetInstanceID());
+            uint frameIndex = unchecked((uint)Time.frameCount);
+            if (editor != null && ((editor.UsesPipelineScheduling && !editor.IsPipelineFrameAdmitted(viewportId, frameIndex)) ||
+                editor.OwnsAllocationLeaseWithoutCapture(viewportId, frameIndex)))
                 return DlssRRActiveMode.Off;
 #endif
 
@@ -68,19 +71,20 @@ namespace UnityEngine.Rendering.HighDefinition
             };
             bool exposureResolved = TryResolveRRExposure(hdCamera, out var preExposure, out var exposureScale, out var exposureReset);
 #if UNITY_EDITOR_WIN
-            var editor = (service as DLSSRRRuntimeService)?.EditorRegistration;
             bool editorExposureControl = HDCamera.RRExposureFenceWitness.AppliesTo(editor, unchecked((uint)inputs.cameraId));
             HDCamera.RRExposureInputProof exposureProof = null;
             if (!exposureResolved && editorExposureControl)
             {
                 var bound = hdCamera.currentExposureTextures.current;
                 var writer = hdCamera.GetRRExposureWriteForCurrentInput(bound);
-                exposureProof = writer?.FreezeFor(hdCamera, bound);
+                bool userExecution = editor.BoundExecutionStage == DlssRREditorRegistrationBackend.ExecutionStage.User;
+                exposureProof = writer?.FreezeFor(hdCamera, bound, waitForReadback: userExecution);
                 if (exposureProof != null && exposureProof.deviceGeneration == editor.DeviceGeneration)
                     exposureResolved = DlssRRExposure.TryResolve(true, false, false, exposureProof.preExposure, null,
                         out preExposure, out exposureScale, out exposureReset);
-                Debug.Log($"[C5 Editor preflight] frame={inputs.frameIndex} camera={inputs.cameraId} cut={hdCamera.resetPostProcessingHistory} " +
-                    $"writerFrame={writer?.frame} content={writer?.contentVersion} fence={exposureProof?.fenceTarget}/{exposureProof?.fenceCompleted} resolved={exposureResolved}");
+                if (!userExecution)
+                    Debug.Log($"[C5 Editor preflight] frame={inputs.frameIndex} camera={inputs.cameraId} cut={hdCamera.resetPostProcessingHistory} " +
+                        $"writerFrame={writer?.frame} content={writer?.contentVersion} fence={exposureProof?.fenceTarget}/{exposureProof?.fenceCompleted} resolved={exposureResolved}");
             }
 #endif
             if (exposureResolved)
