@@ -1373,14 +1373,18 @@ namespace Glx.DLSSRR.Editor
 
     internal sealed class DlssRREditorPreviewWindow : EditorWindow
     {
-        const float ToolbarHeight = 108f;
+        const float ToolbarHeight = 112f;
         int m_OutputWidth, m_OutputHeight, m_InputWidth, m_InputHeight;
         DlssRRQualityMode m_Quality;
         DlssRRPreset m_Preset;
         string m_Notice;
         bool m_Loaded;
 
-        void OnEnable() => LoadFields();
+        void OnEnable()
+        {
+            minSize = new Vector2(1000f, 500f);
+            LoadFields();
+        }
 
         void LoadFields()
         {
@@ -1453,46 +1457,57 @@ namespace Glx.DLSSRR.Editor
                 text.Append($" | Input {m_InputWidth}x{m_InputHeight} ({m_OutputWidth / (float)m_InputWidth:F2}x)");
             else
                 text.Append(" | Input SDK optimal");
-            if (DlssRREditorHostRuntime.InputMinWidth > 0)
-                text.Append($" | SDK allowed {DlssRREditorHostRuntime.InputMinWidth}x{DlssRREditorHostRuntime.InputMinHeight}.." +
-                    $"{DlssRREditorHostRuntime.InputMaxWidth}x{DlssRREditorHostRuntime.InputMaxHeight} " +
-                    $"optimal {DlssRREditorHostRuntime.OptimalInputWidth}x{DlssRREditorHostRuntime.OptimalInputHeight}");
-            text.Append($" | Quality {DlssRREditorHostRuntime.AppliedQuality} Preset {DlssRREditorHostRuntime.AppliedPreset}");
+            text.Append($" | Quality {DlssRREditorHostRuntime.AppliedQuality} | Preset {DlssRREditorHostRuntime.AppliedPreset}");
             if (!string.IsNullOrEmpty(DlssRREditorHostRuntime.Error))
                 text.Append(" | ").Append(Shorten(DlssRREditorHostRuntime.Error));
             return text.ToString();
         }
 
+        static string RangeText()
+        {
+            if (DlssRREditorHostRuntime.InputMinWidth <= 0) return string.Empty;
+            return $"SDK allowed {DlssRREditorHostRuntime.InputMinWidth}x{DlssRREditorHostRuntime.InputMinHeight}.." +
+                $"{DlssRREditorHostRuntime.InputMaxWidth}x{DlssRREditorHostRuntime.InputMaxHeight} | " +
+                $"Optimal {DlssRREditorHostRuntime.OptimalInputWidth}x{DlssRREditorHostRuntime.OptimalInputHeight}";
+        }
+
         void OnGUI()
         {
             if (!m_Loaded) LoadFields();
-            GUILayout.BeginArea(new Rect(8, 6, Mathf.Max(160, position.width - 16), ToolbarHeight - 8));
+            GUILayout.BeginArea(new Rect(8f, 6f, Mathf.Max(160f, position.width - 16f), ToolbarHeight - 8f));
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Output", GUILayout.Width(44));
-            m_OutputWidth = EditorGUILayout.IntField(m_OutputWidth, GUILayout.Width(58));
-            GUILayout.Label("x", GUILayout.Width(10));
-            m_OutputHeight = EditorGUILayout.IntField(m_OutputHeight, GUILayout.Width(58));
-            GUILayout.Space(8);
-            m_Quality = (DlssRRQualityMode)EditorGUILayout.EnumPopup("Quality", m_Quality, GUILayout.Width(190));
-            m_Preset = (DlssRRPreset)EditorGUILayout.EnumPopup("Preset", m_Preset, GUILayout.Width(160));
+            GUILayout.Label("Output", GUILayout.Width(46f));
+            m_OutputWidth = EditorGUILayout.IntField(m_OutputWidth, GUILayout.Width(58f));
+            GUILayout.Label("x", GUILayout.Width(10f));
+            m_OutputHeight = EditorGUILayout.IntField(m_OutputHeight, GUILayout.Width(58f));
+            GUILayout.Space(14f);
+            GUILayout.Label("Quality", GUILayout.Width(48f));
+            m_Quality = (DlssRRQualityMode)EditorGUILayout.EnumPopup(m_Quality, GUILayout.Width(112f));
+            GUILayout.Space(8f);
+            GUILayout.Label("Preset", GUILayout.Width(44f));
+            m_Preset = (DlssRRPreset)EditorGUILayout.EnumPopup(m_Preset, GUILayout.Width(84f));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Input", GUILayout.Width(44));
-            m_InputWidth = EditorGUILayout.IntField(m_InputWidth, GUILayout.Width(58));
-            GUILayout.Label("x", GUILayout.Width(10));
-            m_InputHeight = EditorGUILayout.IntField(m_InputHeight, GUILayout.Width(58));
-            GUILayout.Label("(0 = SDK optimal, ratio = output / input)", EditorStyles.miniLabel, GUILayout.Width(210));
-            if (GUILayout.Button("Optimal", GUILayout.Width(70)))
+            GUILayout.Label("Input", GUILayout.Width(46f));
+            m_InputWidth = EditorGUILayout.IntField(m_InputWidth, GUILayout.Width(58f));
+            GUILayout.Label("x", GUILayout.Width(10f));
+            m_InputHeight = EditorGUILayout.IntField(m_InputHeight, GUILayout.Width(58f));
+            GUILayout.Label("(0 = SDK optimal)", EditorStyles.miniLabel, GUILayout.Width(112f));
+            GUILayout.Space(8f);
+            if (GUILayout.Button("Optimal", GUILayout.Width(72f)))
             {
                 m_InputWidth = 0;
                 m_InputHeight = 0;
                 m_Notice = null;
             }
-            if (GUILayout.Button("Apply & Restart", GUILayout.Width(110))) Apply();
+            if (GUILayout.Button("Apply & Restart", GUILayout.Width(116f))) Apply();
             GUILayout.EndHorizontal();
 
             GUILayout.Label(StatusText(), EditorStyles.miniLabel);
+            var range = RangeText();
+            if (!string.IsNullOrEmpty(range))
+                GUILayout.Label(range, EditorStyles.miniLabel);
             if (!string.IsNullOrEmpty(m_Notice))
                 GUILayout.Label(Shorten(m_Notice), EditorStyles.miniLabel);
             GUILayout.EndArea();

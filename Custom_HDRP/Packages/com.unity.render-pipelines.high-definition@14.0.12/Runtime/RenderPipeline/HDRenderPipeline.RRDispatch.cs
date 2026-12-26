@@ -215,9 +215,10 @@ namespace UnityEngine.Rendering.HighDefinition
             var clipToPrevClip = view.prevViewProjMatrix * view.nonJitteredViewProjMatrix.inverse;
             var cameraToWorld = camera.cameraToWorldMatrix * s_RRViewAxis;
             var jitter = hdCamera.taaJitter;
+            // DLSS expects the jitter offset opposite to HDRP's projection jitter, matching DLSS SR.
             return new DlssRRConstants(RRRowMajorMatrix(viewToClip), RRRowMajorMatrix(viewToClip.inverse),
                 RRRowMajorMatrix(clipToPrevClip.inverse), RRRowMajorMatrix(clipToPrevClip), new float[16],
-                jitter.x, jitter.y, 1f, 1f, XYZ(cameraToWorld.GetColumn(3)), XYZ(cameraToWorld.GetColumn(1)),
+                -jitter.x, -jitter.y, 1f, 1f, XYZ(cameraToWorld.GetColumn(3)), XYZ(cameraToWorld.GetColumn(1)),
                 XYZ(cameraToWorld.GetColumn(0)), XYZ(cameraToWorld.GetColumn(2)), camera.nearClipPlane, camera.farClipPlane,
                 2f * Mathf.Atan(1f / Mathf.Abs(projection.m11)), Mathf.Abs(projection.m11 / projection.m00),
                 SystemInfo.usesReversedZBuffer, false, reset);

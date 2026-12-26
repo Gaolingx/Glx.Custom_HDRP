@@ -2064,8 +2064,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                         clipError = (Apply(c.CameraViewToClip, view) - clip).magnitude;
                         Assert.Less(clipError, 0.0002f, "Unjittered asymmetric clip");
                         AssertVector(view, Apply(c.ClipToCameraView, clip), "Projection roundtrip");
-                        Assert.AreEqual(hd.taaJitter.x, c.JitterOffsetX);
-                        Assert.AreEqual(hd.taaJitter.y, c.JitterOffsetY);
+                        Assert.AreEqual(-hd.taaJitter.x, c.JitterOffsetX);
+                        Assert.AreEqual(-hd.taaJitter.y, c.JitterOffsetY);
                         Assert.AreEqual(1f, c.MvecScaleX);
                         Assert.AreEqual(1f, c.MvecScaleY);
                         Assert.IsFalse(c.MotionVectorsJittered);
