@@ -244,6 +244,7 @@ namespace Glx.DLSSRR.Runtime
         }
 
         public Func<UnityEngine.Camera, bool> AdmitPipelineFrame { get; set; }
+        public Func<UnityEngine.Camera, bool> DeferPipelineRender { get; set; }
         public bool UsesPipelineScheduling => AdmitPipelineFrame != null;
         public bool IsPipelineFrameAdmitted(uint viewport, uint frame) =>
             !executionStopped && viewport == admittedViewport && frame == admittedFrame;

@@ -795,7 +795,7 @@ namespace Glx.DLSSRR.Editor
             if (s_ReadsInvalid) return true;
             return s_Reads.Count >= 5 && s_Reads.ContainsKey("BeforeNative") && s_Reads.ContainsKey("Fallback") &&
                 (s_Reads.ContainsKey("NativeOutput") || s_Reads.ContainsKey("ManagedOutput")) &&
-                s_Reads.ContainsKey("BeforePost") && s_Reads.ContainsKey("UberInput");
+                s_Reads.ContainsKey("BeforePost") && s_Reads.ContainsKey("PostChainInput");
         }
 
         static bool ValidateVisibleProof(out string detail)
@@ -812,20 +812,20 @@ namespace Glx.DLSSRR.Editor
             var fallback = s_Reads["Fallback"];
             var output = s_Reads["NativeOutput"];
             var post = s_Reads["BeforePost"];
-            var uber = s_Reads["UberInput"];
-            if (before.bytes == null || fallback.bytes == null || output.bytes == null || post.bytes == null || uber.bytes == null)
+            var postChain = s_Reads["PostChainInput"];
+            if (before.bytes == null || fallback.bytes == null || output.bytes == null || post.bytes == null || postChain.bytes == null)
             {
                 detail = "one or more execution readbacks failed";
                 return false;
             }
-            if (before.texture != output.texture || post.texture != uber.texture ||
+            if (before.texture != output.texture || post.texture != postChain.texture ||
                 new HashSet<int> { fallback.texture, output.texture, post.texture }.Count != 3)
             {
-                detail = $"unexpected texture identities before={before.texture} fallback={fallback.texture} output={output.texture} post={post.texture} uber={uber.texture}";
+                detail = $"unexpected texture identities before={before.texture} fallback={fallback.texture} output={output.texture} post={post.texture} chain={postChain.texture}";
                 return false;
             }
             if (!output.bytes.SequenceEqual(post.bytes)) { detail = "NativeOutput differs from BeforePost"; return false; }
-            if (!post.bytes.SequenceEqual(uber.bytes)) { detail = "BeforePost differs from UberInput"; return false; }
+            if (!post.bytes.SequenceEqual(postChain.bytes)) { detail = "BeforePost differs from PostChainInput"; return false; }
             if (output.bytes.SequenceEqual(fallback.bytes)) { detail = "NativeOutput is identical to Fallback"; return false; }
             bool varying = false;
             int pixelCount = output.size.x * output.size.y;
@@ -836,7 +836,7 @@ namespace Glx.DLSSRR.Editor
                     if (output.bytes[i + c] != output.bytes[c]) { varying = true; break; }
             if (!varying) { detail = "NativeOutput is uniform/empty"; return false; }
             using var sha = System.Security.Cryptography.SHA256.Create();
-            detail = $"NativeOutput==BeforePost==UberInput, NativeOutput!=Fallback; size={output.size.x}x{output.size.y}; " +
+            detail = $"NativeOutput==BeforePost==PostChainInput, NativeOutput!=Fallback; size={output.size.x}x{output.size.y}; " +
                 $"sha256={BitConverter.ToString(sha.ComputeHash(output.bytes)).Replace("-", "").ToLowerInvariant()}";
             return true;
         }
@@ -1286,6 +1286,10 @@ namespace Glx.DLSSRR.Editor
                 bool executionArmed = false;
                 bool readbackFrame = false;
                 if (gameView)
+                {
+                    backend.DeferPipelineRender = rendered => rendered == camera && State == "Running" &&
+                        s_StopReason == null && backend.ExecutionAwaitingReceipt &&
+                        rendered.pixelWidth == TargetWidth && rendered.pixelHeight == TargetHeight;
                     backend.AdmitPipelineFrame = rendered =>
                     {
                         if (rendered != camera || s_StopReason != null || !EditorApplication.isPlayingOrWillChangePlaymode)
@@ -1311,6 +1315,7 @@ namespace Glx.DLSSRR.Editor
                         backend.AdmitExecutionRender((uint)++frames, (uint)lastAdmittedFrame, unchecked((uint)cameraId));
                         return true;
                     };
+                }
                 ulong registrationGeneration = 0, registrationTarget = 0, registrationCompleted = 0;
                 int registrationTicket = 0;
                 bool registered = false;
@@ -1551,6 +1556,7 @@ namespace Glx.DLSSRR.Editor
                 {
                     s_Backend.StopExecutionAdmission();
                     s_Backend.AdmitPipelineFrame = null;
+                    s_Backend.DeferPipelineRender = null;
                     s_Backend.ExecutionReadback = null;
                 }
                 s_Backend = null;

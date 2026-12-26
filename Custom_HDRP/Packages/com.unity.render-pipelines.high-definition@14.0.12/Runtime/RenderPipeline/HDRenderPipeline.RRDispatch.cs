@@ -142,9 +142,15 @@ namespace UnityEngine.Rendering.HighDefinition
                         keepFallbackCandidate: editor.HoldsExecutionLease, retryExposure: editorExposureControl);
                 }
                 if (editor.MatchesAllocation(inputs.viewport.ViewportId, m_RREditorAllocationGeneration, inputs.frameIndex))
-                    return RRPreflight.Evaluate(service, inputs, coverage, () =>
-                        StageRREditorBeforePost(hdCamera, inputs, (RRProducer)coverage.RequiredProducerMask, editor, exposureProof),
-                        keepFallbackCandidate: true, retryExposure: editorExposureControl);
+                {
+                    bool Stage() => StageRREditorBeforePost(hdCamera, inputs,
+                        (RRProducer)coverage.RequiredProducerMask, editor, exposureProof);
+                    return editor.BoundExecutionStage == DlssRREditorRegistrationBackend.ExecutionStage.User
+                        ? RRPreflight.Evaluate(service, inputs, coverage, keepFallbackCandidate: true,
+                            retryExposure: editorExposureControl, stageEditorExecution: Stage)
+                        : RRPreflight.Evaluate(service, inputs, coverage, () => Stage(),
+                            keepFallbackCandidate: true, retryExposure: editorExposureControl);
+                }
             }
 #endif
 #if UNITY_EDITOR
@@ -245,7 +251,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
         internal static DlssRRActiveMode Evaluate(IDlssRRRuntimeService service,
             in HDRenderPipeline.RRPreflightInputs input, DlssRRGuideCoverageReport? coverage, Action fallbackWitness = null,
-            bool keepFallbackCandidate = false, bool retryExposure = false)
+            bool keepFallbackCandidate = false, bool retryExposure = false, Func<bool> stageEditorExecution = null)
         {
             // Leave early rejections and Classic/SR snapshots untouched.
             if (input.target == Vector2Int.zero || service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
@@ -294,6 +300,9 @@ namespace UnityEngine.Rendering.HighDefinition
             if (!(input.preExposure > 0) || float.IsInfinity(input.preExposure) || input.exposureScale != 1)
                 return adapter.Reject("RR current-frame exposure unavailable or invalid.", availability:
                     retryExposure ? DlssRRAvailability.Ready : DlssRRAvailability.WaitingForResources);
+            // The Editor user host stages its same-frame spatial fallback before selecting the noisy route.
+            if (stageEditorExecution?.Invoke() == true)
+                return adapter.SelectRR();
             if (!input.queueFallbackValidated || !input.nativeFallbackValidated)
             {
                 var result = adapter.Reject("RR fallback copy/state restore not validated.", availability:

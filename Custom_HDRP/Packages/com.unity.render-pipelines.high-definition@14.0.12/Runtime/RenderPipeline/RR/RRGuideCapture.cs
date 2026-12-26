@@ -156,14 +156,14 @@ namespace UnityEngine.Rendering.HighDefinition
         static int RREditorAllocationState(Slot slot, bool sdkExecution) =>
             slot == Slot.OutputColor ? 0x8 : slot == Slot.FallbackColor ? 0x800 : sdkExecution && slot == Slot.InputColor ? 0xC0 : 0x40;
 
-        void StageRREditorBeforePost(HDCamera camera, in RRPreflightInputs input, RRProducer required,
+        bool StageRREditorBeforePost(HDCamera camera, in RRPreflightInputs input, RRProducer required,
             Glx.DLSSRR.Runtime.DlssRREditorRegistrationBackend editor, HDCamera.RRExposureInputProof exposureProof)
         {
             var lease = m_RRGuideProductionLease;
             var executionReadback = editor.ExecutionReadback;
             if (lease == 0 || lease != m_RREditorAllocationLease ||
                 (editor.LiveExecution && !editor.UsesPipelineScheduling &&
-                    (executionReadback == null || RRGuideCapture.ReplayFreshInputVerified == null))) return;
+                    (executionReadback == null || RRGuideCapture.ReplayFreshInputVerified == null))) return false;
             var resources = m_RRGuideResources;
             var layout = resources.Layout(lease);
             var bindings = new System.Collections.Generic.List<DlssRRResourceDesc>(layout.sss ? 9 : 8);
@@ -197,6 +197,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 return editor.LiveExecution ? editor.TrySubmitExecution(context, commands, frame) :
                     editor.TrySubmitAllocation(context, commands, frame);
             };
+            return true;
         }
 
         void RegisterRREditorResources(HDCamera camera, ScriptableRenderContext context)
@@ -848,7 +849,29 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR_WIN
         internal Action<uint, string, int, Vector2Int, byte[]> executionReadback;
         internal uint executionFrame;
-        internal bool executionOutputRecorded;
+        bool executionOutputRecorded;
+
+        sealed class ExecutionPostChainProof
+        {
+            internal RRGuideCapture capture;
+            internal TextureHandle source;
+            internal Vector2Int size;
+        }
+
+        internal void ReadExecutionPostChainInput(RenderGraph graph, TextureHandle source, Vector2Int size)
+        {
+            if (executionReadback == null) return;
+            using var builder = graph.AddRenderPass<ExecutionPostChainProof>("RR post chain input proof", out var data);
+            data.capture = this;
+            data.source = builder.ReadTexture(source);
+            data.size = size;
+            builder.AllowPassCulling(false);
+            builder.SetRenderFunc((ExecutionPostChainProof pass, RenderGraphContext ctx) =>
+            {
+                if (pass.capture.executionOutputRecorded)
+                    pass.capture.ReadExecutionPixels(ctx.cmd, pass.source, pass.size, "PostChainInput");
+            });
+        }
 
         internal void ReadExecutionPixels(CommandBuffer commands, Texture texture, Vector2Int size, string name)
         {

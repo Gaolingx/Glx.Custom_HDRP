@@ -604,6 +604,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 {
                     source = rrOutput;
                     SetCurrentResolutionGroup(renderGraph, hdCamera, ResolutionGroup.AfterDynamicResUpscale);
+#if UNITY_EDITOR_WIN
+                    m_RRGuideCapture.ReadExecutionPostChainInput(renderGraph, source, m_AfterDynamicResUpscaleRes);
+#endif
                 }
                 else
                     source = BeforePostSpatialFallbackPass(renderGraph, hdCamera, source);
@@ -722,7 +725,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
         TextureHandle BeforePostSpatialFallbackPass(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle source)
         {
-            if (!hdCamera.RRRequestedCandidate || hdCamera.IsDLSSRREnabled())
+            if (!hdCamera.RRRequestedCandidate)
                 return source;
 
             if (m_BeforeDynamicResUpscaleRes != m_AfterDynamicResUpscaleRes)
@@ -4933,9 +4936,6 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
             public int rrCameraId;
 #endif
-#if UNITY_EDITOR_WIN
-            public RRGuideCapture rrExecutionCapture;
-#endif
         }
 
         TextureHandle UberPass(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle logLut, TextureHandle bloomTexture, TextureHandle source)
@@ -5003,9 +5003,6 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
                 passData.rrCameraId = RRGuideCapture.UberInput != null ? hdCamera.camera.GetInstanceID() : 0;
 #endif
-#if UNITY_EDITOR_WIN
-                passData.rrExecutionCapture = m_RRGuideCapture;
-#endif
                 passData.bloomTexture = builder.ReadTexture(bloomTexture);
                 passData.logLut = builder.ReadTexture(logLut);
                 passData.destination = builder.WriteTexture(dest);
@@ -5052,10 +5049,7 @@ namespace UnityEngine.Rendering.HighDefinition
                         if (data.rrCameraId != 0)
                             RRGuideCapture.UberInput?.Invoke(data.rrCameraId, data.source, new Vector2Int(data.width, data.height), ctx.cmd);
 #endif
-#if UNITY_EDITOR_WIN
-                        if (data.rrExecutionCapture is { executionOutputRecorded: true } capture)
-                            capture.ReadExecutionPixels(ctx.cmd, data.source, new Vector2Int(data.width, data.height), "UberInput");
-#endif
+
                     });
 
                 source = passData.destination;

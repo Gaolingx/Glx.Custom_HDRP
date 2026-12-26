@@ -237,6 +237,21 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             Assert.AreEqual(72, service.state.FailureCode);
         }
 
+        [TestCase(true, true, DlssRRActiveMode.RayReconstruction)]
+        [TestCase(true, false, DlssRRActiveMode.Off)]
+        [TestCase(false, true, DlssRRActiveMode.Off)]
+        public void EditorExecutionNeedsExposureAndAStagedHandoff(bool validExposure, bool staged, DlssRRActiveMode expected)
+        {
+            input.queueFallbackValidated = input.nativeFallbackValidated = false;
+            if (!validExposure) input.preExposure = 0f;
+            int stages = 0;
+            var selected = RRPreflight.Evaluate(service, input, Report(), keepFallbackCandidate: true,
+                stageEditorExecution: () => { ++stages; return staged; });
+            Assert.AreEqual(expected, selected);
+            Assert.AreEqual(validExposure ? 1 : 0, stages);
+            Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, service.state.LastExecutionOutcome);
+        }
+
         [Test]
         public void EveryFramePrerequisiteIsMandatory()
         {

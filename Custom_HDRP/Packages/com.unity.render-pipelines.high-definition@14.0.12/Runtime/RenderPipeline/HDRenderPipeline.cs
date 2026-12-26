@@ -2129,6 +2129,13 @@ namespace UnityEngine.Rendering.HighDefinition
                     if (hasGameViewCamera && camera.cameraType == CameraType.Preview)
                         continue;
 #endif
+#if UNITY_EDITOR_WIN
+                    // Keep the last Game View result visible instead of interleaving Classic GI with RR while a submission retires.
+                    if (camera.cameraType == CameraType.Game &&
+                        (DlssRRServiceRegistry.Service as Glx.DLSSRR.Runtime.DLSSRRRuntimeService)?.EditorRegistration?
+                            .DeferPipelineRender?.Invoke(camera) == true)
+                        continue;
+#endif
 
                     bool cameraRequestedDynamicRes = false;
                     HDAdditionalCameraData hdCam = null;
