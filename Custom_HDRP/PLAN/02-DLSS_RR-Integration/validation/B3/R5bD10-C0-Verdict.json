@@ -1,0 +1,187 @@
+{
+  "baseline": "1109b3b",
+  "budgetAndFrames": {
+    "cameraFrames": 112,
+    "captureSegments": {
+      "automatic-exposure": {
+        "firstOrdinal": 0,
+        "roi": [
+          0,
+          0,
+          640,
+          360
+        ],
+        "samplesPerLane": 4,
+        "size": [
+          640,
+          360
+        ]
+      },
+      "fixed-exposure": {
+        "firstOrdinal": 0,
+        "roi": [
+          0,
+          0,
+          640,
+          360
+        ],
+        "samplesPerLane": 4,
+        "size": [
+          640,
+          360
+        ]
+      }
+    },
+    "dryRun": false,
+    "execution": {
+      "sdkFailureFallback": 0,
+      "success": 8
+    },
+    "nativeEvaluateCalls": 8,
+    "r5bEvidence": {
+      "controlResult": "Incomplete",
+      "cutAdmission": 84,
+      "firstImageAdmission": 52,
+      "releaseTarget": 459,
+      "rrSampleAdmissions": [
+        52,
+        53,
+        54,
+        55,
+        108,
+        109,
+        110,
+        111
+      ],
+      "unloadResult": 1
+    },
+    "session": "a73cc5e1e5794ac98ae09b089e826dc3",
+    "stage": "r5b"
+  },
+  "control": {
+    "cameraRenders": 112,
+    "evaluate": 8,
+    "onlyError": "SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll",
+    "result": "Incomplete"
+  },
+  "d3d12RealEvaluate": {
+    "allZeroErrorCorruption708": true,
+    "error527": false,
+    "infoQueueWindows": 9,
+    "releaseCompleted": 461,
+    "releaseTarget": 459,
+    "releaseTicket": 11,
+    "validationErrors": 0
+  },
+  "firstFrame": {
+    "admission": 52,
+    "beforeNativeAllZero": true,
+    "boundary": 188,
+    "completed": 194,
+    "finitePixels": {
+      "BeforeNative": 230400,
+      "BeforePost": 230400,
+      "Fallback": 230400,
+      "NativeOutput": 230400,
+      "PostChainInput": 230400
+    },
+    "firstRrPngEqualsExecution52Final": true,
+    "firstRrPngSha256": "706e4076d5c17638e5e6fb01e778bd3d33ef568b13f75ff4b4b68eb225c47225",
+    "nativeEqualsBeforePost": true,
+    "nativeEqualsPostChainInput": true,
+    "reset": true,
+    "rgbDistinctFromFallback": 230399,
+    "rgbNonZero": 225581,
+    "sdkResult": 0,
+    "ticket": 3,
+    "unityFrame": 53
+  },
+  "harnessAlignment": {
+    "auditScriptSha256": "15415acd753e62e1a38804c58fbe38d66956aea1b9496270f00444f1473c4c85",
+    "controlScript": "Run-EditorHostControl.cs",
+    "controlScriptSha256": "20be2de822eb3d5a454af0005e90bb0282abd3fd09ad60d40f51e8d91cdcc847",
+    "postChainReadKey": "PostChainInput"
+  },
+  "item8": {
+    "automatic": {
+      "badFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "experiment": "RGBA8 NNN-LDR.raw",
+      "frames": 4,
+      "item": 8,
+      "maxFrameChangeClassic": 0.0026066674973443628,
+      "maxFrameChangeRR": 0.002519783543390573,
+      "name": "exposure (R5b/D10)",
+      "ratioMax": 0.9630291182365315,
+      "ratioMin": 0.9612126475347427,
+      "roi": {
+        "fullFrame": true,
+        "height": 360,
+        "width": 640,
+        "x": 0,
+        "y": 0
+      },
+      "thresholds": {
+        "frameChange": 0.005,
+        "ratioMax": 1.02,
+        "ratioMin": 0.98
+      },
+      "tool": "Measure-CVal01.py",
+      "toolSha256": "b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4",
+      "verdict": "FAIL"
+    },
+    "fixed": {
+      "badFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "experiment": "RGBA8 NNN-LDR.raw",
+      "frames": 4,
+      "item": 8,
+      "maxFrameChangeClassic": 0.0001048089029489174,
+      "maxFrameChangeRR": 0.00021463580211015414,
+      "name": "exposure (R5b/D10)",
+      "ratioMax": 0.9716532155525345,
+      "ratioMin": 0.971331126593415,
+      "roi": {
+        "fullFrame": true,
+        "height": 360,
+        "width": 640,
+        "x": 0,
+        "y": 0
+      },
+      "thresholds": {
+        "frameChange": 0.005,
+        "ratioMax": 1.02,
+        "ratioMin": 0.98
+      },
+      "tool": "Measure-CVal01.py",
+      "toolSha256": "b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4",
+      "verdict": "FAIL"
+    }
+  },
+  "notes": [
+    "All 8 real evaluate calls returned Success with sdkImageVerified=true; 16 paired RGBA8 LDR captures (fixed/auto 4 Classic + 4 RR each).",
+    "Real evaluate D3D12 validation window now clean: 0 severity Error/Corruption, 0 Error 527, 0 InfoQueue observedError/Corruption/708; old formal 527 conclusion preserved for old evidence only.",
+    "Item 8 remains FAIL solely on full-frame RR/Classic luminance ratio (fixed 0.971331-0.971653, auto 0.961213-0.963029 vs [0.98,1.02]); auto RR frame change 0.252% now within <=0.5%.",
+    "Known deferred PARTIAL: shutdown/present restore succeed, nvngx_dlssd.dll remains loaded (unloadResult=1); Control.xml Incomplete only for this known reason."
+  ],
+  "scope": "frozen C-VAL-01 item 8 full-frame ROI; original thresholds/ROI/watermark unchanged",
+  "sdkStop": {
+    "completed": 466,
+    "presentRestoreResult": 0,
+    "shutdownResult": 0,
+    "target": 465,
+    "ticket": 17,
+    "unloadResult": 1
+  },
+  "session": "a73cc5e1e5794ac98ae09b089e826dc3",
+  "tool": "Manual evidence sealing for B3 R5b/D10 C0 live session (2026-12-27)",
+  "verdict": "FAIL"
+}

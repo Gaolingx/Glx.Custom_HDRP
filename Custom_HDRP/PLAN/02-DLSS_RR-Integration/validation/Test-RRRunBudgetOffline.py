@@ -434,6 +434,14 @@ class ExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(BudgetError, 'actual Uber bit-for-bit'):
             self.check()
 
+    def test_accepts_post_chain_input_label_from_current_production_hook(self):
+        for call in (self.first, self.later):
+            receipt = call['receipt']
+            receipt['pixels']['PostChainInput'] = receipt['pixels'].pop('UberInput')
+            folder = self.root / str(call['frame'])
+            (folder / 'UberInput.rgba16f').rename(folder / 'PostChainInput.rgba16f')
+        self.assertEqual(self.check()['execution'], {'success': 1, 'sdkFailureFallback': 1})
+
     def test_b2_measured_rr_requires_verified_success_not_sdk_error_copy(self):
         self.rows[0]['stage'] = 'b2'
         capture_root = self.root / 'capture'

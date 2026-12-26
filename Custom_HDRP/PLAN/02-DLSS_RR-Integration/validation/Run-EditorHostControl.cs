@@ -41,7 +41,11 @@ public sealed class GlxRREditorHostControl : EditorWindow
     static bool ColorFormatControl => Environment.GetCommandLineArgs().Contains("-glxRRColorFormatControl");
     static bool GuideControl => SignedGuideControl || RefractionControl || StackLitControl || ColorFormatControl;
     static bool RigidScenario => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRScenarioRigidDryRun") >= 0;
-    static bool R5bLive => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRLiveEvaluation") >= 0;
+    static bool LiveEvaluationFlag => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRLiveEvaluation") >= 0;
+    static bool B2Capture => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRB2Capture") >= 0;
+    static bool B2Smoke => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRB2Smoke") >= 0;
+    static bool B2Live => B2Capture && LiveEvaluationFlag;
+    static bool R5bLive => LiveEvaluationFlag && !B2Capture;
     static bool R5bRehearsal => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRR5bRehearsal") >= 0;
     static bool R5bBeforeEvaluate => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRBeforeEvaluateProof") >= 0;
     static bool R5bFixedProof => Environment.GetCommandLineArgs().Contains("-glxRRFixedBeforeEvaluateProof");
@@ -49,6 +53,8 @@ public sealed class GlxRREditorHostControl : EditorWindow
     static bool UnknownExecutionProof => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRUnknownExecutionProof") >= 0;
     static bool R5bExecution => R5bLive || R5bBeforeEvaluate;
     static bool R5bScene => R5bExecution || R5bRehearsal;
+    static bool LiveExecution => R5bExecution || B2Live;
+    static bool LiveScene => R5bScene || B2Live;
     static DlssRREditorRegistrationBackend.ExecutionStage R5bStage => R5bBeforeEvaluate ?
         DlssRREditorRegistrationBackend.ExecutionStage.BeforeEvaluate : DlssRREditorRegistrationBackend.ExecutionStage.R5b;
     static bool R5bMeteringProbe => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRR5bMeteringProbe") >= 0;
@@ -430,7 +436,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
             internal ExecutionPixels(uint frame, bool managedFallback)
             {
                 m_Frame = frame;
-                m_Names = new[] { "BeforeNative", "Fallback", managedFallback ? "ManagedOutput" : "NativeOutput", "BeforePost", "UberInput" };
+                m_Names = new[] { "BeforeNative", "Fallback", managedFallback ? "ManagedOutput" : "NativeOutput", "BeforePost", "PostChainInput" };
             }
 
             internal void Observe(uint frame, string name, int texture, Vector2Int size, byte[] bytes)
@@ -450,7 +456,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 var fallback = m_Reads["Fallback"];
                 var output = m_Reads[m_Names[2]];
                 var post = m_Reads["BeforePost"];
-                var uber = m_Reads["UberInput"];
+                var uber = m_Reads["PostChainInput"];
                 if (before.texture != output.texture || post.texture != uber.texture ||
                     new HashSet<int> { fallback.texture, output.texture, post.texture }.Count != 3 ||
                     !output.bytes.SequenceEqual(post.bytes) || !post.bytes.SequenceEqual(uber.bytes)) return false;
@@ -546,6 +552,13 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 (!(R5bHoldRasterPhase || R5bWarmFreshMetering || R5bProgressiveMetering) || R5bMeteringProbe) &&
                 (!R5bProgressiveMetering || R5bWarmFreshMetering && !R5bHoldRasterPhase) && (!R5bStableMetering || R5bProgressiveMetering),
                 "Guide, histogram and adaptation controls require the R5b zero-evaluate rehearsal.");
+            if (B2Capture)
+                Require(B2Live && !R5bBeforeEvaluate && !R5bRehearsal && !ScenarioDryRun && !RigidScenario &&
+                    !AutomaticExposureControl && !GuideControl && !FrameControl && !NoisyControl && !CancelControl &&
+                    !UnknownControl && !RebuildControl && !InheritedExposureControl && !args.Contains(RegisterFlag) &&
+                    !args.Contains(AllocateFlag) && !args.Contains("-glxRRFormalR5bD10") &&
+                    !args.Contains("-glxRRExposureFenceDryRun") && !args.Contains("-glxRRBeforeEvaluateProof"),
+                    "B2 capture requires the explicit live three-lane launch.");
             if (R5bScene)
             {
                 Require(!ScenarioDryRun && !RigidScenario && !AutomaticExposureControl && !GuideControl &&
@@ -603,7 +616,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
             if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Key, false)) return;
             SessionState.EraseBool(Key);
             s_Dir = Environment.GetEnvironmentVariable("GLX_RR_EDITOR_CONTROL_EVIDENCE");
-            s_Deadline = EditorApplication.timeSinceStartup + (FullRigidScenario ? 300 : 90);
+            s_Deadline = EditorApplication.timeSinceStartup + (B2Live ? 900 : FullRigidScenario ? 300 : 90);
             s_Run = Run();
             EditorApplication.update += Tick;
         };
@@ -615,7 +628,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
         {
             Require(EditorApplication.timeSinceStartup < s_Deadline, "No lifecycle completion before deadline.");
             if (s_Window) s_Window.Repaint();
-            if ((ScenarioDryRun || AutomaticExposureControl || R5bScene) && !s_RigidCameraPending &&
+            if ((ScenarioDryRun || AutomaticExposureControl || LiveScene) && !s_RigidCameraPending &&
                 s_RenderLedger?.AlreadyRendered(Time.frameCount) == true) return;
             if (s_Run.MoveNext()) return;
             Finish(null);
@@ -675,7 +688,8 @@ public sealed class GlxRREditorHostControl : EditorWindow
     static IEnumerator Run()
     {
         s_RenderLedger = new RenderLedger(Path.Combine(s_Dir, RenderBudgetFile),
-            R5bExecution ? R5bStage : (DlssRREditorRegistrationBackend.ExecutionStage?)null,
+            R5bExecution ? R5bStage : B2Live ? DlssRREditorRegistrationBackend.ExecutionStage.B2 :
+                (DlssRREditorRegistrationBackend.ExecutionStage?)null,
             scenarioDryRun: ScenarioDryRun || R5bRehearsal);
         Application.runInBackground = true;
         s_Camera = Camera.main;
@@ -687,7 +701,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
         var hd = s_Camera.GetComponent<HDAdditionalCameraData>();
         hd.xrRendering = hd.allowDynamicResolution = hd.allowDeepLearningSuperSampling = false;
         QualitySettings.renderPipeline = Instantiate(AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(Asset));
-        s_Target = ScenarioDryRun || RefractionControl || R5bScene ? new RenderTexture(640, 360, 0, GraphicsFormat.R8G8B8A8_SRGB) :
+        s_Target = ScenarioDryRun || RefractionControl || LiveScene ? new RenderTexture(640, 360, 0, GraphicsFormat.R8G8B8A8_SRGB) :
             new RenderTexture(640, 360, 0, RenderTextureFormat.ARGBHalf);
         Require(s_Target.Create(), "Sponza target could not be created.");
         s_Camera.targetTexture = s_Target;
@@ -755,13 +769,13 @@ public sealed class GlxRREditorHostControl : EditorWindow
         if (FrameControl) allocation.SetAttributeValue("control", "ThreeTicketDryRun");
         var rebuilt = RebuildControl ? AllocationReceipt() : null;
         Exception guideError = null;
-        if (R5bScene || GuideControl || allocation != null || Array.IndexOf(args, RegisterFlag) >= 0)
+        if (LiveScene || GuideControl || allocation != null || Array.IndexOf(args, RegisterFlag) >= 0)
         {
             using var production = RegisterProductionResources(generation, allocation, rebuilt);
             while (true)
             {
                 try { if (!production.MoveNext()) break; }
-                catch (Exception error) when (GuideControl || R5bScene) { guideError = error; break; }
+                catch (Exception error) when (GuideControl || LiveScene) { guideError = error; break; }
                 yield return null;
             }
         }
@@ -770,7 +784,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
         for (int attempt = 0; ; ++attempt)
         {
             status = glx_rr_editor_host_stage_sdk_stop(generation, out id, out stop);
-            if (status != Pending || !R5bScene || attempt == 59) break;
+            if (status != Pending || !LiveScene || attempt == 59) break;
             yield return null;
         }
         if (status != 0 && guideError != null)
@@ -787,7 +801,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 stopFenceObserved = true;
             }
             if (status != Pending) break;
-            if (!stopFenceObserved && !R5bExecution) Render();
+            if (!stopFenceObserved && !LiveExecution) Render();
             yield return null;
         }
         SnapshotDlssdModules(modules, status == 0 && stopFenceObserved ? "after-shutdown-stop-fence" : "stop-incomplete", generation);
@@ -860,14 +874,14 @@ public sealed class GlxRREditorHostControl : EditorWindow
         Require(!originalSettings.allowDLSSRayReconstruction, "Default RR setting must remain closed.");
         var settings = originalSettings;
         settings.allowDLSSRayReconstruction = true;
-        if (allocation != null || R5bScene || ColorFormatControl)
+        if (allocation != null || LiveScene || ColorFormatControl)
         {
             Require(!EditorUtility.IsPersistent(pipeline), "Allocation requires a cloned HDRP asset.");
             settings.colorBufferFormat = RenderPipelineSettings.ColorBufferFormat.R16G16B16A16;
-            if (NoisyControl || RigidScenario || R5bScene) settings.postProcessSettings.bufferFormat = PostProcessBufferFormat.R16G16B16A16;
+            if (NoisyControl || RigidScenario || LiveScene) settings.postProcessSettings.bufferFormat = PostProcessBufferFormat.R16G16B16A16;
         }
         pipeline.currentPlatformRenderPipelineSettings = settings;
-        if (allocation != null || R5bScene)
+        if (allocation != null || LiveScene)
         {
             var colorFormat = pipeline.currentPlatformRenderPipelineSettings.colorBufferFormat;
             Require(colorFormat == RenderPipelineSettings.ColorBufferFormat.R16G16B16A16, "Allocation requires an FP16 HDRP color buffer.");
@@ -892,7 +906,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
         reflections.mode.Override(UnityEngine.Rendering.HighDefinition.RayTracingMode.Performance);
         reflections.quality.levelAndOverride = (0, true);
         reflections.fullResolution = true;
-        if (SignedGuideControl || R5bScene || ColorFormatControl)
+        if (SignedGuideControl || LiveScene || ColorFormatControl)
         {
             reflections.minSmoothness = 0f;
             reflections.smoothnessFadeStart = .05f;
@@ -913,7 +927,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
         exposure.mode.Override(AutomaticExposureControl ? ExposureMode.AutomaticHistogram : ExposureMode.Fixed);
         exposure.fixedExposure.Override(2f);
         exposure.compensation.Override(0f);
-        if (ScenarioDryRun || R5bScene)
+        if (ScenarioDryRun || LiveScene)
         {
             profile.Add<Tonemapping>(true).mode.Override(TonemappingMode.Neutral);
             foreach (var field in new[] { FrameSettingsField.Antialiasing, FrameSettingsField.Dithering,
@@ -924,7 +938,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
             }
         }
         camera.stereoTargetEye = StereoTargetEyeMask.None;
-        if (AutomaticExposureControl || R5bScene) data.hasPersistentHistory = true;
+        if (AutomaticExposureControl || LiveScene) data.hasPersistentHistory = true;
         data.customRenderingSettings = true;
         foreach (var field in new[] { FrameSettingsField.Postprocess, FrameSettingsField.MotionVectors,
             FrameSettingsField.ObjectMotionVectors, FrameSettingsField.RayTracing, FrameSettingsField.SSR,
@@ -937,6 +951,15 @@ public sealed class GlxRREditorHostControl : EditorWindow
         DlssRRServiceRegistry.Unregister(previousService);
         try
         {
+            if (B2Live)
+            {
+                s_TrackOrigin = camera.transform.position;
+                s_TrackRight = camera.transform.right;
+                using var b2 = RunB2(deviceGeneration, camera, binding, exposure);
+                while (b2.MoveNext()) yield return null;
+                if (allocation != null) allocation.SetAttributeValue("result", "Completed");
+                yield break;
+            }
             if (R5bScene)
             {
                 bool stable = R5bExecution || R5bStableMetering;
@@ -1972,6 +1995,194 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 SaveRaw(item.Key + ".rgba16f", item.Value, size, "R16G16B16A16_SFloat");
             return result;
         }
+    }
+
+    static IEnumerator<object> RunB2(ulong device, Camera camera, DlssRRCameraBinding binding, Exposure exposure)
+    {
+        var backend = DlssRREditorRegistrationBackend.BeginExecution(device, DlssRREditorRegistrationBackend.ExecutionStage.B2);
+        s_RenderLedger.BindExecution(backend);
+        using var service = new DLSSRRRuntimeService(backend) { RequestedQuality = DlssRRQualityMode.DLAA };
+        service.Register();
+        int id = camera.GetInstanceID();
+        binding.Rebind();
+        Require(binding.CertifyContent(Array.Empty<ulong>()), "B2 requires the signed static Sponza inventory.");
+        Require(service.QuerySupport(out var supportCode, out var supportReason), $"B2 SDK support: {supportCode} {supportReason}");
+        exposure.mode.Override(ExposureMode.Fixed);
+        exposure.adaptationMode.Override(AdaptationMode.Fixed);
+        int Warmup = B2Smoke ? 2 : 30, StaticSamples = B2Smoke ? 3 : 60, MovingSamples = B2Smoke ? 2 : 120;
+        const int MotionStart = 30;
+        var receipt = new XElement("b2-capture", new XAttribute("stage", B2Smoke ? "smoke" : "formal"), new XAttribute("result", "Incomplete"),
+            new XAttribute("viewport", unchecked((uint)id)), new XAttribute("device", device));
+        string path = Path.Combine(s_Dir, "B2Capture.xml");
+        receipt.Save(path);
+        var type = typeof(HDRenderPipeline).Assembly.GetType("UnityEngine.Rendering.HighDefinition.RRGuideCapture", true);
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var inputHook = type.GetField("AllocationInputObserved", flags);
+        var guardHook = type.GetField("ReplayFreshInputVerified", flags);
+        var branchType = type.Assembly.GetType("UnityEngine.Rendering.HighDefinition.RRBranchProbe", true);
+        var branchHook = branchType.GetField("current", flags);
+        var phaseHook = typeof(HDCamera).GetField("RRReplayJitterPhase", flags);
+        Require(new[] { inputHook, guardHook, branchHook, phaseHook }.All(f => f != null && f.GetValue(null) == null),
+            "B2 requires exclusive per-camera witness hooks.");
+
+        (int unityFrame, int admission, float multiplier, int guardCalls) Draw(RenderLedger.Lane lane, string segment,
+            int ordinal, int phase)
+        {
+            int frame = Time.frameCount, admission = s_Frames + 1, inputCalls = 0, guards = 0, ended = 0;
+            bool matchingInput = false;
+            var probe = CreateBranchProbes(branchType, camera, lane != RenderLedger.Lane.Classic);
+            Vector2Int inputSize = default;
+            RenderTexture boundExposure = null;
+            void CameraEnd(ScriptableRenderContext _, Camera endedCamera)
+            {
+                if (endedCamera != camera) return;
+                Require(Time.frameCount == frame && ++ended == 1, "Duplicate or out-of-frame B2 camera callback.");
+                var hd = HDCamera.GetOrCreate(camera);
+                inputSize = new Vector2Int(hd.actualWidth, hd.actualHeight);
+                boundExposure = BoundExposure(camera);
+            }
+            void OnInput(Texture source, Texture input, Vector2Int size)
+            {
+                ++inputCalls;
+                matchingInput = Time.frameCount == frame && s_Frames == admission && source.GetInstanceID() != input.GetInstanceID() &&
+                    size.x == s_Target.width && size.y == s_Target.height && source.graphicsFormat == GraphicsFormat.R16G16B16A16_SFloat &&
+                    input.graphicsFormat == GraphicsFormat.R16G16B16A16_SFloat;
+            }
+            bool Fresh()
+            {
+                ++guards;
+                var branches = RecordBranchProbes(probe, "B2RawInput", admission, frame);
+                return guards == 1 && inputCalls == 1 && matchingInput && HasFreshReplayInput(branches);
+            }
+            phaseHook.SetValue(null, (Func<Camera, int?>)(current => current == camera ? phase : (int?)null));
+            branchHook.SetValue(null, probe);
+            inputHook.SetValue(null, (Action<Texture, Texture, Vector2Int>)OnInput);
+            guardHook.SetValue(null, (Func<bool>)Fresh);
+            RenderPipelineManager.endCameraRendering += CameraEnd;
+            try { RenderEligibleProductionCamera(camera, lane); }
+            finally
+            {
+                RenderPipelineManager.endCameraRendering -= CameraEnd;
+                foreach (var hook in new[] { inputHook, guardHook, branchHook, phaseHook }) hook.SetValue(null, null);
+            }
+            AsyncGPUReadback.WaitAllRequests();
+            Require(ended == 1 && boundExposure, "Missing the actual B2 camera output or exposure binding.");
+            if (lane != RenderLedger.Lane.RR)
+            {
+                var branches = RecordBranchProbes(probe, lane.ToString(), admission, frame);
+                var rtr = branches.Element("RTR");
+                Require((int)rtr.Attribute("dispatches") == 1 &&
+                    (int)rtr.Attribute("denoiseCalls") == (lane == RenderLedger.Lane.Classic ? 1 : 0),
+                    $"B2 {lane} did not render through its intended RTR path.");
+                if (lane == RenderLedger.Lane.Noisy)
+                    Require(HasFreshReplayInput(branches), "B2 Noisy lane did not remain on the fresh noisy path.");
+                receipt.Add(branches);
+            }
+            float multiplier = ReadExposureMultiplier(boundExposure);
+            if (segment != null)
+            {
+                var pixels = AsyncGPUReadback.Request(s_Target, 0);
+                pixels.WaitForCompletion();
+                Require(!pixels.hasError, "Could not read the admitted final B2 color.");
+                s_RenderLedger.RecordCapture(admission, frame, lane, segment, ordinal, inputSize,
+                    new Vector2Int(s_Target.width, s_Target.height), camera.transform.position, camera.transform.rotation,
+                    multiplier, pixels.GetData<byte>().ToArray());
+            }
+            if (lane == RenderLedger.Lane.RR)
+                receipt.Add(new XElement("rrInput", new XAttribute("segment", segment ?? "registration"),
+                    new XAttribute("ordinal", ordinal), new XAttribute("admission", admission), new XAttribute("unityFrame", frame),
+                    new XAttribute("guards", guards), new XAttribute("inputCalls", inputCalls), new XAttribute("phase", phase)));
+            return (frame, admission, multiplier, guards);
+        }
+
+        ulong registrationGeneration = 0, target = 0, completed = 0;
+        int registrationTicket = 0;
+        service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+        yield return null;
+        Draw(RenderLedger.Lane.RR, null, 0, 0);
+        while (!backend.TryFinishRegistration(out registrationGeneration, out registrationTicket, out target, out completed))
+            yield return null;
+        Require(s_RenderLedger.TryFinishRrFrame() && s_RenderLedger.EvaluateCalls == 0, "B2 registration must not evaluate.");
+        receipt.Add(new XElement("registration", new XAttribute("generation", registrationGeneration), new XAttribute("ticket", registrationTicket),
+            new XAttribute("target", target), new XAttribute("completed", completed)));
+        receipt.Save(path);
+
+        int successful = 0;
+        ulong lastWork = 0, lastBoundary = target;
+        bool evidenceFailed = false;
+        var lanes = new[] { RenderLedger.Lane.Noisy, RenderLedger.Lane.Classic, RenderLedger.Lane.RR };
+        foreach (var (segment, samples, moving) in new[] { ("static", StaticSamples, false), ("moving", MovingSamples, true) })
+        {
+            foreach (var lane in lanes)
+            {
+                service.RequestedMode = lane == RenderLedger.Lane.RR ? DlssRRRequestedMode.RayReconstruction : DlssRRRequestedMode.Off;
+                HDCamera.GetOrCreate(camera).Reset();
+                if (lane == RenderLedger.Lane.RR) service.RequestResetHistory(id);
+                for (int i = 0; i < Warmup; ++i)
+                {
+                    yield return null;
+                    if (moving) ApplyMotionSample(0);
+                    int phase = (i + 1) % 32;
+                    Draw(lane == RenderLedger.Lane.RR ? RenderLedger.Lane.Noisy : lane, null, i, phase);
+                }
+                for (int i = 0; i < samples && !evidenceFailed; ++i)
+                {
+                    yield return null;
+                    int motionSample = moving ? MotionStart + i : 0;
+                    if (moving) ApplyMotionSample(motionSample);
+                    int phase = moving ? (motionSample + 1) % 32 : (Warmup + i + 1) % 32;
+                    var row = Draw(lane, segment, i, phase);
+                    if (lane == RenderLedger.Lane.RR)
+                    {
+                        for (int wait = 0; !s_RenderLedger.TryFinishRrFrame(recordIncompleteReadbacks: wait >= 12); ++wait)
+                        {
+                            Require(wait < 60, "B2 RR frame did not finish; leave its lease pinned.");
+                            yield return null;
+                        }
+                        bool valid = row.guardCalls == 1 && s_RenderLedger.LastRrValidated;
+                        if (s_RenderLedger.LastRrWork > lastWork) lastWork = s_RenderLedger.LastRrWork;
+                        if (s_RenderLedger.LastRrBoundary > lastBoundary) lastBoundary = s_RenderLedger.LastRrBoundary;
+                        if (valid) ++successful;
+                        receipt.Add(new XElement("rrSample", new XAttribute("segment", segment), new XAttribute("ordinal", i),
+                            new XAttribute("admission", row.admission), new XAttribute("unityFrame", row.unityFrame),
+                            new XAttribute("actualExposure", row.multiplier), new XAttribute("sdkImageVerified", valid),
+                            new XAttribute("submittedReset", s_RenderLedger.LastRrReset)));
+                        receipt.Save(path);
+                        evidenceFailed |= !valid;
+                    }
+                }
+                receipt.Add(new XElement("laneComplete", new XAttribute("segment", segment), new XAttribute("lane", lane),
+                    new XAttribute("evaluates", s_RenderLedger.EvaluateCalls)));
+                receipt.Save(path);
+                if (evidenceFailed) break;
+            }
+            if (evidenceFailed) break;
+        }
+        ApplyMotionSample(0);
+        service.RequestedMode = DlssRRRequestedMode.Off;
+
+        if (lastWork != 0)
+        {
+            Require(backend.TrySubmitRelease(), "B2 RELEASE was not submitted.");
+            int ticket;
+            ulong last, release, done;
+            for (int i = 0; !backend.TryFinishRetirement(out ticket, out last, out release, out done); ++i)
+            {
+                Require(i < 60, "B2 RELEASE or exact RTHandle ACK did not complete.");
+                if (i < 8 && !s_RenderLedger.AlreadyRendered(Time.frameCount)) Render();
+                yield return null;
+            }
+            Require(last == lastWork && release > lastBoundary && done >= release, "Release did not cover final B2 work.");
+            receipt.Add(new XElement("release", new XAttribute("ticket", ticket), new XAttribute("lastWork", last),
+                new XAttribute("target", release), new XAttribute("completed", done)));
+        }
+        else
+            Require(backend.TryDiscardExecutionRegistration(), "Unused B2 registration could not be returned safely.");
+        receipt.SetAttributeValue("result", evidenceFailed ? "EvidenceRejected" : "CapturedNotMeasured");
+        receipt.SetAttributeValue("sdkCalls", s_RenderLedger.EvaluateCalls);
+        receipt.Save(path);
+        Require(!evidenceFailed && successful == StaticSamples + MovingSamples,
+            "B2 driver did not complete the required three-lane sequence.");
     }
 
     static IEnumerator<object> RunR5b(ulong device, Camera camera, DlssRRCameraBinding binding, Exposure exposure, bool stableMetering)

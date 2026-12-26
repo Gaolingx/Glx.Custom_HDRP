@@ -1,0 +1,31 @@
+{
+  "badFrames": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "experiment": "RGBA8 NNN-LDR.raw",
+  "frames": 4,
+  "item": 8,
+  "maxFrameChangeClassic": 0.0001048089029489174,
+  "maxFrameChangeRR": 0.00021463580211015414,
+  "name": "exposure (R5b/D10)",
+  "ratioMax": 0.9716532155525345,
+  "ratioMin": 0.971331126593415,
+  "roi": {
+    "fullFrame": true,
+    "height": 360,
+    "width": 640,
+    "x": 0,
+    "y": 0
+  },
+  "thresholds": {
+    "frameChange": 0.005,
+    "ratioMax": 1.02,
+    "ratioMin": 0.98
+  },
+  "tool": "Measure-CVal01.py",
+  "toolSha256": "b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4",
+  "verdict": "FAIL"
+}

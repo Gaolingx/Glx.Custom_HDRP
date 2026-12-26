@@ -1,0 +1,30 @@
+{
+  "experiment": "RGBA8 NNN-LDR.raw",
+  "fractionOverPixelDeltaMax": 0.031176215277777777,
+  "frames": [
+    0,
+    7
+  ],
+  "ghostingFail": true,
+  "item": 3,
+  "madRRClassicMax": 0.029452339844523154,
+  "maxConsecutiveOverThreshold": 8,
+  "name": "disocclusion window",
+  "overThresholdFrames": 8,
+  "roi": {
+    "fullFrame": true,
+    "height": 360,
+    "width": 640,
+    "x": 0,
+    "y": 0
+  },
+  "thresholds": {
+    "consecutive": 3,
+    "mad": 0.02,
+    "pixelDelta": 0.1,
+    "pixelFraction": 0.005
+  },
+  "tool": "Measure-CVal01.py",
+  "toolSha256": "b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4",
+  "verdict": "FAIL"
+}

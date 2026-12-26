@@ -1,0 +1,7 @@
+tool=Measure-CVal01.py toolSha256=b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4
+item=1 name=static flicker roi={"fullFrame": true, "height": 360, "width": 640, "x": 0, "y": 0}
+experiment="RGBA8 NNN-LDR.raw"
+modes={"classic": {"allBlackFrames": 0, "frames": 60, "maxRelativeLumaChange": 0.00011192420315510059, "maxTemporalMAD": 0.0012311486493632683, "nonFinite": "N/A (RGBA8 LDR)", "overThreshold": 0, "pairs": 59, "verdict": "PASS"}, "noisy": {"allBlackFrames": 0, "frames": 60, "maxRelativeLumaChange": 8.512434540615347e-05, "maxTemporalMAD": 0.0028708917807957375, "nonFinite": "N/A (RGBA8 LDR)", "overThreshold": 0, "pairs": 59, "verdict": "PASS"}, "rr": {"allBlackFrames": 0, "frames": 60, "maxRelativeLumaChange": 0.00022298998702646088, "maxTemporalMAD": 0.0004357293551556609, "nonFinite": "N/A (RGBA8 LDR)", "overThreshold": 0, "pairs": 59, "verdict": "PASS"}}
+thresholds={"relativeLumaChange": 0.005, "temporalMAD": 0.005}
+verdictScope="rr"
+verdict=PASS

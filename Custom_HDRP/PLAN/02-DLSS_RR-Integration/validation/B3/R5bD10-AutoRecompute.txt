@@ -1,0 +1,11 @@
+tool=Measure-CVal01.py toolSha256=b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4
+item=8 name=exposure (R5b/D10) roi={"fullFrame": true, "height": 360, "width": 640, "x": 0, "y": 0}
+experiment="RGBA8 NNN-LDR.raw"
+frames=4
+ratioMin=0.9543382364739292
+ratioMax=0.9613928136329283
+maxFrameChangeRR=0.00551308660416989
+maxFrameChangeClassic=0.0026066674973443628
+badFrames=[0, 1, 2, 3]
+thresholds={"frameChange": 0.005, "ratioMax": 1.02, "ratioMin": 0.98}
+verdict=FAIL

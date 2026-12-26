@@ -366,7 +366,7 @@ def audit_rigid(captures, root, full=False):
 
 def audit_execution(evaluations, frame_rows, root):
     root = root.resolve()
-    samples = {'BeforeNative', 'Fallback', 'NativeOutput', 'BeforePost', 'UberInput'}
+    samples_base = {'BeforeNative', 'Fallback', 'NativeOutput', 'BeforePost'}
     completed_frames = set()
     counts = {'success': 0, 'sdkFailureFallback': 0}
     epochs = {}
@@ -416,6 +416,10 @@ def audit_execution(evaluations, frame_rows, root):
               receipt.get('format') == 'R16G16B16A16_SFloat', 'invalid FP16 execution extent or format')
         pixel_count = size[0] * size[1]
         pixels = receipt.get('pixels')
+        post_chain = pixels.keys() & {'UberInput', 'PostChainInput'} if isinstance(pixels, dict) else set()
+        check(len(post_chain) == 1, 'missing or ambiguous independent FP16 post-chain read')
+        post_name = next(iter(post_chain))
+        samples = samples_base | {post_name}
         check(isinstance(pixels, dict) and pixels.keys() == samples, 'missing or unexpected independent FP16 reads')
         data, identities = {}, {}
         for name in sorted(samples):
@@ -431,13 +435,13 @@ def audit_execution(evaluations, frame_rows, root):
             check(all(word & 0x7c00 != 0x7c00 for (word,) in struct.iter_unpack('<H', raw)), f'{name} has nonfinite pixels')
             data[name], identities[name] = raw, source['texture']
             files.add(path)
-        check(identities['BeforeNative'] == identities['NativeOutput'] and identities['BeforePost'] == identities['UberInput'] and
+        check(identities['BeforeNative'] == identities['NativeOutput'] and identities['BeforePost'] == identities[post_name] and
               len({identities['Fallback'], identities['NativeOutput'], identities['BeforePost']}) == 3,
               'Native/fallback/post/Uber texture identities do not match the handoff')
         before, fallback, output = (data[k] for k in ('BeforeNative', 'Fallback', 'NativeOutput'))
         check(not any(before) and any(fallback[i:i + 6] != fallback[:6] for i in range(8, len(fallback), 8)),
               'missing cleared sentinel or spatially varying fallback')
-        check(output == data['BeforePost'] == data['UberInput'], 'Native output did not reach actual Uber bit-for-bit')
+        check(output == data['BeforePost'] == data[post_name], 'Native output did not reach actual Uber bit-for-bit')
         if outcome == 'Success':
             check(any(output[i:i + 6] != output[:6] for i in range(8, len(output), 8)) and
                   any(output[i:i + 6] != fallback[i:i + 6] for i in range(0, len(output), 8)),
