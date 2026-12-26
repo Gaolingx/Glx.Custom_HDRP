@@ -501,14 +501,14 @@ namespace UnityEditor.Rendering.HighDefinition
 #endif
 
         static readonly GUIContent s_AllowRayReconstruction = EditorGUIUtility.TrTextContent("Allow DLSS Ray Reconstruction",
-            "Allows an explicitly enabled DLSS Ray Reconstruction runtime backend to use this HDRP path. Off by default; without a usable backend or explicit user opt-in, rendering falls back to Classic.");
+            "Grants permission for HDRP to use DLSS Ray Reconstruction. RR still requires Windows D3D12 (launch the Editor with -force-d3d12-debug), the explicit user RR opt-in, Ray Tracing + SSR + SSGI enabled, and an eligible primary Game camera with post-processing. Off by default; otherwise HDRP falls back to Classic.");
 
         static void Drawer_SectionDynamicResolutionSettings(SerializedHDRenderPipelineAsset serialized, Editor owner)
         {
             var rr = serialized.renderPipelineSettings.allowDLSSRayReconstruction;
             EditorGUILayout.PropertyField(rr, s_AllowRayReconstruction);
             if (rr.boolValue || rr.hasMultipleDifferentValues)
-                EditorGUILayout.HelpBox(L10n.Tr("This permission does not enable Ray Reconstruction by itself. Runtime still needs an explicit user opt-in plus a compatible D3D12 backend and an eligible camera; otherwise it falls back to Classic."), MessageType.Info);
+                EditorGUILayout.HelpBox(L10n.Tr("Allowing DLSS Ray Reconstruction only permits HDRP to use the RR path; it does not enable RR by itself. To turn RR on: run on Windows D3D12 (Editor must be started with -force-d3d12-debug), enable the explicit DLSS-RR user option, keep Ray Tracing, Screen Space Reflections (SSR) and SSGI enabled with an FP16/R11G11B10 color buffer, and render from an eligible primary Game camera with post-processing. Default is off; if any requirement or backend is missing, rendering falls back to Classic."), MessageType.Info);
 
             EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.enabled, Styles.enabled);
 
