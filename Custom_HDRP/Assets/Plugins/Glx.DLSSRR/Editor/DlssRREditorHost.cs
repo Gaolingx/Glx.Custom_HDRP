@@ -731,8 +731,9 @@ namespace Glx.DLSSRR.Editor
                 if (settings.postProcessSettings.bufferFormat == PostProcessBufferFormat.R11G11B10)
                     Debug.LogWarning("[Glx.DLSSRR] HDRP post-processing buffer is R11G11B10; the RR source is quantized to 11/10-bit HDR and may lose alpha and precision, which may affect DLSS-RR quality. Continuing.");
                 else
-                    Require(settings.postProcessSettings.bufferFormat == PostProcessBufferFormat.R16G16B16A16,
-                        "RR requires an FP16 or R11G11B10 HDRP post-processing buffer on the active pipeline asset.");
+                    Require(settings.postProcessSettings.bufferFormat == PostProcessBufferFormat.R16G16B16A16 ||
+                        settings.postProcessSettings.bufferFormat == PostProcessBufferFormat.R32G32B32A32,
+                        "RR requires an R16G16B16A16, R11G11B10 or R32G32B32A32 HDRP post-processing buffer on the active pipeline asset.");
                 Require(settings.supportRayTracing && settings.supportSSR && settings.supportSSGI,
                     "RR requires Ray Tracing, SSR and SSGI to be supported by the active pipeline asset.");
                 Require(!UnityEngine.FrameDebugger.enabled,
