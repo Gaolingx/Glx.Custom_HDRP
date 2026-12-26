@@ -215,8 +215,6 @@ namespace Glx.DLSSRR.Editor
         static Camera[] s_OriginalCameras;
         static bool[] s_OriginalEnabled;
         static RenderTexture[] s_OriginalTargets;
-        static GameObject s_VolumeObject;
-        static VolumeProfile s_VolumeProfile;
         static DlssRREditorRegistrationBackend s_Backend;
         static FieldInfo s_FreshInputField;
         static string s_StopReason;
@@ -1255,47 +1253,13 @@ namespace Glx.DLSSRR.Editor
 
                 State = "ConfiguringContent";
                 hd.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
-                s_VolumeObject = new GameObject("GLX Editor RR Configuration");
-                var volume = s_VolumeObject.AddComponent<Volume>();
-                volume.isGlobal = true;
-                volume.priority = 10000;
-                s_VolumeProfile = volume.profile;
-                var reflections = s_VolumeProfile.Add<ScreenSpaceReflection>(true);
-                reflections.enabled.Override(true);
-                reflections.tracing.Override(RayCastingMode.RayTracing);
-                reflections.mode.Override(UnityEngine.Rendering.HighDefinition.RayTracingMode.Performance);
-                reflections.quality.levelAndOverride = (0, true);
-                reflections.fullResolution = true;
-                reflections.minSmoothness = 0f;
-                reflections.smoothnessFadeStart = .05f;
-                reflections.rayLength = 100f;
-                reflections.layerMask.Override(-1);
-                s_VolumeProfile.Add<SubSurfaceScattering>(true).rayTracing.Override(false);
-                var exposure = s_VolumeProfile.Add<Exposure>(true);
-                exposure.mode.Override(ExposureMode.Fixed);
-                exposure.fixedExposure.Override(10f);
-                exposure.compensation.Override(0f);
-                s_VolumeProfile.Add<Tonemapping>(true).mode.Override(TonemappingMode.Neutral);
-                foreach (var field in new[] { FrameSettingsField.DepthOfField, FrameSettingsField.MotionBlur,
-                    FrameSettingsField.PaniniProjection, FrameSettingsField.LensFlareDataDriven,
-                    FrameSettingsField.CustomPostProcess, FrameSettingsField.ColorGrading })
-                {
-                    hd.renderingPathCustomFrameSettings.SetEnabled(field, field == FrameSettingsField.ColorGrading);
-                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
-                }
-                foreach (var field in new[] { FrameSettingsField.Antialiasing, FrameSettingsField.Dithering,
-                             FrameSettingsField.FilmGrain, FrameSettingsField.Bloom })
-                {
-                    hd.renderingPathCustomFrameSettings.SetEnabled(field, false);
-                    hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
-                }
                 hd.hasPersistentHistory = true;
                 hd.customRenderingSettings = true;
                 foreach (var field in new[] { FrameSettingsField.Postprocess, FrameSettingsField.MotionVectors,
                     FrameSettingsField.ObjectMotionVectors, FrameSettingsField.RayTracing, FrameSettingsField.SSR,
                     FrameSettingsField.SubsurfaceScattering, FrameSettingsField.ExposureControl, FrameSettingsField.SSGI })
                 {
-                    hd.renderingPathCustomFrameSettings.SetEnabled(field, field != FrameSettingsField.SSGI);
+                    hd.renderingPathCustomFrameSettings.SetEnabled(field, true);
                     hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
                 }
 
@@ -1627,10 +1591,6 @@ namespace Glx.DLSSRR.Editor
                 s_ReadbackFrame = 0;
                 s_Reads.Clear();
                 if (!keepSession) ClosePreviewWindow();
-                DestroyHostObject(s_VolumeObject);
-                s_VolumeObject = null;
-                DestroyHostObject(s_VolumeProfile);
-                s_VolumeProfile = null;
                 if (s_Camera && s_Camera.targetTexture == s_Target) s_Camera.targetTexture = null;
                 DestroyHostObject(s_Target);
                 s_Target = null;
