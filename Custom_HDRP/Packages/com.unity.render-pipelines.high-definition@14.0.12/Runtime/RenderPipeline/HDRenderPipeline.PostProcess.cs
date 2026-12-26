@@ -597,14 +597,8 @@ namespace UnityEngine.Rendering.HighDefinition
                 TextureHandle rrOutput = default;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (m_RRGuideCapture != null && hdCamera.RRRequestedCandidate)
-                {
-#if UNITY_EDITOR
-                    rrOutput = m_RRGuideCapture.RRBeforePostPass(renderGraph, source, m_AfterDynamicResUpscaleRes);
-                    m_RRGuideCapture.CaptureExposure(renderGraph, renderGraph.ImportTexture(GetExposureTexture(hdCamera)));
-#endif
-                    if (!rrOutput.IsValid())
-                        m_RRGuideCapture.CaptureInput(renderGraph, source);
-                }
+                    rrOutput = m_DLSSPass.RenderRRBeforePost(renderGraph, hdCamera, m_RRGuideCapture, source,
+                        GetExposureTexture(hdCamera), m_AfterDynamicResUpscaleRes);
 #endif
                 if (rrOutput.IsValid())
                 {

@@ -1281,8 +1281,16 @@ namespace UnityEngine.Rendering.HighDefinition
                 return default;
 
             var target = new Vector2Int((int)width, (int)height);
-            if (TryPinRRSize(output, target, ref settings))
+            var pinned = settings;
+            if (TryPinRRSize(output, target, ref pinned))
+            {
+#if UNITY_EDITOR_WIN
+                if ((service as Glx.DLSSRR.Runtime.DLSSRRRuntimeService)?.EditorRegistration?.AdmitPipelineFrame is { } admit && !admit(camera))
+                    return default;
+#endif
+                settings = pinned;
                 return target;
+            }
 
             service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Unsupported,
                 DlssRRExecutionOutcome.NotSubmitted, -1, "RR optimal dimensions cannot be pinned with software DRS.");

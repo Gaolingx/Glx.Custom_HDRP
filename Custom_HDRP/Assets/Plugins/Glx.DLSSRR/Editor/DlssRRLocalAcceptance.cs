@@ -32,7 +32,9 @@ namespace Glx.DLSSRR.Editor
         static int s_CycleNumber;
         static readonly List<XElement> s_CycleStates = new List<XElement>();
         const int CycleCount = 2;
-        static readonly string[] HostPrefKeys = { "OutputWidth", "OutputHeight", "Quality", "Preset", "InputWidth", "InputHeight" };
+        const string FirstPlayReceiptKey = BaseKey + "FirstPlayReceipt";
+        static bool ReenterPlay => Environment.GetEnvironmentVariable("GLX_RR_ACCEPTANCE_REENTER_PLAY") == "1";
+        static readonly string[] HostPrefKeys = { "Display", "OutputWidth", "OutputHeight", "Quality", "Preset", "InputWidth", "InputHeight" };
 
         static void Require(bool condition, string message)
         {
@@ -99,7 +101,11 @@ namespace Glx.DLSSRR.Editor
             var presetText = Environment.GetEnvironmentVariable("GLX_RR_HOST_PRESET");
             if (!string.IsNullOrWhiteSpace(presetText))
                 Require(Enum.TryParse(presetText, true, out preset), "GLX_RR_HOST_PRESET is invalid.");
-            DlssRREditorHostSettings.Save(outputWidth, outputHeight, quality, preset, inputWidth, inputHeight);
+            var display = DlssRRHostDisplayMode.OffscreenPreview;
+            var displayText = Environment.GetEnvironmentVariable("GLX_RR_HOST_DISPLAY");
+            if (!string.IsNullOrWhiteSpace(displayText))
+                Require(Enum.TryParse(displayText, true, out display), "GLX_RR_HOST_DISPLAY is invalid.");
+            DlssRREditorHostSettings.Save(outputWidth, outputHeight, quality, preset, inputWidth, inputHeight, display);
         }
 
         public static void Start()
@@ -126,6 +132,9 @@ namespace Glx.DLSSRR.Editor
                 EditorSceneManager.OpenScene(ScenePath);
                 QualitySettings.renderPipeline = asset;
                 ApplyAcceptanceHostSettings();
+                Require(!ReenterPlay || DlssRREditorHostSettings.Display == DlssRRHostDisplayMode.GameView,
+                    "Play re-entry acceptance requires Game View.");
+                SessionState.EraseString(FirstPlayReceiptKey);
                 Require(DlssRRUserSettings.SetRayReconstructionEnabled(true),
                     "The explicit RR user option could not be enabled.");
                 File.WriteAllText(Path.Combine(s_Dir, "Command.txt"),
@@ -137,7 +146,8 @@ namespace Glx.DLSSRR.Editor
                     $"hostOutput={DlssRREditorHostSettings.OutputWidth}x{DlssRREditorHostSettings.OutputHeight}{Environment.NewLine}" +
                     $"hostInput={DlssRREditorHostSettings.InputWidth}x{DlssRREditorHostSettings.InputHeight}{Environment.NewLine}" +
                     $"hostQuality={DlssRREditorHostSettings.Quality}{Environment.NewLine}" +
-                    $"hostPreset={DlssRREditorHostSettings.Preset}{Environment.NewLine}");
+                    $"hostPreset={DlssRREditorHostSettings.Preset}{Environment.NewLine}" +
+                    $"hostDisplay={DlssRREditorHostSettings.Display}{Environment.NewLine}");
                 s_Finished = false;
                 s_StopRequested = false;
                 s_EnteredPlay = false;
@@ -165,6 +175,8 @@ namespace Glx.DLSSRR.Editor
                 s_EnteredPlay = true;
                 s_Deadline = EditorApplication.timeSinceStartup + 120;
             }
+            else if (ReenterPlay && s_CycleNumber == 2)
+                EditorApplication.delayCall += EnterSecondPlay;
         }
 
         static void LoadSession()
@@ -178,6 +190,12 @@ namespace Glx.DLSSRR.Editor
             s_EnteredPlay = false;
             s_CycleNumber = 1;
             s_CycleStates.Clear();
+            var first = SessionState.GetString(FirstPlayReceiptKey, string.Empty);
+            if (ReenterPlay && first.Length != 0)
+            {
+                s_CycleStates.Add(XElement.Parse(first));
+                s_CycleNumber = 2;
+            }
             s_Deadline = EditorApplication.timeSinceStartup + 60;
         }
 
@@ -187,6 +205,27 @@ namespace Glx.DLSSRR.Editor
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
             EditorApplication.update -= Tick;
             EditorApplication.update += Tick;
+            DlssRREditorHostRuntime.SessionStopped -= OnHostStopped;
+            DlssRREditorHostRuntime.SessionStopped += OnHostStopped;
+        }
+
+        static void OnHostStopped()
+        {
+            if (!ReenterPlay || s_Finished || s_CycleNumber != 1 || !s_StopRequested ||
+                !DlssRREditorHostRuntime.HasWarmSession) return;
+            var first = new XElement("cycle", new XAttribute("index", 1), HostState());
+            s_CycleStates.Add(first);
+            SessionState.SetString(FirstPlayReceiptKey, first.ToString(SaveOptions.DisableFormatting));
+            s_CycleNumber = 2;
+            s_StopRequested = s_EnteredPlay = false;
+            EditorApplication.delayCall += EnterSecondPlay;
+        }
+
+        static void EnterSecondPlay()
+        {
+            if (!s_Finished && !EditorApplication.isPlaying && !EditorApplication.isPlayingOrWillChangePlaymode &&
+                !DlssRREditorHostRuntime.Active)
+                EditorApplication.EnterPlaymode();
         }
 
         static void OnPlayModeStateChanged(PlayModeStateChange state)
@@ -200,6 +239,8 @@ namespace Glx.DLSSRR.Editor
                     QualitySettings.renderPipeline = asset;
                 DlssRREditorHostRuntime.StartIfAllowed();
             }
+            else if (state == PlayModeStateChange.EnteredEditMode && ReenterPlay && s_CycleNumber == 2)
+                EditorApplication.delayCall += EnterSecondPlay;
         }
 
         static bool AcceptanceSucceeded() =>
@@ -226,6 +267,16 @@ namespace Glx.DLSSRR.Editor
                 if (DlssRREditorHostRuntime.Completed)
                 {
                     bool success = AcceptanceSucceeded();
+                    if (ReenterPlay && success)
+                    {
+                        var first = s_CycleStates[0].Element("editor-rr-host");
+                        success = (bool)first.Attribute("visibleProofVerified") && (bool)first.Attribute("releaseSubmitted") &&
+                            (ulong)first.Attribute("releaseTarget") > (ulong)first.Attribute("lastBoundary") &&
+                            (ulong)first.Attribute("releaseCompletedFence") >= (ulong)first.Attribute("releaseTarget") &&
+                            (ulong)first.Attribute("deviceGeneration") == DlssRREditorHostRuntime.DeviceGeneration &&
+                            (ulong)first.Attribute("sdkStartTarget") == DlssRREditorHostRuntime.SdkStartTarget &&
+                            (uint)first.Attribute("lastHandle") != DlssRREditorHostRuntime.LastHandle;
+                    }
                     s_CycleStates.Add(new XElement("cycle", new XAttribute("index", s_CycleNumber), HostState()));
                     if (!success)
                     {
@@ -255,12 +306,23 @@ namespace Glx.DLSSRR.Editor
                     RestoreAndExit(1);
                     return;
                 }
-                if (!s_StopRequested && DlssRREditorHostRuntime.SuccessfulFrames >= 4)
+                bool firstPlayStop = ReenterPlay && s_CycleNumber == 1;
+                if (!s_StopRequested && DlssRREditorHostRuntime.SuccessfulFrames >= 4 &&
+                    (!firstPlayStop || DlssRREditorHostRuntime.FrameInFlight))
                 {
-                    s_StopRequested = true;
-                    s_Deadline = EditorApplication.timeSinceStartup + 90;
-                    DlssRREditorHostRuntime.RequestStop();
-                    DlssRRUserSettings.SetRayReconstructionEnabled(false);
+                    if (firstPlayStop)
+                    {
+                        s_StopRequested = true;
+                        s_Deadline = EditorApplication.timeSinceStartup + 90;
+                        EditorApplication.ExitPlaymode();
+                    }
+                    else
+                    {
+                        s_StopRequested = true;
+                        s_Deadline = EditorApplication.timeSinceStartup + 90;
+                        DlssRREditorHostRuntime.RequestStop();
+                        DlssRRUserSettings.SetRayReconstructionEnabled(false);
+                    }
                 }
                 if (EditorApplication.timeSinceStartup > s_Deadline)
                 {
@@ -281,6 +343,7 @@ namespace Glx.DLSSRR.Editor
         static XElement HostState() =>
             new XElement("editor-rr-host",
                 new XAttribute("completed", DlssRREditorHostRuntime.Completed),
+                new XAttribute("displayMode", DlssRREditorHostRuntime.GameViewOutput ? "GameView" : "OffscreenPreview"),
                 new XAttribute("state", DlssRREditorHostRuntime.State ?? string.Empty),
                 new XAttribute("error", DlssRREditorHostRuntime.Error ?? string.Empty),
                 new XAttribute("cleanupError", DlssRREditorHostRuntime.CleanupError ?? string.Empty),
@@ -349,7 +412,9 @@ namespace Glx.DLSSRR.Editor
                 new XAttribute("defaultModeRemainsOff", true),
                 new XAttribute("sdkUnloadResidualRecorded", DlssRREditorHostRuntime.SdkUnloadStatus != 0),
                 new XAttribute("cycles", s_CycleStates.Count),
+                new XAttribute("playReentry", ReenterPlay),
                 new XElement("limits",
+                    ReenterPlay ? "Normal Stop with RR in flight, immediate Play re-entry, retained SDK and a new RR viewport. Local Windows Editor only." :
                     "Local Windows Editor acceptance covers the explicit user option, HDRP asset gate, late backend registration, visible native RR frame, release/retirement, Present restore and repeated user-enable cycles in one Play session. It does not establish clean SDK module unload (nvngx_dlssd.dll may remain loaded), Player runtime support, production support, release or redistribution."),
                 new XElement("cycles-run", s_CycleStates),
                 HostState());
@@ -392,6 +457,9 @@ namespace Glx.DLSSRR.Editor
             s_Finished = true;
             EditorApplication.update -= Tick;
             EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+            DlssRREditorHostRuntime.SessionStopped -= OnHostStopped;
+            EditorApplication.delayCall -= EnterSecondPlay;
+            SessionState.EraseString(FirstPlayReceiptKey);
             try
             {
                 if (string.IsNullOrEmpty(s_OriginalPipelinePath))

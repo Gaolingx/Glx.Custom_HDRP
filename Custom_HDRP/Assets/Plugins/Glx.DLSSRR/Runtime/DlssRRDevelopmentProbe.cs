@@ -243,6 +243,9 @@ namespace Glx.DLSSRR.Runtime
             admittedViewport = rrViewport;
         }
 
+        public Func<UnityEngine.Camera, bool> AdmitPipelineFrame { get; set; }
+        public bool UsesPipelineScheduling => AdmitPipelineFrame != null;
+
         public void StopExecutionAdmission() => executionStopped = true;
 
         public (uint frames, uint evaluates) ExecutionCounts()

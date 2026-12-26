@@ -97,7 +97,12 @@ namespace UnityEngine.Rendering.HighDefinition
         readonly RTHandle[] m_Textures = new RTHandle[Count];
         readonly IntPtr[] m_Pointers = new IntPtr[Count];
         RRInputCapture m_Layout;
+#if UNITY_EDITOR_WIN
+        const string GenerationKey = "Glx.DLSSRR.ResourceGeneration";
+        static ulong s_Generation = ulong.Parse(UnityEditor.SessionState.GetString(GenerationKey, "0"));
+#else
         static ulong s_Generation;
+#endif
         ulong m_Generation, m_Serial, m_Lease, m_NativeGeneration;
         int m_ReleaseTicket;
         RenderTexture[] m_RetiringTextures;
@@ -121,6 +126,9 @@ namespace UnityEngine.Rendering.HighDefinition
                     }
                     m_Layout = layout;
                     m_Generation = ++s_Generation;
+#if UNITY_EDITOR_WIN
+                    UnityEditor.SessionState.SetString(GenerationKey, m_Generation.ToString());
+#endif
                 }
                 finally
                 {
@@ -157,7 +165,11 @@ namespace UnityEngine.Rendering.HighDefinition
                 useMipMap = false,
                 useDynamicScale = false
             };
-            var rt = new RenderTexture(desc) { name = "RR " + slot, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var rt = new RenderTexture(desc)
+            {
+                name = "RR " + slot, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
             int index = (int)slot;
             m_Textures[index] = RTHandles.Alloc(rt);
             if (!rt.Create() || rt.width != size.x || rt.height != size.y ||

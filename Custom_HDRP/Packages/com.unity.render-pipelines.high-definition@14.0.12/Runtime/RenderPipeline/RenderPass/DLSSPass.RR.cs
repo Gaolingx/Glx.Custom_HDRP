@@ -1,4 +1,5 @@
 using Glx.DLSSRR.Contracts;
+using UnityEngine.Experimental.Rendering.RenderGraphModule;
 
 namespace UnityEngine.Rendering.HighDefinition
 {
@@ -6,6 +7,21 @@ namespace UnityEngine.Rendering.HighDefinition
     {
         internal static bool SupportsRayReconstruction(IDlssRRRuntimeService service)
             => service?.RequestedMode == DlssRRRequestedMode.RayReconstruction && service.QuerySupport(out _, out _);
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal TextureHandle RenderRRBeforePost(RenderGraph graph, HDCamera camera, RRGuideCapture capture,
+            TextureHandle source, RTHandle exposure, Vector2Int outputSize)
+        {
+            if (!camera.RRRequestedCandidate || capture == null) return default;
+#if UNITY_EDITOR
+            var output = capture.RRBeforePostPass(graph, source, outputSize);
+            capture.CaptureExposure(graph, graph.ImportTexture(exposure));
+            if (output.IsValid()) return output;
+#endif
+            capture.CaptureInput(graph, source);
+            return default;
+        }
+#endif
 
         // Main-thread C3 adapter. The injected service can be a fake; no viewport or frame
         // commands are issued by preflight, even when the selected route is RR.

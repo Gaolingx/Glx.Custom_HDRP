@@ -162,7 +162,8 @@ namespace UnityEngine.Rendering.HighDefinition
             var lease = m_RRGuideProductionLease;
             var executionReadback = editor.ExecutionReadback;
             if (lease == 0 || lease != m_RREditorAllocationLease ||
-                (editor.LiveExecution && (executionReadback == null || RRGuideCapture.ReplayFreshInputVerified == null))) return;
+                (editor.LiveExecution && !editor.UsesPipelineScheduling &&
+                    (executionReadback == null || RRGuideCapture.ReplayFreshInputVerified == null))) return;
             var resources = m_RRGuideResources;
             var layout = resources.Layout(lease);
             var bindings = new System.Collections.Generic.List<DlssRRResourceDesc>(layout.sss ? 9 : 8);

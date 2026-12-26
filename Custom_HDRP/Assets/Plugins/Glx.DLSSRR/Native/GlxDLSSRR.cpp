@@ -3515,6 +3515,19 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_begin_execution
     return GLX_RR_OK;
 }
 
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_end_user_execution(uint64_t generation)
+{
+    Guard lock;
+    const auto device = editorPresentDevice(generation);
+    if (device != GLX_RR_OK) return device;
+    if (generation != editorExecutionDevice || !editorExecutionBudget.userOptIn()) return GLX_RR_E_UNAVAILABLE;
+    if (editorLeaseBusy() || editorAllocation.handle || editorAllocation.started ||
+        (editorGenerations && !editorGenerations->canShutdown(generation))) return GLX_RR_E_PENDING;
+    editorExecutionBudget.reset();
+    editorExecutionDevice = 0;
+    return GLX_RR_OK;
+}
+
 extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_admit_execution_render(uint64_t generation,
     uint32_t ordinal, uint32_t unityFrame, uint32_t rrViewport)
 {
