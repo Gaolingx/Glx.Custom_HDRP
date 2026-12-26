@@ -1,5 +1,6 @@
 #if UNITY_EDITOR_WIN
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Xml.Linq;
 using Glx.DLSSRR.Runtime;
@@ -27,6 +28,9 @@ namespace Glx.DLSSRR.Editor
         static bool s_StopRequested;
         static bool s_Finished;
         static double s_Deadline;
+        static int s_CycleNumber;
+        static readonly List<XElement> s_CycleStates = new List<XElement>();
+        const int CycleCount = 2;
 
         static void Require(bool condition, string message)
         {
@@ -67,6 +71,8 @@ namespace Glx.DLSSRR.Editor
                 s_Finished = false;
                 s_StopRequested = false;
                 s_EnteredPlay = false;
+                s_CycleNumber = 1;
+                s_CycleStates.Clear();
                 s_Deadline = EditorApplication.timeSinceStartup + 60;
                 Hook();
                 EditorApplication.EnterPlaymode();
@@ -100,6 +106,8 @@ namespace Glx.DLSSRR.Editor
             s_Finished = false;
             s_StopRequested = false;
             s_EnteredPlay = false;
+            s_CycleNumber = 1;
+            s_CycleStates.Clear();
             s_Deadline = EditorApplication.timeSinceStartup + 60;
         }
 
@@ -131,7 +139,8 @@ namespace Glx.DLSSRR.Editor
             DlssRREditorHostRuntime.ReleaseLastWork != 0 &&
             DlssRREditorHostRuntime.ReleaseLastWork == DlssRREditorHostRuntime.LastTarget &&
             DlssRREditorHostRuntime.ReleaseCompletedFence >= DlssRREditorHostRuntime.ReleaseTarget &&
-            DlssRREditorHostRuntime.SdkStopStatus == 0 && DlssRREditorHostRuntime.PresentRestoreStatus == 0;
+            DlssRREditorHostRuntime.SdkStopStatus == 0 && DlssRREditorHostRuntime.PresentRestoreStatus == 0 &&
+            DlssRREditorHostRuntime.HostResetStatus == 0;
 
         static void Tick()
         {
@@ -147,8 +156,25 @@ namespace Glx.DLSSRR.Editor
                 if (DlssRREditorHostRuntime.Completed)
                 {
                     bool success = AcceptanceSucceeded();
-                    WriteReport(success ? null : new InvalidOperationException("Host finished without satisfying the local acceptance checks."));
-                    RestoreAndExit(success ? 0 : 1);
+                    s_CycleStates.Add(new XElement("cycle", new XAttribute("index", s_CycleNumber), HostState()));
+                    if (!success)
+                    {
+                        WriteReport(new InvalidOperationException($"Host cycle {s_CycleNumber} finished without satisfying the local acceptance checks."));
+                        RestoreAndExit(1);
+                        return;
+                    }
+                    if (s_CycleNumber < CycleCount)
+                    {
+                        ++s_CycleNumber;
+                        s_StopRequested = false;
+                        s_Deadline = EditorApplication.timeSinceStartup + 90;
+                        if (!DlssRRUserSettings.SetRayReconstructionEnabled(true))
+                            throw new InvalidOperationException("The explicit RR user option could not be re-enabled for the next cycle.");
+                        DlssRREditorHostRuntime.StartIfAllowed();
+                        return;
+                    }
+                    WriteReport(null);
+                    RestoreAndExit(0);
                     return;
                 }
                 if (!string.IsNullOrEmpty(DlssRREditorHostRuntime.Error))
@@ -228,7 +254,8 @@ namespace Glx.DLSSRR.Editor
                 new XAttribute("sdkStopFenceTarget", DlssRREditorHostRuntime.SdkStopFenceTarget),
                 new XAttribute("sdkStopFenceCompleted", DlssRREditorHostRuntime.SdkStopFenceCompleted),
                 new XAttribute("sdkUnloadStatus", DlssRREditorHostRuntime.SdkUnloadStatus),
-                new XAttribute("presentRestoreStatus", DlssRREditorHostRuntime.PresentRestoreStatus));
+                new XAttribute("presentRestoreStatus", DlssRREditorHostRuntime.PresentRestoreStatus),
+                new XAttribute("hostResetStatus", DlssRREditorHostRuntime.HostResetStatus));
 
         static void WriteReport(Exception error)
         {
@@ -244,8 +271,10 @@ namespace Glx.DLSSRR.Editor
                 new XAttribute("userOptionEnabledByTest", true),
                 new XAttribute("defaultModeRemainsOff", true),
                 new XAttribute("sdkUnloadResidualRecorded", DlssRREditorHostRuntime.SdkUnloadStatus != 0),
+                new XAttribute("cycles", s_CycleStates.Count),
                 new XElement("limits",
-                    "Local Windows Editor acceptance covers the explicit user option, HDRP asset gate, late backend registration, visible native RR frame, release/retirement and Present restore. It does not establish clean SDK module unload (nvngx_dlssd.dll may remain loaded), Player runtime support, production support, release or redistribution."),
+                    "Local Windows Editor acceptance covers the explicit user option, HDRP asset gate, late backend registration, visible native RR frame, release/retirement, Present restore and repeated user-enable cycles in one Play session. It does not establish clean SDK module unload (nvngx_dlssd.dll may remain loaded), Player runtime support, production support, release or redistribution."),
+                new XElement("cycles-run", s_CycleStates),
                 HostState());
             var rgba = DlssRREditorHostRuntime.FirstFrameRgba;
             if (rgba != null && DlssRREditorHostRuntime.FirstFrameSize.x > 0 && DlssRREditorHostRuntime.FirstFrameSize.y > 0)

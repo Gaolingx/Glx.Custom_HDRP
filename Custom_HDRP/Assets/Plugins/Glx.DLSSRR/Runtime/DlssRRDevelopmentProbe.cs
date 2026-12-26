@@ -275,6 +275,7 @@ namespace Glx.DLSSRR.Runtime
             (allocationHandoff == AllocationHandoff.Accepted || BoundExecutionStage == ExecutionStage.BeforeEvaluate &&
                 (allocationCancelled || allocationHandoff == AllocationHandoff.Unknown));
         public bool HoldsExecutionLease => AllocationOnly || LiveExecution;
+        public bool HasActiveRegistration => ticket != 0 || registered || s_PinnedUnresolvedLease == this;
         public bool HasPendingExecutionReset => requestedReset != recordedReset;
         public bool RequiresExecutionReset => handle == 0 || HasPendingExecutionReset;
         public bool OwnsExecutionViewport(uint viewport) => LiveExecution && !executionStopped && viewport != 0 &&

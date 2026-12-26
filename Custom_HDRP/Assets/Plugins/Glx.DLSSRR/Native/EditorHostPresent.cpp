@@ -72,6 +72,15 @@ int stop()
     if (!windowThread) return 0;
     armed.store(false, std::memory_order_release);
     closeSdkCommon();
-    return glx_present_stop();
+    const int result = glx_present_stop();
+    if (result == 0)
+    {
+        target = nullptr;
+        patchCount = 0;
+        bridge = {};
+        sequence.store(0, std::memory_order_relaxed);
+        windowThread = 0;
+    }
+    return result;
 }
 }

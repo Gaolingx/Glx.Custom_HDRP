@@ -47,6 +47,7 @@ namespace Glx.DLSSRR.Editor
             [MarshalAs(UnmanagedType.LPWStr)] string path);
         [DllImport(Dll)] static extern int glx_rr_editor_host_present_candidate(ulong generation);
         [DllImport(Dll)] static extern int glx_rr_editor_host_present_stop();
+        [DllImport(Dll)] static extern int glx_rr_editor_host_reset();
         [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_start(ulong generation, in InitDesc config,
             out int id, out IntPtr callback);
         [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_stop(ulong generation, out int id, out IntPtr callback);
@@ -165,6 +166,7 @@ namespace Glx.DLSSRR.Editor
         public static int SdkStopStatus { get; private set; } = -1;
         public static int SdkUnloadStatus { get; private set; } = -1;
         public static int PresentRestoreStatus { get; private set; } = -1;
+        public static int HostResetStatus { get; private set; } = -1;
         public static ulong SdkStopFenceTarget { get; private set; }
         public static ulong SdkStopFenceCompleted { get; private set; }
 
@@ -253,6 +255,11 @@ namespace Glx.DLSSRR.Editor
                 Debug.LogWarning("[Glx.DLSSRR] Active HDRP pipeline asset does not allow DLSS Ray Reconstruction; falling back to Classic.");
                 return;
             }
+            if (UnityEngine.FrameDebugger.enabled)
+            {
+                Debug.LogWarning("[Glx.DLSSRR] Frame Debugger is enabled; RR host cannot run and falls back to Classic. Close Frame Debugger and re-enter Play Mode.");
+                return;
+            }
             var service = DlssRRServiceRegistry.Service as DLSSRRRuntimeService;
             if (service == null)
             {
@@ -305,7 +312,7 @@ namespace Glx.DLSSRR.Editor
             ReleaseLastWork = ReleaseTarget = ReleaseCompletedFence = 0;
             RegistrationDiscarded = false;
             SdkStopTarget = SdkStopCompleted = SdkStopFenceTarget = SdkStopFenceCompleted = 0;
-            SdkStopStatus = SdkUnloadStatus = PresentRestoreStatus = -1;
+            SdkStopStatus = SdkUnloadStatus = PresentRestoreStatus = HostResetStatus = -1;
         }
 
         static void Tick()
@@ -524,6 +531,8 @@ namespace Glx.DLSSRR.Editor
                     "RR requires an FP16 HDRP post-processing buffer on the active pipeline asset.");
                 Require(settings.supportRayTracing && settings.supportSSR && settings.supportSSGI,
                     "RR requires Ray Tracing, SSR and SSGI to be supported by the active pipeline asset.");
+                Require(!UnityEngine.FrameDebugger.enabled,
+                    "Frame Debugger is enabled; close it and re-enter Play Mode before running RR.");
 
                 State = "PreparingScene";
                 camera = Camera.main;
@@ -740,9 +749,19 @@ namespace Glx.DLSSRR.Editor
                 while (!s_StopRequested && DlssRRUserSettings.RayReconstructionEnabled &&
                     service.RequestedMode == DlssRRRequestedMode.RayReconstruction)
                 {
+                    if (UnityEngine.FrameDebugger.enabled)
+                    {
+                        Debug.LogWarning("[Glx.DLSSRR] Frame Debugger is enabled; stopping the RR Editor host and returning to Classic.");
+                        break;
+                    }
                     yield return null;
                     if (s_StopRequested || !DlssRRUserSettings.RayReconstructionEnabled ||
                         service.RequestedMode != DlssRRRequestedMode.RayReconstruction) break;
+                    if (UnityEngine.FrameDebugger.enabled)
+                    {
+                        Debug.LogWarning("[Glx.DLSSRR] Frame Debugger is enabled; stopping the RR Editor host and returning to Classic.");
+                        break;
+                    }
                     if (Time.frameCount <= lastAdmittedFrame) continue;
 
                     int unityFrame = Time.frameCount;
@@ -903,7 +922,14 @@ namespace Glx.DLSSRR.Editor
                 if (s_Backend != null) s_Backend.ExecutionReadback = null;
                 if (presentArmed)
                 {
-                    try { glx_rr_editor_host_present_stop(); PresentRestoreStatus = 0; } catch (Exception cleanup) { CleanupError += cleanup.Message; }
+                    try
+                    {
+                        int restore = glx_rr_editor_host_present_stop();
+                        PresentRestoreStatus = restore;
+                        if (restore != 0)
+                            CleanupError = (CleanupError ?? string.Empty) + " Present restore after failure: " + restore + ".";
+                    }
+                    catch (Exception cleanup) { CleanupError += cleanup.Message; }
                 }
                 s_Backend = null;
                 if (s_Window) { s_Window.Close(); s_Window = null; }
@@ -931,6 +957,19 @@ namespace Glx.DLSSRR.Editor
                 s_OriginalEnabled = null;
                 s_OriginalTargets = null;
                 s_Camera = null;
+                try
+                {
+                    HostResetStatus = glx_rr_editor_host_reset();
+                    if (HostResetStatus != 0)
+                        CleanupError = (CleanupError ?? string.Empty) + " Editor host reset: " + HostResetStatus + ".";
+                }
+                catch (Exception cleanup)
+                {
+                    HostResetStatus = int.MinValue;
+                    CleanupError = (CleanupError ?? string.Empty) + cleanup.Message;
+                }
+                if (HostResetStatus == 0)
+                    service.TryInstallBackend(new DeferredBackend(), out _);
                 if (!sdkStopped && sdkStarted)
                     CleanupError = (CleanupError ?? string.Empty) + " SDK stop not completed before cleanup.";
             }

@@ -76,6 +76,8 @@ constexpr Binary binaries[] = {
     {L"nvngx_dlssd.dll", "c81bbf920c5cc710ca07b304ba1994ab5f8b003892c8f1d07e411850480f2120"},
     {L"NvLowLatencyVk.dll", "2a77dc3e1c724b7eea5755be0ae7423752e79a2459fae72181a9f00e3507e5d6"}
 };
+// SDK modules such as nvngx_dlssd.dll may stay resident after a clean shutdown.
+HMODULE priorResident[_countof(binaries)]{};
 constexpr auto feature = sl::kFeatureDLSS_RR;
 #if defined(GLX_RR_EDITOR_DEV_HOST) || defined(GLX_RR_N3_WARP_TESTS)
 struct BarrierMismatchEvidence {
@@ -348,6 +350,7 @@ void release()
 {
     if (session.module) FreeLibrary(session.module);
     for (HANDLE h : session.files) if (h && h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    for (size_t i = 0; i < _countof(binaries); ++i) priorResident[i] = GetModuleHandleW(binaries[i].name);
     session = {};
 }
 
@@ -458,7 +461,8 @@ Status start(const GlxRRInitDesc& d)
     for (size_t i = 0; i < _countof(binaries); ++i) {
         const auto& binary = binaries[i];
         swprintf_s(path, L"%ls\\%ls", s.directory, binary.name);
-        if (GetModuleHandleW(binary.name)) return {GLX_RR_E_UNAVAILABLE, "plugin: already loaded outside session"};
+        if (const auto loaded = GetModuleHandleW(binary.name); loaded && loaded != priorResident[i])
+            return {GLX_RR_E_UNAVAILABLE, "plugin: already loaded outside session"};
         // Deny replacement and writes through shutdown, including delay-loaded dependencies.
         s.files[i] = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (s.files[i] == INVALID_HANDLE_VALUE || !trusted(s.files[i], path, binary.sha256)) {
@@ -1469,6 +1473,13 @@ public:
     }
 
     void stop() noexcept { accepting = false; }
+    void reset() noexcept
+    {
+        admitted.fill({});
+        userAdmitted = {};
+        frames = calls = frameLimit = evaluateLimit = lastEvaluateTicket = 0;
+        started = accepting = beforeEvaluate = userStage = false;
+    }
     uint32_t renderedFrames() const noexcept { return frames; }
     uint32_t evaluateCalls() const noexcept { return calls; }
 
@@ -2825,6 +2836,27 @@ std::optional<n4::GenerationHost> editorGenerations;
 int32_t lastEditorRegistration{};
 n4::EditorRunBudget editorExecutionBudget;
 uint64_t editorExecutionDevice{};
+
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_reset()
+{
+    Guard lock;
+    auto& h = unityHost;
+    if (!h.graphics) return GLX_RR_E_NOT_INITIALIZED;
+    if (session.module || (editorSdk.begin.id >= 0 && editorSdk.begin.result == GLX_RR_E_PENDING))
+        return GLX_RR_E_PENDING;
+    if (editorLeaseBusy() || editorAllocation.handle || editorAllocation.started) return GLX_RR_E_PENDING;
+    if (editorGenerations && !editorGenerations->canShutdown(h.generation)) return GLX_RR_E_PENDING;
+    editorGenerations.reset();
+    h.accepted = h.rejected = 0;
+    h.device.Reset();
+    h.fence.Reset();
+    h.queue.Reset();
+    h.target = h.adapterLuid = h.thread = 0;
+    editorSdk = {};
+    editorExecutionBudget.reset();
+    editorExecutionDevice = 0;
+    return GLX_RR_OK;
+}
 
 bool editorLeaseBusy() { return editorRegistration.ticket != 0; }
 
