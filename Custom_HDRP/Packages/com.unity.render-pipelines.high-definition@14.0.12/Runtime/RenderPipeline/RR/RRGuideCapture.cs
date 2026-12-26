@@ -20,6 +20,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
         bool EnsureRRGuideProductionResources()
         {
+#if UNITY_EDITOR
             const string root = "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RR/";
             if (!m_RRGuideProductionMaterial)
             {
@@ -33,6 +34,10 @@ namespace UnityEngine.Rendering.HighDefinition
             }
             if (m_RRGuideResources == null) m_RRGuideResources = new RRGuideResources();
             return m_RRGuideProductionMaterial && m_RRGuideProductionUnpack != null;
+#else
+            // Guide shaders are only reachable through AssetDatabase; Players stay on Classic until the assets ship in a runtime-loadable form.
+            return false;
+#endif
         }
 
         void RetireRRGuideProductionLease()

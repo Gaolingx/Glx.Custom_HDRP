@@ -108,8 +108,12 @@ namespace Glx.DLSSRR.Runtime
             if (disposed) { reason = "Service stopped"; return false; }
             if (replacement == null) { reason = "Backend is null"; return false; }
             if (ReferenceEquals(backend, replacement)) { reason = string.Empty; return true; }
-            if (backend != null && initialized &&
-                !(backend is DlssRREditorRegistrationBackend editor && !editor.HasActiveRegistration))
+            bool replaceable = backend == null || !initialized;
+#if UNITY_EDITOR_WIN
+            if (!replaceable && backend is DlssRREditorRegistrationBackend editor && !editor.HasActiveRegistration)
+                replaceable = true;
+#endif
+            if (!replaceable)
             {
                 reason = "An initialized backend is already installed";
                 return false;
