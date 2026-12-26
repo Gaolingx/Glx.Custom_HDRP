@@ -29,6 +29,13 @@ namespace Glx.DLSSRR.Runtime
             Application.quitting += instance.Dispose;
         }
 
+#if UNITY_EDITOR_WIN
+        public static void EnsureEditorService()
+        {
+            if (Application.isPlaying && DlssRRServiceRegistry.Service == null) Bootstrap();
+        }
+#endif
+
         internal static DLSSRRRuntimeService Boot(DlssRRConfiguration defaults, string[] arguments,
             DlssRRBackendProvider provider, out string backendReason, Action<string> log = null)
         {

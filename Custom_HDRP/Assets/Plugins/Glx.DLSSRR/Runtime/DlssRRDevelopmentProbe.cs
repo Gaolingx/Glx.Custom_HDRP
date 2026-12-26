@@ -243,6 +243,8 @@ namespace Glx.DLSSRR.Runtime
             admittedViewport = rrViewport;
         }
 
+        public void StopExecutionAdmission() => executionStopped = true;
+
         public (uint frames, uint evaluates) ExecutionCounts()
         {
             if (!LiveExecution) throw new InvalidOperationException("No live Editor execution session.");
