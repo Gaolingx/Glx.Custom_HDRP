@@ -171,6 +171,10 @@ namespace Glx.DLSSRR.Runtime
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_get_optimal_settings(in NativeRRViewportDesc desc, out uint width, out uint height);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_get_optimal_settings_range(in NativeRRViewportDesc desc,
+            out uint optimalWidth, out uint optimalHeight, out uint minWidth, out uint minHeight,
+            out uint maxWidth, out uint maxHeight);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern unsafe RRResult glx_rr_editor_host_stage_registration(in NativeRRGenerationKey key,
             in NativeRRViewportDesc desc, NativeRRResourceDesc* resources, IntPtr* buffers, uint count,
             out int eventId, out int ticket, out IntPtr callback);

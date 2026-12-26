@@ -469,6 +469,13 @@ namespace Glx.DLSSRR.Contracts
         bool TryGetSubmissionResult(int submissionId, out DlssRRExecutionOutcome outcome, out int failureCode, out string reason);
     }
 
+    public interface IDlssRRRenderSizeRangeBackend
+    {
+        bool TryGetOptimalSettingsRange(uint outputWidth, uint outputHeight, DlssRRQualityMode mode, DlssRRPreset preset,
+            out uint optimalWidth, out uint optimalHeight, out uint minWidth, out uint minHeight,
+            out uint maxWidth, out uint maxHeight, out int failureCode, out string reason);
+    }
+
     public interface IDlssRRRuntimeService
     {
         DlssRRRequestedMode RequestedMode { get; set; }

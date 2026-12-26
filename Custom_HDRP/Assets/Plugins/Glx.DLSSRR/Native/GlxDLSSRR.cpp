@@ -4389,6 +4389,32 @@ extern "C" GlxRRResult GLX_RR_CALL glx_rr_get_optimal_settings(const GlxRRViewpo
     } catch (...) { return record({GLX_RR_E_INTERNAL, "optimal settings exception"}); }
 }
 
+extern "C" GlxRRResult GLX_RR_CALL glx_rr_get_optimal_settings_range(const GlxRRViewportDesc* d,
+    uint32_t* w, uint32_t* h, uint32_t* minW, uint32_t* minH, uint32_t* maxW, uint32_t* maxH)
+{
+    Guard lock;
+    sl::DLSSDOptions o{};
+    if (!w || !h || !minW || !minH || !maxW || !maxH || !d || !options(*d, o)) return record(invalid);
+    try {
+        PFun_slDLSSDGetOptimalSettings* fn{};
+        auto s = lookup("slDLSSDGetOptimalSettings", fn);
+        if (s.code != GLX_RR_OK) return record(s);
+        sl::DLSSDOptimalSettings result{};
+        auto r = fn(o, result);
+        if (r != sl::Result::eOk) return record(classify(r));
+        if (!validAxis(result.optimalRenderWidth, result.renderWidthMin, result.renderWidthMax, o.outputWidth) ||
+            !validAxis(result.optimalRenderHeight, result.renderHeightMin, result.renderHeightMax, o.outputHeight))
+            return record({GLX_RR_E_STREAMLINE, "invalid optimal settings range"});
+        *w = result.optimalRenderWidth;
+        *h = result.optimalRenderHeight;
+        *minW = result.renderWidthMin;
+        *minH = result.renderHeightMin;
+        *maxW = result.renderWidthMax;
+        *maxH = result.renderHeightMax;
+        return GLX_RR_OK;
+    } catch (...) { return record({GLX_RR_E_INTERNAL, "optimal settings exception"}); }
+}
+
 extern "C" GlxRRResult GLX_RR_CALL glx_rr_get_state(uint32_t handle, uint64_t* bytes)
 {
     Guard lock;

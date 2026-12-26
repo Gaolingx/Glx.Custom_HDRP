@@ -196,7 +196,7 @@ namespace Glx.DLSSRR.Runtime
     }
 
 #if UNITY_EDITOR_WIN
-    public sealed class DlssRREditorRegistrationBackend : IDlssRRBackend
+    public sealed class DlssRREditorRegistrationBackend : IDlssRRBackend, IDlssRRRenderSizeRangeBackend
     {
         readonly ulong deviceGeneration;
         NativeRRGenerationKey key;
@@ -347,6 +347,17 @@ namespace Glx.DLSSRR.Runtime
             if (!NativeRRConvert.OptimalSettings(outputWidth, outputHeight, mode, DlssRRPreset.Default, out var desc))
                 return Report(RRResult.InvalidArg, out code, out reason);
             return Report(NativeRREditorHost.glx_rr_get_optimal_settings(desc, out width, out height), out code, out reason);
+        }
+
+        public bool TryGetOptimalSettingsRange(uint outputWidth, uint outputHeight, DlssRRQualityMode mode, DlssRRPreset preset,
+            out uint optimalWidth, out uint optimalHeight, out uint minWidth, out uint minHeight,
+            out uint maxWidth, out uint maxHeight, out int code, out string reason)
+        {
+            optimalWidth = optimalHeight = minWidth = minHeight = maxWidth = maxHeight = 0;
+            if (!NativeRRConvert.OptimalSettings(outputWidth, outputHeight, mode, preset, out var desc))
+                return Report(RRResult.InvalidArg, out code, out reason);
+            return Report(NativeRREditorHost.glx_rr_get_optimal_settings_range(desc,
+                out optimalWidth, out optimalHeight, out minWidth, out minHeight, out maxWidth, out maxHeight), out code, out reason);
         }
 
         public unsafe void Register(UnityEngine.Rendering.ScriptableRenderContext context, in DlssRRViewportDesc view,

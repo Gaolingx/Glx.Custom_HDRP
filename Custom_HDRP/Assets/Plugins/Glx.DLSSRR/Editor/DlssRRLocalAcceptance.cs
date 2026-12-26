@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Xml.Linq;
+using Glx.DLSSRR.Contracts;
 using Glx.DLSSRR.Runtime;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -31,10 +32,74 @@ namespace Glx.DLSSRR.Editor
         static int s_CycleNumber;
         static readonly List<XElement> s_CycleStates = new List<XElement>();
         const int CycleCount = 2;
+        static readonly string[] HostPrefKeys = { "OutputWidth", "OutputHeight", "Quality", "Preset", "InputWidth", "InputHeight" };
 
         static void Require(bool condition, string message)
         {
             if (!condition) throw new InvalidOperationException(message);
+        }
+
+        static void SaveHostPrefs()
+        {
+            SessionState.SetBool(BaseKey + "HostPrefsSaved", true);
+            foreach (var key in HostPrefKeys)
+            {
+                string full = DlssRREditorHostSettings.Prefix + key;
+                SessionState.SetBool(BaseKey + "HostPrefHas." + key, EditorPrefs.HasKey(full));
+                SessionState.SetInt(BaseKey + "HostPrefVal." + key, EditorPrefs.GetInt(full, 0));
+            }
+        }
+
+        static void RestoreHostPrefs()
+        {
+            if (!SessionState.GetBool(BaseKey + "HostPrefsSaved", false)) return;
+            foreach (var key in HostPrefKeys)
+            {
+                string full = DlssRREditorHostSettings.Prefix + key;
+                if (SessionState.GetBool(BaseKey + "HostPrefHas." + key, false))
+                    EditorPrefs.SetInt(full, SessionState.GetInt(BaseKey + "HostPrefVal." + key, 0));
+                else
+                    EditorPrefs.DeleteKey(full);
+                SessionState.EraseBool(BaseKey + "HostPrefHas." + key);
+                SessionState.EraseInt(BaseKey + "HostPrefVal." + key);
+            }
+            SessionState.EraseBool(BaseKey + "HostPrefsSaved");
+        }
+
+        static bool TryParseSize(string text, out int width, out int height)
+        {
+            width = height = 0;
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            var parts = text.Trim().Split('x', 'X');
+            return parts.Length == 2 && int.TryParse(parts[0], out width) && int.TryParse(parts[1], out height) &&
+                width >= 0 && height >= 0;
+        }
+
+        static void ApplyAcceptanceHostSettings()
+        {
+            SaveHostPrefs();
+            int outputWidth = 1920, outputHeight = 1080, inputWidth = 0, inputHeight = 0;
+            var outputText = Environment.GetEnvironmentVariable("GLX_RR_HOST_OUTPUT");
+            if (!string.IsNullOrWhiteSpace(outputText))
+            {
+                Require(TryParseSize(outputText, out outputWidth, out outputHeight) && outputWidth > 0 && outputHeight > 0,
+                    "GLX_RR_HOST_OUTPUT must use WxH with positive dimensions.");
+            }
+            var inputText = Environment.GetEnvironmentVariable("GLX_RR_HOST_INPUT");
+            if (!string.IsNullOrWhiteSpace(inputText) && inputText.Trim().ToLowerInvariant() != "optimal")
+            {
+                Require(TryParseSize(inputText, out inputWidth, out inputHeight),
+                    "GLX_RR_HOST_INPUT must use WxH or 'optimal'.");
+            }
+            var quality = DlssRRQualityMode.Quality;
+            var qualityText = Environment.GetEnvironmentVariable("GLX_RR_HOST_QUALITY");
+            if (!string.IsNullOrWhiteSpace(qualityText))
+                Require(Enum.TryParse(qualityText, true, out quality), "GLX_RR_HOST_QUALITY is invalid.");
+            var preset = DlssRRPreset.Default;
+            var presetText = Environment.GetEnvironmentVariable("GLX_RR_HOST_PRESET");
+            if (!string.IsNullOrWhiteSpace(presetText))
+                Require(Enum.TryParse(presetText, true, out preset), "GLX_RR_HOST_PRESET is invalid.");
+            DlssRREditorHostSettings.Save(outputWidth, outputHeight, quality, preset, inputWidth, inputHeight);
         }
 
         public static void Start()
@@ -60,6 +125,7 @@ namespace Glx.DLSSRR.Editor
                 SessionState.SetInt(BaseKey + "Preference", s_Preference);
                 EditorSceneManager.OpenScene(ScenePath);
                 QualitySettings.renderPipeline = asset;
+                ApplyAcceptanceHostSettings();
                 Require(DlssRRUserSettings.SetRayReconstructionEnabled(true),
                     "The explicit RR user option could not be enabled.");
                 File.WriteAllText(Path.Combine(s_Dir, "Command.txt"),
@@ -67,7 +133,11 @@ namespace Glx.DLSSRR.Editor
                     $"unityVersion={Application.unityVersion}{Environment.NewLine}" +
                     $"graphicsDevice={SystemInfo.graphicsDeviceType}{Environment.NewLine}" +
                     $"pipelineAsset={PipelinePath}{Environment.NewLine}" +
-                    $"userOption={DlssRRUserSettings.RayReconstructionEnabled}{Environment.NewLine}");
+                    $"userOption={DlssRRUserSettings.RayReconstructionEnabled}{Environment.NewLine}" +
+                    $"hostOutput={DlssRREditorHostSettings.OutputWidth}x{DlssRREditorHostSettings.OutputHeight}{Environment.NewLine}" +
+                    $"hostInput={DlssRREditorHostSettings.InputWidth}x{DlssRREditorHostSettings.InputHeight}{Environment.NewLine}" +
+                    $"hostQuality={DlssRREditorHostSettings.Quality}{Environment.NewLine}" +
+                    $"hostPreset={DlssRREditorHostSettings.Preset}{Environment.NewLine}");
                 s_Finished = false;
                 s_StopRequested = false;
                 s_EnteredPlay = false;
@@ -244,6 +314,13 @@ namespace Glx.DLSSRR.Editor
                 new XAttribute("visibleProofDetail", DlssRREditorHostRuntime.VisibleProofDetail ?? string.Empty),
                 new XAttribute("targetWidth", DlssRREditorHostRuntime.TargetWidth),
                 new XAttribute("targetHeight", DlssRREditorHostRuntime.TargetHeight),
+                new XAttribute("appliedQuality", DlssRREditorHostRuntime.AppliedQuality),
+                new XAttribute("appliedPreset", DlssRREditorHostRuntime.AppliedPreset),
+                new XAttribute("actualInputWidth", DlssRREditorHostRuntime.ActualInputWidth),
+                new XAttribute("actualInputHeight", DlssRREditorHostRuntime.ActualInputHeight),
+                new XAttribute("optimalInputWidth", DlssRREditorHostRuntime.OptimalInputWidth),
+                new XAttribute("optimalInputHeight", DlssRREditorHostRuntime.OptimalInputHeight),
+                new XAttribute("allowedInput", $"{DlssRREditorHostRuntime.InputMinWidth}x{DlssRREditorHostRuntime.InputMinHeight}..{DlssRREditorHostRuntime.InputMaxWidth}x{DlssRREditorHostRuntime.InputMaxHeight}"),
                 new XAttribute("releaseSubmitted", DlssRREditorHostRuntime.ReleaseSubmitted),
                 new XAttribute("releaseTicket", DlssRREditorHostRuntime.ReleaseTicket),
                 new XAttribute("releaseLastWork", DlssRREditorHostRuntime.ReleaseLastWork),
@@ -330,6 +407,7 @@ namespace Glx.DLSSRR.Editor
                     PlayerPrefs.Save();
                 }
                 else DlssRRUserSettings.ClearSavedChoice();
+                RestoreHostPrefs();
             }
             catch (Exception restoreError)
             {

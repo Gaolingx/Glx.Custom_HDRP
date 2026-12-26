@@ -205,5 +205,68 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.IsTrue(service.QuerySupport(out _, out _));
             Assert.IsFalse(service.TryInstallBackend(null, out _));
         }
+
+        [Test]
+        public void CustomInputSizeUsesSdkRangeAndRestoresOptimal()
+        {
+            var backend = new FakeDlssRRBackend
+            {
+                RenderWidth = 1280, RenderHeight = 720,
+                MinRenderWidth = 960, MinRenderHeight = 540,
+                MaxRenderWidth = 1920, MaxRenderHeight = 1080
+            };
+            using var service = new DLSSRRRuntimeService(backend,
+                new DlssRRRequirements(1, 1, 16384, 16384, 0xF), log: _ => { });
+            Assert.IsTrue(service.TryGetInputSizeRange(1920, 1080, DlssRRQualityMode.Quality,
+                out var optimalW, out var optimalH, out var minW, out var minH, out var maxW, out var maxH, out _, out _));
+            Assert.AreEqual(1280u, optimalW);
+            Assert.AreEqual(720u, optimalH);
+            Assert.AreEqual(960u, minW);
+            Assert.AreEqual(540u, minH);
+            Assert.AreEqual(1920u, maxW);
+            Assert.AreEqual(1080u, maxH);
+
+            Assert.IsTrue(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,
+                out var width, out var height, out _, out _));
+            Assert.AreEqual(1280u, width);
+            Assert.AreEqual(720u, height);
+
+            service.SetRequestedInputSize(1600, 900);
+            Assert.IsTrue(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,
+                out width, out height, out _, out _));
+            Assert.AreEqual(1600u, width);
+            Assert.AreEqual(900u, height);
+
+            service.SetRequestedInputSize(2560, 1440);
+            Assert.IsFalse(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,
+                out _, out _, out var code, out var reason));
+            Assert.AreEqual((int)RRResult.InvalidArg, code);
+            StringAssert.Contains("outside allowed", reason);
+
+            service.SetRequestedInputSize(1601, 900);
+            Assert.IsFalse(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,
+                out _, out _, out code, out reason));
+            Assert.AreEqual((int)RRResult.InvalidArg, code);
+            StringAssert.Contains("even", reason);
+
+            service.SetRequestedInputSize(1600, 0);
+            Assert.IsFalse(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,
+                out _, out _, out code, out reason));
+            Assert.AreEqual((int)RRResult.InvalidArg, code);
+            StringAssert.Contains("both width and height", reason);
+
+            service.SetRequestedInputSize(0, 0);
+            Assert.IsTrue(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,
+                out width, out height, out _, out _));
+            Assert.AreEqual(1280u, width);
+            Assert.AreEqual(720u, height);
+
+            service.RequestedPreset = DlssRRPreset.D;
+            Assert.IsTrue(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,
+                out width, out height, out _, out _));
+            Assert.AreEqual(1280u, width);
+            Assert.AreEqual(720u, height);
+            Assert.AreEqual(DlssRRPreset.D, backend.LastOptimalPreset);
+        }
     }
 }

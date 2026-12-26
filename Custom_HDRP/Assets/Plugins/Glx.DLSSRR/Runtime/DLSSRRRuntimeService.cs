@@ -63,6 +63,7 @@ namespace Glx.DLSSRR.Runtime
         DlssRRRequestedMode requested;
         DlssRRQualityMode quality = DlssRRQualityMode.Quality;
         DlssRRPreset preset;
+        uint requestedInputWidth, requestedInputHeight;
         bool checkedSupport, initialized, disposed, deviceInvalidated;
         uint revision;
         public DlssRRSupport Support { get; private set; }
@@ -133,6 +134,16 @@ namespace Glx.DLSSRR.Runtime
             get => preset;
             set { if (!lockPreset && preset != value) { preset = value; Changed(); } }
         }
+        public uint RequestedInputWidth => requestedInputWidth;
+        public uint RequestedInputHeight => requestedInputHeight;
+        public bool HasCustomInputSize => requestedInputWidth != 0 || requestedInputHeight != 0;
+        public void SetRequestedInputSize(uint width, uint height)
+        {
+            if (requestedInputWidth == width && requestedInputHeight == height) return;
+            requestedInputWidth = width;
+            requestedInputHeight = height;
+            Changed();
+        }
 
         State Camera(int id)
         {
@@ -195,6 +206,16 @@ namespace Glx.DLSSRR.Runtime
             Changed();
         }
 
+        public void SetRendererRequirements(DlssRRRequirements requirements)
+        {
+            var current = Support;
+            Support = new DlssRRSupport(current.Availability, current.Code, current.Reason, requirements);
+            hasSettings = false;
+            settingsCode = 0;
+            ++revision;
+            foreach (var state in cameras.Values) Invalidate(state);
+        }
+
         static void Error(ref int code, ref string reason, RRResult fallback, string message)
         {
             if (code == 0) code = (int)fallback;
@@ -240,6 +261,87 @@ namespace Glx.DLSSRR.Runtime
         int settingsCode;
         string settingsReason;
 
+        bool TryQueryInputSizeRange(uint outputWidth, uint outputHeight, DlssRRQualityMode mode,
+            out uint optimalWidth, out uint optimalHeight, out uint minWidth, out uint minHeight,
+            out uint maxWidth, out uint maxHeight, out int failureCode, out string reason)
+        {
+            optimalWidth = optimalHeight = minWidth = minHeight = maxWidth = maxHeight = 0;
+            failureCode = 0;
+            reason = null;
+            var limits = Support.Requirements;
+            if (!NativeRRConvert.OptionsValid(mode, preset) || (limits.PresetMask & (1u << (int)preset)) == 0 ||
+                (limits.ModeMask & (1u << (int)mode)) == 0)
+            {
+                failureCode = (int)RRResult.Unsupported;
+                reason = "Unsupported quality or preset";
+                return false;
+            }
+            if (outputWidth == 0 || outputHeight == 0 || outputWidth > 16384 || outputHeight > 16384)
+            {
+                failureCode = (int)RRResult.InvalidArg;
+                reason = "Invalid output size";
+                return false;
+            }
+            try
+            {
+                if (backend is IDlssRRRenderSizeRangeBackend range)
+                {
+                    if (!range.TryGetOptimalSettingsRange(outputWidth, outputHeight, mode, preset,
+                            out optimalWidth, out optimalHeight, out minWidth, out minHeight, out maxWidth, out maxHeight,
+                            out failureCode, out reason))
+                    {
+                        if (failureCode == 0) failureCode = (int)RRResult.InvalidArg;
+                        if (string.IsNullOrWhiteSpace(reason)) reason = "Invalid optimal size";
+                        return false;
+                    }
+                }
+                else
+                {
+                    if (!backend.TryGetOptimalSettings(outputWidth, outputHeight, mode,
+                            out optimalWidth, out optimalHeight, out failureCode, out reason))
+                    {
+                        if (failureCode == 0) failureCode = (int)RRResult.InvalidArg;
+                        if (string.IsNullOrWhiteSpace(reason)) reason = "Invalid optimal size";
+                        return false;
+                    }
+                    minWidth = maxWidth = optimalWidth;
+                    minHeight = maxHeight = optimalHeight;
+                }
+            }
+            catch (Exception ex)
+            {
+                failureCode = ExceptionCode(ex);
+                reason = ex.Message;
+                return false;
+            }
+            if (failureCode != 0) return false;
+            if (optimalWidth == 0 || optimalHeight == 0 || optimalWidth < limits.MinWidth || optimalWidth > limits.MaxWidth ||
+                optimalHeight < limits.MinHeight || optimalHeight > limits.MaxHeight ||
+                optimalWidth > outputWidth || optimalHeight > outputHeight ||
+                (mode == DlssRRQualityMode.DLAA && (optimalWidth != outputWidth || optimalHeight != outputHeight)) ||
+                minWidth == 0 || minWidth > optimalWidth || optimalWidth > maxWidth || maxWidth > outputWidth ||
+                minHeight == 0 || minHeight > optimalHeight || optimalHeight > maxHeight || maxHeight > outputHeight)
+            {
+                failureCode = (int)RRResult.InvalidArg;
+                reason = "Invalid optimal size range";
+                return false;
+            }
+            return true;
+        }
+
+        public bool TryGetInputSizeRange(uint outputWidth, uint outputHeight, DlssRRQualityMode mode,
+            out uint optimalWidth, out uint optimalHeight, out uint minWidth, out uint minHeight,
+            out uint maxWidth, out uint maxHeight, out int failureCode, out string reason)
+        {
+            if (!QuerySupport(out failureCode, out reason))
+            {
+                optimalWidth = optimalHeight = minWidth = minHeight = maxWidth = maxHeight = 0;
+                return false;
+            }
+            return TryQueryInputSizeRange(outputWidth, outputHeight, mode, out optimalWidth, out optimalHeight,
+                out minWidth, out minHeight, out maxWidth, out maxHeight, out failureCode, out reason);
+        }
+
         public bool TryGetOptimalSettings(uint outputWidth, uint outputHeight, DlssRRQualityMode mode,
             out uint renderWidth, out uint renderHeight, out int failureCode, out string reason)
         {
@@ -254,25 +356,41 @@ namespace Glx.DLSSRR.Runtime
                 inputW = inputH = 0;
                 settingsCode = 0;
                 settingsReason = null;
-                var limits = Support.Requirements;
-                if (!NativeRRConvert.OptionsValid(mode, preset) || (limits.PresetMask & (1u << (int)preset)) == 0 ||
-                    (limits.ModeMask & (1u << (int)mode)) == 0)
-                    Error(ref settingsCode, ref settingsReason, RRResult.Unsupported, "Unsupported quality or preset");
-                else if (outputW == 0 || outputH == 0 || outputW > 16384 || outputH > 16384)
-                    Error(ref settingsCode, ref settingsReason, RRResult.InvalidArg, "Invalid output size");
-                else try
+                uint minW = 0, minH = 0, maxW = 0, maxH = 0;
+                if (TryQueryInputSizeRange(outputW, outputH, mode, out var optimalW, out var optimalH,
+                        out minW, out minH, out maxW, out maxH, out settingsCode, out settingsReason))
                 {
-                    if (!backend.TryGetOptimalSettings(outputW, outputH, mode, out inputW, out inputH, out settingsCode, out settingsReason) ||
-                        inputW == 0 || inputH == 0 || inputW < limits.MinWidth || inputW > limits.MaxWidth ||
-                        inputH < limits.MinHeight || inputH > limits.MaxHeight || inputW > outputW || inputH > outputH ||
-                        (mode == DlssRRQualityMode.DLAA && (inputW != outputW || inputH != outputH)))
-                        Error(ref settingsCode, ref settingsReason, RRResult.InvalidArg, "Invalid optimal size");
+                    if (requestedInputWidth == 0 && requestedInputHeight == 0)
+                    {
+                        inputW = optimalW;
+                        inputH = optimalH;
+                    }
+                    else if (requestedInputWidth == 0 || requestedInputHeight == 0)
+                    {
+                        Error(ref settingsCode, ref settingsReason, RRResult.InvalidArg,
+                            $"Custom input requires both width and height; allowed {minW}x{minH}..{maxW}x{maxH}");
+                    }
+                    else if ((requestedInputWidth & 1) != 0 || (requestedInputHeight & 1) != 0)
+                    {
+                        Error(ref settingsCode, ref settingsReason, RRResult.InvalidArg,
+                            $"Custom input must use even dimensions; allowed {minW}x{minH}..{maxW}x{maxH}");
+                    }
+                    else if (requestedInputWidth < minW || requestedInputWidth > maxW ||
+                        requestedInputHeight < minH || requestedInputHeight > maxH)
+                    {
+                        Error(ref settingsCode, ref settingsReason, RRResult.InvalidArg,
+                            $"Custom input {requestedInputWidth}x{requestedInputHeight} outside allowed {minW}x{minH}..{maxW}x{maxH}");
+                    }
+                    else
+                    {
+                        inputW = requestedInputWidth;
+                        inputH = requestedInputHeight;
+                    }
                 }
-                catch (Exception ex) { settingsCode = ExceptionCode(ex); settingsReason = ex.Message; }
                 hasSettings = true;
                 if (settingsCode != 0)
                 {
-                    settingsReason += $"; output={outputW}x{outputH} input={inputW}x{inputH} min={limits.MinWidth}x{limits.MinHeight} max={limits.MaxWidth}x{limits.MaxHeight}";
+                    settingsReason += $"; output={outputW}x{outputH} input={inputW}x{inputH} min={minW}x{minH} max={maxW}x{maxH}";
                     log($"[Glx.DLSSRR] settings {settingsCode}: {settingsReason}");
                 }
             }

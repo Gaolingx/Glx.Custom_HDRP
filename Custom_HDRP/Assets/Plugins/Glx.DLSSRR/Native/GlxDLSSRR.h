@@ -142,6 +142,7 @@ GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_allocate_viewport(uint32_t handle, int
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_update_viewport(uint32_t handle, const GlxRRViewportDesc* desc, int32_t* outSubmissionId);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_destroy_viewport(uint32_t handle, int32_t* outSubmissionId);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_optimal_settings(const GlxRRViewportDesc* desc, uint32_t* outW, uint32_t* outH);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_optimal_settings_range(const GlxRRViewportDesc* desc, uint32_t* outW, uint32_t* outH, uint32_t* outMinW, uint32_t* outMinH, uint32_t* outMaxW, uint32_t* outMaxH);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_state(uint32_t handle, uint64_t* outEstimatedVramBytes);
 GLX_RR_API GlxRRRenderEventFunc GLX_RR_CALL glx_rr_get_render_event_func(void);
 

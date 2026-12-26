@@ -4,13 +4,18 @@ using Glx.DLSSRR.Contracts;
 
 namespace Glx.DLSSRR.Tests.Fakes
 {
-    public sealed class FakeDlssRRBackend : IDlssRRFrameBatchBackend
+    public sealed class FakeDlssRRBackend : IDlssRRFrameBatchBackend, IDlssRRRenderSizeRangeBackend
     {
         public bool InitializeSucceeds { get; set; } = true;
         public bool SupportQuerySucceeds { get; set; } = true;
         public bool QueueSucceeds { get; set; } = true;
         public uint RenderWidth { get; set; }
         public uint RenderHeight { get; set; }
+        public uint MinRenderWidth { get; set; }
+        public uint MinRenderHeight { get; set; }
+        public uint MaxRenderWidth { get; set; }
+        public uint MaxRenderHeight { get; set; }
+        public DlssRRPreset LastOptimalPreset { get; private set; }
         public ulong EstimatedVramBytes { get; set; }
         public DlssRRRenderEventTicket Ticket { get; set; }
         public DlssRRExecutionOutcome SubmissionOutcome { get; set; } = DlssRRExecutionOutcome.Queued;
@@ -48,6 +53,20 @@ namespace Glx.DLSSRR.Tests.Fakes
         {
             renderWidth = RenderWidth;
             renderHeight = RenderHeight;
+            return Complete(RenderWidth > 0 && RenderHeight > 0, out failureCode, out reason);
+        }
+
+        public bool TryGetOptimalSettingsRange(uint outputWidth, uint outputHeight, DlssRRQualityMode mode, DlssRRPreset preset,
+            out uint optimalWidth, out uint optimalHeight, out uint minWidth, out uint minHeight,
+            out uint maxWidth, out uint maxHeight, out int failureCode, out string reason)
+        {
+            optimalWidth = RenderWidth;
+            optimalHeight = RenderHeight;
+            LastOptimalPreset = preset;
+            minWidth = MinRenderWidth != 0 ? MinRenderWidth : RenderWidth;
+            minHeight = MinRenderHeight != 0 ? MinRenderHeight : RenderHeight;
+            maxWidth = MaxRenderWidth != 0 ? MaxRenderWidth : RenderWidth;
+            maxHeight = MaxRenderHeight != 0 ? MaxRenderHeight : RenderHeight;
             return Complete(RenderWidth > 0 && RenderHeight > 0, out failureCode, out reason);
         }
 

@@ -19,14 +19,85 @@ using Debug = UnityEngine.Debug;
 
 namespace Glx.DLSSRR.Editor
 {
+    internal static class DlssRREditorHostSettings
+    {
+        internal const string Prefix = "Glx.DLSSRR.EditorHost.";
+        public const int DefaultOutputWidth = 1920;
+        public const int DefaultOutputHeight = 1080;
+        public const int MinOutput = 64;
+        public const int MaxOutput = 8192;
+
+        public static int OutputWidth
+        {
+            get => Mathf.Clamp(EditorPrefs.GetInt(Prefix + "OutputWidth", DefaultOutputWidth), MinOutput, MaxOutput);
+            set => EditorPrefs.SetInt(Prefix + "OutputWidth", Mathf.Clamp(value, MinOutput, MaxOutput));
+        }
+
+        public static int OutputHeight
+        {
+            get => Mathf.Clamp(EditorPrefs.GetInt(Prefix + "OutputHeight", DefaultOutputHeight), MinOutput, MaxOutput);
+            set => EditorPrefs.SetInt(Prefix + "OutputHeight", Mathf.Clamp(value, MinOutput, MaxOutput));
+        }
+
+        public static bool HasQuality => EditorPrefs.HasKey(Prefix + "Quality");
+        public static DlssRRQualityMode Quality
+        {
+            get
+            {
+                var value = (DlssRRQualityMode)EditorPrefs.GetInt(Prefix + "Quality", (int)DlssRRQualityMode.Quality);
+                return value >= DlssRRQualityMode.Quality && value <= DlssRRQualityMode.DLAA ? value : DlssRRQualityMode.Quality;
+            }
+            set => EditorPrefs.SetInt(Prefix + "Quality", (int)value);
+        }
+
+        public static bool HasPreset => EditorPrefs.HasKey(Prefix + "Preset");
+        public static DlssRRPreset Preset
+        {
+            get
+            {
+                var value = (DlssRRPreset)EditorPrefs.GetInt(Prefix + "Preset", (int)DlssRRPreset.Default);
+                return value >= DlssRRPreset.Default && value <= DlssRRPreset.F ? value : DlssRRPreset.Default;
+            }
+            set => EditorPrefs.SetInt(Prefix + "Preset", (int)value);
+        }
+
+        public static int InputWidth
+        {
+            get => Mathf.Max(0, EditorPrefs.GetInt(Prefix + "InputWidth", 0));
+            set => EditorPrefs.SetInt(Prefix + "InputWidth", Mathf.Max(0, value));
+        }
+
+        public static int InputHeight
+        {
+            get => Mathf.Max(0, EditorPrefs.GetInt(Prefix + "InputHeight", 0));
+            set => EditorPrefs.SetInt(Prefix + "InputHeight", Mathf.Max(0, value));
+        }
+
+        public static void Save(int outputWidth, int outputHeight, DlssRRQualityMode quality, DlssRRPreset preset,
+            int inputWidth, int inputHeight)
+        {
+            OutputWidth = outputWidth;
+            OutputHeight = outputHeight;
+            Quality = quality;
+            Preset = preset;
+            InputWidth = inputWidth;
+            InputHeight = inputHeight;
+        }
+
+        public static void ApplyTo(DLSSRRRuntimeService service)
+        {
+            if (HasQuality) service.RequestedQuality = Quality;
+            if (HasPreset) service.RequestedPreset = Preset;
+            service.SetRequestedInputSize((uint)InputWidth, (uint)InputHeight);
+        }
+    }
+
     internal static class DlssRREditorHostRuntime
     {
         const string Dll = "GlxDLSSRREditorHost";
         const string PreviewTitleValue = "GLX DLSS-RR Editor Preview";
         const int PendingStatus = 8;
         const int UnavailableStatus = 1;
-        const int TargetWidthValue = 1920;
-        const int TargetHeightValue = 1080;
         const double StartupDeadlineSeconds = 45;
         const double StopDeadlineSeconds = 20;
         const string ResumeAfterReloadKey = "Glx.DLSSRR.ResumeEditorHost";
@@ -161,6 +232,16 @@ namespace Glx.DLSSRR.Editor
         public static Vector2Int FirstFrameSize { get; private set; }
         public static int TargetWidth { get; private set; }
         public static int TargetHeight { get; private set; }
+        public static DlssRRQualityMode AppliedQuality { get; private set; } = DlssRRQualityMode.Quality;
+        public static DlssRRPreset AppliedPreset { get; private set; } = DlssRRPreset.Default;
+        public static int ActualInputWidth { get; private set; }
+        public static int ActualInputHeight { get; private set; }
+        public static int OptimalInputWidth { get; private set; }
+        public static int OptimalInputHeight { get; private set; }
+        public static int InputMinWidth { get; private set; }
+        public static int InputMinHeight { get; private set; }
+        public static int InputMaxWidth { get; private set; }
+        public static int InputMaxHeight { get; private set; }
         public static bool ReleaseSubmitted { get; private set; }
         public static int ReleaseTicket { get; private set; }
         public static ulong ReleaseLastWork { get; private set; }
@@ -287,6 +368,15 @@ namespace Glx.DLSSRR.Editor
             RequestStop();
         }
 
+        [MenuItem("Tools/DLSS-RR/Ray Reconstruction/Editor Host Settings...")]
+        static void MenuHostSettings()
+        {
+            var window = ScriptableObject.CreateInstance<DlssRREditorPreviewWindow>();
+            window.titleContent = new GUIContent("GLX DLSS-RR Host Settings");
+            window.ShowUtility();
+            window.position = new Rect(70, 100, 1100, 320);
+        }
+
         [MenuItem("Tools/DLSS-RR/Ray Reconstruction/Stop RR and Exit Play Mode")]
         internal static void StopAndExitPlayMode()
         {
@@ -305,6 +395,21 @@ namespace Glx.DLSSRR.Editor
         static bool CanStopAndExitPlayMode() => EditorApplication.isPlaying && EditorApplication.isPlayingOrWillChangePlaymode;
 
         public static void RequestStop() => RequestStop("user requested stop");
+
+        public static void ApplySettings(int outputWidth, int outputHeight, DlssRRQualityMode quality,
+            DlssRRPreset preset, int inputWidth, int inputHeight)
+        {
+            DlssRREditorHostSettings.Save(outputWidth, outputHeight, quality, preset, inputWidth, inputHeight);
+            if (Active)
+            {
+                s_StartAfterStop = true;
+                RequestStop("Editor RR host settings changed");
+            }
+            else if (Application.isPlaying)
+            {
+                EditorApplication.delayCall += StartIfAllowed;
+            }
+        }
 
         static void RequestStop(string reason)
         {
@@ -368,6 +473,13 @@ namespace Glx.DLSSRR.Editor
                 Debug.LogWarning("[Glx.DLSSRR] RR user option is on but the runtime service did not switch to RayReconstruction; falling back to Classic.");
                 return;
             }
+            DlssRREditorHostSettings.ApplyTo(service);
+            var requirements = service.Support.Requirements;
+            if ((requirements.PresetMask & 0xF) != 0xF)
+                service.SetRendererRequirements(new DlssRRRequirements(requirements.MinWidth, requirements.MinHeight,
+                    requirements.MaxWidth, requirements.MaxHeight, 0xF, requirements.ModeMask));
+            AppliedQuality = service.RequestedQuality;
+            AppliedPreset = service.RequestedPreset;
             try
             {
                 CheckNative(glx_rr_editor_host_present_stop(), "restore previous Present state");
@@ -414,6 +526,8 @@ namespace Glx.DLSSRR.Editor
             FirstFrameRgba = null;
             FirstFrameSize = default;
             TargetWidth = TargetHeight = 0;
+            ActualInputWidth = ActualInputHeight = OptimalInputWidth = OptimalInputHeight = 0;
+            InputMinWidth = InputMinHeight = InputMaxWidth = InputMaxHeight = 0;
             ReleaseSubmitted = false;
             ReleaseTicket = 0;
             ReleaseLastWork = ReleaseTarget = ReleaseCompletedFence = 0;
@@ -675,6 +789,8 @@ namespace Glx.DLSSRR.Editor
             var qualityAsset = QualitySettings.renderPipeline;
             var requestedQuality = service.RequestedQuality;
             var requestedPreset = service.RequestedPreset;
+            var requestedInputWidth = service.RequestedInputWidth;
+            var requestedInputHeight = service.RequestedInputHeight;
             double startupDeadline = EditorApplication.timeSinceStartup + StartupDeadlineSeconds;
 
             string StopReason()
@@ -684,7 +800,8 @@ namespace Glx.DLSSRR.Editor
                 if (!DlssRRUserSettings.RayReconstructionEnabled || service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
                     return "RR is no longer requested";
                 if (!ReferenceEquals(DlssRRServiceRegistry.Service, service) || service.RequestedQuality != requestedQuality ||
-                    service.RequestedPreset != requestedPreset) return "RR runtime configuration changed";
+                    service.RequestedPreset != requestedPreset || service.RequestedInputWidth != requestedInputWidth ||
+                    service.RequestedInputHeight != requestedInputHeight) return "RR runtime configuration changed";
                 if (UnityEngine.FrameDebugger.enabled) return "Frame Debugger was enabled";
                 if (ActivePipeline() != pipeline || QualitySettings.GetQualityLevel() != qualityLevel ||
                     QualitySettings.renderPipeline != qualityAsset ||
@@ -722,6 +839,12 @@ namespace Glx.DLSSRR.Editor
             IEnumerator<object> Execute()
             {
                 Application.runInBackground = true;
+                var outputWidth = DlssRREditorHostSettings.OutputWidth;
+                var outputHeight = DlssRREditorHostSettings.OutputHeight;
+                Require(outputWidth >= DlssRREditorHostSettings.MinOutput && outputWidth <= DlssRREditorHostSettings.MaxOutput &&
+                    outputHeight >= DlssRREditorHostSettings.MinOutput && outputHeight <= DlssRREditorHostSettings.MaxOutput &&
+                    (outputWidth & 1) == 0 && (outputHeight & 1) == 0,
+                    $"RR output size must use even dimensions in {DlssRREditorHostSettings.MinOutput}..{DlssRREditorHostSettings.MaxOutput}: {outputWidth}x{outputHeight}.");
                 var settings = initialSettings;
                 if (settings.colorBufferFormat == RenderPipelineSettings.ColorBufferFormat.R11G11B10)
                     Debug.LogWarning("[Glx.DLSSRR] HDRP color buffer is R11G11B10; reduced HDR precision and missing alpha may affect DLSS-RR quality. Continuing.");
@@ -793,7 +916,7 @@ namespace Glx.DLSSRR.Editor
                 hd.xrRendering = hd.allowDynamicResolution = hd.allowDeepLearningSuperSampling = false;
                 camera.stereoTargetEye = StereoTargetEyeMask.None;
 
-                s_Target = new RenderTexture(TargetWidthValue, TargetHeightValue, 0, GraphicsFormat.R8G8B8A8_SRGB);
+                s_Target = new RenderTexture(outputWidth, outputHeight, 0, GraphicsFormat.R8G8B8A8_SRGB);
                 Require(s_Target.Create(), "Could not create the RR preview target.");
                 TargetWidth = s_Target.width;
                 TargetHeight = s_Target.height;
@@ -806,7 +929,7 @@ namespace Glx.DLSSRR.Editor
                 s_Window = ScriptableObject.CreateInstance<DlssRREditorPreviewWindow>();
                 s_Window.titleContent = new GUIContent(PreviewTitleValue);
                 s_Window.ShowUtility();
-                s_Window.position = new Rect(70, 100, 740, 480);
+                s_Window.position = new Rect(70, 100, 900, 640);
                 for (int i = 0; i < 8; ++i) { RenderRaw(camera); yield return null; }
                 renderedPipeline = RenderPipelineManager.currentPipeline;
                 Require(renderedPipeline is HDRenderPipeline, "The scene did not render through HDRP.");
@@ -867,7 +990,7 @@ namespace Glx.DLSSRR.Editor
                 SdkStartTarget = startTarget;
                 SdkStartCompleted = startCompleted;
                 for (int i = 0; i < 8; ++i) { RenderRaw(camera); yield return null; }
-                s_Window.position = new Rect(70, 100, 900, 560);
+                s_Window.position = new Rect(70, 100, 1100, 740);
                 for (int i = 0; i < 12; ++i) { RenderRaw(camera); yield return null; }
                 CheckNative(glx_rr_editor_host_present_candidate(generation), "preview Present candidate after resize");
                 Require(FindTargetWindow() == hwnd, "Preview window changed after resize.");
@@ -940,6 +1063,25 @@ namespace Glx.DLSSRR.Editor
                 Require(service.RequestedMode == DlssRRRequestedMode.RayReconstruction &&
                     DlssRRUserSettings.RayReconstructionEnabled,
                     "The explicit RR user option was disabled before registration.");
+                var outputSize = new Vector2Int(s_Target.width, s_Target.height);
+                Require(service.TryGetInputSizeRange((uint)outputSize.x, (uint)outputSize.y, service.RequestedQuality,
+                        out var optimalW, out var optimalH, out var minW, out var minH, out var maxW, out var maxH,
+                        out var rangeCode, out var rangeReason),
+                    $"RR input size range query failed for {outputSize.x}x{outputSize.y}: {rangeCode} {rangeReason}");
+                OptimalInputWidth = (int)optimalW;
+                OptimalInputHeight = (int)optimalH;
+                InputMinWidth = (int)minW;
+                InputMinHeight = (int)minH;
+                InputMaxWidth = (int)maxW;
+                InputMaxHeight = (int)maxH;
+                Require(service.TryGetOptimalSettings((uint)outputSize.x, (uint)outputSize.y, service.RequestedQuality,
+                        out var inputW, out var inputH, out var sizeCode, out var sizeReason),
+                    $"RR input size rejected for {outputSize.x}x{outputSize.y}: {sizeCode} {sizeReason}");
+                ActualInputWidth = (int)inputW;
+                ActualInputHeight = (int)inputH;
+                Debug.Log($"[Glx.DLSSRR] Editor RR config: output={outputSize.x}x{outputSize.y} input={inputW}x{inputH} " +
+                    $"({outputSize.x / (float)inputW:F2}x linear) optimal={optimalW}x{optimalH} " +
+                    $"allowed={minW}x{minH}..{maxW}x{maxH} quality={service.RequestedQuality} preset={service.RequestedPreset}");
 
                 cameraId = camera.GetInstanceID();
                 expectedCameraSettings = hd.renderingPathCustomFrameSettings;
@@ -1231,11 +1373,134 @@ namespace Glx.DLSSRR.Editor
 
     internal sealed class DlssRREditorPreviewWindow : EditorWindow
     {
+        const float ToolbarHeight = 108f;
+        int m_OutputWidth, m_OutputHeight, m_InputWidth, m_InputHeight;
+        DlssRRQualityMode m_Quality;
+        DlssRRPreset m_Preset;
+        string m_Notice;
+        bool m_Loaded;
+
+        void OnEnable() => LoadFields();
+
+        void LoadFields()
+        {
+            m_OutputWidth = DlssRREditorHostSettings.OutputWidth;
+            m_OutputHeight = DlssRREditorHostSettings.OutputHeight;
+            m_Quality = DlssRREditorHostSettings.HasQuality
+                ? DlssRREditorHostSettings.Quality
+                : DlssRREditorHostRuntime.AppliedQuality;
+            m_Preset = DlssRREditorHostSettings.HasPreset
+                ? DlssRREditorHostSettings.Preset
+                : DlssRREditorHostRuntime.AppliedPreset;
+            m_InputWidth = DlssRREditorHostSettings.InputWidth;
+            m_InputHeight = DlssRREditorHostSettings.InputHeight;
+            m_Loaded = true;
+        }
+
+        bool ValidateInputs(out string problem)
+        {
+            problem = null;
+            const int min = DlssRREditorHostSettings.MinOutput;
+            const int max = DlssRREditorHostSettings.MaxOutput;
+            if (m_OutputWidth < min || m_OutputWidth > max || m_OutputHeight < min || m_OutputHeight > max)
+                problem = $"Output size must be in {min}..{max}.";
+            else if ((m_OutputWidth & 1) != 0 || (m_OutputHeight & 1) != 0)
+                problem = "Output width and height must be even.";
+            else if ((m_InputWidth == 0) != (m_InputHeight == 0))
+                problem = "Input width and height must both be 0 (SDK optimal) or both be set.";
+            else if (m_InputWidth != 0 &&
+                (m_InputWidth < min || m_InputHeight < min || m_InputWidth > m_OutputWidth ||
+                 m_InputHeight > m_OutputHeight || (m_InputWidth & 1) != 0 || (m_InputHeight & 1) != 0))
+                problem = "Input size must be even, at least 64, and no larger than the output size.";
+            return problem == null;
+        }
+
+        void Apply()
+        {
+            if (!ValidateInputs(out var problem))
+            {
+                m_Notice = problem;
+                return;
+            }
+            m_Notice = "Restarting RR host with the requested settings...";
+            DlssRREditorHostRuntime.ApplySettings(m_OutputWidth, m_OutputHeight, m_Quality, m_Preset,
+                m_InputWidth, m_InputHeight);
+        }
+
+        static string Shorten(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+            int newline = text.IndexOfAny(new[] { '\r', '\n' });
+            if (newline >= 0) text = text.Substring(0, newline);
+            return text.Length > 150 ? text.Substring(0, 150) + "..." : text;
+        }
+
+        string StatusText()
+        {
+            var state = DlssRREditorHostRuntime.State;
+            var targetWidth = DlssRREditorHostRuntime.TargetWidth;
+            var targetHeight = DlssRREditorHostRuntime.TargetHeight;
+            var actualInputWidth = DlssRREditorHostRuntime.ActualInputWidth;
+            var actualInputHeight = DlssRREditorHostRuntime.ActualInputHeight;
+            var text = new StringBuilder();
+            text.Append("State: ").Append(string.IsNullOrEmpty(state) ? "Idle" : state);
+            if (targetWidth > 0 && targetHeight > 0)
+                text.Append($" | Output {targetWidth}x{targetHeight}");
+            if (actualInputWidth > 0 && actualInputHeight > 0)
+                text.Append($" | Input {actualInputWidth}x{actualInputHeight} " +
+                    $"({targetWidth / (float)actualInputWidth:F2}x)");
+            else if (m_InputWidth > 0 && m_InputHeight > 0 && m_OutputWidth > 0)
+                text.Append($" | Input {m_InputWidth}x{m_InputHeight} ({m_OutputWidth / (float)m_InputWidth:F2}x)");
+            else
+                text.Append(" | Input SDK optimal");
+            if (DlssRREditorHostRuntime.InputMinWidth > 0)
+                text.Append($" | SDK allowed {DlssRREditorHostRuntime.InputMinWidth}x{DlssRREditorHostRuntime.InputMinHeight}.." +
+                    $"{DlssRREditorHostRuntime.InputMaxWidth}x{DlssRREditorHostRuntime.InputMaxHeight} " +
+                    $"optimal {DlssRREditorHostRuntime.OptimalInputWidth}x{DlssRREditorHostRuntime.OptimalInputHeight}");
+            text.Append($" | Quality {DlssRREditorHostRuntime.AppliedQuality} Preset {DlssRREditorHostRuntime.AppliedPreset}");
+            if (!string.IsNullOrEmpty(DlssRREditorHostRuntime.Error))
+                text.Append(" | ").Append(Shorten(DlssRREditorHostRuntime.Error));
+            return text.ToString();
+        }
+
         void OnGUI()
         {
+            if (!m_Loaded) LoadFields();
+            GUILayout.BeginArea(new Rect(8, 6, Mathf.Max(160, position.width - 16), ToolbarHeight - 8));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Output", GUILayout.Width(44));
+            m_OutputWidth = EditorGUILayout.IntField(m_OutputWidth, GUILayout.Width(58));
+            GUILayout.Label("x", GUILayout.Width(10));
+            m_OutputHeight = EditorGUILayout.IntField(m_OutputHeight, GUILayout.Width(58));
+            GUILayout.Space(8);
+            m_Quality = (DlssRRQualityMode)EditorGUILayout.EnumPopup("Quality", m_Quality, GUILayout.Width(190));
+            m_Preset = (DlssRRPreset)EditorGUILayout.EnumPopup("Preset", m_Preset, GUILayout.Width(160));
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Input", GUILayout.Width(44));
+            m_InputWidth = EditorGUILayout.IntField(m_InputWidth, GUILayout.Width(58));
+            GUILayout.Label("x", GUILayout.Width(10));
+            m_InputHeight = EditorGUILayout.IntField(m_InputHeight, GUILayout.Width(58));
+            GUILayout.Label("(0 = SDK optimal, ratio = output / input)", EditorStyles.miniLabel, GUILayout.Width(210));
+            if (GUILayout.Button("Optimal", GUILayout.Width(70)))
+            {
+                m_InputWidth = 0;
+                m_InputHeight = 0;
+                m_Notice = null;
+            }
+            if (GUILayout.Button("Apply & Restart", GUILayout.Width(110))) Apply();
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label(StatusText(), EditorStyles.miniLabel);
+            if (!string.IsNullOrEmpty(m_Notice))
+                GUILayout.Label(Shorten(m_Notice), EditorStyles.miniLabel);
+            GUILayout.EndArea();
+
             var target = DlssRREditorHostRuntime.PreviewTexture;
             if (!target) return;
-            GUI.DrawTexture(new Rect(0, 0, position.width, position.height), target, ScaleMode.ScaleToFit, false);
+            GUI.DrawTexture(new Rect(0, ToolbarHeight, position.width,
+                Mathf.Max(1, position.height - ToolbarHeight)), target, ScaleMode.ScaleToFit, false);
         }
     }
 }
