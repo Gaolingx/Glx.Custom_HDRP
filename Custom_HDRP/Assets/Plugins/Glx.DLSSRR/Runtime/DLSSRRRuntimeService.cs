@@ -261,6 +261,38 @@ namespace Glx.DLSSRR.Runtime
         int settingsCode;
         string settingsReason;
 
+        static bool TryNormalizeEvenOptimal(uint value, uint min, uint max, out uint even)
+        {
+            even = value;
+            if ((value & 1u) == 0u) return value >= min && value <= max;
+            if (value + 1u <= max)
+            {
+                even = value + 1u;
+                return true;
+            }
+            if (value > 0u && value - 1u >= min)
+            {
+                even = value - 1u;
+                return true;
+            }
+            return false;
+        }
+
+        // HDRP pins RR input size through software DRS, which rounds both axes up to even.
+        public static bool IsSoftwareDrsPinnable(uint outputWidth, uint outputHeight, uint inputWidth, uint inputHeight)
+        {
+            if (outputWidth == 0 || outputHeight == 0 || inputWidth == 0 || inputHeight == 0 ||
+                inputWidth > outputWidth || inputHeight > outputHeight ||
+                (inputWidth & 1u) != 0u || (inputHeight & 1u) != 0u) return false;
+            if (inputWidth == outputWidth && inputHeight == outputHeight) return true;
+            float lower = Mathf.Max((inputWidth - 2f) / outputWidth, (inputHeight - 2f) / outputHeight);
+            float upper = Mathf.Min((float)inputWidth / outputWidth, (float)inputHeight / outputHeight);
+            float percentage = Mathf.Max(10f, (lower + upper) * 50f);
+            float scale = percentage / 100f;
+            int Scaled(uint size) => Mathf.Min((int)size, (Mathf.CeilToInt(size * scale) + 1) & ~1);
+            return (uint)Scaled(outputWidth) == inputWidth && (uint)Scaled(outputHeight) == inputHeight;
+        }
+
         bool TryQueryInputSizeRange(uint outputWidth, uint outputHeight, DlssRRQualityMode mode,
             out uint optimalWidth, out uint optimalHeight, out uint minWidth, out uint minHeight,
             out uint maxWidth, out uint maxHeight, out int failureCode, out string reason)
@@ -325,6 +357,22 @@ namespace Glx.DLSSRR.Runtime
                 failureCode = (int)RRResult.InvalidArg;
                 reason = "Invalid optimal size range";
                 return false;
+            }
+            bool exactDlaa = mode == DlssRRQualityMode.DLAA &&
+                optimalWidth == outputWidth && optimalHeight == outputHeight;
+            if (!exactDlaa)
+            {
+                uint widthMin = Math.Max(minWidth, limits.MinWidth);
+                uint widthMax = Math.Min(maxWidth, Math.Min(outputWidth, limits.MaxWidth));
+                uint heightMin = Math.Max(minHeight, limits.MinHeight);
+                uint heightMax = Math.Min(maxHeight, Math.Min(outputHeight, limits.MaxHeight));
+                if (!TryNormalizeEvenOptimal(optimalWidth, widthMin, widthMax, out optimalWidth) ||
+                    !TryNormalizeEvenOptimal(optimalHeight, heightMin, heightMax, out optimalHeight))
+                {
+                    failureCode = (int)RRResult.InvalidArg;
+                    reason = "RR optimal size has no even dimensions within the allowed range";
+                    return false;
+                }
             }
             return true;
         }

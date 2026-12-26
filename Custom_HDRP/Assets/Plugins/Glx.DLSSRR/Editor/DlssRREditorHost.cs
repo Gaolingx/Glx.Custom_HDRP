@@ -1082,6 +1082,8 @@ namespace Glx.DLSSRR.Editor
                 Debug.Log($"[Glx.DLSSRR] Editor RR config: output={outputSize.x}x{outputSize.y} input={inputW}x{inputH} " +
                     $"({outputSize.x / (float)inputW:F2}x linear) optimal={optimalW}x{optimalH} " +
                     $"allowed={minW}x{minH}..{maxW}x{maxH} quality={service.RequestedQuality} preset={service.RequestedPreset}");
+                Require(DLSSRRRuntimeService.IsSoftwareDrsPinnable((uint)outputSize.x, (uint)outputSize.y, inputW, inputH),
+                    $"RR input {inputW}x{inputH} cannot be pinned with software DRS for output {outputSize.x}x{outputSize.y}; keep the input aspect close to the output.");
 
                 cameraId = camera.GetInstanceID();
                 expectedCameraSettings = hd.renderingPathCustomFrameSettings;
@@ -1100,6 +1102,7 @@ namespace Glx.DLSSRR.Editor
                 ulong registrationGeneration = 0, registrationTarget = 0, registrationCompleted = 0;
                 int registrationTicket = 0;
                 bool registered = false;
+                string cameraRejection = null;
                 for (int wait = 0; wait < 240; ++wait)
                 {
                     if (backend.TryFinishRegistration(out registrationGeneration, out registrationTicket,
@@ -1108,9 +1111,12 @@ namespace Glx.DLSSRR.Editor
                         registered = true;
                         break;
                     }
+                    var cameraState = service.GetCameraSnapshot(cameraId);
+                    if (!string.IsNullOrEmpty(cameraState.FailureReason)) cameraRejection = cameraState.FailureReason;
                     yield return null;
                 }
-                Require(registered, "RR resource registration did not complete.");
+                Require(registered, "RR resource registration did not complete." +
+                    (string.IsNullOrEmpty(cameraRejection) ? string.Empty : " Camera state: " + cameraRejection));
                 RegistrationCompleted = true;
                 RegistrationTicket = registrationTicket;
                 RegistrationTarget = registrationTarget;
@@ -1416,6 +1422,10 @@ namespace Glx.DLSSRR.Editor
                 (m_InputWidth < min || m_InputHeight < min || m_InputWidth > m_OutputWidth ||
                  m_InputHeight > m_OutputHeight || (m_InputWidth & 1) != 0 || (m_InputHeight & 1) != 0))
                 problem = "Input size must be even, at least 64, and no larger than the output size.";
+            else if (m_InputWidth != 0 &&
+                !DLSSRRRuntimeService.IsSoftwareDrsPinnable((uint)m_OutputWidth, (uint)m_OutputHeight,
+                    (uint)m_InputWidth, (uint)m_InputHeight))
+                problem = "Input size cannot be pinned with software DRS for this output; keep the input aspect close to the output.";
             return problem == null;
         }
 

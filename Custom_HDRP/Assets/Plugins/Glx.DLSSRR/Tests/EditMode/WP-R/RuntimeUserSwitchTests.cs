@@ -268,5 +268,34 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.AreEqual(720u, height);
             Assert.AreEqual(DlssRRPreset.D, backend.LastOptimalPreset);
         }
+
+        [Test]
+        public void OddOptimalSizeIsRoundedToPinnableEven()
+        {
+            var backend = new FakeDlssRRBackend
+            {
+                RenderWidth = 853, RenderHeight = 480,
+                MinRenderWidth = 640, MinRenderHeight = 360,
+                MaxRenderWidth = 1280, MaxRenderHeight = 720
+            };
+            using var service = new DLSSRRRuntimeService(backend,
+                new DlssRRRequirements(1, 1, 16384, 16384, 0xF), log: _ => { });
+            Assert.IsTrue(service.TryGetInputSizeRange(1280, 720, DlssRRQualityMode.Quality,
+                out var optimalW, out var optimalH, out var minW, out var minH, out var maxW, out var maxH, out _, out _));
+            Assert.AreEqual(854u, optimalW);
+            Assert.AreEqual(480u, optimalH);
+            Assert.AreEqual(640u, minW);
+            Assert.AreEqual(360u, minH);
+            Assert.AreEqual(1280u, maxW);
+            Assert.AreEqual(720u, maxH);
+            Assert.IsTrue(service.TryGetOptimalSettings(1280, 720, DlssRRQualityMode.Quality,
+                out var width, out var height, out _, out _));
+            Assert.AreEqual(854u, width);
+            Assert.AreEqual(480u, height);
+            Assert.IsTrue(DLSSRRRuntimeService.IsSoftwareDrsPinnable(1280, 720, width, height));
+            Assert.IsFalse(DLSSRRRuntimeService.IsSoftwareDrsPinnable(1280, 720, 853, 480));
+            Assert.IsTrue(DLSSRRRuntimeService.IsSoftwareDrsPinnable(1920, 1080, 1600, 900));
+            Assert.IsFalse(DLSSRRRuntimeService.IsSoftwareDrsPinnable(1920, 1080, 1600, 1000));
+        }
     }
 }

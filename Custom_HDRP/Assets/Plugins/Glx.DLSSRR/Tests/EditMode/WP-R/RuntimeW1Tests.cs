@@ -125,12 +125,12 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.AreEqual(revision, service.GetCameraSnapshot(1).Revision);
             Assert.True(Size(2048, 1234));
             Assert.Greater(service.GetCameraSnapshot(1).Revision, revision);
-            fake.RenderWidth = 1101;
+            fake.RenderWidth = 1100;
             service.RequestedQuality = DlssRRQualityMode.Balanced;
-            Assert.True(Size(2048, 1101));
-            fake.RenderWidth = 1103;
+            Assert.True(Size(2048, 1100));
+            fake.RenderWidth = 1102;
             service.RequestedPreset = DlssRRPreset.D;
-            Assert.True(Size(2048, 1103));
+            Assert.True(Size(2048, 1102));
             service.RequestedPreset = DlssRRPreset.F;
             Assert.False(Size(2048, 0));
             service.RequestedPreset = DlssRRPreset.Default;
