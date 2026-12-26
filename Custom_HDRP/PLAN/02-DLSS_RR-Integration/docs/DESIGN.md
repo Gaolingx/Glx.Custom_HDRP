@@ -1166,7 +1166,7 @@ D1–D8、D11–D12 的技术取舍源自 rev4 基线，并由 rev5 B0 owner 于
 | D7 | 透明保留在 noisy color + `ColorBeforeTransparency`；不拆 `TransparencyLayer` | 冻结（rev5 B0，MVP） |
 | D8 | Guide 覆盖顺序：Deferred 解包优先，Forward 用 MRT/guide pass；特殊材质诚实列缺口 | 冻结（rev5 B0，MVP） |
 | D9 | RR preset 初值使用 `eDefault`，最终值按 §8.1 在 B2 以锁定 SDK header/dev overlay 确认；不引入 A–C；不据 F latest 断言支持所有 optional guides | **开放验证项（B2）** |
-| D10 | 曝光域映射按 §8.1/§5.5：R5a 冻结注入边界颜色域与 `preExposure/exposureScale` 映射，C5 消费；V4a/V4b 与 G8 guide gate 通过后由 R5b 在 W2.5 做最小真实 RR evaluate 曝光验证；不确定帧走经典 fallback | **R5a 映射已冻结；GPU 同帧可用性及 R5b 亮度实测仍开放** |
+| D10 | 曝光域映射按 §8.1/§5.5：R5a 冻结注入边界颜色域与 `preExposure/exposureScale` 映射，C5 消费；V4a/V4b 与 G8 guide gate 通过后由 R5b 在 W2.5 做最小真实 RR evaluate 曝光验证；不确定帧走经典 fallback | **R5a 映射不变；专用 Editor 唯一正式 R5b 实测 FAIL**（[原 C-VAL-01 全帧结果与执行证据](../validation/B2/RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)；固定/自动亮度比不达标，自动帧间超阈；B2 不得启动） |
 | D11 | XR/Android/Vulkan/Path Tracing/次级相机不支持 RR（回退） | 冻结（rev5 B0，MVP） |
 | D12 | 子代理不跑 Unity；集成者跑 Barrier；Dev DLL 不入发布 | 冻结（rev5 B0） |
 
@@ -1219,7 +1219,7 @@ rev7 的逐票入口不足以表达 C-LIFE-01 的原子首帧、取消和宿主�
 |---|---|
 | ABI `uint32_t dxgiFormat` | 保持现有布局及 §7.2 数值，表示 C-RT 声明的逻辑格式，不是 `GetDesc().Format`。D32 声明是深度用途，不是 SRV 格式；`R32_TYPELESS` 对应 D32 DSV、取样使用 `R32_FLOAT` 深度视图。线性 R32 guide 是另一个语义，不因同底层格式而互换。 |
 | Native 注册 | 从 lease 对应的实际 COM 对象读取 `GetDesc().Format`、flags、尺寸、采样及 device identity，随注册世代保存；不由 managed 填写另一份可伪造的 backing format。独立校验语义与视图用途。观测到 FP16 color `9→10`、depth `39→40`（SRV `41`）、MV `33→34`；R32 hit distance 仅观测到存储 `39`，本次未验证其 shader view。未观测的 SSS/R11G11B10 组合不得随这些值认证。 |
-| ABI `int32_t resourceState` | 表示该 Native 操作所要求的 D3D12 状态，不代表资源目前已处于该状态。须在同一 Unity DIRECT list 上用 `RequestResourceState` 建立状态，再提交相应 tag；输入 guide 为 `NON_PIXEL_SHADER_RESOURCE`，fallback copy 用源 `COPY_SOURCE`、目标 `COPY_DEST`，SDK 输出用 `UNORDERED_ACCESS`。实测覆盖 SRV 与 COPY，不覆盖真实 SDK 输出 UAV；操作完成后按实际最终状态 `NotifyResourceState`，再让 Unity 继续消费。不能从上一帧、fence 值或 ABI 声明推断当前状态。 |
+| ABI `int32_t resourceState` | 表示该 Native 操作所要求的 D3D12 状态，不代表资源目前已处于该状态。须在同一 Unity DIRECT list 上用 `RequestResourceState` 建立状态，再提交相应 tag；专用 Editor FP16 SDK 执行路径的 `InputColor` 使用 `PIXEL_SHADER_RESOURCE | NON_PIXEL_SHADER_RESOURCE`（`0xC0`），使像素回退后的实际读状态与注册、提交、bootstrap tag、逐帧 tag 和 Unity 通知一致；其余输入及原有 allocation-only、dry-control、synthetic 输入仍用 `NON_PIXEL_SHADER_RESOURCE`。fallback copy 用源 `COPY_SOURCE`、目标 `COPY_DEST`，SDK 输出用 `UNORDERED_ACCESS`。操作完成后按实际最终状态 `NotifyResourceState`，再让 Unity 继续消费。不能从上一帧、fence 值或 ABI 声明推断当前状态；`AssertResourceState(0x40)` 通过也不证明屏障的起点状态恰好为 `0x40`。 |
 | `sl::Resource.nativeFormat` / `.state` | 若经签收允许该资源进入 SDK，`nativeFormat` 使用真实底层格式，`.state` 使用这一 list 已建立的状态。不得把 typeless 背板伪报为 typed，也不得把 diagnostic-only registration 升为生产 ready。先用受控完整 tag 集验证 frame-0 tags/ALLOCATE、匹配 fence 后 free 和 shutdown，不调用 evaluate；之后仍需 Guide gate 与 evaluate 授权。 |
 
 ### Streamline 手动挂钩 Present（未接通）

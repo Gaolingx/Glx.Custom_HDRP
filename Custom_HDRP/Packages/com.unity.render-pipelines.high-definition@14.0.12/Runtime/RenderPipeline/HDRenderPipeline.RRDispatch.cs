@@ -29,6 +29,7 @@ namespace UnityEngine.Rendering.HighDefinition
             m_RREditorBeforePostAllocation = null;
             m_RREditorAllocationReadback = null;
             m_RREditorExecutionReadback = null;
+            m_RREditorExposureProof = null;
 #endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (m_RRGuideProductionCamera == camera.GetInstanceID())
@@ -66,6 +67,22 @@ namespace UnityEngine.Rendering.HighDefinition
                     ScreenSpaceReflection.RayTracingActive(reflections) && UsesQualityRTR(reflections)
             };
             bool exposureResolved = TryResolveRRExposure(hdCamera, out var preExposure, out var exposureScale, out var exposureReset);
+#if UNITY_EDITOR_WIN
+            var editor = (service as DLSSRRRuntimeService)?.EditorRegistration;
+            bool editorExposureControl = HDCamera.RRExposureFenceWitness.AppliesTo(editor, unchecked((uint)inputs.cameraId));
+            HDCamera.RRExposureInputProof exposureProof = null;
+            if (!exposureResolved && editorExposureControl)
+            {
+                var bound = hdCamera.currentExposureTextures.current;
+                var writer = hdCamera.GetRRExposureWriteForCurrentInput(bound);
+                exposureProof = writer?.FreezeFor(hdCamera, bound);
+                if (exposureProof != null && exposureProof.deviceGeneration == editor.DeviceGeneration)
+                    exposureResolved = DlssRRExposure.TryResolve(true, false, false, exposureProof.preExposure, null,
+                        out preExposure, out exposureScale, out exposureReset);
+                Debug.Log($"[C5 Editor preflight] frame={inputs.frameIndex} camera={inputs.cameraId} cut={hdCamera.resetPostProcessingHistory} " +
+                    $"writerFrame={writer?.frame} content={writer?.contentVersion} fence={exposureProof?.fenceTarget}/{exposureProof?.fenceCompleted} resolved={exposureResolved}");
+            }
+#endif
             if (exposureResolved)
             {
                 inputs.preExposure = preExposure;
@@ -107,22 +124,23 @@ namespace UnityEngine.Rendering.HighDefinition
             {
                 inputs.viewport = CreateRRViewport(hdCamera, inputs, service);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                inputs.descriptorsValid = PrepareRRProductionCapture(hdCamera, GetColorBufferFormat());
+                inputs.descriptorsValid = PrepareRRProductionCapture(hdCamera, GetColorBufferFormat(),
+                    (coverage.VisibleClasses & (ulong)DlssRRRenderableClass.StackLit) != 0);
 #endif
             }
 #if UNITY_EDITOR_WIN
-            if (service is DLSSRRRuntimeService registrationRuntime && registrationRuntime.EditorRegistration is { } editor)
+            if (editor != null)
             {
                 if (editor.WantsRegistrationFor(inputs.viewport.ViewportId, inputs.frameIndex))
                 {
                     var viewport = inputs.viewport;
                     return RRPreflight.Evaluate(service, inputs, coverage, () => m_RREditorRegistrationViewport = viewport,
-                        keepFallbackCandidate: editor.HoldsExecutionLease);
+                        keepFallbackCandidate: editor.HoldsExecutionLease, retryExposure: editorExposureControl);
                 }
                 if (editor.MatchesAllocation(inputs.viewport.ViewportId, m_RREditorAllocationGeneration, inputs.frameIndex))
                     return RRPreflight.Evaluate(service, inputs, coverage, () =>
-                        StageRREditorBeforePost(hdCamera, inputs, (RRProducer)coverage.RequiredProducerMask, editor),
-                        keepFallbackCandidate: true);
+                        StageRREditorBeforePost(hdCamera, inputs, (RRProducer)coverage.RequiredProducerMask, editor, exposureProof),
+                        keepFallbackCandidate: true, retryExposure: editorExposureControl);
             }
 #endif
 #if UNITY_EDITOR
@@ -222,7 +240,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
         internal static DlssRRActiveMode Evaluate(IDlssRRRuntimeService service,
             in HDRenderPipeline.RRPreflightInputs input, DlssRRGuideCoverageReport? coverage, Action fallbackWitness = null,
-            bool keepFallbackCandidate = false)
+            bool keepFallbackCandidate = false, bool retryExposure = false)
         {
             // Leave early rejections and Classic/SR snapshots untouched.
             if (input.target == Vector2Int.zero || service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
@@ -269,7 +287,8 @@ namespace UnityEngine.Rendering.HighDefinition
             if (!input.descriptorsValid)
                 return adapter.Reject("RR resource descriptors not validated.", availability: DlssRRAvailability.WaitingForResources);
             if (!(input.preExposure > 0) || float.IsInfinity(input.preExposure) || input.exposureScale != 1)
-                return adapter.Reject("RR current-frame exposure unavailable or invalid.", availability: DlssRRAvailability.WaitingForResources);
+                return adapter.Reject("RR current-frame exposure unavailable or invalid.", availability:
+                    retryExposure ? DlssRRAvailability.Ready : DlssRRAvailability.WaitingForResources);
             if (!input.queueFallbackValidated || !input.nativeFallbackValidated)
             {
                 var result = adapter.Reject("RR fallback copy/state restore not validated.", availability:

@@ -24,6 +24,36 @@ namespace UnityEngine.Rendering.HighDefinition
         int colorMaskTransparentVel;
         int colorMaskAdditionalTarget;
 
+#if UNITY_EDITOR
+        internal static Action<HDCamera, CommandBuffer, Texture, Texture, Vector2> RRReplayGeometry;
+
+        sealed class RRReplayGeometryData
+        {
+            internal HDCamera camera;
+            internal TextureHandle depth, motion;
+            internal Vector2 rasterOffset;
+            internal Action<HDCamera, CommandBuffer, Texture, Texture, Vector2> readback;
+        }
+
+        void ObserveRRReplayGeometry(HDCamera camera, in PrepassOutput prepass)
+        {
+            if (RRReplayGeometry == null || !camera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors)) return;
+            using var builder = m_RenderGraph.AddRenderPass<RRReplayGeometryData>("RR replay geometry", out var data);
+            data.camera = camera;
+            data.depth = builder.ReadTexture(prepass.depthPyramidTexture);
+            data.motion = builder.ReadTexture(prepass.resolvedMotionVectorsBuffer);
+            var reference = new Vector4(0, 0, -2, 1);
+            var raster = camera.mainViewConstants.projMatrix * reference;
+            var unjittered = GL.GetGPUProjectionMatrix(camera.camera.projectionMatrix, true) * reference;
+            data.rasterOffset = new Vector2((raster.x / raster.w - unjittered.x / unjittered.w) * .5f * camera.actualWidth,
+                (raster.y / raster.w - unjittered.y / unjittered.w) * .5f * camera.actualHeight);
+            data.readback = RRReplayGeometry;
+            builder.AllowPassCulling(false);
+            builder.SetRenderFunc((RRReplayGeometryData pass, RenderGraphContext context) =>
+                pass.readback(pass.camera, context.cmd, (Texture)pass.depth, (Texture)pass.motion, pass.rasterOffset));
+        }
+#endif
+
         void RecordRenderGraph(RenderRequest renderRequest,
             AOVRequestData aovRequest,
             List<RTHandle> aovBuffers,
@@ -278,6 +308,9 @@ namespace UnityEngine.Rendering.HighDefinition
                             prepassOutput.resolvedMotionVectorsBuffer, colorBuffer, before: false);
 #endif
 
+#if UNITY_EDITOR
+                    ObserveRRReplayGeometry(hdCamera, prepassOutput);
+#endif
                     // We push the motion vector debug texture here as transparent object can overwrite the motion vector texture content.
                     if (m_Asset.currentPlatformRenderPipelineSettings.supportMotionVectors)
                         PushFullScreenDebugTexture(m_RenderGraph, prepassOutput.resolvedMotionVectorsBuffer, FullScreenDebugMode.MotionVectors, fullScreenDebugFormat);

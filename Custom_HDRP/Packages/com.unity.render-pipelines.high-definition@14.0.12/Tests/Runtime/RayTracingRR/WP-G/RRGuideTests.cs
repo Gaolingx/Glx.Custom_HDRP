@@ -108,9 +108,10 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             var missing = Check(lit, LitShaderMode.Forward, (ready & ~RRProducer.Forward) | RRProducer.Deferred);
             StringAssert.Contains("Missing RR producers: Forward", missing.FailureReason);
             Assert.AreNotEqual(0, Check(lit, LitShaderMode.Deferred, ready | RRProducer.Deferred).FailureCode);
+            Assert.Zero(Check(lit | DlssRRRenderableClass.AlphaTest, LitShaderMode.Forward).FailureCode);
             foreach (DlssRRRenderableClass extra in Enum.GetValues(typeof(DlssRRRenderableClass)))
             {
-                if (extra == lit) continue;
+                if (extra == lit || extra == DlssRRRenderableClass.AlphaTest) continue;
                 var rejected = Check(lit | extra, LitShaderMode.Forward, ready | RRProducer.Deferred);
                 Assert.AreNotEqual(0, rejected.FailureCode, extra.ToString());
                 Assert.AreEqual((ulong)extra, rejected.UnsupportedClasses & (ulong)extra);
@@ -122,6 +123,23 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             Assert.AreNotEqual(0, uncertified.FailureCode);
             Assert.AreEqual(uint.MaxValue, uncertified.UnknownRendererCount);
             Assert.AreEqual((uint)ready, uncertified.RequiredProducerMask);
+        }
+
+        [Test]
+        public void MixedStackLitRequiresValidatedGuideAndBothOpaqueProducers()
+        {
+            const DlssRRRenderableClass classes = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.StackLit;
+            const RRProducer ready = RRProducer.DepthMotion | RRProducer.Deferred | RRProducer.Forward |
+                RRProducer.HitDistance | RRProducer.BeforeTransparency | RRProducer.Input;
+            DlssRRGuideCoverageReport Evaluate(bool attested, RRProducer producers) => RRGuideCoverageBuilder.Evaluate(
+                new DlssRRContentProfileSnapshot(7, 1, RRGuideCoverageBuilder.ProducerVersion, classes,
+                    DlssRRTransparencyPolicy.Unsupported, false, false, true, stackLitGuideCertified: attested),
+                42, true, false, false, producers);
+            Assert.AreEqual((ulong)DlssRRRenderableClass.StackLit, Evaluate(false, ready).UnsupportedClasses);
+            Assert.Zero(Evaluate(true, ready).FailureCode);
+            Assert.AreEqual((uint)ready, Evaluate(true, ready).RequiredProducerMask);
+            StringAssert.Contains("Missing RR producers: Forward", Evaluate(true, ready & ~RRProducer.Forward).FailureReason);
+            StringAssert.Contains("Missing RR producers: Deferred", Evaluate(true, ready & ~RRProducer.Deferred).FailureReason);
         }
 
         [Test]

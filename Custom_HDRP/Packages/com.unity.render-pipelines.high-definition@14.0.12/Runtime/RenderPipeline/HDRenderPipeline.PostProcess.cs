@@ -317,7 +317,9 @@ namespace UnityEngine.Rendering.HighDefinition
 
 #if UNITY_EDITOR_WIN
         internal static Action<HDCamera, int, HDCamera.RRExposureInputProof> rrExposureInputProofObserved;
+        internal static Action<HDCamera, CommandBuffer, Texture, Texture, Texture, ComputeBuffer, Vector2Int, bool> rrHistogramObserved;
         RRExposureInputWitness m_RRExposureInputWitness;
+        HDCamera.RRExposureInputProof m_RREditorExposureProof;
 
         sealed class RRExposureInputWitness
         {
@@ -325,14 +327,14 @@ namespace UnityEngine.Rendering.HighDefinition
             internal readonly RTHandle bound;
             internal readonly int frame;
             internal readonly HDCamera.RRExposureInputProof frozen;
-            internal RTHandle copiedSource, copiedDestination;
+            internal RTHandle copiedSource, copiedDestination, beforePostBound;
 
-            internal RRExposureInputWitness(HDCamera camera, RTHandle bound)
+            internal RRExposureInputWitness(HDCamera camera, RTHandle bound, HDCamera.RRExposureInputProof frozen)
             {
                 this.camera = camera;
                 this.bound = bound;
                 frame = Time.frameCount;
-                frozen = camera.FreezeRRExposureInput(bound);
+                this.frozen = frozen;
             }
         }
 
@@ -340,6 +342,7 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             internal RRExposureInputWitness witness;
             internal TextureHandle actualBound;
+            internal bool steadyExposure;
             internal Action<HDCamera, int, HDCamera.RRExposureInputProof> observe;
         }
 
@@ -347,20 +350,23 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             var witness = m_RRExposureInputWitness;
             var observe = rrExposureInputProofObserved;
-            if (observe == null || witness?.camera != camera) return;
+            if (witness?.camera != camera) return;
             using (var builder = graph.AddRenderPass<RRExposureInputPassData>("RR exposure input proof", out var pass))
             {
                 pass.witness = witness;
                 pass.observe = observe;
                 pass.actualBound = builder.ReadTexture(graph.ImportTexture(GetExposureTexture(camera)));
+                pass.steadyExposure = !camera.resetPostProcessingHistory;
                 builder.ReadTexture(hdrInput);
                 builder.AllowPassCulling(false);
                 builder.SetRenderFunc((RRExposureInputPassData data, RenderGraphContext _) =>
                 {
                     var w = data.witness;
-                    bool valid = w.frozen != null && w.bound == (RTHandle)data.actualBound &&
-                        w.frozen.Matches(data.actualBound, w.copiedSource, w.copiedDestination);
-                    data.observe(w.camera, w.frame, valid ? w.frozen : null);
+                    var actualBound = (RTHandle)data.actualBound;
+                    bool valid = data.steadyExposure && w.frozen != null && w.bound == actualBound &&
+                        w.frozen.Matches(actualBound, w.copiedSource, w.copiedDestination);
+                    w.beforePostBound = valid ? actualBound : null;
+                    data.observe?.Invoke(w.camera, w.frame, valid ? w.frozen : null);
                 });
             }
         }
@@ -445,8 +451,10 @@ namespace UnityEngine.Rendering.HighDefinition
                 var boundExposure = GetExposureTexture(camera);
                 cmd.SetGlobalTexture(HDShaderIDs._ExposureTexture, boundExposure);
 #if UNITY_EDITOR_WIN
-                m_RRExposureInputWitness = rrExposureInputProofObserved != null && HDCamera.RRExposureFenceWitness.enabled
-                    ? new RRExposureInputWitness(camera, boundExposure) : null;
+                m_RRExposureInputWitness = m_RREditorExposureProof != null ||
+                    (rrExposureInputProofObserved != null && HDCamera.RRExposureFenceWitness.enabled)
+                    ? new RRExposureInputWitness(camera, boundExposure,
+                        m_RREditorExposureProof ?? camera.FreezeRRExposureInput(boundExposure)) : null;
 #endif
                 cmd.SetGlobalTexture(HDShaderIDs._PrevExposureTexture, GetPreviousExposureTexture(camera));
             }
@@ -1276,8 +1284,15 @@ namespace UnityEngine.Rendering.HighDefinition
 
             GrabExposureRequiredTextures(hdCamera, out var prevExposure, out var nextExposure);
 #if UNITY_EDITOR
-            bool observe = rrAutomaticExposureObserved != null && hdCamera.RRRequestedCandidate && hdCamera.currentExposureTextures.useCurrentCamera;
-            passData.rrExposureWrite = hdCamera.TrackRRExposureWrite(observe ? nextExposure : null);
+            bool observe = rrAutomaticExposureObserved != null && hdCamera.RRRequestedCandidate;
+#if UNITY_EDITOR_WIN
+            observe |= hdCamera.camera.cameraType == CameraType.Game &&
+                Glx.DLSSRR.Contracts.DlssRRServiceRegistry.Service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService
+                { RequestedMode: Glx.DLSSRR.Contracts.DlssRRRequestedMode.RayReconstruction, EditorRegistration: { } editor } &&
+                HDCamera.RRExposureFenceWitness.AppliesTo(editor, unchecked((uint)hdCamera.camera.GetInstanceID()));
+#endif
+            passData.rrExposureWrite = hdCamera.TrackRRExposureWrite(
+                observe && hdCamera.currentExposureTextures.useCurrentCamera ? nextExposure : null);
 #endif
 
             passData.source = builder.ReadTexture(source);
@@ -1469,10 +1484,17 @@ namespace UnityEngine.Rendering.HighDefinition
                     if (m_Exposure.mode.value == ExposureMode.AutomaticHistogram)
                     {
                         passData.exposureDebugData = builder.WriteTexture(renderGraph.ImportTexture(m_DebugExposureData));
+#if UNITY_EDITOR_WIN
+                        bool applyExposure = hdCamera.resetPostProcessingHistory;
+#endif
                         builder.SetRenderFunc(
                             (DynamicExposureData data, RenderGraphContext ctx) =>
                             {
                                 DoHistogramBasedExposure(data, ctx.cmd);
+#if UNITY_EDITOR_WIN
+                                rrHistogramObserved?.Invoke(data.camera, ctx.cmd, data.source, data.prevExposure,
+                                    data.nextExposure, data.histogramBuffer, data.viewportSize, applyExposure);
+#endif
 #if UNITY_EDITOR
                                 data.rrExposureWrite?.RecordReadback(ctx.cmd);
 #endif
@@ -5034,7 +5056,7 @@ namespace UnityEngine.Rendering.HighDefinition
                             RRGuideCapture.UberInput?.Invoke(data.rrCameraId, data.source, new Vector2Int(data.width, data.height), ctx.cmd);
 #endif
 #if UNITY_EDITOR_WIN
-                        if (data.rrExecutionCapture is { executionSubmitted: true } capture)
+                        if (data.rrExecutionCapture is { executionOutputRecorded: true } capture)
                             capture.ReadExecutionPixels(ctx.cmd, data.source, new Vector2Int(data.width, data.height), "UberInput");
 #endif
                     });

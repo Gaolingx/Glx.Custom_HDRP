@@ -31,6 +31,7 @@ namespace UnityEditor.Rendering.HighDefinition
         public SerializedProperty supportLightLayers;
         public SerializedProperty supportedLitShaderMode;
         public SerializedProperty colorBufferFormat;
+        public SerializedProperty allowDLSSRayReconstruction;
         public SerializedProperty supportCustomPass;
         public SerializedProperty customBufferFormat;
         public SerializedScalableSetting planarReflectionResolution;
@@ -94,6 +95,7 @@ namespace UnityEditor.Rendering.HighDefinition
 
             supportLightLayers = root.Find((RenderPipelineSettings s) => s.supportLightLayers);
             colorBufferFormat = root.Find((RenderPipelineSettings s) => s.colorBufferFormat);
+            allowDLSSRayReconstruction = root.Find((RenderPipelineSettings s) => s.allowDLSSRayReconstruction);
             customBufferFormat = root.Find((RenderPipelineSettings s) => s.customBufferFormat);
             supportCustomPass = root.Find((RenderPipelineSettings s) => s.supportCustomPass);
             supportedLitShaderMode = root.Find((RenderPipelineSettings s) => s.supportedLitShaderMode);

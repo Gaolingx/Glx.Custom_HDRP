@@ -2,7 +2,27 @@
 
 **NOT PASSED (overall B2) — N3 and N4 passed only in the authorized isolated local RTX D3D12 Editor / WARP scope; B2 Hard Gates remain open.** Starting point: [B1 PASS](../B1/Summary.md), `d8291e5`; the isolated first-frame allocation follow-up is based on `e80b8a6`. [DESIGN](../../docs/DESIGN.md) is authoritative. Production/HDRP and Player RR evaluation remain unapproved and unrun; no production callback/Native ticket or full Guide signoff was enabled (Editor/Development-only production Guide capture wiring is now present, see the 2026-12-25 P1 wiring note). C3 real/C4, N5, W2.5 and B2 Hard Gates remain open; B3/B4 have not started. See the [handoff checkpoint](../../docs/HANDOFF.md#L5) for the next action.
 
-最新进展见 [专用 Editor 执行停靠记录](RunSummary.md#dedicated-editor-execution-checkpoint--2026-12-25)：区分已验证的零 evaluate／离线证据和仍未取得的真实 SDK 证据，列出续跑顺序。下文硬门仍保持开放。
+**当前正式状态：** [专用 Editor 唯一 R5b/D10 会话](RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)完成 112 相机帧和 8 次成功 SDK 调用，交付实际 Uber 的首帧，但固定/自动曝光 FAIL、每次调用出现 D3D12 Error 527、DLL 驻留未闭；B2 仍为 0 会话／0 帧／0 evaluate，不得先行。下文硬门表为正式会话前的证据基线；Gate 11 的 evaluate 前置签收见 [C-RT-01..10 审定](WP-G/G8-GuideContract.md#v4a--v4b--g8专用-fp16-editor-路径-evaluate-前审定2026-12-26)，不代表其后的 D10 或 B2 通过。
+
+## 当前硬门停靠核对（非 PASS）
+
+范围：`Sponza_2 / Camera_1` 专用 D3D12 Editor；普通宿主、Player 与发布不在本次放行范围。按 [DESIGN §10.2](../../docs/DESIGN.md#L1040) 逐项核对，以下只记录已覆盖部分，不提前签收 B2。旧基线保留在下方。
+
+| Gate | 当前可复核证据 | 仍缺同链验收证据 |
+|---|---|---|
+| 1 当前帧带噪 HDR | [签收相机 Guide/曝光排演](RunSummary.md#r5b-metering-and-joined-guide-rehearsal--2026-12-26)验证同帧 HDR 源及旁路；[正式帧](RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)保存 fresh-noisy 预热和执行回执。 | B2 各适用场景的实际 RR 入票前源及分支对照，不能用预热或单一 RTR 切片代替。 |
+| 2 post/DoF/UI 顺序 | [首帧回执与实际 Uber](RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)证明 SDK 输出到真实 BeforePost/Uber，再到同帧 LDR。 | DoF 与独立 UI 组合的完整 active RR 正例及 UI 不入 RR 输入。 |
+| 3 Guide 状态、尺寸、默认值 | [C-RT-01..10 前置审定](WP-G/G8-GuideContract.md#v4a--v4b--g8专用-fp16-editor-路径-evaluate-前审定2026-12-26)及 [InputColor 状态回归](RunSummary.md#dedicated-editor-inputcolor-state-contract--2026-12-26)。 | 修正后的真实 evaluate 逐槽交接和无 527；不能用零调用回归或旧正式 ID 推定。 |
+| 4 相机与对象同动 | [刚体排演](RunSummary.md#dedicated-editor-full-rigid-replay-rehearsal--2026-12-26)三路各 30＋120、共用八帧遮挡解除、实际深度/MV 和轮转 jitter 对齐。 | 同条件 active RR 消费、运行时单位/符号/mvecScale、切镜及重建证据。 |
+| 5 失败状态与后续帧 | [两种批次交接负例](RunSummary.md#dedicated-editor-execution-handoff-faults--2026-12-26)及[自动 cut/重置](RunSummary.md#dedicated-editor-inputcolor-state-contract--2026-12-26)。 | 真实 evaluate 失败的同帧整幅 fallback、`ActiveMode/LastExecutionOutcome/Availability` 及下一帧 Off/latch；不以分配失败替代。 |
+| 6 RR 与 SR 互斥 | [关闭路径真实 SR](W2bHost/AssetGateSR.xml)。 | active RR 中 SR 不执行和实际 RR↔SR 往返矩阵。 |
+| 7 DRS、resize、重建、reset | [格式与世代对照](RunSummary.md#dedicated-editor-color-format-recreation--2026-12-26)验证实际 GPU 读回、旧描述符/租约拒绝；正式 cut 后首票带 reset。 | active RR 固定输入、尺寸或模式切换及恢复时的实际重建、SDK reset 对照。 |
+| 8 evaluate 后恢复与退役 | [正式 RELEASE 11](file:///E:/DLSSRR-Evidence/RR-FormalR5bD10-SponzaCamera1/Editor.log#L997)匹配 `442/443`、精确 ACK，退役窗口无资源引用告警和 D3D12 Error；[最新零调用](file:///E:/DLSSRR-Evidence/RR-DedicatedInputStateContract-spyv453p/VerifiedDedicatedState.json#L2)两组均无 527。 | 真 evaluate 执行窗口无错误及 post/UI 状态恢复；`nvngx_dlssd.dll` 停机后仍驻留，不把 shutdown 成功写成 DLL 卸载。 |
+| 9 C-VAL-01 三路定量 | [原始 R5b/D10 判定](file:///E:/DLSSRR-Evidence/RR-FormalR5bD10-SponzaCamera1/FormalVerdict.json#L74)保留固定/自动全帧 FAIL；刚体轨迹只有零调用排演。 | 冻结口径的单会话静态/运动真实 RR、共用遮挡解除及其余用例；item 5 同 ROI 三路真实贡献 mask 导出尚缺。 |
+| 10 CoverageReport 与两条回退 | [签收同帧 coverage](RunSummary.md#dedicated-editor-signed-camera-guide-evidence--2026-12-25)、[未交接回退](RunSummary.md#dedicated-editor-execution-handoff-faults--2026-12-26)及正式实际 Uber 正例。 | 同一条验收链证明旁路前正向报告、认证失效拒绝、两条回退；Native 的真实 evaluate 失败与恢复仍待取证。 |
+| 11 V4a/V4b/G8 → R5b → B2 | 专用范围的 [Guide 前置审定](WP-G/G8-GuideContract.md#v4a--v4b--g8专用-fp16-editor-路径-evaluate-前审定2026-12-26)有据；[首帧](file:///E:/DLSSRR-Evidence/RR-FormalR5bD10-SponzaCamera1/FirstRR.png)来自该唯一正式会话。 | R5b/D10 未通过；需新授权的正式复验。B2 尚未启动，驱动和导出尚未连通，不能用 R5b 首图或干跑宣告 PASS。 |
+
+恢复顺序：单独授权一次正式复验，以当前状态契约按原 `128 帧 / 16 evaluate` 上限、原阈值和原全帧 ROI 验证；可并行补齐但不启动 B2 采集驱动。只有 R5b/D10 PASS 后才启动原 `1 会话 / 2100 帧 / 700 evaluate` 上限下的 B2，随后逐项按原硬门验收。
 
 ## `a1bc939` 后续交付核对（非验收）
 
@@ -32,7 +52,7 @@
 
 ## Hard Gates 逐项停靠核对
 
-编号对应 [DESIGN §10.2](../../docs/DESIGN.md#L1040)。以下全部未通过；右列要求的是同一条实际生产链的证据，不是已有隔离用例的通过计数。
+编号对应 [DESIGN §10.2](../../docs/DESIGN.md#L1040)。以下仍非正式 B2 PASS；右列要求实际执行的阶段证据，不是隔离用例的通过计数。[最新同链零调用证据](RunSummary.md#r5b-metering-and-joined-guide-rehearsal--2026-12-26)已对齐签收相机的 Guide、固定/自动曝光、FP16 回退／实际 Uber 与精确退役；[带 SDK 标签的独立 A/B](RunSummary.md#dedicated-editor-bootstrap-tag-lifetime-ab--2026-12-26)在真实分配／零 evaluate 下清除标签后，Unity 资源引用警告从 10 条降为 0；SDK DLL 仍驻留，未签收实际 evaluate 后退役。正式 R5b/D10、B2 都未启动。
 
 | Gate | 已有对照或证据缺口 | 验收仍缺 |
 |---|---|---|
@@ -47,6 +67,10 @@
 | 9 · 确定性 Noisy/Classic/RR 定量对照 | [外置静态双路](RunSummary.md#sponza-static-noisy-and-classic-baseline-sdk-free)各采 60 帧；[配对运动双路](RunSummary.md#sponza-moving-noisy-and-classic-baseline-sdk-free)各采 120 帧，核对曝光、轨迹和实际 MV；[深度与 MV 对照](RunSummary.md#sponza-depth-confirmed-disocclusion-window-sdk-free)确认 Unity 36–43 为夹具遮挡解除窗口。均无 SDK、AA 或 active RR。 | 缺真实 RR 同条件静态/运动捕获、其它契约场景、窗口内 RR vs Classic 鬼影判定与完整 C-VAL-01 三路校准。 |
 | 10 · CoverageReport 与两条回退 | [外置真实 C-COV-01 缺 profile 对照](RunSummary.md#sponza-c-cov-01-missing-profile-preflight-control)：通过实际 SDK 能力/尺寸门、Resize 后而旁路前，帧 14 两项 unknown 为 `uint.MaxValue`、required `0x5f`、ready `0`、失败 `3`；同帧 Off/NotSubmitted、Classic RTR 降噪调度一次、零 RR 帧票据。缺 tags 分配失败是另一对照；[内容签收候选清单](WP-G/G8-GuideContract.md#sponza-内容签收候选清单2026-12-24)追溯缺失资产到 164 个材质槽；[实际预检与帧末对照](WP-G/G8-GuideContract.md#sponza-真实预检同帧内容对照)匹配 217 槽，不是可见性证明。[外置正式 registry/coverage 对照](RunSummary.md#sponza-c-cov-01-fixture-registry-and-scope-invalidation)随后验证四类探针登记、清单认证和越界失效；有认证时实际报告仍拒绝。[外置同链零 evaluate 切片](RunSummary.md#sponza-same-chain-zero-evaluate-hdrp-post-and-retirement-abi)另证实从未交接时独立 Unity copy、以及外置 Native 分配回退均能喂给实际 HDRP post；未触发生产 evaluate 失败；[P1 生产捕获](RunSummary.md#p1-production-producer--guide-capture-wiring--2026-12-25)在真实 Sponza 上证明 RT 打开时 `ready=5F` 通过 coverage/descriptors 后仍因曝光/fallback 门 fail-closed，并产出同帧 Guide raw；[C5/同帧参考](RunSummary.md#c5-exposure-consumption-and-same-frame-independent-references--2026-12-25)补齐固定/物理曝光消费、GPU 曝光纹理 witness 与 C-RT-01/03–10 独立参考，但最终仍 fail-closed 于未实现的未交接 fallback 校验。 | 仍缺生产完全正向 CoverageReport 与两条回退实测；C5 自动/reset/cut 曝光（继承曝光负例已补）、queue/native fallback 校验、完整越界失效与真实 evaluate 失败仍待核对。按 [C-FAIL-01](../../docs/DESIGN.md#L1004) 分开留证：预检拒绝不旁路，已 pin 时走 Classic + C5；批次未交接时独立 Unity copy；Native 失败先恢复状态再完整覆盖 `rrOutput`，并验证真实 fence、下游消费与下一帧 Off/latch。外置或分配失败不能代替生产 evaluate 失败。 |
 | 11 · V4a/V4b/G8 → R5b | [Guide 契约报告](WP-G/G8-GuideContract.md)补入[外置屏幕空间 SSS 同帧公式与关闭省略](RunSummary.md#sponza-screen-space-sss-formula-and-omission)、[C5 固定曝光消费与 C-RT-01/03–10 生产同帧独立参考](RunSummary.md#c5-exposure-consumption-and-same-frame-independent-references--2026-12-25)；[Classic GPU 曝光](WP-G/AutoResetExposureColorDomain.xml)为独立诊断。 | C-RT-02 输出/fallback、fresh-noisy、自动/继承曝光、生产 queue/native 回退与 V4b/G8 报告仍未通过；独立 owner 已授权且次数上限已记录（R5b：1 会话/128 帧/16 evaluate；B2：已按 owner 委托上调为 [1 会话/2100 帧/700 evaluate](RunSummary.md#b2-budget-increase--2026-12-25-owner-delegated)），须前置门闭合后执行，W2.5 最小真实 evaluate 与 R5b/D10 未执行。 |
+
+**专用 Editor 完整刚体排演（不关闭第 4/8/9 项）：** [完整三路轨迹](RunSummary.md#dedicated-editor-full-rigid-replay-rehearsal--2026-12-26)各采 30 预热＋120 连续测量帧（全场 489 相机帧／0 evaluate）。实际 jitter、逐位相同的测量段深度/MV、独立投影与连续八帧共同遮挡解除已复核；干跑 RR 的 150 张票使用空间回退且精确退役，无纹理引用告警，DLL 仍驻留。该结果不替代真实 RR 样本、SDK evaluate 后退役、其它 C-VAL-01 场景或 B2 验收。
+
+**专用 Editor 签收相机 Guide 子项（不关闭第 3/10/11 项）：** [同帧正例、撤销负例及独立源数值](RunSummary.md#dedicated-editor-signed-camera-guide-evidence--2026-12-25)在 `Sponza_2 / Camera_1` 关联了签收 `0xB1`、required/ready/scheduled=`0x5F`、全部生产 Guide/掩码、固定曝光 texel 和 Classic 保留；[动态真实折射](RunSummary.md#dynamic-hdrp-refraction-rejected-before-rr-bypass--2026-12-25)已验证在旁路前拒绝、保留 Classic、零提交，不作为折射 Guide 正例；[受限 StackLit ForwardOnly 混合](RunSummary.md#dedicated-editor-mixed-stacklit-forwardonly-guides--2026-12-25)已有同帧生产 Guide 的几何、模板和逐像素证据；不覆盖通用 ForwardOnly 或正式 live 同链。R5b/D10 与 B2 未启动。
 
 **零 evaluate 同链进展（非 B2 签收）：** [外置 Sponza 确认交接正例](RunSummary.md#sponza-same-chain-zero-evaluate-hdrp-post-and-retirement-abi)已把固定曝光、实际 Guide/回退、HDRP DoF/post、Unity fence、匹配 RELEASE、RTHandle 销毁和 host ack 串在同一帧及同一资源世代，隔离 ABI 使用实际 SDK 分配和释放。分开采集的两个同链对照也已通过：证实整批未交接才取消并单独复制回退；交接结果未知则停收、保留租约、不取消或重发，等待原回调及 fence。每个控制内画面与退役证据来自同一次运行，仍不等于生产 HDRP 入口、active RR 或正式 C5/V4a/V4b/G8 签收。
 

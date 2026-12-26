@@ -533,7 +533,14 @@ namespace UnityEngine.Rendering.HighDefinition
         internal static class RRExposureFenceWitness
         {
             const string Library = "GlxDLSSRREditorHost";
-            internal static readonly bool enabled = Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRExposureFenceDryRun") >= 0;
+            static readonly string[] s_Args = Environment.GetCommandLineArgs();
+            internal static readonly bool dryRun = Array.IndexOf(s_Args, "-glxRRExposureFenceDryRun") >= 0;
+            internal static readonly bool live = (Array.IndexOf(s_Args, "-glxRRLiveEvaluation") >= 0 ||
+                Array.IndexOf(s_Args, "-glxRRBeforeEvaluateProof") >= 0) && Array.IndexOf(s_Args, "-glxRRLiveExposureFence") >= 0;
+            internal static bool enabled => dryRun || live;
+
+            internal static bool AppliesTo(Glx.DLSSRR.Runtime.DlssRREditorRegistrationBackend editor, uint viewport) =>
+                (dryRun && editor is { FrameControl: true }) || (live && editor?.OwnsExecutionViewport(viewport) == true);
 
             [System.Runtime.InteropServices.DllImport(Library, ExactSpelling = true)]
             static extern IntPtr glx_rr_editor_host_observation_event(out int eventId, out ulong generation);
@@ -665,6 +672,12 @@ namespace UnityEngine.Rendering.HighDefinition
                 frame == Time.frameCount && cameraFrame == consumer.cameraFrameCount && bound == actualBound &&
                 boundTexture && boundTexture == actualBound.rt && writer == consumer.GetRRExposureWriteForCurrentInput(actualBound) &&
                 (inherited ? copiedSource == writer.target && copiedDestination == bound : copiedSource == null && copiedDestination == null);
+
+            internal bool AuthorizesSubmission(HDCamera camera, uint unityFrame, ulong submissionDevice, float multiplier, float scale,
+                RTHandle actualBound, RTHandle copiedSource, RTHandle copiedDestination) =>
+                consumer == camera && unchecked((uint)frame) == unityFrame && deviceGeneration == submissionDevice &&
+                preExposure == multiplier && scale == 1f && Matches(actualBound, copiedSource, copiedDestination) &&
+                writer.TryGetNativeFence(out var target, out var completed) && target == fenceTarget && completed >= fenceCompleted;
         }
 
         internal RRExposureInputProof FreezeRRExposureInput(RTHandle bound) =>
@@ -1031,8 +1044,15 @@ namespace UnityEngine.Rendering.HighDefinition
         internal bool fsrOverrideSharpness => m_AdditionalCameraData == null ? false : m_AdditionalCameraData.fsrOverrideSharpness;
         internal float fsrSharpness => m_AdditionalCameraData == null ? FSRUtils.kDefaultSharpnessLinear : m_AdditionalCameraData.fsrSharpness;
 
+#if UNITY_EDITOR
+        internal static Func<Camera, int?> RRReplayJitterPhase;
+#endif
+
         internal bool RequiresCameraJitter()
         {
+#if UNITY_EDITOR
+            if (RRReplayJitterPhase?.Invoke(camera) != null) return !IsPathTracingEnabled();
+#endif
             return (RRRequestedCandidate || antialiasing == AntialiasingMode.TemporalAntialiasing || IsDLSSEnabled() || IsTAAUEnabled()) && !IsPathTracingEnabled();
         }
 
@@ -2114,10 +2134,20 @@ namespace UnityEngine.Rendering.HighDefinition
 
             // The variance between 0 and the actual halton sequence values reveals noticeable
             // instability in Unity's shadow maps, so we avoid index 0.
-            float jitterX = HaltonSequence.Get((taaFrameIndex & 1023) + 1, 2) - 0.5f;
-            float jitterY = HaltonSequence.Get((taaFrameIndex & 1023) + 1, 3) - 0.5f;
+#if UNITY_EDITOR
+            int? replayPhase = RRReplayJitterPhase?.Invoke(camera);
+            int phase = replayPhase ?? taaFrameIndex;
+#else
+            int phase = taaFrameIndex;
+#endif
+            float jitterX = HaltonSequence.Get((phase & 1023) + 1, 2) - 0.5f;
+            float jitterY = HaltonSequence.Get((phase & 1023) + 1, 3) - 0.5f;
 
-            if (!(RRRequestedCandidate || IsDLSSEnabled() || IsTAAUEnabled() || camera.cameraType == CameraType.SceneView))
+            if (!(RRRequestedCandidate || IsDLSSEnabled() || IsTAAUEnabled() || camera.cameraType == CameraType.SceneView
+#if UNITY_EDITOR
+                || replayPhase.HasValue
+#endif
+                ))
             {
                 jitterX *= taaJitterScale;
                 jitterY *= taaJitterScale;

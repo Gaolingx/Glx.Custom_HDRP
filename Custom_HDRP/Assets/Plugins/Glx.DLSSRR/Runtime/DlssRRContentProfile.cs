@@ -134,7 +134,7 @@ namespace Glx.DLSSRR.Runtime
             binding.ContentCertified = false;
             Invalidate(Camera(cameraId));
             var p = binding.Profile;
-            if (!ValidateBinding(binding, out _) || profileId != p.ProfileId || version != p.Version ||
+            if (!ValidateBinding(binding, out _, out _) || profileId != p.ProfileId || version != p.Version ||
                 producerVersion != p.ProducerVersion || expectedDynamicKeys == null ||
                 expectedDynamicKeys.Length != binding.Dynamic.Count) return false;
             if (expectedDynamicKeys.Length != 0)
@@ -160,14 +160,17 @@ namespace Glx.DLSSRR.Runtime
             failureCode = (int)RRResult.Unsupported;
             reason = "Missing RR content profile";
             if (!profiles.TryGetValue(cameraId, out var binding)) return false;
-            if (!ValidateBinding(binding, out reason))
+            if (!ValidateBinding(binding, out reason, out var stackLitGuideCertified))
             {
                 if (binding.ContentCertified) InvalidateContent(cameraId);
                 return false;
             }
             reason = "RR camera content inventory missing or stale; owner certification required";
             if (!binding.ContentCertified) return false;
-            profile = binding.Profile;
+            var certified = binding.Profile;
+            profile = stackLitGuideCertified ? new DlssRRContentProfileSnapshot(certified.ProfileId, certified.Version, certified.ProducerVersion,
+                certified.SupportedClasses, certified.TransparencyPolicy, certified.SssGuideExpected, certified.RtSssGuideExpected,
+                certified.SpecularHitDistanceExpected, stackLitGuideCertified: true) : certified;
             failureCode = 0;
             reason = string.Empty;
             return true;
@@ -191,8 +194,26 @@ namespace Glx.DLSSRR.Runtime
             return cutoff >= 0f && cutoff <= 1f && material.renderQueue >= (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
         }
 
-        bool ValidateBinding(Binding binding, out string reason)
+        static bool SupportsStackLitGuide(Material material)
         {
+            const string pass = "RRStackLitGuide";
+            if (material.renderQueue < (int)UnityEngine.Rendering.RenderQueue.Background ||
+                material.renderQueue > (int)UnityEngine.Rendering.RenderQueue.GeometryLast ||
+                material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") || material.IsKeywordEnabled("_ALPHATEST_ON") ||
+                (material.HasProperty("_SurfaceType") && material.GetFloat("_SurfaceType") != 0) ||
+                material.FindPass("GBuffer") >= 0) return false;
+            foreach (var name in new[] { "DepthForwardOnly", "ForwardOnly", pass })
+            {
+                int index = material.FindPass(name);
+                if (index < 0 || !material.GetShaderPassEnabled(name) ||
+                    material.shader.FindPassTagValue(index, new UnityEngine.Rendering.ShaderTagId("LightMode")).name != name) return false;
+            }
+            return true;
+        }
+
+        bool ValidateBinding(Binding binding, out string reason, out bool stackLitGuideCertified)
+        {
+            stackLitGuideCertified = false;
             reason = "Missing or changed RR camera binding";
             var source = binding.Source;
             if (!binding.Asset || (!ReferenceEquals(source, null) &&
@@ -231,6 +252,22 @@ namespace Glx.DLSSRR.Runtime
                 dynamicMaterials.Clear();
                 if (!unchanged || !item.Material || !item.Material.shader || !item.Material.shader.isSupported ||
                     unchecked((uint)item.Material.ComputeCRC()) != item.MaterialCrc) return false;
+                if (item.Material.IsKeywordEnabled("_REFRACTION_PLANE") || item.Material.IsKeywordEnabled("_REFRACTION_SPHERE") ||
+                    item.Material.IsKeywordEnabled("_REFRACTION_THIN"))
+                {
+                    reason = "Dynamic HDRP refraction lacks a supported RR guide contract";
+                    return false;
+                }
+                bool stackLit = item.Material.GetTag("ShaderGraphTargetId", false, string.Empty) == "StackLitSubTarget";
+                if (stackLit || (item.Classes & DlssRRRenderableClass.StackLit) != 0)
+                {
+                    if (!stackLit || item.Classes != DlssRRRenderableClass.StackLit || !SupportsStackLitGuide(item.Material))
+                    {
+                        reason = "Dynamic StackLit slot lacks a supported opaque ForwardOnly RRStackLitGuide";
+                        return false;
+                    }
+                    stackLitGuideCertified = true;
+                }
                 bool forward = (item.Classes & DlssRRRenderableClass.ForwardLit) != 0;
                 bool alphaTest = (item.Classes & DlssRRRenderableClass.AlphaTest) != 0;
                 if ((forward && !SupportsStandardForwardGuide(item.Material, alphaTest)) ||

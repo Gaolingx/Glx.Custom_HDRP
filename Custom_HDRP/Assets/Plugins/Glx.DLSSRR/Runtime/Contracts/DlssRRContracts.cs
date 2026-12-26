@@ -115,8 +115,9 @@ namespace Glx.DLSSRR.Contracts
         public readonly bool SssGuideExpected;
         public readonly bool RtSssGuideExpected;
         public readonly bool SpecularHitDistanceExpected;
+        public readonly bool StackLitGuideCertified;
 
-        public DlssRRContentProfileSnapshot(ulong profileId, uint version, uint producerVersion, DlssRRRenderableClass supportedClasses, DlssRRTransparencyPolicy transparencyPolicy, bool sssGuideExpected, bool rtSssGuideExpected, bool specularHitDistanceExpected)
+        public DlssRRContentProfileSnapshot(ulong profileId, uint version, uint producerVersion, DlssRRRenderableClass supportedClasses, DlssRRTransparencyPolicy transparencyPolicy, bool sssGuideExpected, bool rtSssGuideExpected, bool specularHitDistanceExpected, bool stackLitGuideCertified = false)
         {
             ProfileId = profileId;
             Version = version;
@@ -126,6 +127,7 @@ namespace Glx.DLSSRR.Contracts
             SssGuideExpected = sssGuideExpected;
             RtSssGuideExpected = rtSssGuideExpected;
             SpecularHitDistanceExpected = specularHitDistanceExpected;
+            StackLitGuideCertified = stackLitGuideCertified;
         }
     }
 

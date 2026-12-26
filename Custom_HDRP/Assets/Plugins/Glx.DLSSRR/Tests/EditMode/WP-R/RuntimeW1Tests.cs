@@ -303,6 +303,51 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
         }
 
         [Test]
+        public void DynamicRefractionCannotCertifyAsPlainTransparencyOrDeferred()
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var renderer = go.GetComponent<Renderer>();
+            var material = new Material(Shader.Find("HDRP/Lit"));
+            var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            try
+            {
+                renderer.sharedMaterial = material;
+                asset.certified = asset.specularHitDistanceExpected = true;
+                asset.profileId = asset.version = asset.producerVersion = 1;
+                asset.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.Transparent;
+                asset.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
+                service.BindProfile(1, asset);
+                const ulong key = 10;
+                var expected = new[] { key };
+                material.SetFloat("_SurfaceType", 1f);
+                foreach (var (model, keyword) in new[] { (1f, "_REFRACTION_PLANE"), (2f, "_REFRACTION_SPHERE"), (3f, "_REFRACTION_THIN") })
+                {
+                    material.SetFloat("_RefractionModel", model);
+                    material.EnableKeyword(keyword);
+                    Assert.That(material.IsKeywordEnabled(keyword));
+                    foreach (var classification in new[] { DlssRRRenderableClass.Transparent, DlssRRRenderableClass.DeferredLit })
+                    {
+                        Assert.True(service.RegisterDynamic(1, key, renderer, 0, classification, true));
+                        Assert.False(service.CertifyContent(1, 1, 1, 1, expected));
+                        Assert.False(service.TryGetCoverageProfile(1, out _, out _, out var reason));
+                        Assert.That(reason, Is.EqualTo("Dynamic HDRP refraction lacks a supported RR guide contract"));
+                    }
+                    material.DisableKeyword(keyword);
+                }
+                material.SetFloat("_RefractionModel", 0f);
+                Assert.True(service.RegisterDynamic(1, key, renderer, 0, DlssRRRenderableClass.Transparent, true));
+                Assert.True(service.CertifyContent(1, 1, 1, 1, expected));
+                Assert.True(service.TryGetCoverageProfile(1, out _, out _, out _));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(asset);
+            }
+        }
+
+        [Test]
         public void CameraBindingRequiresMatchingOwnerInventoryAndCurrentAsset()
         {
             var previous = DlssRRServiceRegistry.Service;

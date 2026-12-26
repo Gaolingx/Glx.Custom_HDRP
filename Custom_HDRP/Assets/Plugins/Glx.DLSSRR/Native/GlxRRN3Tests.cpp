@@ -466,6 +466,14 @@ void editorRunBudget()
     CHECK(!evaluate(dry, 1, 1) && invocations == 0);
     CHECK(!dry.begin(Budget::Stage::R5b) && !dry.admitFrame(2, 2, viewport));
 
+    Budget beforeEvaluate;
+    CHECK(beforeEvaluate.begin(Budget::Stage::BeforeEvaluate) && beforeEvaluate.beforeEvaluateOnly());
+    for (uint32_t i = 1; i <= 128; ++i) {
+        CHECK(beforeEvaluate.admitFrame(i, i, viewport));
+        CHECK(beforeEvaluate.permitsFrame(i, i, viewport) && !evaluate(beforeEvaluate, i, i));
+    }
+    CHECK(invocations == 0 && beforeEvaluate.evaluateCalls() == 0 && !beforeEvaluate.admitFrame(129, 129, viewport));
+
     const auto exactLimits = [&](Budget::Stage stage, uint32_t frames, uint32_t evaluations) {
         Budget budget;
         invocations = 0;
@@ -537,6 +545,73 @@ ComPtr<ID3D12Device> warpDevice()
     ComPtr<ID3D12Device> device;
     CHECK(SUCCEEDED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(device.GetAddressOf()))));
     return device;
+}
+
+void warpBarrierMismatchEvidence()
+{
+    ComPtr<ID3D12Debug> debug;
+    CHECK(SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(debug.GetAddressOf()))));
+    debug->EnableDebugLayer();
+    auto device = warpDevice();
+    ComPtr<ID3D12InfoQueue1> info;
+    CHECK(SUCCEEDED(device.As(&info)));
+    CHECK(SUCCEEDED(info->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, FALSE)));
+    CHECK(SUCCEEDED(info->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, FALSE)));
+    struct Window {
+        BarrierMismatchEvidence evidence;
+        uint64_t messages{};
+        unsigned errors{}, mismatches{};
+        static void CALLBACK record(D3D12_MESSAGE_CATEGORY, D3D12_MESSAGE_SEVERITY severity,
+            D3D12_MESSAGE_ID id, LPCSTR description, void* context) noexcept
+        {
+            auto& window = *static_cast<Window*>(context);
+            window.evidence.observe(id, window.messages++, description);
+            window.errors += severity == D3D12_MESSAGE_SEVERITY_ERROR || severity == D3D12_MESSAGE_SEVERITY_CORRUPTION;
+            window.mismatches += id == D3D12_MESSAGE_ID_RESOURCE_BARRIER_BEFORE_AFTER_MISMATCH;
+        }
+    };
+    const auto run = [&](bool wrongBefore) {
+        const D3D12_RESOURCE_DESC desc{D3D12_RESOURCE_DIMENSION_TEXTURE2D, 0, 64, 36, 1, 1, DXGI_FORMAT_R16_FLOAT,
+            {1, 0}, D3D12_TEXTURE_LAYOUT_UNKNOWN, D3D12_RESOURCE_FLAG_NONE};
+        auto texture = makeResource(*device.Get(), desc, D3D12_RESOURCE_STATE_COPY_DEST);
+        CHECK(SUCCEEDED(texture->SetName(L"RR WARP guide")));
+        ComPtr<ID3D12CommandAllocator> allocator;
+        CHECK(SUCCEEDED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(allocator.GetAddressOf()))));
+        ComPtr<ID3D12GraphicsCommandList> list;
+        CHECK(SUCCEEDED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr,
+            IID_PPV_ARGS(list.GetAddressOf()))));
+        Window window;
+        DWORD cookie{};
+        CHECK(SUCCEEDED(info->RegisterMessageCallback(Window::record, D3D12_MESSAGE_CALLBACK_IGNORE_FILTERS, &window, &cookie)));
+        const auto transition = [&](D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) {
+            D3D12_RESOURCE_BARRIER barrier{};
+            barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+            barrier.Transition = {texture.Get(), 0, before, after};
+            list->ResourceBarrier(1, &barrier);
+        };
+        transition(D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        transition(wrongBefore ? D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+            D3D12_RESOURCE_STATE_COPY_SOURCE);
+        CHECK(SUCCEEDED(info->UnregisterMessageCallback(cookie)));
+        if (wrongBefore) {
+            std::printf("WARP negative: %s\n", window.evidence.description);
+            CHECK(window.errors == 1 && window.mismatches == 1 && window.evidence.captured && !window.evidence.truncated);
+            CHECK(std::strstr(window.evidence.description, "RR WARP guide"));
+            CHECK(std::strstr(window.evidence.description, "PIXEL_SHADER_RESOURCE") &&
+                std::strstr(window.evidence.description, "NON_PIXEL_SHADER_RESOURCE"));
+        } else {
+            CHECK(!window.errors && !window.mismatches && !window.evidence.captured);
+            CHECK(SUCCEEDED(list->Close()));
+            std::puts("WARP positive: no state mismatch for matched transition");
+        }
+    };
+    run(true);
+    run(false);
+    BarrierMismatchEvidence bounded;
+    const std::string longText(1100, '\n');
+    bounded.observe(D3D12_MESSAGE_ID_RESOURCE_BARRIER_BEFORE_AFTER_MISMATCH, 7, longText.c_str());
+    bounded.observe(D3D12_MESSAGE_ID_RESOURCE_BARRIER_BEFORE_AFTER_MISMATCH, 8, "later message");
+    CHECK(bounded.truncated && bounded.index == 7 && std::strlen(bounded.description) == 1023 && bounded.description[0] == ' ');
 }
 
 void warpQueueLifetimes()
@@ -805,10 +880,12 @@ void warpGenerationHost()
             r.resourceGeneration = generation;
             auto& owned = owners[r.semantic];
             auto backing = textureDesc(r);
-            if (storage == n4::RegistrationStorage::UnityExecution) {
+            if (storage == n4::RegistrationStorage::UnityExecution || storage == n4::RegistrationStorage::UnitySdkExecution) {
                 if (r.semantic == GLX_RR_SEMANTIC_DEPTH) backing.Format = DXGI_FORMAT_R32_TYPELESS;
                 if (full) backing.Format = DXGI_FORMAT_R16G16B16A16_TYPELESS;
             }
+            if (storage == n4::RegistrationStorage::UnitySdkExecution && r.semantic == GLX_RR_SEMANTIC_INPUT_COLOR)
+                r.resourceState = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
             owned = makeResource(*device.Get(), backing, static_cast<D3D12_RESOURCE_STATES>(r.resourceState));
             r.nativeResource = reinterpret_cast<uintptr_t>(owned.Get());
             trusted[r.semantic] = owned.Get();
@@ -816,7 +893,23 @@ void warpGenerationHost()
         };
         for (unsigned i = 0; i < x.f.resourceCount; ++i) bind(x.inputs[i]);
         bind(x.f.rrOutput); bind(x.f.fallbackColor);
-        CHECK((destination ? *destination : host).registerGeneration(dg, generation, view, false, descs, trusted, storage) == GLX_RR_OK);
+        auto& target = destination ? *destination : host;
+        if (storage == n4::RegistrationStorage::UnitySdkExecution) {
+            auto& input = descs[GLX_RR_SEMANTIC_INPUT_COLOR];
+            const auto combined = input.resourceState;
+            CHECK(combined == 0xC0);
+            CHECK(target.registerGeneration(dg, generation, view, false, descs, trusted,
+                n4::RegistrationStorage::UnityExecution) == GLX_RR_E_INVALID_ARG && target.canShutdown(dg));
+            input.resourceState = 0x40;
+            CHECK(target.registerGeneration(dg, generation, view, false, descs, trusted, storage) == GLX_RR_E_INVALID_ARG && target.canShutdown(dg));
+            input.resourceState = combined;
+            auto& depth = descs[GLX_RR_SEMANTIC_DEPTH];
+            const auto depthState = depth.resourceState;
+            depth.resourceState = combined;
+            CHECK(target.registerGeneration(dg, generation, view, false, descs, trusted, storage) == GLX_RR_E_INVALID_ARG && target.canShutdown(dg));
+            depth.resourceState = depthState;
+        }
+        CHECK(target.registerGeneration(dg, generation, view, false, descs, trusted, storage) == GLX_RR_OK);
     };
     registerSet(5, 64, 36, 96, 54, GLX_RR_MODE_QUALITY);
     uint32_t handle = 99;
@@ -1030,12 +1123,19 @@ void warpGenerationHost()
         if (input.semantic == GLX_RR_SEMANTIC_INPUT_COLOR || input.semantic == GLX_RR_SEMANTIC_COLOR_BEFORE_TRANSPARENCY)
             input.dxgiFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
     x.f.rrOutput.dxgiFormat = x.f.fallbackColor.dxgiFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
-    registerSet(8, 40, 30, 80, 60, GLX_RR_MODE_PERFORMANCE, n4::RegistrationStorage::UnityExecution, &unityWork);
+    registerSet(8, 40, 30, 80, 60, GLX_RR_MODE_PERFORMANCE, n4::RegistrationStorage::UnitySdkExecution, &unityWork);
     const GlxRRGenerationKey key{dg, 8, view.viewportId};
     x.f.constants.reset = 1;
     const auto bootstrapFrame = x.f.frameIndex;
     CHECK(unityWork.prepareAllocationOnly(dg, 8, view, x.f, handle, first) == GLX_RR_E_UNAVAILABLE);
     CHECK(!handle && !first.create && !first.allocate && !first.evaluate);
+    auto* const sdkInput = std::find_if(x.inputs, x.inputs + x.f.resourceCount,
+        [](const auto& r) { return r.semantic == GLX_RR_SEMANTIC_INPUT_COLOR; });
+    CHECK(sdkInput != x.inputs + x.f.resourceCount);
+    sdkInput->resourceState = 0x40;
+    CHECK(unityWork.prepareFirst(dg, 8, view, x.f, handle, first) == GLX_RR_E_INVALID_ARG);
+    CHECK(!handle && !first.create && !first.allocate && !first.evaluate);
+    sdkInput->resourceState = 0xC0;
     CHECK(unityWork.prepareFirst(dg, 8, view, x.f, handle, first) == GLX_RR_OK);
     CHECK(handle && first.create == 1 && first.allocate == 2 && first.evaluate == 3);
     n4::EvaluationReceipt evidence{};
@@ -1055,7 +1155,7 @@ void warpGenerationHost()
         const n4::FrameWork* work{};
         n4::EditorRunBudget budget;
         unsigned expectedCount{};
-        sl::Result evaluateResult{}, tagResult{};
+        sl::Result evaluateResult{}, tagResult{}, clearResult{};
         std::string order;
     } witness;
     static SdkWitness* current;
@@ -1081,8 +1181,17 @@ void warpGenerationHost()
         },
         [](const sl::FrameToken& token, const sl::ViewportHandle& viewport, const sl::ResourceTag* tags,
             uint32_t count, sl::CommandBuffer* cmd) {
-            CHECK(cmd == current && &token == &current->token && uint32_t(viewport) == current->work->frame.handle);
+            CHECK(&token == &current->token && uint32_t(token) == current->work->frame.index &&
+                uint32_t(viewport) == current->work->frame.handle);
             CHECK(count == current->work->frame.tagCount && count == 9);
+            if (!cmd) {
+                for (uint32_t i = 1; i <= count; ++i)
+                    CHECK(tags[i - 1].type == n3::types[i] && !tags[i - 1].resource &&
+                        tags[i - 1].lifecycle == sl::ResourceLifecycle::eValidUntilPresent);
+                current->order += 'N';
+                return current->clearResult;
+            }
+            CHECK(cmd == current);
             for (uint32_t i = 1; i <= count; ++i) {
                 const auto& desc = current->work->frame.slots[i];
                 const auto& tag = tags[i - 1];
@@ -1126,12 +1235,18 @@ void warpGenerationHost()
     witness.tagResult = sl::Result::eErrorInvalidParameter;
     const auto notRestored = recordFrame(1, first.evaluate, true, false);
     CHECK(notRestored.status.code == GLX_RR_E_DEVICE && notRestored.outcome == GLX_RR_OUTCOME_NOT_SUBMITTED &&
-        !notRestored.sdkResult && witness.budget.evaluateCalls() == 0 && witness.order == "TCOIGR");
+        !notRestored.sdkResult && witness.budget.evaluateCalls() == 0 && witness.order == "TCOIGNR");
+    witness.clearResult = sl::Result::eErrorInvalidParameter;
+    const auto notCleared = recordFrame(1, first.evaluate);
+    CHECK(notCleared.status.code == GLX_RR_E_STREAMLINE && notCleared.outcome == GLX_RR_OUTCOME_NOT_SUBMITTED &&
+        notCleared.status.slCode == static_cast<int>(witness.clearResult) && !notCleared.sdkResult &&
+        witness.budget.evaluateCalls() == 0 && witness.order == "TCOIGNR");
+    witness.clearResult = sl::Result::eOk;
     witness.tagResult = sl::Result::eOk;
     witness.expectedCount = 1;
     const auto firstRecorded = recordFrame(1, first.evaluate);
     CHECK(firstRecorded.status.code == GLX_RR_OK && firstRecorded.outcome == GLX_RR_OUTCOME_SUCCESS &&
-        firstRecorded.sdkResult == 0 && witness.order == "TCOIGER");
+        firstRecorded.sdkResult == 0 && witness.order == "TCOIGENR");
     CHECK(unityWork.finish(dg, first.evaluate, {firstRecorded.status.code, firstRecorded.outcome}, {completion, 10}, firstRecorded.sdkResult));
     CHECK(unityWork.result(dg, first.evaluate, outcome, failure) == GLX_RR_OK && outcome == GLX_RR_OUTCOME_SUCCESS);
     CHECK(unityWork.evaluationReceipt(key, handle, bootstrapFrame, first.evaluate, evidence) == GLX_RR_E_PENDING);
@@ -1139,6 +1254,9 @@ void warpGenerationHost()
 
     const auto laterFrame = ++x.f.frameIndex;
     x.f.constants.reset = 0;
+    sdkInput->resourceState = 0x40;
+    CHECK(unityWork.submit(dg, handle, 8, x.f, next) == GLX_RR_E_INVALID_ARG && !next);
+    sdkInput->resourceState = 0xC0;
     CHECK(unityWork.submit(dg, handle, 8, x.f, next) == GLX_RR_OK && next == 4);
     const auto laterTicket = next;
     CHECK(witness.budget.admitFrame(2, laterFrame, view.viewportId));
@@ -1148,7 +1266,7 @@ void warpGenerationHost()
     witness.expectedCount = 2;
     const auto failed = recordFrame(2, laterTicket);
     CHECK(failed.status.code == GLX_RR_E_STREAMLINE && failed.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK &&
-        failed.sdkResult == static_cast<int32_t>(witness.evaluateResult) && witness.order == "TCOIGERF");
+        failed.sdkResult == static_cast<int32_t>(witness.evaluateResult) && witness.order == "TCOIGENRF");
     const n3::Result fallbackResult{failed.status.code, failed.outcome};
     CHECK(unityWork.finish(dg, laterTicket, fallbackResult, {completion, 11}, failed.sdkResult));
     ++x.f.frameIndex;
@@ -1182,6 +1300,49 @@ void warpGenerationHost()
     CHECK(unityWork.evaluationReceipt(key, handle, laterFrame, laterTicket, evidence) == GLX_RR_E_INVALID_ARG);
     CHECK(!evidence.target && !evidence.sdkResult && unityWork.canShutdown(dg) && !session.module);
     std::puts("Unity typeless resources: three-ticket bootstrap, later evaluate/fallback, matched WARP receipts and release; SDK codes simulated, zero SDK calls");
+
+    n4::GenerationHost motion;
+    CHECK(motion.bind(dg, *device.Get(), *completion.Get()) == GLX_RR_OK);
+    sdkInput->resourceState = 0x40;
+    registerSet(9, 64, 36, 96, 54, GLX_RR_MODE_QUALITY, n4::RegistrationStorage::UnityExecution, &motion);
+    x.f.constants.reset = 1;
+    const auto motionFirst = ++x.f.frameIndex;
+    const GlxRRGenerationKey motionKey{dg, 9, view.viewportId};
+    CHECK(motion.prepareFirst(dg, 9, view, x.f, handle, first) == GLX_RR_OK);
+    CHECK(motion.claim(dg, GLX_RR_EVENT_VIEWPORT_CREATE, first.create));
+    CHECK(motion.finish(dg, first.create, success, {completion, 13}));
+    CHECK(motion.claim(dg, GLX_RR_EVENT_VIEWPORT_ALLOCATE, first.allocate));
+    CHECK(motion.finish(dg, first.allocate, {GLX_RR_E_UNAVAILABLE, GLX_RR_OUTCOME_NOT_SUBMITTED}, {completion, 13}, {}, true));
+    CHECK(motion.claim(dg, GLX_RR_EVENT_EVALUATE, first.evaluate));
+    constexpr n3::Result dry{GLX_RR_E_UNAVAILABLE, GLX_RR_OUTCOME_SPATIAL_FALLBACK};
+    CHECK(motion.finish(dg, first.evaluate, dry, {completion, 13}, {}, true));
+    signal(13);
+    CHECK(motion.evaluationReceipt(motionKey, handle, motionFirst, first.evaluate, evidence) == GLX_RR_E_PENDING);
+    drain(13);
+    CHECK(motion.evaluationReceipt(motionKey, handle, motionFirst, first.evaluate, evidence) == GLX_RR_OK &&
+        evidence.result.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK && !evidence.sdkResult);
+    CHECK(motion.submit(dg, handle, 9, x.f, next) == GLX_RR_E_INVALID_ARG && !next);
+    x.f.constants.reset = 0;
+    const auto motionSecond = ++x.f.frameIndex;
+    CHECK(motion.submit(dg, handle, 9, x.f, next) == GLX_RR_OK && next == first.evaluate + 1);
+    CHECK(!motion.claim(dg, GLX_RR_EVENT_EVALUATE, first.evaluate));
+    CHECK(motion.claim(dg, GLX_RR_EVENT_EVALUATE, next));
+    const auto motionTicket = next;
+    CHECK(motion.finish(dg, motionTicket, dry, {completion, 14}, {}, true));
+    CHECK(motion.evaluationReceipt(motionKey, handle, motionSecond, first.evaluate, evidence) == GLX_RR_E_INVALID_ARG);
+    CHECK(motion.beginRetirement(dg, handle, 9) == GLX_RR_OK);
+    CHECK(motion.destroy(dg, handle, 9, next) == GLX_RR_E_PENDING && !next);
+    signal(14);
+    drain(14);
+    CHECK(motion.evaluationReceipt(motionKey, handle, motionSecond, motionTicket, evidence) == GLX_RR_OK &&
+        evidence.target == 14 && evidence.completed == 14 && !evidence.sdkResult);
+    CHECK(motion.destroy(dg, handle, 9, next) == GLX_RR_OK && next == motionTicket + 1);
+    CHECK(motion.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next) && !motion.needsSdkFree(dg, next));
+    signal(15);
+    CHECK(motion.finish(dg, next, success, {completion, 15}));
+    drain(15);
+    CHECK(motion.receipt(dg, handle, 9, next) == GLX_RR_OK && motion.acknowledge(dg, handle, 9, next) && motion.canShutdown(dg));
+    std::puts("Motion dry reuse: ticket-only fallback, stale frame/ticket rejection, fenced retirement without SDK free");
 }
 
 void warpOrderedRelease()
@@ -1532,6 +1693,10 @@ int main(int argc, char** argv) {
         return 0;
     }
 #ifdef GLX_RR_N3_WARP_TESTS
+    if (argc == 2 && !std::strcmp(argv[1], "--warp-barrier-evidence")) {
+        warpBarrierMismatchEvidence();
+        return 0;
+    }
     if (argc == 2 && !std::strcmp(argv[1], "--warp-queue")) {
         warpQueueLifetimes();
         return 0;

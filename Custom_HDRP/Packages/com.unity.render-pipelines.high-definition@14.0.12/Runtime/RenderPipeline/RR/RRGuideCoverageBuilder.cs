@@ -32,7 +32,9 @@ namespace UnityEngine.Rendering.HighDefinition
                     (uint)Required(sss, rtSss, litMode), 0, code == 0 ? -1 : code,
                     string.IsNullOrEmpty(reason) ? "Uncertified RR content or dynamic registration" : reason);
 
-            // Caller supplies only producers wired on the current production path.
+            if (litMode == LitShaderMode.Deferred && p.StackLitGuideCertified &&
+                (p.SupportedClasses & Class.StackLit) != 0 && (ready & RRProducer.Deferred) != 0)
+                ready |= RRProducer.Forward;
             return Evaluate(p, frame, motionVectors, sss, rtSss, ready, customPass, decalProjector, litMode);
         }
 
@@ -51,6 +53,7 @@ namespace UnityEngine.Rendering.HighDefinition
             var supported = litMode == LitShaderMode.Forward
                 ? Class.ForwardLit | ((classes & Class.ForwardLit) != 0 ? Class.AlphaTest : 0)
                 : Class.DeferredLit | Class.AlphaTest | Class.Sss | Class.RtSss | Class.Transparent | Class.Particle;
+            if (litMode == LitShaderMode.Deferred && p.StackLitGuideCertified) supported |= Class.StackLit;
             var unsupported = classes & ~supported;
             if (litMode == LitShaderMode.Deferred && (classes & (Class.ForwardLit | Class.Unlit | Class.StackLit | Class.Custom)) != 0)
                 required |= RRProducer.Forward;

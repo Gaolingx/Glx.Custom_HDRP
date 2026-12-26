@@ -2,6 +2,29 @@
 
 **OPEN，非生产验收。** 契约以 [DESIGN §7.2、C-VAL-01、C-LIFE-01](../../../docs/DESIGN.md) 为准。以下为 [Preview02 XML](../Preview02/Run-20261223-013745-771/HDRPRuntime-PlayMode.xml) 的 Classic 诊断观测，不是生产 readiness、Native tag 或 RR 输出证明。失败与修复见 [RunSummary](../RunSummary.md)。
 
+## 专用 Editor 的 Gate 11 零 evaluate 证据（2026-12-26）
+
+[同链排演](../RunSummary.md#r5b-metering-and-joined-guide-rehearsal--2026-12-26)已在签收 `Sponza_2 / Camera_1` 的固定及自动曝光各一帧验证九个 Guide 的源、默认值和适用范围，匹配实际曝光 writer、带噪 HDR、实际 GPU fence、FP16 回退及实际 Uber。自动切镜保持 `Off/NotSubmitted`，独立继承对照仅接受真实父到子纹理复制。[真实 SDK 分配 A/B](../RunSummary.md#dedicated-editor-bootstrap-tag-lifetime-ab--2026-12-26)清理原 frame token 的标签后资源引用警告为零，但 DLL 卸载仍未闭合。[正式共用执行链的独立零调用对照](../RunSummary.md#dedicated-editor-execution-admission-before-evaluate--2026-12-26)另补自动 cut 不提交、reset 保留及下一合格帧整批／实际 Uber 的前置证据。[正式共用执行链的故障对照](../RunSummary.md#dedicated-editor-execution-handoff-faults--2026-12-26)另覆盖未交接及抑制交接确认两条零 evaluate 分支。[同尺寸格式切换](../RunSummary.md#dedicated-editor-color-format-recreation--2026-12-26)补充实际 DXGI `10→26` 重建、过期描述符拒绝，以及未发布租约在 GPU 完成前拒绝复用；专用 SDK 执行仍限 FP16。上述证据没有证明 SDK 消费、实际 evaluate 后退役、正式 R5b/D10、V4a/V4b/G8 整门或 B2。
+
+### V4a / V4b / G8：专用 FP16 Editor 路径 evaluate 前审定（2026-12-26）
+
+限定原签收 `Sponza_2 / Camera_1`、`0xB1`、640×360、Performance RTR、屏幕空间 SSS 开／RTSSS 关。以下只审定 §10.2 Gate 11 的首次 evaluate 前要求；不把 SDK 消费或真实 RR 输出列为首次调用的前置，也不签收普通宿主、Player、其它材质范围或 B2。
+
+| C-RT | 通过的前置证据 |
+|---|---|
+| 01 | [固定/自动两个同帧合成 HDR、输入与九路 Guide](file:///E:/DLSSRR-Evidence/RR-R5bStableMetering-w0nxui47/VerifiedDiagnostics.json#L91)，admission 52/108：实际 fresh-noisy 分支无经典降噪/history，BeforePost 源与完整有限 FP16 输入逐位相同。实际绑定曝光 texel、Native 标量和 `scale=1` 同帧核对。 |
+| 02 | [固定曝光首个执行入口](file:///E:/DLSSRR-Evidence/RR-FixedExecutionProof-867753_u/VerifiedFixedProof.json#L2)和[自动入口](file:///E:/DLSSRR-Evidence/RR-BeforeEvaluateProof-ndkp97qr/VerifiedDiagnostics.json#L2)验证真实输出描述符、清零哨兵、实际 Native 空间回退、实际 Uber 与匹配栅栏；[未交接/确认未知](../RunSummary.md#dedicated-editor-execution-handoff-faults--2026-12-26)验证两条回退与租约处理；[同尺寸格式切换](../RunSummary.md#dedicated-editor-color-format-recreation--2026-12-26)验证重新分配和过期拒绝。SDK 写入不是这些结果的一部分。 |
+| 03 | 同帧原始 resolved source 与独立 R32F 导出逐位相同、硬件反向深度在 `[0,1]`；[真实 tag 预约的逻辑/底层资源对照](../RunSummary.md#sponza-sdk-bootstrap-tag-boundary-and-sss-omission)明确 D32 视图与 typeless backing，不将导出格式当作 SDK tag。 |
+| 04 | 同帧 RG16F resolved MV 与 guide 逐位比对，分量有限且在 `[-1,1]`；[ForceNoMotion 实机](C5MotionSentinel01.xml#L2)保证哨兵为正零；[完整三路刚体轨迹](../RunSummary.md#dedicated-editor-full-rigid-replay-rehearsal--2026-12-26)对齐实际抖动和独立投影／遮挡解除。 |
+| 05 | GBuffer sRGB 解码的独立参考、线性 FP16 与 stencil 适用像素；天空 `(0.5,0.5,0.5,1)` 逐位相同。 |
+| 06 | 同帧 GBuffer2、SSS F0 槽及实际视向参数独立重算 `EnvBRDFApprox2`，正确 α；天空 `(0,0,0,1)` 逐位相同。 |
+| 07 | 源 GBuffer 法线/粗糙度独立重算、world normal 与 `perceptual²`，天空全正零。05–07 另有[受限混合 ForwardOnly 正负例](../RunSummary.md#dedicated-editor-mixed-stacklit-forwardonly-guides--2026-12-25)，不扩大签收范围。 |
+| 08 | Performance RTR 原始距离与 direction 的有效集合逐像素交叉核对，未命中精确 `0x7F7FFFFF`，固定／自动各 216,409／216,233 命中；Quality RTR 不进入该相机执行配置。 |
+| 09 | 实际透明前源与同格式 FP16 Guide 全帧逐位一致，与最终合成 HDR 有差异；mask 全帧已写，未启用折射的签收范围不变，[折射负例仍拒绝在旁路前](../RunSummary.md#dynamic-hdrp-refraction-rejected-before-rr-bypass--2026-12-25)。 |
+| 10 | 实际 SSS 前后颜色与 stencil 的差分亮度、非适用像素精确正零；[独立精度控制](../RunSummary.md#sponza-screen-space-sss-formula-and-omission)和[关闭时省略资源/tag](../RunSummary.md#sponza-sdk-bootstrap-tag-boundary-and-sss-omission)。 |
+
+V4a：03–10 加[撤销认证即无录制](../RunSummary.md#dedicated-editor-signed-camera-guide-evidence--2026-12-25)；V4b：01–10 加固定／自动 C5、当前绑定曝光/继承拒绝与安全接受条件及零调用执行回执；G8：以上原始 buffers、确定性逐位默认值、支持态与拒绝态、两种尺寸和格式重建。按冻结 C-VAL-01 item 4 复核通过，允许进入条件授权的唯一专用 R5b/D10；该签收不涵盖使用后退役。`nvngx_dlssd.dll` 驻留独立未闭，正式必须保留并复核实际停机与卸载结果，不能用成功画面代替通过。
+
 ## P1 生产 producer / Guide 捕获接线（2026-12-25）
 
 **仅 Editor / Development 构建接线；生产 HDRP 资产 `allowDLSSRayReconstruction` 仍为 `false`，未执行 evaluate、Native ticket 或 Present。** 详见 [RunSummary P1 生产 producer/Guide 捕获接线](../RunSummary.md#p1-production-producer--guide-capture-wiring--2026-12-25)。本节及后续历史记录中出现的 `ready=0` 是 P1 接线前的基线；接线后真实预检在 RT 关闭的 P0 测试资产上给出 `ready=5B` 并只缺 `HitDistance`，在 RT 打开的 Sponza 夹具上达 `ready=5F`。

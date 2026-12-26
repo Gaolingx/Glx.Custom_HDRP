@@ -129,6 +129,9 @@ namespace Glx.DLSSRR.Runtime
 
         public void StageFrameReset(int cameraId)
         {
+#if UNITY_EDITOR_WIN
+            EditorRegistration?.StageExecutionReset(unchecked((uint)cameraId));
+#endif
             var state = Camera(cameraId);
             if (state.ResetRequested == state.ResetRecorded ||
                 (state.ResetTicket != 0 && state.ResetRequested == state.ResetInFlight))

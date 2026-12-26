@@ -24,6 +24,10 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
         [UnityTest, Category("C5CoveragePreflight")]
         public IEnumerator SponzaProductionGuideCaptureWritesSameFrameGuidesWithoutEvaluate() => CaptureSponza(false);
 
+        [UnityTest, Category("C5CoveragePreflight")]
+        public IEnumerator SponzaSignedCameraCoverageReportMatchesSameFrameProductionGuidesWithoutEvaluate() =>
+            CaptureSponza(false, signedCoverageWitness: true);
+
         [UnityTest, Category("C5FallbackOutput")]
         public IEnumerator SponzaBeforePostCopiesEveryFallbackPixelToOutputWithoutEvaluate() => CaptureSponza(true);
 
@@ -445,7 +449,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             bool ssgiWitness = false, bool resetWitness = false, bool aoWitness = false, RayCastingMode? giWitness = null,
             bool qualityGi = false, bool rtsssWitness = false, bool transparencyGeometry = false, bool descriptorWitness = false,
             bool cameraConstantsWitness = false, bool motionSentinelWitness = false, bool automaticHistoryWitness = false,
-            bool inheritedAutomaticWitness = false, bool wholeNoisyWitness = false, bool inputProofWitness = false)
+            bool inheritedAutomaticWitness = false, bool wholeNoisyWitness = false, bool inputProofWitness = false,
+            bool signedCoverageWitness = false)
         {
 #if !UNITY_EDITOR
             Assert.Ignore("Production guide shader assets are loaded from the Editor package path in this wiring.");
@@ -671,7 +676,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 Assert.AreEqual(rtsssWitness ? 0x1B1UL : 0xB1UL, (ulong)bound.SupportedClasses);
 
                 camera.enabled = false;
-                if (ssgiWitness)
+                if (signedCoverageWitness)
+                    yield return VerifySignedCoverage(camera, binding, bound);
+                else if (ssgiWitness)
                     yield return VerifySsgiSource(camera, cameraId, data);
                 else if (alphaWitness)
                     yield return VerifyAlphaWitness(camera, cameraId);
@@ -710,6 +717,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 RRGuideCapture.ProductionTransparencyGeometryCamera = null;
                 RRPreflight.ExposureObserved = null;
                 RRPreflight.IndirectDiffuseObserved = null;
+                if (signedCoverageWitness) RRPreflight.CoverageObserved = null;
                 RRGuideCapture.ProductionReadback = null;
                 RRGuideCapture.ProductionCoverage = null;
                 RRGuideCapture.ProductionReference = null;
@@ -732,6 +740,119 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             Assert.NotNull(unload);
             yield return unload;
             Assert.IsFalse(scene.isLoaded);
+
+            IEnumerator VerifySignedCoverage(Camera camera, DlssRRCameraBinding binding, DlssRRContentProfileSnapshot signedProfile)
+            {
+                const ulong signedClasses = 0xB1UL;
+                const uint signedProducers = 0x5Fu;
+                const string uncertified = "RR camera content inventory missing or stale; owner certification required";
+                int id = camera.GetInstanceID();
+                int reportCalls = 0, captureCalls = 0;
+                DlssRRGuideCoverageReport report = default;
+                RRPreflight.CoverageObserved = (cameraId, coverage) =>
+                {
+                    if (cameraId != id) return;
+                    ++reportCalls;
+                    report = coverage;
+                };
+                RRGuideCapture.ProductionObserved = (hd, capture) =>
+                {
+                    if (hd.camera != camera) return;
+                    ++captureCalls;
+                    observed = capture;
+                    captureFrame = Time.frameCount;
+                };
+                RRGuideCapture.ProductionReadback = OnRaw;
+                RRGuideCapture.ProductionCoverage = OnCoverage;
+                service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+
+                // Only this manual render can enqueue the camera's production readbacks.
+                var accepted = Render("RR fallback copy/state restore not validated.");
+                var acceptedReport = report;
+                Assert.AreEqual(1, captureCalls);
+                Assert.NotNull(observed);
+                Assert.AreEqual(acceptedReport.FrameIndex, unchecked((uint)captureFrame));
+                Assert.AreEqual(signedProfile.ProfileId, acceptedReport.ProfileId);
+                Assert.AreEqual(signedProfile.Version, acceptedReport.ProfileVersion);
+                Assert.AreEqual(signedClasses, acceptedReport.VisibleClasses, "VisibleClasses is the signed superset, not a per-draw inventory.");
+                Assert.Zero(acceptedReport.UnsupportedClasses);
+                Assert.Zero(acceptedReport.UnknownRendererCount);
+                Assert.Zero(acceptedReport.UnsupportedMaterialCount);
+                Assert.Zero(acceptedReport.FailureCode, acceptedReport.FailureReason);
+                Assert.IsEmpty(acceptedReport.FailureReason);
+                Assert.AreEqual(signedProducers, acceptedReport.RequiredProducerMask);
+                Assert.AreEqual(signedProducers, acceptedReport.ReadyProducerMask & signedProducers);
+                Assert.AreEqual(signedProducers, (uint)observed.scheduled);
+
+                AsyncGPUReadback.WaitAllRequests();
+                Assert.IsNull(error);
+                var guideSlots = new[] { Slot.Depth, Slot.MotionVectors, Slot.Albedo, Slot.SpecularAlbedo, Slot.NormalRoughness,
+                    Slot.SpecularHitDistance, Slot.ColorBeforeTransparency, Slot.SubsurfaceScattering, Slot.InputColor };
+                var maskSlots = new[] { Slot.MotionVectors, Slot.Albedo, Slot.SpecularHitDistance, Slot.ColorBeforeTransparency,
+                    Slot.SubsurfaceScattering, Slot.InputColor };
+                CollectionAssert.AreEquivalent(guideSlots, raw.Keys);
+                CollectionAssert.AreEquivalent(maskSlots, masks.Keys);
+                var captureLayout = observed.Layout;
+                Assert.IsTrue(captureLayout.valid && captureLayout.sss);
+                int pixels = captureLayout.input.x * captureLayout.input.y;
+                foreach (var slot in guideSlots)
+                {
+                    var format = slot == Slot.Depth ? GraphicsFormat.R32_SFloat : captureLayout.Format(slot);
+                    Assert.AreEqual(pixels * (int)GraphicsFormatUtility.GetBlockSize(format), raw[slot].Length, slot.ToString());
+                }
+                foreach (var slot in maskSlots)
+                {
+                    Assert.AreEqual(pixels, masks[slot].Length, slot.ToString());
+                    Assert.IsTrue(masks[slot].All(value => (value & 2) != 0), $"Unwritten production mask pixels: {slot}.");
+                }
+                Assert.IsTrue(masks[Slot.Albedo].Any(value => value == 3), "No visible Deferred surfaces wrote material guides.");
+                Debug.Log($"[C5 signed coverage] camera={id} frame={acceptedReport.FrameIndex} profile={acceptedReport.ProfileId}/{acceptedReport.ProfileVersion} " +
+                    $"visible={acceptedReport.VisibleClasses:X} unsupported=0 required={acceptedReport.RequiredProducerMask:X} " +
+                    $"ready={acceptedReport.ReadyProducerMask:X} scheduled={(uint)observed.scheduled:X} readbacks={raw.Count}/{masks.Count} " +
+                    $"{accepted.ActiveMode}/{accepted.LastExecutionOutcome} evaluate=0");
+
+                // Revoke only the fixture's owner attestation; the signed asset and scene stay intact.
+                yield return null;
+                binding.InvalidateContent();
+                raw.Clear();
+                masks.Clear();
+                var rejected = Render(uncertified);
+                Assert.AreNotEqual(acceptedReport.FrameIndex, report.FrameIndex);
+                Assert.AreEqual(uncertified, report.FailureReason);
+                Assert.AreNotEqual(0, report.FailureCode);
+                Assert.AreEqual(report.FailureCode, rejected.FailureCode);
+                Assert.AreEqual(uint.MaxValue, report.UnknownRendererCount);
+                Assert.AreEqual(uint.MaxValue, report.UnsupportedMaterialCount);
+                Assert.Zero(report.ReadyProducerMask);
+                Assert.Zero(captureCalls);
+                AsyncGPUReadback.WaitAllRequests();
+                Assert.IsNull(error);
+                Assert.IsEmpty(raw);
+                Assert.IsEmpty(masks);
+                Debug.Log($"[C5 signed coverage] camera={id} frame={report.FrameIndex} revoked: {report.FailureReason}; " +
+                    $"no guide capture; {rejected.ActiveMode}/{rejected.LastExecutionOutcome} evaluate=0");
+
+                DlssRRServiceSnapshot Render(string expectedReason)
+                {
+                    reportCalls = captureCalls = 0;
+                    service.RequestRetry(id);
+                    uint frame = unchecked((uint)Time.frameCount);
+                    camera.enabled = true;
+                    try { camera.Render(); }
+                    finally { camera.enabled = false; }
+
+                    Assert.AreEqual(1, reportCalls);
+                    Assert.AreEqual(frame, report.FrameIndex);
+                    Assert.IsFalse(HDCamera.GetOrCreate(camera).IsAnyDLSSEnabled());
+                    var state = service.GetCameraSnapshot(id);
+                    Assert.AreEqual(expectedReason, state.FailureReason);
+                    Assert.AreEqual(DlssRRActiveMode.Off, state.ActiveMode);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, state.LastExecutionOutcome);
+                    Assert.Zero(state.LastCompletedFrame);
+                    Assert.Zero(backend.BatchAttempts + backend.ViewportAttempts + backend.FrameAttempts);
+                    return state;
+                }
+            }
 
             static void EnableDiagnosticShadow(Light light)
             {
@@ -1486,6 +1607,18 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                         Assert.IsFalse(inheritedProof.Matches(bound, null, null), "An unrecorded copy is not a proof.");
                         Assert.IsFalse(inheritedProof.Matches(bound, nextWrite.target, bound), "The completed opposite slot cannot certify this copy.");
                         Assert.IsFalse(inheritedProof.Matches(bound, source, source), "The parent is not the actual child destination.");
+                        uint frameIndex = unchecked((uint)childFrame);
+                        ulong device = inheritedProof.deviceGeneration;
+                        float multiplier = inheritedProof.preExposure;
+                        bool CanSubmit(HDCamera consumer, uint frame, ulong generation, float preExposure, float scale, RTHandle copySource) =>
+                            inheritedProof.AuthorizesSubmission(consumer, frame, generation, preExposure, scale, bound, copySource, bound);
+                        Assert.IsTrue(CanSubmit(childHd, frameIndex, device, multiplier, 1f, source));
+                        Assert.IsFalse(CanSubmit(parentHd, frameIndex, device, multiplier, 1f, source));
+                        Assert.IsFalse(CanSubmit(childHd, frameIndex + 1, device, multiplier, 1f, source));
+                        Assert.IsFalse(CanSubmit(childHd, frameIndex, device ^ 1UL, multiplier, 1f, source));
+                        Assert.IsFalse(CanSubmit(childHd, frameIndex, device, multiplier * 2f, 1f, source));
+                        Assert.IsFalse(CanSubmit(childHd, frameIndex, device, multiplier, 2f, source));
+                        Assert.IsFalse(CanSubmit(childHd, frameIndex, device, multiplier, 1f, nextWrite.target));
                     }
 #endif
                     Assert.IsTrue(fixedSlots.TryGetValue(bound, out var fixedChild), "The actual child destination was not seeded.");
