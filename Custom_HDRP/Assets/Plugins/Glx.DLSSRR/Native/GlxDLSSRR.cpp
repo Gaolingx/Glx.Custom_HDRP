@@ -2859,6 +2859,41 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_reset()
     return GLX_RR_OK;
 }
 
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_force_reset()
+{
+    Guard lock;
+    auto& h = unityHost;
+    if (!h.graphics) return GLX_RR_E_NOT_INITIALIZED;
+    GlxRRResult result = GLX_RR_OK;
+    editorAllocationInfoQueue.stop();
+    editorReleaseInfoQueue.stop();
+    if (session.initialized || session.module) {
+        editorPresent::closeSdkCommon();
+        if (session.initialized) {
+            session.bound = false;
+            session.bind = nullptr;
+            const auto shutdown = classify(session.shutdown());
+            if (shutdown.code != GLX_RR_OK) result = shutdown.code;
+        }
+        release();
+    }
+    if (editorPresent::stop() != 0 && result == GLX_RR_OK) result = GLX_RR_E_INTERNAL;
+    editorAllocation = {};
+    editorRegistration = {};
+    editorGenerations.reset();
+    editorReleaseInfoQueueWindow = {};
+    editorSdk = {};
+    editorExecutionBudget.reset();
+    editorExecutionDevice = 0;
+    h.accepted = h.rejected = 0;
+    h.device.Reset();
+    h.fence.Reset();
+    h.queue.Reset();
+    h.target = h.adapterLuid = h.thread = 0;
+    if (result != GLX_RR_OK) record({result, "Editor host force reset completed with SDK shutdown error"});
+    return result;
+}
+
 bool editorLeaseBusy() { return editorRegistration.ticket != 0; }
 
 bool editorRegistrationMatches(const GlxRRGenerationKey* key, int32_t ticket)

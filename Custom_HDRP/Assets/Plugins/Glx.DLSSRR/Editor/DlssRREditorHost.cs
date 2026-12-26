@@ -48,6 +48,7 @@ namespace Glx.DLSSRR.Editor
         [DllImport(Dll)] static extern int glx_rr_editor_host_present_candidate(ulong generation);
         [DllImport(Dll)] static extern int glx_rr_editor_host_present_stop();
         [DllImport(Dll)] static extern int glx_rr_editor_host_reset();
+        [DllImport(Dll)] static extern int glx_rr_editor_host_force_reset();
         [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_start(ulong generation, in InitDesc config,
             out int id, out IntPtr callback);
         [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_stop(ulong generation, out int id, out IntPtr callback);
@@ -215,6 +216,7 @@ namespace Glx.DLSSRR.Editor
             else if (state == PlayModeStateChange.ExitingPlayMode)
             {
                 s_StopRequested = true;
+                if (s_Run != null) FinishRun(null);
             }
         }
 
@@ -271,6 +273,20 @@ namespace Glx.DLSSRR.Editor
                 Debug.LogWarning("[Glx.DLSSRR] RR user option is on but the runtime service did not switch to RayReconstruction; falling back to Classic.");
                 return;
             }
+            try
+            {
+                int previous = glx_rr_editor_host_force_reset();
+                if (previous != 0)
+                {
+                    Debug.LogWarning("[Glx.DLSSRR] Resetting stale native Editor RR host state failed: " + previous + " " + LastNativeErrorText());
+                    return;
+                }
+            }
+            catch (Exception cleanup)
+            {
+                Debug.LogWarning("[Glx.DLSSRR] Resetting stale native Editor RR host state failed: " + cleanup.Message);
+                return;
+            }
             ResetReport();
             s_StopRequested = false;
             State = "Starting";
@@ -320,6 +336,11 @@ namespace Glx.DLSSRR.Editor
             if (s_Run == null) return;
             try
             {
+                if (!Application.isPlaying && State != "Stopping" && State != "StoppingSdk")
+                {
+                    FinishRun(null);
+                    return;
+                }
                 if (State != "Stopping" && EditorApplication.timeSinceStartup > s_Deadline)
                     throw new TimeoutException("RR Editor host did not complete before its deadline.");
                 if (s_Window) s_Window.Repaint();
@@ -342,7 +363,13 @@ namespace Glx.DLSSRR.Editor
         static void FinishRun(Exception error)
         {
             EditorApplication.update -= Tick;
+            var run = s_Run;
             s_Run = null;
+            if (run is IDisposable disposable)
+            {
+                try { disposable.Dispose(); }
+                catch (Exception cleanup) { CleanupError = (CleanupError ?? string.Empty) + " Run cleanup: " + cleanup.Message; }
+            }
             if (error != null) Error = error.ToString();
             if (string.IsNullOrEmpty(Error) && !string.IsNullOrEmpty(CleanupError)) Error = CleanupError;
             Completed = true;
@@ -929,17 +956,6 @@ namespace Glx.DLSSRR.Editor
                     s_FreshInputField = null;
                 }
                 if (s_Backend != null) s_Backend.ExecutionReadback = null;
-                if (presentArmed)
-                {
-                    try
-                    {
-                        int restore = glx_rr_editor_host_present_stop();
-                        PresentRestoreStatus = restore;
-                        if (restore != 0)
-                            CleanupError = (CleanupError ?? string.Empty) + " Present restore after failure: " + restore + ".";
-                    }
-                    catch (Exception cleanup) { CleanupError += cleanup.Message; }
-                }
                 s_Backend = null;
                 if (s_Window) { s_Window.Close(); s_Window = null; }
                 if (s_VolumeObject) UnityEngine.Object.Destroy(s_VolumeObject);
@@ -968,18 +984,39 @@ namespace Glx.DLSSRR.Editor
                 s_Camera = null;
                 try
                 {
-                    HostResetStatus = glx_rr_editor_host_reset();
-                    if (HostResetStatus != 0)
-                        CleanupError = (CleanupError ?? string.Empty) + " Editor host reset: " + HostResetStatus + ".";
+                    int normalReset = glx_rr_editor_host_reset();
+                    if (normalReset == 0) HostResetStatus = 0;
+                    else
+                    {
+                        int forcedReset = glx_rr_editor_host_force_reset();
+                        HostResetStatus = forcedReset;
+                        if (forcedReset == 0)
+                            Debug.Log("[Glx.DLSSRR] Editor RR host required forced cleanup after normal reset returned " + normalReset + ".");
+                        else
+                            CleanupError = (CleanupError ?? string.Empty) + " Editor host reset: " + normalReset +
+                                " force: " + forcedReset + " " + LastNativeErrorText() + ".";
+                    }
                 }
                 catch (Exception cleanup)
                 {
                     HostResetStatus = int.MinValue;
                     CleanupError = (CleanupError ?? string.Empty) + cleanup.Message;
                 }
+                if (presentArmed)
+                {
+                    try
+                    {
+                        int restore = glx_rr_editor_host_present_stop();
+                        PresentRestoreStatus = restore;
+                        presentArmed = false;
+                        if (restore != 0)
+                            CleanupError = (CleanupError ?? string.Empty) + " Present restore after failure: " + restore + ".";
+                    }
+                    catch (Exception cleanup) { CleanupError = (CleanupError ?? string.Empty) + cleanup.Message; }
+                }
                 if (HostResetStatus == 0)
                     service.TryInstallBackend(new DeferredBackend(), out _);
-                if (!sdkStopped && sdkStarted)
+                if (!sdkStopped && sdkStarted && HostResetStatus != 0)
                     CleanupError = (CleanupError ?? string.Empty) + " SDK stop not completed before cleanup.";
             }
         }
