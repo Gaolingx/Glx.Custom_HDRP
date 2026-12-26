@@ -23,10 +23,30 @@ namespace Glx.DLSSRR.Runtime
             instance?.Dispose();
             instance = null;
             if (DlssRRServiceRegistry.Service != null) return;
-            instance = new DLSSRRRuntimeService();
-            instance.Configure(Resources.Load<DlssRRConfiguration>("DlssRRConfiguration"), Environment.GetCommandLineArgs());
+            instance = Boot(Resources.Load<DlssRRConfiguration>("DlssRRConfiguration"),
+                Environment.GetCommandLineArgs(), DlssRRBackendRegistry.TryCreate, out _);
             instance.Register();
             Application.quitting += instance.Dispose;
+        }
+
+        internal static DLSSRRRuntimeService Boot(DlssRRConfiguration defaults, string[] arguments,
+            DlssRRBackendProvider provider, out string backendReason, Action<string> log = null)
+        {
+            IDlssRRBackend backend = null;
+            backendReason = null;
+            if (provider == null)
+                backendReason = "No RR runtime backend provider is registered.";
+            else if (!provider(defaults, out backend, out var reason))
+            {
+                backend = null;
+                backendReason = string.IsNullOrWhiteSpace(reason) ? "No RR runtime backend available." : reason;
+            }
+            else if (backend == null)
+                backendReason = "RR runtime backend provider returned no backend.";
+            var service = new DLSSRRRuntimeService(backend, log: log, backendUnavailableReason: backendReason);
+            service.Configure(defaults, arguments);
+            DlssRRUserSettings.ApplySavedChoice(service);
+            return service;
         }
 
         public bool Configure(DlssRRConfiguration defaults, string[] arguments)

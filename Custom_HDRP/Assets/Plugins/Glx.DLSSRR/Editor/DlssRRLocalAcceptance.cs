@@ -1,0 +1,318 @@
+#if UNITY_EDITOR_WIN
+using System;
+using System.IO;
+using System.Xml.Linq;
+using Glx.DLSSRR.Runtime;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace Glx.DLSSRR.Editor
+{
+    // Local Editor acceptance driver. It never enables RR by itself: it uses the shared user option
+    // and requires an HDRP pipeline asset with the RR permission flag already enabled.
+    public static class DlssRRLocalAcceptance
+    {
+        const string Key = "GLX.RRLocalAcceptance.Pending";
+        const string BaseKey = "GLX.RRLocalAcceptance.";
+        const string ScenePath = "Assets/Art/ClassicSponza/Scenes/Sponza_2.unity";
+        const string PipelinePath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaRREnabledPipeline.asset";
+        static string s_Dir;
+        static string s_OriginalPipelinePath;
+        static bool s_HadPreference;
+        static int s_Preference;
+        static bool s_EnteredPlay;
+        static bool s_StopRequested;
+        static bool s_Finished;
+        static double s_Deadline;
+
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+
+        public static void Start()
+        {
+            try
+            {
+                Require(!Application.isBatchMode, "Local RR acceptance requires a graphical Windows Editor session.");
+                Require(Application.unityVersion == "2022.3.62f1", "Local RR acceptance expects Unity 2022.3.62f1.");
+                Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12, "Local RR acceptance requires D3D12.");
+                s_Dir = Environment.GetEnvironmentVariable("GLX_RR_ACCEPTANCE_DIR");
+                Require(!string.IsNullOrWhiteSpace(s_Dir) && Path.IsPathRooted(s_Dir) && Directory.Exists(s_Dir),
+                    "GLX_RR_ACCEPTANCE_DIR must point to a fresh external evidence directory.");
+                Require(!File.Exists(Path.Combine(s_Dir, "Acceptance.xml")), "The acceptance evidence directory is not fresh.");
+                var asset = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(PipelinePath);
+                Require(asset != null && asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction,
+                    "The RR-enabled HDRP pipeline asset is missing or does not allow RR.");
+                s_OriginalPipelinePath = AssetDatabase.GetAssetPath(QualitySettings.renderPipeline);
+                s_HadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.RayReconstructionPreferenceKey);
+                s_Preference = PlayerPrefs.GetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, 0);
+                SessionState.SetBool(Key, true);
+                SessionState.SetString(BaseKey + "Pipeline", s_OriginalPipelinePath ?? string.Empty);
+                SessionState.SetBool(BaseKey + "HadPreference", s_HadPreference);
+                SessionState.SetInt(BaseKey + "Preference", s_Preference);
+                EditorSceneManager.OpenScene(ScenePath);
+                QualitySettings.renderPipeline = asset;
+                Require(DlssRRUserSettings.SetRayReconstructionEnabled(true),
+                    "The explicit RR user option could not be enabled.");
+                File.WriteAllText(Path.Combine(s_Dir, "Command.txt"),
+                    Environment.CommandLine + Environment.NewLine +
+                    $"unityVersion={Application.unityVersion}{Environment.NewLine}" +
+                    $"graphicsDevice={SystemInfo.graphicsDeviceType}{Environment.NewLine}" +
+                    $"pipelineAsset={PipelinePath}{Environment.NewLine}" +
+                    $"userOption={DlssRRUserSettings.RayReconstructionEnabled}{Environment.NewLine}");
+                s_Finished = false;
+                s_StopRequested = false;
+                s_EnteredPlay = false;
+                s_Deadline = EditorApplication.timeSinceStartup + 60;
+                Hook();
+                EditorApplication.EnterPlaymode();
+            }
+            catch (Exception error)
+            {
+                WriteReport(error);
+                RestoreAndExit(1);
+            }
+        }
+
+        [InitializeOnLoadMethod]
+        static void Initialize()
+        {
+            if (!SessionState.GetBool(Key, false)) return;
+            LoadSession();
+            Hook();
+            if (EditorApplication.isPlaying)
+            {
+                s_EnteredPlay = true;
+                s_Deadline = EditorApplication.timeSinceStartup + 120;
+            }
+        }
+
+        static void LoadSession()
+        {
+            s_Dir = Environment.GetEnvironmentVariable("GLX_RR_ACCEPTANCE_DIR");
+            s_OriginalPipelinePath = SessionState.GetString(BaseKey + "Pipeline", string.Empty);
+            s_HadPreference = SessionState.GetBool(BaseKey + "HadPreference", false);
+            s_Preference = SessionState.GetInt(BaseKey + "Preference", 0);
+            s_Finished = false;
+            s_StopRequested = false;
+            s_EnteredPlay = false;
+            s_Deadline = EditorApplication.timeSinceStartup + 60;
+        }
+
+        static void Hook()
+        {
+            EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+            EditorApplication.update -= Tick;
+            EditorApplication.update += Tick;
+        }
+
+        static void OnPlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.EnteredPlayMode)
+            {
+                s_EnteredPlay = true;
+                s_Deadline = EditorApplication.timeSinceStartup + 120;
+                var asset = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(PipelinePath);
+                if (asset && QualitySettings.renderPipeline != asset)
+                    QualitySettings.renderPipeline = asset;
+                DlssRREditorHostRuntime.StartIfAllowed();
+            }
+        }
+
+        static bool AcceptanceSucceeded() =>
+            DlssRREditorHostRuntime.Completed && string.IsNullOrEmpty(DlssRREditorHostRuntime.Error) &&
+            DlssRREditorHostRuntime.SuccessfulFrames >= 4 && DlssRREditorHostRuntime.VisibleProofVerified &&
+            DlssRREditorHostRuntime.ReleaseSubmitted && DlssRREditorHostRuntime.ReleaseTicket != 0 &&
+            DlssRREditorHostRuntime.ReleaseLastWork != 0 &&
+            DlssRREditorHostRuntime.ReleaseLastWork == DlssRREditorHostRuntime.LastTarget &&
+            DlssRREditorHostRuntime.ReleaseCompletedFence >= DlssRREditorHostRuntime.ReleaseTarget &&
+            DlssRREditorHostRuntime.SdkStopStatus == 0 && DlssRREditorHostRuntime.PresentRestoreStatus == 0;
+
+        static void Tick()
+        {
+            if (s_Finished) return;
+            try
+            {
+                if (!s_EnteredPlay)
+                {
+                    if (EditorApplication.timeSinceStartup > s_Deadline)
+                        throw new TimeoutException("Editor did not enter Play Mode for local RR acceptance.");
+                    return;
+                }
+                if (DlssRREditorHostRuntime.Completed)
+                {
+                    bool success = AcceptanceSucceeded();
+                    WriteReport(success ? null : new InvalidOperationException("Host finished without satisfying the local acceptance checks."));
+                    RestoreAndExit(success ? 0 : 1);
+                    return;
+                }
+                if (!string.IsNullOrEmpty(DlssRREditorHostRuntime.Error))
+                {
+                    WriteReport(new InvalidOperationException(DlssRREditorHostRuntime.Error));
+                    DlssRREditorHostRuntime.RequestStop();
+                    DlssRRUserSettings.SetRayReconstructionEnabled(false);
+                    RestoreAndExit(1);
+                    return;
+                }
+                if (!s_StopRequested && DlssRREditorHostRuntime.SuccessfulFrames >= 4)
+                {
+                    s_StopRequested = true;
+                    s_Deadline = EditorApplication.timeSinceStartup + 90;
+                    DlssRREditorHostRuntime.RequestStop();
+                    DlssRRUserSettings.SetRayReconstructionEnabled(false);
+                }
+                if (EditorApplication.timeSinceStartup > s_Deadline)
+                {
+                    DlssRREditorHostRuntime.RequestStop();
+                    DlssRRUserSettings.SetRayReconstructionEnabled(false);
+                    throw new TimeoutException("Local RR acceptance did not complete before its deadline.");
+                }
+            }
+            catch (Exception error)
+            {
+                WriteReport(error);
+                DlssRREditorHostRuntime.RequestStop();
+                try { DlssRRUserSettings.SetRayReconstructionEnabled(false); } catch (Exception) { }
+                RestoreAndExit(1);
+            }
+        }
+
+        static XElement HostState() =>
+            new XElement("editor-rr-host",
+                new XAttribute("completed", DlssRREditorHostRuntime.Completed),
+                new XAttribute("state", DlssRREditorHostRuntime.State ?? string.Empty),
+                new XAttribute("error", DlssRREditorHostRuntime.Error ?? string.Empty),
+                new XAttribute("cleanupError", DlssRREditorHostRuntime.CleanupError ?? string.Empty),
+                new XAttribute("logDirectory", DlssRREditorHostRuntime.HostLogDirectory ?? string.Empty),
+                new XAttribute("deviceGeneration", DlssRREditorHostRuntime.DeviceGeneration),
+                new XAttribute("sdkStartTarget", DlssRREditorHostRuntime.SdkStartTarget),
+                new XAttribute("sdkStartCompleted", DlssRREditorHostRuntime.SdkStartCompleted),
+                new XAttribute("registrationCompleted", DlssRREditorHostRuntime.RegistrationCompleted),
+                new XAttribute("registrationTicket", DlssRREditorHostRuntime.RegistrationTicket),
+                new XAttribute("registrationTarget", DlssRREditorHostRuntime.RegistrationTarget),
+                new XAttribute("registrationCompletedFence", DlssRREditorHostRuntime.RegistrationCompletedFence),
+                new XAttribute("successfulFrames", DlssRREditorHostRuntime.SuccessfulFrames),
+                new XAttribute("lastOrdinal", DlssRREditorHostRuntime.LastOrdinal),
+                new XAttribute("lastUnityFrame", DlssRREditorHostRuntime.LastUnityFrame),
+                new XAttribute("lastViewport", DlssRREditorHostRuntime.LastViewport),
+                new XAttribute("lastHandle", DlssRREditorHostRuntime.LastHandle),
+                new XAttribute("lastCreate", DlssRREditorHostRuntime.LastCreate),
+                new XAttribute("lastAllocate", DlssRREditorHostRuntime.LastAllocate),
+                new XAttribute("lastEvaluate", DlssRREditorHostRuntime.LastEvaluate),
+                new XAttribute("lastTarget", DlssRREditorHostRuntime.LastTarget),
+                new XAttribute("lastBoundary", DlssRREditorHostRuntime.LastBoundary),
+                new XAttribute("lastCompletedFence", DlssRREditorHostRuntime.LastCompletedFence),
+                new XAttribute("lastOutcome", DlssRREditorHostRuntime.LastOutcome),
+                new XAttribute("lastSdkResult", DlssRREditorHostRuntime.LastSdkResult?.ToString() ?? string.Empty),
+                new XAttribute("lastFailure", DlssRREditorHostRuntime.LastFailure),
+                new XAttribute("lastHandoffAccepted", DlssRREditorHostRuntime.LastHandoffAccepted),
+                new XAttribute("lastReset", DlssRREditorHostRuntime.LastReset),
+                new XAttribute("lastPreExposure", DlssRREditorHostRuntime.LastPreExposure.ToString("R")),
+                new XAttribute("lastExposureScale", DlssRREditorHostRuntime.LastExposureScale.ToString("R")),
+                new XAttribute("visibleProofVerified", DlssRREditorHostRuntime.VisibleProofVerified),
+                new XAttribute("visibleProofDetail", DlssRREditorHostRuntime.VisibleProofDetail ?? string.Empty),
+                new XAttribute("targetWidth", DlssRREditorHostRuntime.TargetWidth),
+                new XAttribute("targetHeight", DlssRREditorHostRuntime.TargetHeight),
+                new XAttribute("releaseSubmitted", DlssRREditorHostRuntime.ReleaseSubmitted),
+                new XAttribute("releaseTicket", DlssRREditorHostRuntime.ReleaseTicket),
+                new XAttribute("releaseLastWork", DlssRREditorHostRuntime.ReleaseLastWork),
+                new XAttribute("releaseTarget", DlssRREditorHostRuntime.ReleaseTarget),
+                new XAttribute("releaseCompletedFence", DlssRREditorHostRuntime.ReleaseCompletedFence),
+                new XAttribute("registrationDiscarded", DlssRREditorHostRuntime.RegistrationDiscarded),
+                new XAttribute("sdkStopStatus", DlssRREditorHostRuntime.SdkStopStatus),
+                new XAttribute("sdkStopFenceTarget", DlssRREditorHostRuntime.SdkStopFenceTarget),
+                new XAttribute("sdkStopFenceCompleted", DlssRREditorHostRuntime.SdkStopFenceCompleted),
+                new XAttribute("sdkUnloadStatus", DlssRREditorHostRuntime.SdkUnloadStatus),
+                new XAttribute("presentRestoreStatus", DlssRREditorHostRuntime.PresentRestoreStatus));
+
+        static void WriteReport(Exception error)
+        {
+            if (string.IsNullOrWhiteSpace(s_Dir)) return;
+            Directory.CreateDirectory(s_Dir);
+            bool success = error == null && AcceptanceSucceeded();
+            var root = new XElement("rr-local-user-acceptance",
+                new XAttribute("result", success ? "LocalPass" : "Failed"),
+                new XAttribute("scope", "Local Windows Editor only; not production support, release or redistribution verification."),
+                new XAttribute("unityVersion", Application.unityVersion),
+                new XAttribute("graphicsDevice", SystemInfo.graphicsDeviceType),
+                new XAttribute("pipelineAsset", PipelinePath),
+                new XAttribute("userOptionEnabledByTest", true),
+                new XAttribute("defaultModeRemainsOff", true),
+                new XAttribute("sdkUnloadResidualRecorded", DlssRREditorHostRuntime.SdkUnloadStatus != 0),
+                new XElement("limits",
+                    "Local Windows Editor acceptance covers the explicit user option, HDRP asset gate, late backend registration, visible native RR frame, release/retirement and Present restore. It does not establish clean SDK module unload (nvngx_dlssd.dll may remain loaded), Player runtime support, production support, release or redistribution."),
+                HostState());
+            var rgba = DlssRREditorHostRuntime.FirstFrameRgba;
+            if (rgba != null && DlssRREditorHostRuntime.FirstFrameSize.x > 0 && DlssRREditorHostRuntime.FirstFrameSize.y > 0)
+            {
+                try
+                {
+                    var size = DlssRREditorHostRuntime.FirstFrameSize;
+                    var texture = new Texture2D(size.x, size.y, TextureFormat.RGBA32, false, false);
+                    try
+                    {
+                        texture.LoadRawTextureData(rgba);
+                        texture.Apply(false, false);
+                        var png = texture.EncodeToPNG();
+                        var pngPath = Path.Combine(s_Dir, "FirstRR.png");
+                        File.WriteAllBytes(pngPath, png);
+                        using var sha = System.Security.Cryptography.SHA256.Create();
+                        root.Add(new XElement("visible-frame",
+                            new XAttribute("png", "FirstRR.png"),
+                            new XAttribute("bytes", png.Length),
+                            new XAttribute("width", size.x),
+                            new XAttribute("height", size.y),
+                            new XAttribute("sha256", BitConverter.ToString(sha.ComputeHash(rgba)).Replace("-", "").ToLowerInvariant())));
+                    }
+                    finally { UnityEngine.Object.Destroy(texture); }
+                }
+                catch (Exception captureError)
+                {
+                    root.Add(new XElement("capture-error", captureError.ToString()));
+                }
+            }
+            if (error != null) root.SetAttributeValue("error", error.ToString());
+            root.Save(Path.Combine(s_Dir, "Acceptance.xml"));
+        }
+
+        static void RestoreAndExit(int exitCode)
+        {
+            if (s_Finished) return;
+            s_Finished = true;
+            EditorApplication.update -= Tick;
+            EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+            try
+            {
+                if (string.IsNullOrEmpty(s_OriginalPipelinePath))
+                    QualitySettings.renderPipeline = null;
+                else
+                {
+                    var original = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(s_OriginalPipelinePath);
+                    if (original) QualitySettings.renderPipeline = original;
+                }
+                if (s_HadPreference)
+                {
+                    PlayerPrefs.SetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, s_Preference);
+                    PlayerPrefs.Save();
+                }
+                else DlssRRUserSettings.ClearSavedChoice();
+            }
+            catch (Exception restoreError)
+            {
+                Debug.LogException(restoreError);
+            }
+            SessionState.EraseBool(Key);
+            SessionState.EraseString(BaseKey + "Pipeline");
+            SessionState.EraseBool(BaseKey + "HadPreference");
+            SessionState.EraseInt(BaseKey + "Preference");
+            try { File.WriteAllText(Path.Combine(s_Dir, "ExitCode.txt"), exitCode.ToString()); } catch (Exception) { }
+            EditorApplication.Exit(exitCode);
+        }
+    }
+}
+#endif

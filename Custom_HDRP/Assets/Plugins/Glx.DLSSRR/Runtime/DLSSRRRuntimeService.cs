@@ -56,7 +56,8 @@ namespace Glx.DLSSRR.Runtime
             public bool Latched, Reported;
         }
 
-        readonly IDlssRRBackend backend;
+        IDlssRRBackend backend;
+        string backendUnavailableReason;
         readonly Action<string> log;
         readonly Dictionary<int, State> cameras = new Dictionary<int, State>();
         DlssRRRequestedMode requested;
@@ -70,10 +71,13 @@ namespace Glx.DLSSRR.Runtime
         public DlssRREditorRegistrationBackend EditorRegistration => backend as DlssRREditorRegistrationBackend;
 #endif
 
-        public DLSSRRRuntimeService(IDlssRRBackend backend = null, DlssRRRequirements? requirements = null, Action<string> log = null)
+        public DLSSRRRuntimeService(IDlssRRBackend backend = null, DlssRRRequirements? requirements = null,
+            Action<string> log = null, string backendUnavailableReason = null)
         {
             this.backend = backend;
             this.log = log ?? Debug.LogError;
+            this.backendUnavailableReason = backend != null ? null :
+                backendUnavailableReason ?? "RR plugin backend unavailable (W1); Classic fallback.";
             Support = new DlssRRSupport(DlssRRAvailability.Initializing, 0, string.Empty,
                 requirements ?? new DlssRRRequirements(1, 1, 16384, 16384));
         }
@@ -82,6 +86,41 @@ namespace Glx.DLSSRR.Runtime
         {
             get => requested;
             set { if (!lockMode && requested != value && value >= 0 && value <= DlssRRRequestedMode.RayReconstruction) { requested = value; Changed(); } }
+        }
+
+        public bool TrySetUserMode(DlssRRRequestedMode mode, out string reason)
+        {
+            if (disposed) { reason = "Service stopped"; return false; }
+            if (mode != DlssRRRequestedMode.Off && mode != DlssRRRequestedMode.RayReconstruction)
+            {
+                reason = "User option only supports Off or RayReconstruction";
+                return false;
+            }
+            if (lockMode) { reason = "Mode is locked by command-line configuration"; return false; }
+            reason = string.Empty;
+            RequestedMode = mode;
+            return true;
+        }
+
+        public bool TryInstallBackend(IDlssRRBackend replacement, out string reason)
+        {
+            if (disposed) { reason = "Service stopped"; return false; }
+            if (replacement == null) { reason = "Backend is null"; return false; }
+            if (ReferenceEquals(backend, replacement)) { reason = string.Empty; return true; }
+            if (backend != null && initialized)
+            {
+                reason = "An initialized backend is already installed";
+                return false;
+            }
+            backend = replacement;
+            backendUnavailableReason = string.Empty;
+            initialized = checkedSupport = hasSettings = deviceInvalidated = false;
+            settingsCode = 0;
+            settingsReason = null;
+            ++revision;
+            foreach (var state in cameras.Values) Invalidate(state);
+            reason = string.Empty;
+            return true;
         }
         public DlssRRQualityMode RequestedQuality
         {
@@ -176,7 +215,7 @@ namespace Glx.DLSSRR.Runtime
                 try
                 {
                     if (backend == null || disposed)
-                        Error(ref code, ref detail, RRResult.Unavailable, disposed ? "Service stopped" : "RR plugin backend unavailable (W1)");
+                        Error(ref code, ref detail, RRResult.Unavailable, disposed ? "Service stopped" : backendUnavailableReason);
                     else if (deviceInvalidated)
                         Error(ref code, ref detail, RRResult.Device, "Previous RR device session is isolated");
                     else if (!initialized && !(initialized = backend.TryInitialize(out code, out detail)))

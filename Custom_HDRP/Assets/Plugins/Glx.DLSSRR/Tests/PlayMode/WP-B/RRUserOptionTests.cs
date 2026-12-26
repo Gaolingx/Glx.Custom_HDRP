@@ -1,0 +1,131 @@
+using System;
+using System.Collections;
+using System.Reflection;
+using Glx.DLSSRR.Contracts;
+using Glx.DLSSRR.Runtime;
+using Glx.DLSSRR.Tests.Fakes;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.TestTools;
+
+namespace Glx.DLSSRR.Tests.PlayMode.WPB
+{
+    public sealed class RRUserOptionTests
+    {
+        const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        [Test, Category("W2UserOption")]
+        public void PlatformGateIsSharedByEditorAndPlayer()
+        {
+            var method = typeof(HDRenderPipeline).GetMethod("IsRRPlatformSupported",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.NotNull(method);
+            Assert.IsTrue((bool)method.Invoke(null, new object[] { RuntimePlatform.WindowsEditor, GraphicsDeviceType.Direct3D12 }));
+            Assert.IsTrue((bool)method.Invoke(null, new object[] { RuntimePlatform.WindowsPlayer, GraphicsDeviceType.Direct3D12 }));
+            Assert.IsFalse((bool)method.Invoke(null, new object[] { RuntimePlatform.WindowsEditor, GraphicsDeviceType.Direct3D11 }));
+            Assert.IsFalse((bool)method.Invoke(null, new object[] { RuntimePlatform.WindowsPlayer, GraphicsDeviceType.Direct3D11 }));
+            Assert.IsFalse((bool)method.Invoke(null, new object[] { RuntimePlatform.LinuxPlayer, GraphicsDeviceType.Direct3D12 }));
+        }
+
+        [UnityTest, Category("W2UserOption")]
+        public IEnumerator UserOptionDrivesRRCandidateAndRestoresClassic()
+        {
+            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            var oldQualityAsset = QualitySettings.renderPipeline;
+            var oldService = DlssRRServiceRegistry.Service;
+            bool hadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.RayReconstructionPreferenceKey);
+            int preference = PlayerPrefs.GetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, 0);
+            Assert.IsInstanceOf<HDRenderPipelineAsset>(GraphicsSettings.currentRenderPipeline);
+            var source = (HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+            var disabled = UnityEngine.Object.Instantiate(source);
+            var enabled = UnityEngine.Object.Instantiate(source);
+            var settings = source.currentPlatformRenderPipelineSettings;
+            settings.supportRayTracing = false;
+            var drs = settings.dynamicResolutionSettings;
+            drs.enabled = true;
+            drs.dynResType = DynamicResolutionType.Software;
+            drs.forceResolution = false;
+            drs.minPercentage = drs.maxPercentage = 75;
+            settings.dynamicResolutionSettings = drs;
+            settings.allowDLSSRayReconstruction = false;
+            disabled.currentPlatformRenderPipelineSettings = settings;
+            settings.allowDLSSRayReconstruction = true;
+            enabled.currentPlatformRenderPipelineSettings = settings;
+
+            var backend = new FakeDlssRRBackend { RenderWidth = 1280, RenderHeight = 720 };
+            var service = new DLSSRRRuntimeService(backend, log: Debug.Log);
+            var go = new GameObject("RR user option camera") { tag = "MainCamera" };
+            var camera = go.AddComponent<Camera>();
+            var target = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGBHalf);
+            try
+            {
+                camera.targetTexture = target;
+                camera.stereoTargetEye = StereoTargetEyeMask.None;
+                camera.cullingMask = 0;
+                var data = go.AddComponent<HDAdditionalCameraData>();
+                data.xrRendering = false;
+                data.allowDynamicResolution = true;
+                data.allowDeepLearningSuperSampling = false;
+                DlssRRUserSettings.ClearSavedChoice();
+                if (oldService != null) DlssRRServiceRegistry.Unregister(oldService);
+                service.Register();
+                Assert.AreSame(camera, Camera.main);
+                QualitySettings.renderPipeline = enabled;
+                camera.Render();
+                camera.Render();
+
+                void Render(string phase, HDRenderPipelineAsset asset, bool expectedCandidate, int expectedWidth, int expectedHeight)
+                {
+                    QualitySettings.renderPipeline = asset;
+                    camera.Render();
+                    var hd = HDCamera.GetOrCreate(camera);
+                    bool candidate = (bool)typeof(HDCamera).GetProperty("RRRequestedCandidate", PrivateInstance).GetValue(hd);
+                    bool active = (bool)typeof(HDCamera).GetMethod("IsDLSSRREnabled", PrivateInstance).Invoke(hd, null);
+                    var snapshot = service.GetCameraSnapshot(camera.GetInstanceID());
+                    Debug.Log($"[W2UserOption] {phase}: candidate={candidate} active={active} " +
+                        $"input={hd.actualWidth}x{hd.actualHeight} requested={snapshot.RequestedMode} " +
+                        $"availability={snapshot.Availability} reason={snapshot.FailureReason}");
+                    Assert.AreEqual(expectedCandidate, candidate, phase);
+                    Assert.IsFalse(active, phase);
+                    Assert.AreEqual(expectedWidth, hd.actualWidth, phase);
+                    Assert.AreEqual(expectedHeight, hd.actualHeight, phase);
+                    Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome, phase);
+                    Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts, phase);
+                }
+
+                Render("user-off-classic", enabled, false, 1440, 810);
+                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(true));
+                Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
+                Render("user-on-asset-disabled", disabled, false, 1440, 810);
+                Render("asset-enabled-candidate", enabled, true, 1280, 720);
+                Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.GetCameraSnapshot(camera.GetInstanceID()).RequestedMode);
+                Render("preflight-missing-profile-falls-back-classic", enabled, false, 1440, 810);
+                Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.GetCameraSnapshot(camera.GetInstanceID()).RequestedMode);
+                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(false));
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+                Render("user-off-restored-classic", enabled, false, 1440, 810);
+            }
+            finally
+            {
+                service.Dispose();
+                if (oldService != null) DlssRRServiceRegistry.Register(oldService);
+                else if (DlssRRServiceRegistry.Service == service) DlssRRServiceRegistry.Unregister(service);
+                QualitySettings.renderPipeline = oldQualityAsset;
+                camera.targetTexture = null;
+                if (hadPreference)
+                {
+                    PlayerPrefs.SetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, preference);
+                    PlayerPrefs.Save();
+                }
+                else DlssRRUserSettings.ClearSavedChoice();
+                UnityEngine.Object.Destroy(go);
+                UnityEngine.Object.Destroy(target);
+                UnityEngine.Object.Destroy(disabled);
+                UnityEngine.Object.Destroy(enabled);
+            }
+            yield return null;
+        }
+    }
+}

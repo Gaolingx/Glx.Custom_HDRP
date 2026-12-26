@@ -1241,6 +1241,10 @@ namespace UnityEngine.Rendering.HighDefinition
         internal static bool IsRRCameraEligible(CameraType type, bool main, bool xr, bool pathTracing)
             => type == CameraType.Game && main && !xr && !pathTracing;
 
+        internal static bool IsRRPlatformSupported(RuntimePlatform platform, GraphicsDeviceType device) =>
+            (platform == RuntimePlatform.WindowsEditor || platform == RuntimePlatform.WindowsPlayer) &&
+            device == GraphicsDeviceType.Direct3D12;
+
         Vector2Int SetupRRCandidate(Camera camera, XRPass xrPass, ref GlobalDynamicResolutionSettings settings)
         {
             if (!m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction)
@@ -1251,10 +1255,10 @@ namespace UnityEngine.Rendering.HighDefinition
                 return default;
 
             int id = camera.GetInstanceID();
-            if (Application.platform != RuntimePlatform.WindowsEditor || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12)
+            if (!IsRRPlatformSupported(Application.platform, SystemInfo.graphicsDeviceType))
             {
                 service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Unsupported,
-                    DlssRRExecutionOutcome.NotSubmitted, -1, "RR is limited to the Windows D3D12 Editor.");
+                    DlssRRExecutionOutcome.NotSubmitted, -1, "RR requires Windows D3D12 in the Editor or Player.");
                 return default;
             }
 

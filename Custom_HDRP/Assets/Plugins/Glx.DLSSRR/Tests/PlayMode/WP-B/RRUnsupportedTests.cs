@@ -85,7 +85,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 Render("opted-in-off", optedIn, probe, DlssRRRequestedMode.Off);
                 Render("backend-missing", optedIn, missing, DlssRRRequestedMode.RayReconstruction);
                 var reason = missing.GetCameraSnapshot(camera.GetInstanceID()).FailureReason;
-                StringAssert.Contains(d3d12 ? "backend unavailable" : "Windows D3D12 Editor", reason);
+                StringAssert.Contains(d3d12 ? "backend unavailable" : "Windows D3D12 in the Editor or Player", reason);
                 if (!d3d12)
                     Render("unsupported-api", optedIn, probe, DlssRRRequestedMode.RayReconstruction);
                 Render("restored-legacy", legacy, probe, DlssRRRequestedMode.RayReconstruction);

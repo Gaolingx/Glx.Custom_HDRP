@@ -501,14 +501,14 @@ namespace UnityEditor.Rendering.HighDefinition
 #endif
 
         static readonly GUIContent s_AllowRayReconstruction = EditorGUIUtility.TrTextContent("Allow DLSS Ray Reconstruction",
-            "Allows a configured DLSS Ray Reconstruction backend to request this HDRP path. This does not install a backend or enable DLSS Super Resolution.");
+            "Allows an explicitly enabled DLSS Ray Reconstruction runtime backend to use this HDRP path. Off by default; without a usable backend or explicit user opt-in, rendering falls back to Classic.");
 
         static void Drawer_SectionDynamicResolutionSettings(SerializedHDRenderPipelineAsset serialized, Editor owner)
         {
             var rr = serialized.renderPipelineSettings.allowDLSSRayReconstruction;
             EditorGUILayout.PropertyField(rr, s_AllowRayReconstruction);
             if (rr.boolValue || rr.hasMultipleDifferentValues)
-                EditorGUILayout.HelpBox(L10n.Tr("This permission does not enable Ray Reconstruction by itself. The runtime needs a compatible D3D12 backend and an eligible camera."), MessageType.Info);
+                EditorGUILayout.HelpBox(L10n.Tr("This permission does not enable Ray Reconstruction by itself. Runtime still needs an explicit user opt-in plus a compatible D3D12 backend and an eligible camera; otherwise it falls back to Classic."), MessageType.Info);
 
             EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.enabled, Styles.enabled);
 

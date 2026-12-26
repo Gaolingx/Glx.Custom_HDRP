@@ -537,9 +537,6 @@ Status query(const GlxRRAdapterInfo& adapter, GlxRRSupport& out)
 extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnityInterfaces* interfaces)
 {
     if (!interfaces) return;
-#ifdef GLX_RR_EDITOR_DEV_HOST
-    if (!editorDevHostOptedIn()) return;
-#endif
     IUnityGraphics* graphics{};
     {
         Guard lock;
@@ -1392,7 +1389,7 @@ struct FencePoint {
 
 class EditorRunBudget {
 public:
-    enum class Stage { DryRun, R5b, B2, BeforeEvaluate };
+    enum class Stage { DryRun, R5b, B2, BeforeEvaluate, User = 4 };
 
     EditorRunBudget() = default;
     EditorRunBudget(const EditorRunBudget&) = delete;
@@ -1406,6 +1403,7 @@ public:
         case Stage::R5b: frameLimit = 128; evaluateLimit = 16; break;
         case Stage::B2: frameLimit = 2100; evaluateLimit = 700; break;
         case Stage::BeforeEvaluate: frameLimit = 128; evaluateLimit = 0; beforeEvaluate = true; break;
+        case Stage::User: userStage = true; break;
         default: return false;
         }
         started = accepting = true;
@@ -1415,8 +1413,19 @@ public:
     bool admitFrame(uint32_t ordinal, uint32_t unityFrame, uint32_t rrViewport) noexcept
     {
         if (!accepting || ordinal != frames + 1) return false;
-        if (frames == frameLimit) { stop(); return false; }
         if (rrViewport && !unityFrame) return false;
+        if (userStage) {
+            if (frames) {
+                const auto& previous = userAdmitted;
+                if (unityFrame < previous.unityFrame ||
+                    (unityFrame == previous.unityFrame && (rrViewport || previous.rrViewport)))
+                    return false;
+            }
+            userAdmitted = {unityFrame, rrViewport, false};
+            ++frames;
+            return true;
+        }
+        if (frames == frameLimit) { stop(); return false; }
         if (frames) {
             const auto& previous = admitted[frames - 1];
             if (unityFrame < previous.unityFrame || (unityFrame == previous.unityFrame && (rrViewport || previous.rrViewport)))
@@ -1429,6 +1438,10 @@ public:
     bool permitsFrame(uint32_t ordinal, uint32_t unityFrame, uint32_t rrViewport) noexcept
     {
         if (!accepting || !ordinal || ordinal > frames || !unityFrame || !rrViewport) return false;
+        if (userStage) {
+            return ordinal == frames && !userAdmitted.consumed && userAdmitted.unityFrame == unityFrame &&
+                userAdmitted.rrViewport == rrViewport;
+        }
         const auto& entry = admitted[ordinal - 1];
         if (entry.consumed || entry.unityFrame != unityFrame || entry.rrViewport != rrViewport) return false;
         if (!beforeEvaluate && calls == evaluateLimit) { stop(); return false; }
@@ -1442,12 +1455,14 @@ public:
     }
 
     bool beforeEvaluateOnly() const noexcept { return beforeEvaluate; }
+    bool userOptIn() const noexcept { return userStage; }
 
     template<class Call>
     std::optional<sl::Result> evaluate(uint32_t ordinal, int32_t ticket, const EvaluationIdentity& identity, Call&& invoke)
     {
         if (!permitsEvaluate(ordinal, ticket, identity)) return {};
-        admitted[ordinal - 1].consumed = true;
+        if (userStage) userAdmitted.consumed = true;
+        else admitted[ordinal - 1].consumed = true;
         lastEvaluateTicket = ticket;
         ++calls;
         return invoke();
@@ -1460,9 +1475,10 @@ public:
 private:
     struct Admission { uint32_t unityFrame{}, rrViewport{}; bool consumed{}; };
     std::array<Admission, 2100> admitted{};
+    Admission userAdmitted{};
     uint32_t frames{}, calls{}, frameLimit{}, evaluateLimit{};
     int32_t lastEvaluateTicket{};
-    bool started{}, accepting{}, beforeEvaluate{};
+    bool started{}, accepting{}, beforeEvaluate{}, userStage{};
 };
 
 struct EditorEvaluationApi {
@@ -3188,9 +3204,11 @@ GlxRRResult stageEditorRegistration(const GlxRRGenerationKey* key,
     staged.storage = storage;
     const bool executionStates = storage != n4::RegistrationStorage::UnityRegistrationOnly;
     if (staged.liveExecution() && editorExecutionDevice != key->deviceGeneration) return GLX_RR_E_UNAVAILABLE;
+    const bool userExecution = staged.liveExecution() && editorExecutionBudget.userOptIn() &&
+        editorExecutionDevice == key->deviceGeneration;
     const auto flag = staged.liveExecution() ? (editorExecutionBudget.beforeEvaluateOnly() ? L"-glxRRBeforeEvaluateProof" : L"-glxRRLiveEvaluation") :
         staged.frameControl() ? L"-glxRRFrameHandoffDryRun" : L"-glxRRAllocateProductionResources";
-    if (executionStates && (!editorDevHostOptedIn(flag) ||
+    if (executionStates && ((!userExecution && !editorDevHostOptedIn(flag)) ||
         !unityHost.d3d->RequestResourceState || !unityHost.d3d->NotifyResourceState)) return GLX_RR_E_UNAVAILABLE;
     const auto status = validateResourceRegistration(key, viewport, resources, count, staged.slots, n4::resourceSlotStates(storage));
     if (status != GLX_RR_OK) return status;
@@ -3411,11 +3429,12 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_begin_execution
 {
     using Stage = n4::EditorRunBudget::Stage;
     Guard lock;
+    const bool userStage = stage == uint32_t(Stage::User);
     const bool beforeEvaluate = stage == uint32_t(Stage::BeforeEvaluate);
-    if (!beforeEvaluate && stage != uint32_t(Stage::R5b) && stage != uint32_t(Stage::B2)) return GLX_RR_E_INVALID_ARG;
-    if (beforeEvaluate != editorDevHostOptedIn(L"-glxRRBeforeEvaluateProof") ||
+    if (!userStage && !beforeEvaluate && stage != uint32_t(Stage::R5b) && stage != uint32_t(Stage::B2)) return GLX_RR_E_INVALID_ARG;
+    if (!userStage && (beforeEvaluate != editorDevHostOptedIn(L"-glxRRBeforeEvaluateProof") ||
         beforeEvaluate == editorDevHostOptedIn(L"-glxRRLiveEvaluation") ||
-        editorDevHostOptedIn(L"-glxRRFrameHandoffDryRun") || editorDevHostOptedIn(L"-glxRRAllocateProductionResources"))
+        editorDevHostOptedIn(L"-glxRRFrameHandoffDryRun") || editorDevHostOptedIn(L"-glxRRAllocateProductionResources")))
         return GLX_RR_E_UNAVAILABLE;
     const auto device = editorPresentDevice(generation);
     if (device != GLX_RR_OK) return device;

@@ -224,7 +224,7 @@ namespace Glx.DLSSRR.Runtime
         float executionPreExposure, executionExposureScale;
         ulong requestedReset, recordedReset, submittedReset;
 
-        public enum ExecutionStage : uint { R5b = 1, B2 = 2, BeforeEvaluate = 3 }
+        public enum ExecutionStage : uint { R5b = 1, B2 = 2, BeforeEvaluate = 3, User = 4 }
 
         public static DlssRREditorRegistrationBackend BeginExecution(ulong deviceGeneration, ExecutionStage stage)
         {
