@@ -136,8 +136,8 @@ namespace Glx.DLSSRR.Editor
         {
             static bool NotReady(out int failureCode, out string reason)
             {
-                failureCode = UnavailableStatus;
-                reason = "RR Editor host is not ready yet.";
+                failureCode = PendingStatus;
+                reason = "RR Editor host is initializing.";
                 return false;
             }
             public bool TryInitialize(out int failureCode, out string reason) => NotReady(out failureCode, out reason);

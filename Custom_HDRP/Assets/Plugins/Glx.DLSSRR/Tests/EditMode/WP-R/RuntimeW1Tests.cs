@@ -60,6 +60,41 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.AreEqual(1, errors);
         }
 
+        [Test]
+        public void ReadyCameraDiagnosticsDoNotLogErrors()
+        {
+            service.ReportCameraState(1, DlssRRActiveMode.Off, DlssRRAvailability.Ready,
+                DlssRRExecutionOutcome.NotSubmitted, -1, "RR fallback copy/state restore not validated.");
+            var snapshot = service.GetCameraSnapshot(1);
+            Assert.AreEqual(DlssRRAvailability.Ready, snapshot.Availability);
+            Assert.AreEqual(-1, snapshot.FailureCode);
+            Assert.AreEqual("RR fallback copy/state restore not validated.", snapshot.FailureReason);
+            Assert.AreEqual(0, errors);
+            service.ReportCameraState(1, DlssRRActiveMode.Off, DlssRRAvailability.Unsupported,
+                DlssRRExecutionOutcome.NotSubmitted, -1, "terminal");
+            Assert.AreEqual(1, errors);
+        }
+
+        [Test]
+        public void PendingHostSupportIsRetriedWithoutErrorLog()
+        {
+            fake.InitializeSucceeds = false;
+            fake.FailureCode = (int)RRResult.Pending;
+            fake.FailureReason = "RR Editor host is initializing.";
+            service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+            Assert.False(service.QuerySupport(out int code, out string reason));
+            Assert.AreEqual((int)RRResult.Pending, code);
+            Assert.AreEqual(fake.FailureReason, reason);
+            Assert.AreEqual(DlssRRAvailability.Initializing, service.GetCameraSnapshot(1).Availability);
+            Assert.AreEqual(0, errors);
+            fake.InitializeSucceeds = true;
+            fake.SupportQuerySucceeds = true;
+            Assert.True(service.QuerySupport(out code, out reason));
+            Assert.AreEqual(0, code);
+            Assert.AreEqual(DlssRRAvailability.Ready, service.GetCameraSnapshot(1).Availability);
+            Assert.AreEqual(0, errors);
+        }
+
         [TestCase(false, 2, DlssRRAvailability.Faulted)]
         [TestCase(true, 3, DlssRRAvailability.Unsupported)]
         [TestCase(true, 5, DlssRRAvailability.Faulted)]

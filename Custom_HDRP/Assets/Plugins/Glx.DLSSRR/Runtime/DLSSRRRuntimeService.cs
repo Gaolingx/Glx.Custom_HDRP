@@ -223,6 +223,7 @@ namespace Glx.DLSSRR.Runtime
         }
 
         internal static DlssRRAvailability SupportStatus(int code) => code == 0 ? DlssRRAvailability.Ready :
+            code == (int)RRResult.Pending ? DlssRRAvailability.Initializing :
             code == (int)RRResult.Unavailable || code == (int)RRResult.Unsupported ? DlssRRAvailability.Unsupported : DlssRRAvailability.Faulted;
 
         internal static int ExceptionCode(Exception ex) => ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is BadImageFormatException
@@ -247,6 +248,12 @@ namespace Glx.DLSSRR.Runtime
                 }
                 catch (Exception ex) { code = ExceptionCode(ex); detail = ex.Message; }
                 Support = new DlssRRSupport(SupportStatus(code), code, detail, Support.Requirements);
+                if (code == (int)RRResult.Pending)
+                {
+                    failureCode = Support.Code;
+                    reason = Support.Reason;
+                    return false;
+                }
                 checkedSupport = true;
                 if (code != 0) log($"[Glx.DLSSRR] support {code}: {detail}");
             }
@@ -494,7 +501,8 @@ namespace Glx.DLSSRR.Runtime
                 Fault(s, outcome, ref failureCode, ref reason);
                 return;
             }
-            if (failureCode != 0 && (s.Code != failureCode || s.Reason != reason))
+            if (failureCode != 0 && availability != DlssRRAvailability.Ready &&
+                (s.Code != failureCode || s.Reason != reason))
                 log($"[Glx.DLSSRR] camera={cameraId} {failureCode}: {reason}");
             s.Reported = true;
             s.Availability = availability;
