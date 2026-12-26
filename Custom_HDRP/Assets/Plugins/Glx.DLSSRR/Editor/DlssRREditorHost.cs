@@ -92,6 +92,12 @@ namespace Glx.DLSSRR.Editor
             set => EditorPrefs.SetInt(Prefix + "InputHeight", Mathf.Max(0, value));
         }
 
+        public static bool InfoQueueLogging
+        {
+            get => EditorPrefs.GetBool(Prefix + "InfoQueueLogging", false);
+            set => EditorPrefs.SetBool(Prefix + "InfoQueueLogging", value);
+        }
+
         public static void Save(int outputWidth, int outputHeight, DlssRRQualityMode quality, DlssRRPreset preset,
             int inputWidth, int inputHeight, DlssRRHostDisplayMode display = DlssRRHostDisplayMode.GameView)
         {
@@ -116,6 +122,11 @@ namespace Glx.DLSSRR.Editor
     {
         const string Dll = "GlxDLSSRREditorHost";
         const string PreviewTitleValue = "GLX DLSS-RR Editor Preview";
+        const string EnableOptionPath = "Tools/DLSS-RR/Ray Reconstruction/Enable User Option";
+        const string DisableOptionPath = "Tools/DLSS-RR/Ray Reconstruction/Disable User Option";
+        const string InfoQueueLoggingPath = "Tools/DLSS-RR/Ray Reconstruction/Log D3D12 InfoQueue";
+        static readonly string[] InfoQueueLoggingForceFlags =
+            { "-glxRRReleaseInfoQueueProbe", "-glxRRLocalEditorHost" };
         const int PendingStatus = 8;
         const int UnavailableStatus = 1;
         const double StartupDeadlineSeconds = 45;
@@ -145,6 +156,7 @@ namespace Glx.DLSSRR.Editor
         [DllImport(Dll)] static extern int glx_rr_editor_host_present_candidate(ulong generation);
         [DllImport(Dll)] static extern int glx_rr_editor_host_present_stop();
         [DllImport(Dll)] static extern int glx_rr_editor_host_reset();
+        [DllImport(Dll)] static extern int glx_rr_editor_host_set_info_queue_logging(uint enabled);
         [DllImport(Dll)] static extern int glx_rr_editor_host_end_user_execution(ulong generation);
         [DllImport("user32.dll")] static extern bool IsWindow(IntPtr window);
         [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_start(ulong generation, in InitDesc config,
@@ -375,7 +387,32 @@ namespace Glx.DLSSRR.Editor
             return false;
         }
 
-        [MenuItem("Tools/DLSS-RR/Ray Reconstruction/Enable User Option")]
+        static bool IsUserOptionEnabled()
+        {
+            if (DlssRRServiceRegistry.Service is IDlssRRRuntimeService service)
+                return service.RequestedMode == DlssRRRequestedMode.RayReconstruction;
+            return DlssRRUserSettings.RayReconstructionEnabled;
+        }
+
+        [MenuItem(EnableOptionPath, true)]
+        static bool ValidateMenuEnable()
+        {
+            var enabled = IsUserOptionEnabled();
+            Menu.SetChecked(EnableOptionPath, enabled);
+            Menu.SetChecked(DisableOptionPath, !enabled);
+            return !enabled;
+        }
+
+        [MenuItem(DisableOptionPath, true)]
+        static bool ValidateMenuDisable()
+        {
+            var enabled = IsUserOptionEnabled();
+            Menu.SetChecked(EnableOptionPath, enabled);
+            Menu.SetChecked(DisableOptionPath, !enabled);
+            return enabled;
+        }
+
+        [MenuItem(EnableOptionPath)]
         static void MenuEnable()
         {
             if (!DlssRRUserSettings.SetRayReconstructionEnabled(true))
@@ -384,12 +421,45 @@ namespace Glx.DLSSRR.Editor
             else Debug.Log("[Glx.DLSSRR] User option enabled. Enter Play Mode with an RR-enabled HDRP pipeline asset to run the Editor host.");
         }
 
-        [MenuItem("Tools/DLSS-RR/Ray Reconstruction/Disable User Option")]
+        [MenuItem(DisableOptionPath)]
         static void MenuDisable()
         {
             DlssRRUserSettings.SetRayReconstructionEnabled(false);
             if (Active) RequestStop();
             else CloseWarmSession();
+        }
+
+        static bool InfoQueueLoggingForcedByCommandLine =>
+            Environment.GetCommandLineArgs().Any(arg => InfoQueueLoggingForceFlags.Contains(arg, StringComparer.OrdinalIgnoreCase));
+
+        [MenuItem(InfoQueueLoggingPath, true)]
+        static bool ValidateMenuToggleInfoQueueLogging()
+        {
+            var forced = InfoQueueLoggingForcedByCommandLine;
+            Menu.SetChecked(InfoQueueLoggingPath, forced || DlssRREditorHostSettings.InfoQueueLogging);
+            return !forced;
+        }
+
+        [MenuItem(InfoQueueLoggingPath)]
+        static void MenuToggleInfoQueueLogging()
+        {
+            if (InfoQueueLoggingForcedByCommandLine) return;
+            DlssRREditorHostSettings.InfoQueueLogging = !DlssRREditorHostSettings.InfoQueueLogging;
+            ApplyNativeInfoQueueLogging();
+        }
+
+        static void ApplyNativeInfoQueueLogging(bool force = false)
+        {
+            if (!force && !Active && !HasWarmSession) return;
+            try
+            {
+                CheckNative(glx_rr_editor_host_set_info_queue_logging(
+                    DlssRREditorHostSettings.InfoQueueLogging ? 1u : 0u), "configure InfoQueue logging");
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning("[Glx.DLSSRR] Could not apply InfoQueue logging setting: " + error.Message);
+            }
         }
 
         [MenuItem("Tools/DLSS-RR/Ray Reconstruction/Editor Host Settings...")]
@@ -504,6 +574,7 @@ namespace Glx.DLSSRR.Editor
                     requirements.MaxWidth, requirements.MaxHeight, 0xF, requirements.ModeMask));
             AppliedQuality = service.RequestedQuality;
             AppliedPreset = service.RequestedPreset;
+            ApplyNativeInfoQueueLogging(true);
             try
             {
                 if (!HasWarmSession) RestoreHost();

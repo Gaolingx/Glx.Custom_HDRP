@@ -17,6 +17,7 @@
 #include <string>
 #include <cmath>
 #include <array>
+#include <atomic>
 #include <optional>
 #include <utility>
 #include <variant>
@@ -2613,9 +2614,19 @@ struct EditorRegistration {
     bool frameControl() const { return storage == n4::RegistrationStorage::UnityExecution; }
 } editorRegistration;
 
+std::atomic<bool> editorInfoQueueLogging{false};
+
+bool editorInfoQueueLoggingEnabled() noexcept
+{
+    static const bool forced = editorDevHostOptedIn(L"-glxRRReleaseInfoQueueProbe") ||
+        editorDevHostOptedIn(L"-glxRRLocalEditorHost");
+    return forced || editorInfoQueueLogging.load(std::memory_order_relaxed);
+}
+
 EditorInfoQueueReport::~EditorInfoQueueReport() noexcept
 {
     if (!ticket && !retirement.releaseTicket) return;
+    if (!editorInfoQueueLoggingEnabled() || (!countsKnown && !issue)) return;
     const auto log = [this](const char* line) noexcept {
         if (logger && logger->Log) {
             try { UNITY_LOG(logger, line); return; }
@@ -2697,6 +2708,7 @@ struct EditorInfoQueue {
     SRWLOCK messagesLock = SRWLOCK_INIT;
     n4::ComPtr<ID3D12InfoQueue1> queue;
     DWORD cookie{};
+    bool capturing{};
     const char* issue{"not_started"};
     uint64_t total{}, corruption{}, error{}, id708{};
     size_t recorded{};
@@ -2727,32 +2739,41 @@ struct EditorInfoQueue {
 
     bool stop() noexcept
     {
-        if (!queue) return true;
+        if (!queue) { capturing = false; return true; }
         if (FAILED(queue->UnregisterMessageCallback(cookie))) return false;
         queue.Reset();
+        capturing = false;
         return true;
     }
 
     void begin(ID3D12Device& device) noexcept
     {
         if (!stop()) { issue = "previous_callback_active"; return; }
+        issue = nullptr;
+        capturing = false;
+        const bool enabled = editorInfoQueueLoggingEnabled();
         n4::ComPtr<ID3D12InfoQueue1> candidate;
-        if (FAILED(device.QueryInterface(IID_PPV_ARGS(candidate.GetAddressOf())))) { issue = "callback_queue_unavailable"; return; }
+        if (enabled && FAILED(device.QueryInterface(IID_PPV_ARGS(candidate.GetAddressOf())))) {
+            issue = "callback_queue_unavailable";
+            return;
+        }
         AcquireSRWLockExclusive(&messagesLock);
         total = corruption = error = id708 = recorded = 0;
         barrierMismatch = {};
         ReleaseSRWLockExclusive(&messagesLock);
+        if (!enabled) return;
         if (FAILED(candidate->RegisterMessageCallback(message, D3D12_MESSAGE_CALLBACK_IGNORE_FILTERS, this, &cookie))) {
             issue = "callback_registration_failed";
             return;
         }
         queue = std::move(candidate);
-        issue = nullptr;
+        capturing = true;
     }
 
     const char* finish(EditorInfoQueueReport& report) noexcept
     {
         if (issue) return issue;
+        if (!capturing) return nullptr;
         if (!queue || !stop()) return "callback_unregistration_failed";
         AcquireSRWLockExclusive(&messagesLock);
         report.total = total;
@@ -2779,8 +2800,7 @@ void setEditorReleaseInfoQueueLogger(EditorInfoQueueReport& report) noexcept
 void beginEditorReleaseInfoQueue(const GlxRRGenerationKey& key, int32_t registrationTicket, int32_t releaseTicket,
     uint32_t sdkViewport, EditorInfoQueueReport& report) noexcept
 {
-    static const bool optedIn = editorDevHostOptedIn(L"-glxRRReleaseInfoQueueProbe");
-    if (!optedIn) return;
+    if (!editorInfoQueueLoggingEnabled()) return;
     const EditorReleaseInfoQueueWindow window{key, unityHost.adapterLuid, sdkViewport, registrationTicket, releaseTicket};
     // Do not overlap or disturb an earlier callback that failed to unregister.
     if (editorAllocationInfoQueue.queue) report.issue = "allocation_callback_active";
@@ -2837,6 +2857,12 @@ std::optional<n4::GenerationHost> editorGenerations;
 int32_t lastEditorRegistration{};
 n4::EditorRunBudget editorExecutionBudget;
 uint64_t editorExecutionDevice{};
+
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_set_info_queue_logging(uint32_t enabled)
+{
+    editorInfoQueueLogging.store(enabled != 0, std::memory_order_relaxed);
+    return GLX_RR_OK;
+}
 
 extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_reset()
 {
