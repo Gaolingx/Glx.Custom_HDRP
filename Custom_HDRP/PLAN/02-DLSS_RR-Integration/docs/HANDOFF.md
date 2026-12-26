@@ -1,6 +1,8 @@
 # 02 · DLSS-RR Integration：交接与状态入口
 
-**当前：主工程专用 Editor 已交付真实 HDRP RR 首帧，正式 R5b/D10 FAIL，[B2 NOT PASSED](../validation/B2/Summary.md)。** [唯一正式会话](../validation/B2/RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)已消耗 1 会话／112 相机帧／8 evaluate：SDK 全成功，但冻结曝光指标失败、每次调用出现 D3D12 Error 527、SDK DLL 仍驻留。B2 仍 0 会话／0 帧／0 evaluate；不得用剩余帧/调用数另开 R5b。普通宿主、生产默认、Player、Present 范围与发布权限不变。
+**当前：主工程专用 Editor 已交付真实 HDRP RR 首帧，正式 R5b/D10 FAIL，[B2 NOT PASSED](../validation/B2/Summary.md)。** [唯一正式会话](../validation/B2/RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)已消耗 1 会话／112 相机帧／8 evaluate：SDK 全成功，但冻结曝光指标失败、每次调用出现 D3D12 Error 527、SDK DLL 仍驻留。B2 仍 0 会话／0 帧／0 evaluate；不得用剩余帧/调用数另开 R5b。生产默认、Player、Present 的放行范围与发布权限不变。
+
+**普通 Editor 本机回归：** [Game View 自动曝光 LocalPass](../validation/B2/RunSummary.md#普通-editor-game-view-自动曝光--localpass2026-12-27)证明无曝光栅栏参数也能产出并交接 RR 帧；它未测固定／自动曝光的 Classic／RR 全帧亮度差，不解除 D10 或 B2 门禁。
 
 **当前修正与下一步：** [专用 InputColor 状态契约](../validation/B2/RunSummary.md#dedicated-editor-inputcolor-state-contract--2026-12-26)已在固定和自动曝光零调用入口验证，执行和 RELEASE 窗口均无 D3D12 错误；真实 evaluate 尚未复验。封存对照表明自动曝光亮度差在实际 Uber 前已出现；不据此调整 C-VAL-01、曝光标量或 SDK 水印。新的正式复验需独立授权。B2 的 Native/账本额度已接通，但单会话 live 采样驱动和 item 5 三路贡献 mask 尚未连通；R5b/D10 PASS 前不得启动 B2。下节为正式会话开始前的准备与证据。
 

@@ -1,8 +1,10 @@
 # Barrier B2 — DLSS-RR
 
-**NOT PASSED (overall B2) — N3 and N4 passed only in the authorized isolated local RTX D3D12 Editor / WARP scope; B2 Hard Gates remain open.** Starting point: [B1 PASS](../B1/Summary.md), `d8291e5`; the isolated first-frame allocation follow-up is based on `e80b8a6`. [DESIGN](../../docs/DESIGN.md) is authoritative. Production/HDRP and Player RR evaluation remain unapproved and unrun; no production callback/Native ticket or full Guide signoff was enabled (Editor/Development-only production Guide capture wiring is now present, see the 2026-12-25 P1 wiring note). C3 real/C4, N5, W2.5 and B2 Hard Gates remain open; B3/B4 have not started. See the [handoff checkpoint](../../docs/HANDOFF.md#L5) for the next action.
+**NOT PASSED (overall B2) — N3 and N4 passed only in the authorized isolated local RTX D3D12 Editor / WARP scope; B2 Hard Gates remain open.** Starting point: [B1 PASS](../B1/Summary.md), `d8291e5`; the isolated first-frame allocation follow-up is based on `e80b8a6`. [DESIGN](../../docs/DESIGN.md) is authoritative. Production and Player RR evaluation remain outside the approved scope; the dedicated HDRP Editor run is recorded below. C3 real/C4, N5, W2.5 and B2 Hard Gates remain open; B3/B4 have not started. See the [handoff checklist](../../docs/HANDOFF.md#恢复执行清单不是启动授权) for the next action.
 
 **当前正式状态：** [专用 Editor 唯一 R5b/D10 会话](RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)完成 112 相机帧和 8 次成功 SDK 调用，交付实际 Uber 的首帧，但固定/自动曝光 FAIL、每次调用出现 D3D12 Error 527、DLL 驻留未闭；B2 仍为 0 会话／0 帧／0 evaluate，不得先行。下文硬门表为正式会话前的证据基线；Gate 11 的 evaluate 前置签收见 [C-RT-01..10 审定](WP-G/G8-GuideContract.md#v4a--v4b--g8专用-fp16-editor-路径-evaluate-前审定2026-12-26)，不代表其后的 D10 或 B2 通过。
+
+**普通 Editor 自动曝光：LocalPass。** [本机 Game View 回执](RunSummary.md#普通-editor-game-view-自动曝光--localpass2026-12-27)已证明不依赖曝光口令的 RR 执行和后处理交接，但没有 C-VAL-01 item 8 所需的配对亮度证据。正式 R5b/D10 仍为 FAIL，B2 仍为 NOT PASSED。
 
 ## 当前硬门停靠核对（非 PASS）
 
@@ -52,7 +54,7 @@
 
 ## Hard Gates 逐项停靠核对
 
-编号对应 [DESIGN §10.2](../../docs/DESIGN.md#L1040)。以下仍非正式 B2 PASS；右列要求实际执行的阶段证据，不是隔离用例的通过计数。[最新同链零调用证据](RunSummary.md#r5b-metering-and-joined-guide-rehearsal--2026-12-26)已对齐签收相机的 Guide、固定/自动曝光、FP16 回退／实际 Uber 与精确退役；[带 SDK 标签的独立 A/B](RunSummary.md#dedicated-editor-bootstrap-tag-lifetime-ab--2026-12-26)在真实分配／零 evaluate 下清除标签后，Unity 资源引用警告从 10 条降为 0；SDK DLL 仍驻留，未签收实际 evaluate 后退役。正式 R5b/D10、B2 都未启动。
+编号对应 [DESIGN §10.2](../../docs/DESIGN.md#L1040)。以下仍非正式 B2 PASS；右列要求实际执行的阶段证据，不是隔离用例的通过计数。[最新同链零调用证据](RunSummary.md#r5b-metering-and-joined-guide-rehearsal--2026-12-26)已对齐签收相机的 Guide、固定/自动曝光、FP16 回退／实际 Uber 与精确退役；[带 SDK 标签的独立 A/B](RunSummary.md#dedicated-editor-bootstrap-tag-lifetime-ab--2026-12-26)在真实分配／零 evaluate 下清除标签后，Unity 资源引用警告从 10 条降为 0；SDK DLL 仍驻留，未签收实际 evaluate 后退役。本段记录正式 R5b/D10 启动前的历史基线；现行状态见文件顶部。
 
 | Gate | 已有对照或证据缺口 | 验收仍缺 |
 |---|---|---|

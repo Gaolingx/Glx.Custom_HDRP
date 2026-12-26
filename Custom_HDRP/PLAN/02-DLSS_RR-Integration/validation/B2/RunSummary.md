@@ -4,6 +4,12 @@
 
 **2026-12-24 current baseline note:** This file also records the isolated/controlled evidence included in the baseline: W2b non-evaluate retirement ABI and Unity-owned allocation-only backing controls, C5 fixed/physical exposure source and Native snapshot, external Sponza scope/registry-to-CoverageReport controls, and SDK bootstrap tag binding. All remain isolated/external evidence; B2 is NOT PASSED and production options, Player, release or redistribution are not approved. A later display request does not change those gates.
 
+## 普通 Editor Game View 自动曝光 — LocalPass（2026-12-27）
+
+- 修复基线：`ea7eb36` 让普通 Editor 用户会话无需曝光栅栏启动参数，仍校验实际绑定的曝光纹理、内容版本及 GPU 栅栏；`39186b1` 修复等待回执时交替渲染 Classic 和 RR 的问题，并在 RR 输出交给后处理的位置验证数据。
+- [启动命令](file:///E:/DLSSRR-Evidence/RR-UserAutoFinal-C90YGV/Command.txt#L1)（SHA-256 `6e4f84307bb314cb5d2c09f2901d14f734ea43d9c2c940f59735d6a144ef5231`）与 [验收回执](file:///E:/DLSSRR-Evidence/RR-UserAutoFinal-C90YGV/Acceptance.xml#L2)（SHA-256 `4a525b3a2d6165a5966ad7f10261fd5181a71de0bfaa8eb778e2f4360dbb90e1`）：Unity 2022.3.62f1／D3D12，Sponza 验收资产、直方图自动曝光、Balanced（1114×626 → 1920×1080）。同一 Play 会话两次启停，各有 4 个成功 RR 帧。两轮末帧 SDK 均返回 `0`，`preExposure` 分别为 `0.00195913669`、`0.00195917045`，`exposureScale=1`；回读证明 Native 输出不同于空间回退，且进入后处理。两轮均提交 RELEASE 并恢复 Present，SDK 卸载状态仍为 `1`。
+- **证据只覆盖普通 Editor 自动曝光运行链路。** 验收没有按 C-VAL-01 item 8 采集固定及自动曝光配对的 Classic／RR 全帧 LDR，两个 `preExposure` 标量不是亮度比或帧间变化。此次不计入正式 R5b/D10 或 B2；不签收长时间 GI 稳定性、跨 Play 重入、Player 或发布。正式曝光误差仍须在专用会话复验。
+
 ## Formal R5b/D10 — first HDRP RR frame, validation FAIL
 
 - **正式 1 会话已用，112/128 相机帧、8/16 SDK evaluate；B2 0 会话/0 帧/0 evaluate。** [命令](file:///E:/DLSSRR-Evidence/RR-FormalR5bD10-SponzaCamera1/Command.txt#L1)运行签收 `Sponza_2 / Camera_1` 的专用 D3D12 Editor，使用原锁版 SDK。8 次 SDK 返回均为成功，独立预算/读回/PNG 审计通过；这不是曝光或整场验收通过。自动 cut admission 84 `Off/NotSubmitted`、零 evaluate、reset 保留，正式轨迹保存 23 次零调用 fresh-noisy 预热。

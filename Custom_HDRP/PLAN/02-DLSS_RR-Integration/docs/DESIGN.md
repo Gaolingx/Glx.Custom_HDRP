@@ -1166,7 +1166,7 @@ D1–D8、D11–D12 的技术取舍源自 rev4 基线，并由 rev5 B0 owner 于
 | D7 | 透明保留在 noisy color + `ColorBeforeTransparency`；不拆 `TransparencyLayer` | 冻结（rev5 B0，MVP） |
 | D8 | Guide 覆盖顺序：Deferred 解包优先，Forward 用 MRT/guide pass；特殊材质诚实列缺口 | 冻结（rev5 B0，MVP） |
 | D9 | RR preset 初值使用 `eDefault`，最终值按 §8.1 在 B2 以锁定 SDK header/dev overlay 确认；不引入 A–C；不据 F latest 断言支持所有 optional guides | **开放验证项（B2）** |
-| D10 | 曝光域映射按 §8.1/§5.5：R5a 冻结注入边界颜色域与 `preExposure/exposureScale` 映射，C5 消费；V4a/V4b 与 G8 guide gate 通过后由 R5b 在 W2.5 做最小真实 RR evaluate 曝光验证；不确定帧走经典 fallback | **R5a 映射不变；专用 Editor 唯一正式 R5b 实测 FAIL**（[原 C-VAL-01 全帧结果与执行证据](../validation/B2/RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)；固定/自动亮度比不达标，自动帧间超阈；B2 不得启动） |
+| D10 | 曝光域映射按 §8.1/§5.5：R5a 冻结注入边界颜色域与 `preExposure/exposureScale` 映射，C5 消费；V4a/V4b 与 G8 guide gate 通过后由 R5b 在 W2.5 做最小真实 RR evaluate 曝光验证；不确定帧走经典 fallback | **R5a 映射不变；专用 Editor 唯一正式 R5b 实测 FAIL**（[原 C-VAL-01 全帧结果与执行证据](../validation/B2/RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)；固定/自动亮度比不达标，自动帧间超阈；B2 不得启动）。[普通 Editor 自动曝光 LocalPass](../validation/B2/RunSummary.md#普通-editor-game-view-自动曝光--localpass2026-12-27)只证明运行链路，不替代 §10.3 C-VAL-01 item 8。 |
 | D11 | XR/Android/Vulkan/Path Tracing/次级相机不支持 RR（回退） | 冻结（rev5 B0，MVP） |
 | D12 | 子代理不跑 Unity；集成者跑 Barrier；Dev DLL 不入发布 | 冻结（rev5 B0） |
 
