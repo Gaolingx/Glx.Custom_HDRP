@@ -1940,7 +1940,8 @@ public:
         if (!viewport.handle || prepare({}, GLX_RR_EVENT_VIEWPORT_CREATE, 0, &viewport.desc, check).code != GLX_RR_OK ||
             viewport.desc.normalRoughnessMode != 1 ||
             ((usesUnityBacking(storage) && storage != RegistrationStorage::UnityRegistrationOnly) &&
-                descs[n3::output].dxgiFormat != DXGI_FORMAT_R16G16B16A16_FLOAT) ||
+                descs[n3::output].dxgiFormat != DXGI_FORMAT_R16G16B16A16_FLOAT &&
+                descs[n3::output].dxgiFormat != DXGI_FORMAT_R11G11B10_FLOAT) ||
             !n3::validResourceSlots(viewport.desc, sss ? 10 : 9, generation, descs, resourceSlotStates(storage)) || trusted[0] || descs[0].nativeResource)
             return n3::badResource;
         ComPtr<IUnknown> deviceIdentity;
@@ -3244,7 +3245,8 @@ GlxRRResult stageEditorRegistration(const GlxRRGenerationKey* key,
         !unityHost.d3d->RequestResourceState || !unityHost.d3d->NotifyResourceState)) return GLX_RR_E_UNAVAILABLE;
     const auto status = validateResourceRegistration(key, viewport, resources, count, staged.slots, n4::resourceSlotStates(storage));
     if (status != GLX_RR_OK) return status;
-    if (executionStates && staged.slots[n3::output].dxgiFormat != DXGI_FORMAT_R16G16B16A16_FLOAT) return GLX_RR_E_UNSUPPORTED;
+    if (executionStates && staged.slots[n3::output].dxgiFormat != DXGI_FORMAT_R16G16B16A16_FLOAT &&
+        staged.slots[n3::output].dxgiFormat != DXGI_FORMAT_R11G11B10_FLOAT) return GLX_RR_E_UNSUPPORTED;
     if (staged.frameControl() && editorDevHostOptedIn(L"-glxRRScenarioMotionDryRun") &&
         !editorDevHostOptedIn(L"-glxRRLiveEvaluation")) {
         const bool fullRigid = editorDevHostOptedIn(L"-glxRRScenarioFullRigidDryRun") &&

@@ -855,7 +855,8 @@ namespace UnityEngine.Rendering.HighDefinition
             if (read == null) return;
             var frame = executionFrame;
             var id = texture.GetInstanceID();
-            if (texture.graphicsFormat != GraphicsFormat.R16G16B16A16_SFloat)
+            if (texture.graphicsFormat != GraphicsFormat.R16G16B16A16_SFloat &&
+                texture.graphicsFormat != GraphicsFormat.B10G11R11_UFloatPack32)
             {
                 read(frame, name, id, size, null);
                 return;

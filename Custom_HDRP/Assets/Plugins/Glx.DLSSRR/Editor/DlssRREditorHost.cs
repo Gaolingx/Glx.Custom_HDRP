@@ -479,8 +479,11 @@ namespace Glx.DLSSRR.Editor
             if (!post.bytes.SequenceEqual(uber.bytes)) { detail = "BeforePost differs from UberInput"; return false; }
             if (output.bytes.SequenceEqual(fallback.bytes)) { detail = "NativeOutput is identical to Fallback"; return false; }
             bool varying = false;
-            for (int i = 8; i < output.bytes.Length && !varying; i += 8)
-                for (int c = 0; c < 6; ++c)
+            int pixelCount = output.size.x * output.size.y;
+            int stride = pixelCount > 0 ? output.bytes.Length / pixelCount : 0;
+            if (stride < 4) { detail = "NativeOutput has an invalid pixel stride"; return false; }
+            for (int i = stride; i + stride <= output.bytes.Length && !varying; i += stride)
+                for (int c = 0; c < stride; ++c)
                     if (output.bytes[i + c] != output.bytes[c]) { varying = true; break; }
             if (!varying) { detail = "NativeOutput is uniform/empty"; return false; }
             using var sha = System.Security.Cryptography.SHA256.Create();
@@ -525,10 +528,16 @@ namespace Glx.DLSSRR.Editor
                 Require(pipeline != null && pipeline.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction,
                     "Active HDRP pipeline asset does not allow DLSS Ray Reconstruction.");
                 var settings = pipeline.currentPlatformRenderPipelineSettings;
-                Require(settings.colorBufferFormat == RenderPipelineSettings.ColorBufferFormat.R16G16B16A16,
-                    "RR requires an FP16 HDRP color buffer on the active pipeline asset.");
-                Require(settings.postProcessSettings.bufferFormat == PostProcessBufferFormat.R16G16B16A16,
-                    "RR requires an FP16 HDRP post-processing buffer on the active pipeline asset.");
+                if (settings.colorBufferFormat == RenderPipelineSettings.ColorBufferFormat.R11G11B10)
+                    Debug.LogWarning("[Glx.DLSSRR] HDRP color buffer is R11G11B10; reduced HDR precision and missing alpha may affect DLSS-RR quality. Continuing.");
+                else
+                    Require(settings.colorBufferFormat == RenderPipelineSettings.ColorBufferFormat.R16G16B16A16,
+                        "RR requires an FP16 or R11G11B10 HDRP color buffer on the active pipeline asset.");
+                if (settings.postProcessSettings.bufferFormat == PostProcessBufferFormat.R11G11B10)
+                    Debug.LogWarning("[Glx.DLSSRR] HDRP post-processing buffer is R11G11B10; the RR source is quantized to 11/10-bit HDR and may lose alpha and precision, which may affect DLSS-RR quality. Continuing.");
+                else
+                    Require(settings.postProcessSettings.bufferFormat == PostProcessBufferFormat.R16G16B16A16,
+                        "RR requires an FP16 or R11G11B10 HDRP post-processing buffer on the active pipeline asset.");
                 Require(settings.supportRayTracing && settings.supportSSR && settings.supportSSGI,
                     "RR requires Ray Tracing, SSR and SSGI to be supported by the active pipeline asset.");
                 Require(!UnityEngine.FrameDebugger.enabled,
