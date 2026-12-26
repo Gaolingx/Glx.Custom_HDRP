@@ -24,26 +24,26 @@ namespace UnityEngine.Rendering.HighDefinition
         private DlssRRActiveMode FinalizeRRPreflight(HDCamera hdCamera, DecalSystem.CullResult decals)
         {
             var camera = hdCamera.camera;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             m_RREditorRegistrationViewport = default;
             m_RREditorBeforePostAllocation = null;
             m_RREditorAllocationReadback = null;
             m_RREditorExecutionReadback = null;
             m_RREditorExposureProof = null;
 #endif
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (m_RRGuideProductionCamera == camera.GetInstanceID())
                 RetireRRGuideProductionLease();
-#endif
             var service = DlssRRServiceRegistry.Service;
             if (!hdCamera.RRRequestedCandidate || service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
                 return DlssRRActiveMode.Off;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             var editor = (service as DLSSRRRuntimeService)?.EditorRegistration;
             uint viewportId = unchecked((uint)camera.GetInstanceID());
             uint frameIndex = unchecked((uint)Time.frameCount);
             if (editor != null && ((editor.UsesPipelineScheduling && !editor.IsPipelineFrameAdmitted(viewportId, frameIndex)) ||
-                editor.OwnsAllocationLeaseWithoutCapture(viewportId, frameIndex)))
+                editor.OwnsAllocationLeaseWithoutCapture(viewportId, frameIndex) ||
+                (editor.BoundExecutionStage == DlssRREditorRegistrationBackend.ExecutionStage.User &&
+                    !editor.OwnsExecutionViewport(viewportId))))
                 return DlssRRActiveMode.Off;
 #endif
 
@@ -70,7 +70,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     ScreenSpaceReflection.RayTracingActive(reflections) && UsesQualityRTR(reflections)
             };
             bool exposureResolved = TryResolveRRExposure(hdCamera, out var preExposure, out var exposureScale, out var exposureReset);
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             bool editorExposureControl = HDCamera.RRExposureFenceWitness.AppliesTo(editor, unchecked((uint)inputs.cameraId));
             HDCamera.RRExposureInputProof exposureProof = null;
             if (!exposureResolved && editorExposureControl)
@@ -111,13 +111,11 @@ namespace UnityEngine.Rendering.HighDefinition
             bool decalProjector = RRGuideCoverageBuilder.HasDecalProjectorCandidate(
                 hdCamera.frameSettings.IsEnabled(FrameSettingsField.Decals), decals);
             RRProducer ready = 0;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             bool rayTracedReflection = !inputs.qualityRTR &&
                 hdCamera.frameSettings.IsEnabled(FrameSettingsField.RayTracing) &&
                 (hdCamera.IsSSREnabled() || hdCamera.IsSSREnabled(true)) &&
                 ScreenSpaceReflection.RayTracingActive(reflections) && GetRayTracingState();
             ready = RRProductionProducerMask(hdCamera, inputs.postProcess, rayTracedReflection, sss, rtSss);
-#endif
             var coverage = RRGuideCoverageBuilder.Build(service, inputs.cameraId, inputs.frameIndex,
                 hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors), sss, rtSss, ready, customPass, decalProjector,
                 hdCamera.frameSettings.litShaderMode);
@@ -127,12 +125,10 @@ namespace UnityEngine.Rendering.HighDefinition
             if (coverage.FailureCode == 0)
             {
                 inputs.viewport = CreateRRViewport(hdCamera, inputs, service);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 inputs.descriptorsValid = PrepareRRProductionCapture(hdCamera, GetColorBufferFormat(),
                     (coverage.VisibleClasses & (ulong)DlssRRRenderableClass.StackLit) != 0);
-#endif
             }
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             if (editor != null)
             {
                 if (editor.WantsRegistrationFor(inputs.viewport.ViewportId, inputs.frameIndex))
@@ -215,7 +211,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 RRRowMajorMatrix(s_RRViewAxis * camera.worldToCameraMatrix), RRRowMajorMatrix(camera.cameraToWorldMatrix * s_RRViewAxis));
         }
 
-#if UNITY_EDITOR
+#if UNITY_EDITOR || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         static DlssRRConstants CreateRRFrameConstants(HDCamera hdCamera, bool reset)
         {
             var camera = hdCamera.camera;
@@ -307,7 +303,7 @@ namespace UnityEngine.Rendering.HighDefinition
             {
                 var result = adapter.Reject("RR fallback copy/state restore not validated.", availability:
                     keepFallbackCandidate ? DlssRRAvailability.Ready : DlssRRAvailability.Unsupported);
-#if UNITY_EDITOR
+#if UNITY_EDITOR || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                 fallbackWitness?.Invoke();
 #endif
                 return result;

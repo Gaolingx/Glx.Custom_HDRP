@@ -4,6 +4,14 @@
 
 **2026-12-24 current baseline note:** This file also records the isolated/controlled evidence included in the baseline: W2b non-evaluate retirement ABI and Unity-owned allocation-only backing controls, C5 fixed/physical exposure source and Native snapshot, external Sponza scope/registry-to-CoverageReport controls, and SDK bootstrap tag binding. All remain isolated/external evidence; B2 is NOT PASSED and production options, Player, release or redistribution are not approved. A later display request does not change those gates.
 
+## 本机 Development Player RR 宿主 — Development Player 验证（2026-12-27）
+
+- **范围与授权：** 按 [DESIGN 2026-12-27 扩展裁决](../../docs/DESIGN.md)扩展本机 Present 偏离到本机 Windows x64 D3D12 Development Player。Player 本地开发宿主复用生产宿主 ABI，通过 `IUnityGraphicsD3D12v8::GetSwapChain()` 原交换链的 Present1/ResizeBuffers 接入锁版 dev Streamline 2.14.16 `sl.common`；默认关闭，需 `-glxRRPlayerHost` 与 RR 请求。开发 DLL/Player 输出均在本机外部证据目录并被本地 ignore，不提交入库、不进入 Release 或再分发。
+- **构建与资源：** [PlayerBuild05.log](file:///E:/DLSSRR-Evidence/B2-PlayerHost01/Logs/PlayerBuild05.log)（`DLSSRR_BUILD_DIR=E:/DLSSRR-Evidence/B2-PlayerHost01/PlayerBuild05`、`DLSSRR_BUILD_CONFIG=Development`）构建成功。`HDRenderPipelineGlobalSettings.asset` 补上 `m_RenderPipelineRayTracingResources` 引用后，Player 包包含 HDRP 光追资源；否则 HDRP 在构建/启动时关闭光追。Guide 资源资产随包由 `RRGuideAssets` 提供。
+- **显式启用实测：** [PlayerRun05.log](file:///E:/DLSSRR-Evidence/B2-PlayerHost01/Logs/PlayerRun05.log#L33)使用 `-force-d3d12 -force-d3d12-debug -glxRRPlayerHost -glxRRMode=RayReconstruction -screen-width 1280 -screen-height 720`。设备观察 `generation=1`；[资源注册](file:///E:/DLSSRR-Evidence/B2-PlayerHost01/Logs/PlayerRun05.log#L68) `viewport=9012 generation=1 ticket=1 target=171 completed=172`；[首帧交付](file:///E:/DLSSRR-Evidence/B2-PlayerHost01/Logs/PlayerRun05.log#L79) `frame=9 target=174 boundary=174 preExposure=0.002562477 reset=True`；[退出](file:///E:/DLSSRR-Evidence/B2-PlayerHost01/Logs/PlayerRun05.log#L101)由 `wantsToQuit` 清理后共完成 `1370` 个成功 RR 帧，进程退出码 `0`。SDK stop/Present restore 成功；[卸载结果仍为 `1`](file:///E:/DLSSRR-Evidence/B2-PlayerHost01/Logs/PlayerRun05.log#L90)（`nvngx_dlssd.dll` 仍驻留，沿用既有未关闭项）。
+- **启动前提与 fail-closed：** 无 `-force-d3d12-debug` 时，首个执行帧在 `ID3D12DebugCommandList` 资源状态断言处失败（`PlayerRun03.log`：`Editor registration execution and post fence: Device.`），因此开发宿主明确要求 debug layer 标志；无 `-glxRRPlayerHost` 时，[PlayerRun06-Fallback.log](file:///E:/DLSSRR-Evidence/B2-PlayerHost01/Logs/PlayerRun06-Fallback.log#L34)记录 `support 1: RR Player host is off.`，未启动宿主并以 Classic 运行退出码 `0`。
+- **限制：** 该证据只证明本机 Development Player 开发宿主的注册、逐帧执行和退出链路；未做 Player 画面/亮度/C-VAL-01 item 8 对照，不改变普通 Editor、Release Player、正式 R5b/D10 或 B2 验收状态，也不签收 SDK 模块卸载。
+
 ## 普通 Editor Game View 自动曝光 — LocalPass（2026-12-27）
 
 - 修复基线：`ea7eb36` 让普通 Editor 用户会话无需曝光栅栏启动参数，仍校验实际绑定的曝光纹理、内容版本及 GPU 栅栏；`39186b1` 修复等待回执时交替渲染 Classic 和 RR 的问题，并在 RR 输出交给后处理的位置验证数据。

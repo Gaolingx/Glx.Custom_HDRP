@@ -194,7 +194,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 {
                     gpuLightListOutput = BuildGPULightList(m_RenderGraph, hdCamera, m_TileAndClusterData, m_TotalLightCount, ref m_ShaderVariablesLightListCB, prepassOutput.depthBuffer, prepassOutput.stencilBuffer, prepassOutput.gbuffer);
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                     if (!aovRequest.isValid)
                     {
                         m_RRGuideCapture = RRGuideCapture.Request != null
@@ -204,7 +203,6 @@ namespace UnityEngine.Rendering.HighDefinition
                             m_RRGuideCapture.Deferred(m_RenderGraph, hdCamera.mainViewConstants.pixelCoordToViewDirWS,
                                 prepassOutput.depthBuffer, prepassOutput.gbuffer.mrt);
                     }
-#endif
                     // Evaluate the history validation buffer that may be required by temporal accumulation based effects
                     TextureHandle historyValidationTexture = EvaluateHistoryValidationBuffer(m_RenderGraph, hdCamera, prepassOutput.depthBuffer, prepassOutput.resolvedNormalBuffer, prepassOutput.resolvedMotionVectorsBuffer);
 
@@ -241,7 +239,6 @@ namespace UnityEngine.Rendering.HighDefinition
                     ApplyCameraMipBias(hdCamera);
 
                     RenderForwardOpaque(m_RenderGraph, hdCamera, colorBuffer, lightingBuffers, gpuLightListOutput, prepassOutput, vtFeedbackBuffer, shadowResult, cullingResults);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                     m_RRGuideCapture?.ResolveDeferred(m_RenderGraph, prepassOutput.depthBuffer);
 #if UNITY_EDITOR
                     if (m_RRGuideCapture != null && RRGuideCapture.Request == null)
@@ -256,7 +253,6 @@ namespace UnityEngine.Rendering.HighDefinition
                             m_RRGuideCapture.Forward(m_RenderGraph, prepassOutput.depthBuffer,
                                 CreateOpaqueRendererListDesc(cullingResults, hdCamera.camera, new ShaderTagId("RRStackLitGuide"), m_CurrentRendererConfigurationBakedLighting), true);
                     }
-#endif
 
                     ResetCameraMipBias(hdCamera);
 
@@ -615,7 +611,7 @@ namespace UnityEngine.Rendering.HighDefinition
         class UpdateParentExposureData
         {
             public HDCamera.ExposureTextures textures;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             public RRExposureInputWitness rrWitness;
 #endif
         }
@@ -629,7 +625,7 @@ namespace UnityEngine.Rendering.HighDefinition
             using (var builder = renderGraph.AddRenderPass<UpdateParentExposureData>("UpdateParentExposures", out var passData))
             {
                 passData.textures = exposures;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                 passData.rrWitness = m_RRExposureInputWitness?.camera == hdCamera ? m_RRExposureInputWitness : null;
 #endif
 
@@ -645,7 +641,7 @@ namespace UnityEngine.Rendering.HighDefinition
                         else
                         {
                             context.cmd.CopyTexture(data.textures.parent, data.textures.current);
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                             if (data.rrWitness != null)
                             {
                                 data.rrWitness.copiedSource = data.textures.parent;

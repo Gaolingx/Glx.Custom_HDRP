@@ -528,11 +528,15 @@ namespace UnityEngine.Rendering.HighDefinition
         private float m_GpuExposureValue = 1.0f;
         private float m_GpuDeExposureValue = 1.0f;
 
-#if UNITY_EDITOR
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         internal static class RRExposureFenceWitness
         {
+#if UNITY_EDITOR_WIN
             const string Library = "GlxDLSSRREditorHost";
+#else
+            const string Library = "GlxDLSSRR";
+#endif
             static readonly string[] s_Args = Environment.GetCommandLineArgs();
             internal static readonly bool dryRun = Array.IndexOf(s_Args, "-glxRRExposureFenceDryRun") >= 0;
             internal static readonly bool live = (Array.IndexOf(s_Args, "-glxRRLiveEvaluation") >= 0 ||
@@ -572,7 +576,7 @@ namespace UnityEngine.Rendering.HighDefinition
             internal readonly int frame;
             float? m_ReadbackMultiplier;
             GraphicsFence m_Fence;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             ulong m_DeviceGeneration;
             int m_WriteTicket;
 
@@ -604,7 +608,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 get
                 {
                     if (!m_ReadbackMultiplier.HasValue) return null;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                     if (m_WriteTicket != 0)
                         return TryGetNativeFence(out _, out _) ? m_ReadbackMultiplier : null;
 #endif
@@ -624,7 +628,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
             internal void RecordReadback(CommandBuffer cmd, bool useNativeFence)
             {
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                 if (useNativeFence)
                 {
                     if (RRExposureFenceWitness.glx_rr_editor_host_stage_exposure_fence(out m_DeviceGeneration,
@@ -649,7 +653,7 @@ namespace UnityEngine.Rendering.HighDefinition
             }
         }
 
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         internal sealed class RRExposureInputProof
         {
             internal readonly HDCamera consumer;

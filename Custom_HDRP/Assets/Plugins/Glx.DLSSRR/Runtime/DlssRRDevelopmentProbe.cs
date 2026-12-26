@@ -195,7 +195,7 @@ namespace Glx.DLSSRR.Runtime
         }
     }
 
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
     public sealed class DlssRREditorRegistrationBackend : IDlssRRBackend, IDlssRRRenderSizeRangeBackend
     {
         readonly ulong deviceGeneration;

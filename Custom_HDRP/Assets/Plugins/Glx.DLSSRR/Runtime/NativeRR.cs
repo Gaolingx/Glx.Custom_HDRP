@@ -160,11 +160,43 @@ namespace Glx.DLSSRR.Runtime
         internal static extern NativeRRRenderEventFunc glx_rr_get_render_event_func();
     }
 
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
     internal static class NativeRREditorHost
     {
+#if UNITY_EDITOR_WIN
         const string Library = "GlxDLSSRREditorHost";
+#else
+        const string Library = "GlxDLSSRR";
+#endif
         const CallingConvention Call = CallingConvention.StdCall;
+
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern IntPtr glx_rr_editor_host_observation_event(out int id, out ulong generation);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_get_host_device_generation(out ulong generation);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_present_observe(ulong generation, IntPtr window,
+            [MarshalAs(UnmanagedType.LPWStr)] string path);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_present_candidate(ulong generation);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_present_stop();
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_reset();
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_set_info_queue_logging(uint enabled);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_end_user_execution(ulong generation);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_stage_sdk_start(ulong generation, in NativeRRInitDesc config,
+            out int id, out IntPtr callback);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_stage_sdk_stop(ulong generation, out int id, out IntPtr callback);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_sdk_result(ulong generation, int id,
+            out ulong target, out ulong completed);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_sdk_unload_result(ulong generation, int id);
 
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_editor_host_query_support(ulong generation, ref NativeRRSupport support);

@@ -1022,9 +1022,7 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             CleanupRenderGraph();
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             CleanupRRGuideProduction();
-#endif
 
             ConstantBuffer.ReleaseAll();
 
@@ -1284,7 +1282,7 @@ namespace UnityEngine.Rendering.HighDefinition
             var pinned = settings;
             if (TryPinRRSize(output, target, ref pinned))
             {
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                 if ((service as Glx.DLSSRR.Runtime.DLSSRRRuntimeService)?.EditorRegistration?.AdmitPipelineFrame is { } admit && !admit(camera))
                     return default;
 #endif
@@ -2129,7 +2127,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     if (hasGameViewCamera && camera.cameraType == CameraType.Preview)
                         continue;
 #endif
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                     // Keep the last Game View result visible instead of interleaving Classic GI with RR while a submission retires.
                     if (camera.cameraType == CameraType.Game &&
                         (DlssRRServiceRegistry.Service as Glx.DLSSRR.Runtime.DLSSRRRuntimeService)?.EditorRegistration?
@@ -2513,7 +2511,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 try
                 {
                     ExecuteWithRenderGraph(renderRequest, aovRequest, aovBuffers, aovCustomPassBuffers, renderContext, cmd);
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                     if (!aovRequest.isValid && m_RREditorRegistrationViewport.ViewportId != 0)
                     {
                         renderContext.ExecuteCommandBuffer(cmd);

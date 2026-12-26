@@ -1242,4 +1242,6 @@ rev7 的逐票入口不足以表达 C-LIFE-01 的原子首帧、取消和宿主�
 
 **2026-12-25 owner 扩展裁决。** 允许在本机、锁版 Windows x64 D3D12 Editor 中，将上述同一已知偏离用于运行生产 HDRP 渲染链的专用开发测试宿主。宿主使用独立 Native 构建产物，默认不构建、不加载，必须显式启动；不迁移到普通 DLL、生产资产默认值、Development Player、发布或再分发。不得增加 Present 调用、扩大 hook 范围或用新的逆向工程作为依据。此授权不是厂商支持，也不将外置 PoC 的结果计入新宿主验收。
 
+**2026-12-27 owner 扩展裁决（本机 Development Player）。** 允许将上一段同一已知偏离扩展到本机 Windows x64 D3D12 Development Player：对 Unity Player 通过 `IUnityGraphicsD3D12v8::GetSwapChain()` 暴露的交换链，仅在本机开发宿主上对原有 `Present1` / `ResizeBuffers`（及其经同一交换链 vtable 进入的等价入口）接到锁定签名开发版 Streamline 2.14.16 的 `sl.common` 内部回调，并接通生产宿主 ABI 与 Player 后端。仍限定本机开发验证：默认关闭、需显式启用，只随本机开发宿主构建产物存在；不进入 Release 构建、发布或再分发，不修改 `Packages/manifest.json` 或项目发布默认值，不将开发版 Streamline DLL 提交入库或随发布分发。该授权不改变上述普通 DLL 生产门禁、Guide gate、R5b/D10 或 B2 验收；不得新增 Present 调用或以 Player 结果反推 Editor 验收。
+
 新宿主先在零 evaluate 下核对实际 `Present1`/common 对照、resize 前后、可信 RenderBuffer 注册、整批唯一交接、实际 Unity fence、失败回退与状态恢复、匹配 RELEASE → RTHandle 退役 → host ack → SDK 有序关闭。目标 HWND、交换链、线程、入口或设备世代失配时停收，保留原生呈现及未安全退役的资源。通过这些前置项仍不单独授权 evaluate；R5b/D10 与 B2 沿用各自既有门禁与独立预算。

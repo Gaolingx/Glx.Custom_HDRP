@@ -9,7 +9,6 @@ namespace UnityEngine.Rendering.HighDefinition
     public partial class HDRenderPipeline
     {
         RRGuideCapture m_RRGuideCapture;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         RRGuideResources m_RRGuideResources;
         Material m_RRGuideProductionMaterial;
         RRGuideUnpackPass m_RRGuideProductionUnpack;
@@ -20,31 +19,33 @@ namespace UnityEngine.Rendering.HighDefinition
 
         bool EnsureRRGuideProductionResources()
         {
+            if (!m_RRGuideProductionMaterial || m_RRGuideProductionUnpack == null)
+            {
+                var assets = Resources.Load<RRGuideAssets>(RRGuideAssets.ResourceName);
+                var shader = assets ? assets.captureShader : null;
+                var compute = assets ? assets.unpackShader : null;
 #if UNITY_EDITOR
-            const string root = "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RR/";
-            if (!m_RRGuideProductionMaterial)
-            {
-                var shader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>(root + "RRGuideCapture.shader");
-                if (shader) m_RRGuideProductionMaterial = CoreUtils.CreateEngineMaterial(shader);
-            }
-            if (m_RRGuideProductionUnpack == null)
-            {
-                var compute = UnityEditor.AssetDatabase.LoadAssetAtPath<ComputeShader>(root + "RRGuideUnpack.compute");
-                if (compute) m_RRGuideProductionUnpack = new RRGuideUnpackPass(compute);
+                if (!shader || !compute)
+                {
+                    const string root = "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RR/";
+                    if (!shader) shader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>(root + "RRGuideCapture.shader");
+                    if (!compute) compute = UnityEditor.AssetDatabase.LoadAssetAtPath<ComputeShader>(root + "RRGuideUnpack.compute");
+                }
+#endif
+                if (!m_RRGuideProductionMaterial && shader)
+                    m_RRGuideProductionMaterial = CoreUtils.CreateEngineMaterial(shader);
+                if (m_RRGuideProductionUnpack == null && compute)
+                    m_RRGuideProductionUnpack = new RRGuideUnpackPass(compute);
             }
             if (m_RRGuideResources == null) m_RRGuideResources = new RRGuideResources();
             return m_RRGuideProductionMaterial && m_RRGuideProductionUnpack != null;
-#else
-            // Guide shaders are only reachable through AssetDatabase; Players stay on Classic until the assets ship in a runtime-loadable form.
-            return false;
-#endif
         }
 
         void RetireRRGuideProductionLease()
         {
             if (m_RRGuideProductionLease != 0)
             {
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                 if (m_RREditorAllocationLease != m_RRGuideProductionLease)
 #endif
                     m_RRGuideResources?.Retire(m_RRGuideProductionLease);
@@ -123,7 +124,7 @@ namespace UnityEngine.Rendering.HighDefinition
             var layout = new RRInputCapture(hdCamera.RRTargetSize,
                 new Vector2Int(hdCamera.camera.pixelWidth, hdCamera.camera.pixelHeight), format, sss);
             ulong lease;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             if (m_RREditorAllocationLease != 0 &&
                 DlssRRServiceRegistry.Service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService runtime &&
                 runtime.EditorRegistration?.MatchesAllocation(unchecked((uint)hdCamera.camera.GetInstanceID()),
@@ -137,7 +138,7 @@ namespace UnityEngine.Rendering.HighDefinition
             if (!layout.valid || !m_RRGuideResources.TryAcquire(layout, out lease)) return false;
             if (!ValidateRRProductionDescriptors(lease, layout))
             {
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                 if (lease != m_RREditorAllocationLease)
 #endif
                     m_RRGuideResources.Retire(lease);
@@ -150,7 +151,7 @@ namespace UnityEngine.Rendering.HighDefinition
             return true;
         }
 
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         DlssRRViewportDesc m_RREditorRegistrationViewport;
         ulong m_RREditorAllocationLease, m_RREditorAllocationGeneration;
         Func<ScriptableRenderContext, CommandBuffer, bool> m_RREditorBeforePostAllocation;
@@ -300,34 +301,34 @@ namespace UnityEngine.Rendering.HighDefinition
             };
 #if UNITY_EDITOR
             capture.fallbackWitness = RRGuideCapture.ProductionFallbackWitnessCamera == hdCamera.camera;
-#if UNITY_EDITOR_WIN
-            capture.beforePostAllocation = m_RREditorBeforePostAllocation;
-            capture.allocationReadback = m_RREditorAllocationReadback;
-            capture.executionReadback = m_RREditorExecutionReadback;
-            capture.executionFrame = unchecked((uint)Time.frameCount);
-            capture.allocationRequiredProducers = m_RREditorRequiredProducers;
-#endif
             if (RRGuideCapture.ProductionReference != null)
             {
                 capture.opaqueStencil = result => RRGuideCapture.ProductionReference?.Invoke("stencil", result);
                 capture.resolvedMotion = result => RRGuideCapture.ProductionReference?.Invoke("resolvedMotion", result);
             }
 #endif
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+            capture.beforePostAllocation = m_RREditorBeforePostAllocation;
+            capture.allocationReadback = m_RREditorAllocationReadback;
+            capture.executionReadback = m_RREditorExecutionReadback;
+            capture.executionFrame = unchecked((uint)Time.frameCount);
+            capture.allocationRequiredProducers = m_RREditorRequiredProducers;
+#endif
             if (capture.BeginRecording(m_RenderGraph, hdCamera, format)) return capture;
             RetireRRGuideProductionLease();
             return null;
         }
-#endif
     }
 
     // One recording only. The caller owns the lease and material through GPU completion and
     // present. This diagnostic tap never changes the camera route or requests native work.
     internal sealed class RRGuideCapture
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal static Func<HDCamera, GraphicsFormat, RRGuideCapture> Request;
         internal static Action<Slot, AsyncGPUReadbackRequest> ProductionReadback;
         internal static Action<Slot, AsyncGPUReadbackRequest> ProductionCoverage;
+        internal bool fallbackWitness;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal static Action<HDCamera, RRGuideCapture> ProductionObserved;
 #if UNITY_EDITOR
         internal static Action<string, AsyncGPUReadbackRequest> ProductionReference;
@@ -335,7 +336,6 @@ namespace UnityEngine.Rendering.HighDefinition
         internal static Action<HDCamera, DlssRRViewportDesc, DlssRRFrameSubmission> ProductionBatchWitness;
         internal static Action<Texture, Texture, Texture, Texture> BeforePostOperands;
         internal static Action<int, Texture, Vector2Int, CommandBuffer> UberInput;
-        internal bool fallbackWitness;
 #endif
         internal Action<RenderGraph, RRGuideCapture> preview;
 
@@ -632,7 +632,6 @@ namespace UnityEngine.Rendering.HighDefinition
 
         TextureHandle m_DeferredCoverage;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal void ResolveDeferred(RenderGraph graph, TextureHandle depth)
         {
             if (!m_DeferredCoverage.IsValid()) return;
@@ -753,7 +752,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 });
             }
         }
-#endif
 
         void ReadSurface(SurfaceData d, CommandBuffer cmd)
         {
@@ -778,7 +776,6 @@ namespace UnityEngine.Rendering.HighDefinition
 
         internal bool BeginRecording(RenderGraph graph, HDCamera camera, GraphicsFormat format)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (m_Used || camera.msaaEnabled || camera.viewCount != 1 || camera.xr.enabled ||
                 !SystemInfo.usesReversedZBuffer || !camera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors)) return false;
             if (!m_Material || !m_Material.shader.isSupported ||
@@ -791,20 +788,13 @@ namespace UnityEngine.Rendering.HighDefinition
             m_Size = layout.input;
             m_Targets = m_Resources.Import(graph, m_Lease);
             return true;
-#else
-            return false;
-#endif
         }
 
         internal static RRGuideCapture Begin(RenderGraph graph, HDCamera camera, GraphicsFormat format)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (Request == null) return null;
             var c = Request(camera, format);
             return c != null && c.BeginRecording(graph, camera, format) ? c : null;
-#else
-            return null;
-#endif
         }
 
         enum Pass { Snapshot, DepthMotion, Difference, DistanceGuide, ReadDepth, SssGuide, ForwardDefaults }
@@ -848,10 +838,9 @@ namespace UnityEngine.Rendering.HighDefinition
             return true;
         }
 
-#if UNITY_EDITOR
         internal Func<ScriptableRenderContext, CommandBuffer, bool> beforePostAllocation;
         internal Action<string, byte[]> allocationReadback;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         internal Action<uint, string, int, Vector2Int, byte[]> executionReadback;
         internal uint executionFrame;
         bool executionOutputRecorded;
@@ -917,7 +906,7 @@ namespace UnityEngine.Rendering.HighDefinition
             internal Func<ScriptableRenderContext, CommandBuffer, bool> allocate;
             internal Func<bool> replayFreshInputVerified;
             internal Action<string, byte[]> allocationReadback;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             internal RRGuideCapture executionCapture;
 #endif
         }
@@ -945,7 +934,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 data.allocate = allocate ? beforePostAllocation : null;
                 data.replayFreshInputVerified = allocate ? ReplayFreshInputVerified : null;
                 data.allocationReadback = allocate ? allocationReadback : null;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                 data.executionCapture = allocate && executionReadback != null ? this : null;
 #endif
                 if (allocate)
@@ -986,7 +975,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     {
                         CoreUtils.SetRenderTarget(cmd, (RTHandle)d.output, ClearFlag.Color, Color.clear);
                         ReadAllocationPixels(cmd, d.output, d.outputViewport, "BeforeNative", d.allocationReadback);
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                         d.executionCapture?.ReadExecutionPixels(cmd, d.output, Vector2Int.RoundToInt(d.outputViewport.size), "BeforeNative");
 #endif
                     }
@@ -1002,7 +991,7 @@ namespace UnityEngine.Rendering.HighDefinition
                         ReadAllocationPixels(cmd, d.output, d.outputViewport, nativeSubmitted ? "NativeOutput" : "ManagedOutput", d.allocationReadback);
                         ReadAllocationPixels(cmd, d.postSource, d.outputViewport, "BeforePost", d.allocationReadback);
                     }
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                     if (d.executionCapture != null)
                     {
                         var size = Vector2Int.RoundToInt(d.outputViewport.size);
@@ -1012,7 +1001,9 @@ namespace UnityEngine.Rendering.HighDefinition
                         d.executionCapture.executionOutputRecorded = true;
                     }
 #endif
+#if UNITY_EDITOR
                     BeforePostOperands?.Invoke(d.input, d.fallback, d.output, d.postSource);
+#endif
                     var readback = d.readback;
                     if (readback == null) return;
                     cmd.RequestAsyncReadback((Texture)d.input, 0, result => readback(Slot.InputColor, result));
@@ -1023,7 +1014,6 @@ namespace UnityEngine.Rendering.HighDefinition
             scheduled |= RRProducer.Input;
             return postSource;
         }
-#endif
 
         internal void DepthMotion(RenderGraph graph, TextureHandle depth, TextureHandle motion)
         {

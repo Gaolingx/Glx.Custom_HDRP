@@ -221,7 +221,7 @@ namespace UnityEngine.Rendering.HighDefinition
             return m_NativeGeneration = m_Generation;
         }
 
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         internal void ReturnUnpublishedNativeLease(ulong lease, ulong generation)
         {
             if (!MatchesNativeLease(lease, generation) || m_ReleaseTicket != 0)
@@ -231,7 +231,7 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 #endif
 
-#if UNITY_EDITOR
+#if UNITY_EDITOR || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         internal bool TrySnapshotUnityRenderBuffers(ulong lease, ulong generation, Func<Slot, int> state,
             out DlssRRResourceDesc[] descriptors, out IntPtr[] buffers)
         {

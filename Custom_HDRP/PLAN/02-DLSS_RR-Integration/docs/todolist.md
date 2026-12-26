@@ -1,6 +1,6 @@
 # 02-DLSS_RR-Integration 任务实施计划
 
-**当前进度：B1 PASS（本机开发范围）；[B2 NOT PASSED](../validation/B2/Summary.md)。** 专用 Editor 已取得真实 RR 首帧，但正式 R5b/D10 未通过 C-VAL-01 item 8。普通 Editor 自动曝光的 LocalPass 只覆盖运行链路。B2 尚未启动；正式复验与后续验收顺序见 [HANDOFF](HANDOFF.md#恢复执行清单不是启动授权)。
+**当前进度：B1 PASS（本机开发范围）；[B2 NOT PASSED](../validation/B2/Summary.md)。** 专用 Editor 已取得真实 RR 首帧，但正式 R5b/D10 未通过 C-VAL-01 item 8。普通 Editor 自动曝光的 LocalPass 只覆盖运行链路。**本机 Development Player 开发宿主（2026-12-27）**已按 DESIGN 扩展裁决接通生产宿主 ABI 与 Player 后端，显式启动 `-glxRRPlayerHost -glxRRMode=RayReconstruction -force-d3d12-debug` 实测注册、首帧与连续 1370 RR 帧并完成退出清理；无 opt-in 保持 Classic。该结果仅本机开发验证，不进入 Release/再分发，不改变 B2/R5b/D10 与生产默认门禁。B2 尚未启动；正式复验与后续验收顺序见 [HANDOFF](HANDOFF.md#恢复执行清单不是启动授权)。
 
 历史 W2a P0–P2 补充：[单 lobe StackLit 混合诊断](../validation/evidence/V5/Run-01/Summary.md) 通过 RTX D3D12 正／负例；[Sponza 候选清单](../validation/B2/WP-G/G8-GuideContract.md#sponza-候选内容盘点w2a) 对上 217 个槽位；[Opaque Alpha Cutout](../validation/evidence/V5/Run-02/Fixed01.xml) 通过 Deferred/Forward 两条路径的可见区域、镂空和背景对照。G2/G8 生产内容认证、生产资源交接、V4a/V4b 仍开放。[阴影采样复测](../validation/B2/WP-B/B7-Sampling.md#方向光点光聚光-soft-shadow-方向采样) 关闭三个夹具的旧周期问题；[RTAO/RTSSS 发射点实测](../validation/B2/WP-B/B7-Sampling.md#rtao-与-rtsss-发射点随机输入) 修复了这对效果的共享输入和旧周期。其它跨效果组合仍开放。B6 的历史 SSGI 和面光路径等待 DESIGN 审查，不扩大 B5。N3 仍未运行。
 

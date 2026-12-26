@@ -45,6 +45,12 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             Clear();
             m_Status = "Guide unavailable";
+            if (!captureShader || !unpackShader)
+            {
+                var assets = Resources.Load<RRGuideAssets>(RRGuideAssets.ResourceName);
+                if (!captureShader && assets) captureShader = assets.captureShader;
+                if (!unpackShader && assets) unpackShader = assets.unpackShader;
+            }
             if (channel == Channel.Off || !captureShader || !unpackShader || !SystemInfo.supportsAsyncGPUReadback ||
                 RRGuideCapture.Request != null || Camera.current != null || !Application.isPlaying) return false;
             var target = GetComponent<Camera>();

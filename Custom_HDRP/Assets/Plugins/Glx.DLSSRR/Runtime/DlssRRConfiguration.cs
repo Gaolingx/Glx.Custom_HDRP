@@ -29,7 +29,7 @@ namespace Glx.DLSSRR.Runtime
             Application.quitting += instance.Dispose;
         }
 
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         public static void EnsureEditorService()
         {
             if (Application.isPlaying && DlssRRServiceRegistry.Service == null) Bootstrap();

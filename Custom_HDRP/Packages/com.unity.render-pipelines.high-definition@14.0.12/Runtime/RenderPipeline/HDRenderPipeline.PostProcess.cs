@@ -315,7 +315,7 @@ namespace UnityEngine.Rendering.HighDefinition
             HDUtils.CheckRTCreated(m_DebugExposureData.rt);
         }
 
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         internal static Action<HDCamera, int, HDCamera.RRExposureInputProof> rrExposureInputProofObserved;
         internal static Action<HDCamera, CommandBuffer, Texture, Texture, Texture, ComputeBuffer, Vector2Int, bool> rrHistogramObserved;
         RRExposureInputWitness m_RRExposureInputWitness;
@@ -436,7 +436,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 // Fix exposure is store in Exposure Textures at the beginning of the frame as there is no need for color buffer
                 // Dynamic exposure (Auto, curve) is store in Exposure Textures at the end of the frame (as it rely on color buffer)
                 // Texture current and previous are swapped at the beginning of the frame.
-#if UNITY_EDITOR
+#if UNITY_EDITOR || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                 if (!camera.exposureControlFS || IsExposureFixed(camera) || !camera.currentExposureTextures.useCurrentCamera)
                     camera.TrackRRExposureWrite(null);
 #endif
@@ -450,7 +450,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 var boundExposure = GetExposureTexture(camera);
                 cmd.SetGlobalTexture(HDShaderIDs._ExposureTexture, boundExposure);
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                 m_RRExposureInputWitness = m_RREditorExposureProof != null ||
                     (rrExposureInputProofObserved != null && HDCamera.RRExposureFenceWitness.enabled)
                     ? new RRExposureInputWitness(camera, boundExposure,
@@ -590,21 +590,19 @@ namespace UnityEngine.Rendering.HighDefinition
                 source = StopNaNsPass(renderGraph, hdCamera, source);
 
                 source = DynamicExposurePass(renderGraph, hdCamera, source);
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                 ObserveRRExposureInput(renderGraph, hdCamera, source);
 #endif
 
                 TextureHandle rrOutput = default;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (m_RRGuideCapture != null && hdCamera.RRRequestedCandidate)
                     rrOutput = m_DLSSPass.RenderRRBeforePost(renderGraph, hdCamera, m_RRGuideCapture, source,
                         GetExposureTexture(hdCamera), m_AfterDynamicResUpscaleRes);
-#endif
                 if (rrOutput.IsValid())
                 {
                     source = rrOutput;
                     SetCurrentResolutionGroup(renderGraph, hdCamera, ResolutionGroup.AfterDynamicResUpscale);
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                     m_RRGuideCapture.ReadExecutionPostChainInput(renderGraph, source, m_AfterDynamicResUpscaleRes);
 #endif
                 }
@@ -1280,9 +1278,13 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             GrabExposureRequiredTextures(hdCamera, out var prevExposure, out var nextExposure);
+#if UNITY_EDITOR || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
 #if UNITY_EDITOR
             bool observe = rrAutomaticExposureObserved != null && hdCamera.RRRequestedCandidate;
-#if UNITY_EDITOR_WIN
+#else
+            bool observe = false;
+#endif
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             bool editorExposureControl = hdCamera.camera.cameraType == CameraType.Game &&
                 Glx.DLSSRR.Contracts.DlssRRServiceRegistry.Service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService
                 { RequestedMode: Glx.DLSSRR.Contracts.DlssRRRequestedMode.RayReconstruction, EditorRegistration: { } editor } &&
@@ -1443,7 +1445,7 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle exposureDebugData;
             public TextureHandle tmpTarget1024;
             public TextureHandle tmpTarget32;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             public HDCamera.RRExposureWrite rrExposureWrite;
             public bool rrExposureNativeFence;
 #endif
@@ -1484,18 +1486,18 @@ namespace UnityEngine.Rendering.HighDefinition
                     if (m_Exposure.mode.value == ExposureMode.AutomaticHistogram)
                     {
                         passData.exposureDebugData = builder.WriteTexture(renderGraph.ImportTexture(m_DebugExposureData));
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                         bool applyExposure = hdCamera.resetPostProcessingHistory;
 #endif
                         builder.SetRenderFunc(
                             (DynamicExposureData data, RenderGraphContext ctx) =>
                             {
                                 DoHistogramBasedExposure(data, ctx.cmd);
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                                 rrHistogramObserved?.Invoke(data.camera, ctx.cmd, data.source, data.prevExposure,
                                     data.nextExposure, data.histogramBuffer, data.viewportSize, applyExposure);
 #endif
-#if UNITY_EDITOR
+#if UNITY_EDITOR || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                                 data.rrExposureWrite?.RecordReadback(ctx.cmd, data.rrExposureNativeFence);
 #endif
                             });
@@ -1512,7 +1514,7 @@ namespace UnityEngine.Rendering.HighDefinition
                             (DynamicExposureData data, RenderGraphContext ctx) =>
                             {
                                 DoDynamicExposure(data, ctx.cmd);
-#if UNITY_EDITOR
+#if UNITY_EDITOR || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                                 data.rrExposureWrite?.RecordReadback(ctx.cmd, data.rrExposureNativeFence);
 #endif
                             });

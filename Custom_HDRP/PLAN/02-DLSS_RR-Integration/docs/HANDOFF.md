@@ -1,6 +1,8 @@
 # 02 · DLSS-RR Integration：交接与状态入口
 
-**当前：主工程专用 Editor 已交付真实 HDRP RR 首帧，正式 R5b/D10 FAIL，[B2 NOT PASSED](../validation/B2/Summary.md)。** [唯一正式会话](../validation/B2/RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)已消耗 1 会话／112 相机帧／8 evaluate：SDK 全成功，但冻结曝光指标失败、每次调用出现 D3D12 Error 527、SDK DLL 仍驻留。B2 仍 0 会话／0 帧／0 evaluate；不得用剩余帧/调用数另开 R5b。生产默认、Player、Present 的放行范围与发布权限不变。
+**当前：主工程专用 Editor 已交付真实 HDRP RR 首帧，正式 R5b/D10 FAIL，[B2 NOT PASSED](../validation/B2/Summary.md)。** [唯一正式会话](../validation/B2/RunSummary.md#formal-r5bd10--first-hdrp-rr-frame-validation-fail)已消耗 1 会话／112 相机帧／8 evaluate：SDK 全成功，但冻结曝光指标失败、每次调用出现 D3D12 Error 527、SDK DLL 仍驻留。B2 仍 0 会话／0 帧／0 evaluate；不得用剩余帧/调用数另开 R5b。生产默认、Release Player、Present 的放行范围与发布权限不变；本机 Development Player 仅按 DESIGN 2026-12-27 扩展裁决以显式开发宿主运行。
+
+**本机 Development Player 开发宿主（2026-12-27）：** [DESIGN 2026-12-27 扩展裁决](DESIGN.md)已接通生产宿主 ABI 与 Player 专用 `GlxDLSSRR.dll`：通过 `IUnityGraphicsD3D12v8::GetSwapChain()` 对原交换链 Present1/ResizeBuffers 接入锁版 dev `sl.common`，默认关闭且需显式 `-glxRRPlayerHost -glxRRMode=RayReconstruction -force-d3d12-debug`。Development Player 实测完成资源注册、首帧及连续 1370 个成功 RR 帧，退出清理完成；不带 opt-in 保持 Classic。该宿主依赖 D3D12 debug layer 做资源状态断言，`nvngx_dlssd.dll` 停机后仍驻留沿用既有未关闭项；仅本机开发验证，不进入 Release/再分发，不改变 R5b/D10、B2 或生产默认门禁。
 
 **普通 Editor 本机回归：** [Game View 自动曝光 LocalPass](../validation/B2/RunSummary.md#普通-editor-game-view-自动曝光--localpass2026-12-27)证明无曝光栅栏参数也能产出并交接 RR 帧；它未测固定／自动曝光的 Classic／RR 全帧亮度差，不解除 D10 或 B2 门禁。
 

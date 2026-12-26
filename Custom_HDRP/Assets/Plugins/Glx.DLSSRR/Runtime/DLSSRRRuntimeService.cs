@@ -68,7 +68,7 @@ namespace Glx.DLSSRR.Runtime
         uint revision;
         public DlssRRSupport Support { get; private set; }
         public uint Revision => revision;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         public DlssRREditorRegistrationBackend EditorRegistration => backend as DlssRREditorRegistrationBackend;
 #endif
 
@@ -109,7 +109,7 @@ namespace Glx.DLSSRR.Runtime
             if (replacement == null) { reason = "Backend is null"; return false; }
             if (ReferenceEquals(backend, replacement)) { reason = string.Empty; return true; }
             bool replaceable = backend == null || !initialized;
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             if (!replaceable && backend is DlssRREditorRegistrationBackend editor && !editor.HasActiveRegistration)
                 replaceable = true;
 #endif
@@ -184,7 +184,7 @@ namespace Glx.DLSSRR.Runtime
 
         public void StageFrameReset(int cameraId)
         {
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             EditorRegistration?.StageExecutionReset(unchecked((uint)cameraId));
 #endif
             var state = Camera(cameraId);
