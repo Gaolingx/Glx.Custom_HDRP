@@ -484,8 +484,14 @@ namespace Glx.DLSSRR.Runtime
                     receipt.viewport == unchecked((uint)cameraId),
                     $"Player RR receipt does not match the admitted frame: ordinal={receipt.ordinal}/{admission} " +
                     $"frame={receipt.frame}/{unityFrame} viewport={receipt.viewport}/{cameraId}");
-                Require(receipt.outcome == DlssRRExecutionOutcome.Success && receipt.sdkResult == 0 &&
-                    receipt.handoffAccepted && receipt.handoffEntries == 1,
+                bool succeeded = receipt.outcome == DlssRRExecutionOutcome.Success && receipt.sdkResult == 0 &&
+                    receipt.handoffAccepted && receipt.handoffEntries == 1;
+                if (!succeeded)
+                    service.ReportCameraState(cameraId, DlssRRActiveMode.Off, DlssRRAvailability.Faulted,
+                        receipt.outcome == DlssRRExecutionOutcome.Success
+                            ? DlssRRExecutionOutcome.SpatialFallback : receipt.outcome,
+                        receipt.failure, string.Empty);
+                Require(succeeded,
                     $"Player RR execution failed: outcome={receipt.outcome} sdkResult={receipt.sdkResult} " +
                     $"failure={receipt.failure} handoffAccepted={receipt.handoffAccepted} entries={receipt.handoffEntries}");
                 lastTarget = receipt.target;

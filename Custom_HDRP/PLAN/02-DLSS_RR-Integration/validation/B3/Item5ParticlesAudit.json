@@ -1,0 +1,459 @@
+{
+  "evidence": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4",
+  "verdict": "PASS",
+  "scope": "Item5 fixed transparent HDRP particle probe + same-frame transparency masks; frozen coverage only; development SDK watermark unchanged",
+  "checks": [
+    {
+      "name": "exists:Item5Capture.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Item5Capture.xml"
+    },
+    {
+      "name": "exists:B2Capture.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\B2Capture.xml"
+    },
+    {
+      "name": "exists:FirstRR.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\FirstRR.xml"
+    },
+    {
+      "name": "exists:Control.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Control.xml"
+    },
+    {
+      "name": "exists:SdkStop.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\SdkStop.xml"
+    },
+    {
+      "name": "exists:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\RenderBudget.jsonl"
+    },
+    {
+      "name": "exists:Editor.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Editor.log"
+    },
+    {
+      "name": "exists:Command.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Command.txt"
+    },
+    {
+      "name": "exists:Env.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Env.txt"
+    },
+    {
+      "name": "exists:Protected.before.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Protected.before.sha256"
+    },
+    {
+      "name": "exists:Protected.after.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Protected.after.sha256"
+    },
+    {
+      "name": "exists:Measure-CVal01.py",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Measure-CVal01.py"
+    },
+    {
+      "name": "exists:sl.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\sl.log"
+    },
+    {
+      "name": "receipt.stage",
+      "pass": true,
+      "detail": "tag=b2-capture stage=item5"
+    },
+    {
+      "name": "receipt.result",
+      "pass": true,
+      "detail": "{'stage': 'item5', 'result': 'CapturedNotMeasured', 'viewport': '34072', 'device': '1', 'sdkCalls': '4'}"
+    },
+    {
+      "name": "receipt.sdkCalls",
+      "pass": true,
+      "detail": "4"
+    },
+    {
+      "name": "fixture.exists",
+      "pass": true,
+      "detail": "particleFixture receipt"
+    },
+    {
+      "name": "fixture.fixed",
+      "pass": true,
+      "detail": "{'shader': 'HDRP/Unlit', 'particles': '12', 'emitted': '12', 'renderQueue': '3000', 'srcBlend': '5', 'dstBlend': '10', 'zWrite': '0', 'playing': 'true', 'rendererEnabled': 'true', 'bounds': '0.609318852,5.75,6.36537743/2.002716E-05,2.002716E-05,2.002716E-05', 'center': '0.609318852,5.75,6.36537743', 'spacing': '0.11', 'size': '0.07'}"
+    },
+    {
+      "name": "fixture.transparent",
+      "pass": true,
+      "detail": "{'shader': 'HDRP/Unlit', 'particles': '12', 'emitted': '12', 'renderQueue': '3000', 'srcBlend': '5', 'dstBlend': '10', 'zWrite': '0', 'playing': 'true', 'rendererEnabled': 'true', 'bounds': '0.609318852,5.75,6.36537743/2.002716E-05,2.002716E-05,2.002716E-05', 'center': '0.609318852,5.75,6.36537743', 'spacing': '0.11', 'size': '0.07'}"
+    },
+    {
+      "name": "registration",
+      "pass": true,
+      "detail": "{'generation': '1', 'ticket': '1', 'target': '127', 'completed': '128'}"
+    },
+    {
+      "name": "masks.count",
+      "pass": true,
+      "detail": "12"
+    },
+    {
+      "name": "masks.balance",
+      "pass": true,
+      "detail": "{'Noisy': 4, 'Classic': 4, 'RR': 4}"
+    },
+    {
+      "name": "mask.size:Noisy:0",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:Noisy:0",
+      "pass": true,
+      "detail": "changed=6150 receipt=6150 first=16804 last=145024"
+    },
+    {
+      "name": "mask.size:Noisy:1",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:Noisy:1",
+      "pass": true,
+      "detail": "changed=6049 receipt=6049 first=20005 last=144383"
+    },
+    {
+      "name": "mask.size:Noisy:2",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:Noisy:2",
+      "pass": true,
+      "detail": "changed=6139 receipt=6139 first=16804 last=145024"
+    },
+    {
+      "name": "mask.size:Noisy:3",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:Noisy:3",
+      "pass": true,
+      "detail": "changed=6150 receipt=6150 first=20005 last=145023"
+    },
+    {
+      "name": "mask.size:Classic:0",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:Classic:0",
+      "pass": true,
+      "detail": "changed=6150 receipt=6150 first=16804 last=145024"
+    },
+    {
+      "name": "mask.size:Classic:1",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:Classic:1",
+      "pass": true,
+      "detail": "changed=6049 receipt=6049 first=20005 last=144383"
+    },
+    {
+      "name": "mask.size:Classic:2",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:Classic:2",
+      "pass": true,
+      "detail": "changed=6139 receipt=6139 first=16804 last=145024"
+    },
+    {
+      "name": "mask.size:Classic:3",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:Classic:3",
+      "pass": true,
+      "detail": "changed=6150 receipt=6150 first=20005 last=145023"
+    },
+    {
+      "name": "mask.size:RR:0",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:RR:0",
+      "pass": true,
+      "detail": "changed=6150 receipt=6150 first=16804 last=145024"
+    },
+    {
+      "name": "mask.size:RR:1",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:RR:1",
+      "pass": true,
+      "detail": "changed=6049 receipt=6049 first=20005 last=144383"
+    },
+    {
+      "name": "mask.size:RR:2",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:RR:2",
+      "pass": true,
+      "detail": "changed=6139 receipt=6139 first=16804 last=145024"
+    },
+    {
+      "name": "mask.size:RR:3",
+      "pass": true,
+      "detail": "640x360 stride=8 lens=1843200/1843200/230400"
+    },
+    {
+      "name": "mask.recompute:RR:3",
+      "pass": true,
+      "detail": "changed=6150 receipt=6150 first=20005 last=145023"
+    },
+    {
+      "name": "masks.sameFrameLanes:0",
+      "pass": true,
+      "detail": "Noisy/Classic/RR byte-equal=True"
+    },
+    {
+      "name": "particles.extraCoverage:0",
+      "pass": true,
+      "detail": "extraPixels=6120 missingBaseline=0"
+    },
+    {
+      "name": "masks.sameFrameLanes:1",
+      "pass": true,
+      "detail": "Noisy/Classic/RR byte-equal=True"
+    },
+    {
+      "name": "particles.extraCoverage:1",
+      "pass": true,
+      "detail": "extraPixels=6030 missingBaseline=0"
+    },
+    {
+      "name": "masks.sameFrameLanes:2",
+      "pass": true,
+      "detail": "Noisy/Classic/RR byte-equal=True"
+    },
+    {
+      "name": "particles.extraCoverage:2",
+      "pass": true,
+      "detail": "extraPixels=6120 missingBaseline=0"
+    },
+    {
+      "name": "masks.sameFrameLanes:3",
+      "pass": true,
+      "detail": "Noisy/Classic/RR byte-equal=True"
+    },
+    {
+      "name": "particles.extraCoverage:3",
+      "pass": true,
+      "detail": "extraPixels=6120 missingBaseline=0"
+    },
+    {
+      "name": "coverage.exists:0",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Coverage-000.json"
+    },
+    {
+      "name": "coverage.pass:0",
+      "pass": true,
+      "detail": "{'areaDeltaPoints': 0.0, 'coverageClassic': 0.026692708333333332, 'coverageRR': 0.026692708333333332, 'experiment': 'RGBA8 NNN-LDR.raw', 'item': 5, 'name': 'transparent/particle coverage (masks)', 'retainRatio': 1.0, 'roi': {'fullFrame': True, 'height': 360, 'width': 640, 'x': 0, 'y': 0}, 'survived': True, 'thresholds': {'areaDeltaPoints': 2.0, 'retain': 0.98}, 'tool': 'Measure-CVal01.py', 'toolSha256': 'b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4', 'verdict': 'PASS'}"
+    },
+    {
+      "name": "coverage.thresholds:0",
+      "pass": true,
+      "detail": "{\"fullFrame\": true, \"height\": 360, \"width\": 640, \"x\": 0, \"y\": 0}"
+    },
+    {
+      "name": "coverage.exists:1",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Coverage-001.json"
+    },
+    {
+      "name": "coverage.pass:1",
+      "pass": true,
+      "detail": "{'areaDeltaPoints': 0.0, 'coverageClassic': 0.026254340277777777, 'coverageRR': 0.026254340277777777, 'experiment': 'RGBA8 NNN-LDR.raw', 'item': 5, 'name': 'transparent/particle coverage (masks)', 'retainRatio': 1.0, 'roi': {'fullFrame': True, 'height': 360, 'width': 640, 'x': 0, 'y': 0}, 'survived': True, 'thresholds': {'areaDeltaPoints': 2.0, 'retain': 0.98}, 'tool': 'Measure-CVal01.py', 'toolSha256': 'b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4', 'verdict': 'PASS'}"
+    },
+    {
+      "name": "coverage.thresholds:1",
+      "pass": true,
+      "detail": "{\"fullFrame\": true, \"height\": 360, \"width\": 640, \"x\": 0, \"y\": 0}"
+    },
+    {
+      "name": "coverage.exists:2",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Coverage-002.json"
+    },
+    {
+      "name": "coverage.pass:2",
+      "pass": true,
+      "detail": "{'areaDeltaPoints': 0.0, 'coverageClassic': 0.026644965277777776, 'coverageRR': 0.026644965277777776, 'experiment': 'RGBA8 NNN-LDR.raw', 'item': 5, 'name': 'transparent/particle coverage (masks)', 'retainRatio': 1.0, 'roi': {'fullFrame': True, 'height': 360, 'width': 640, 'x': 0, 'y': 0}, 'survived': True, 'thresholds': {'areaDeltaPoints': 2.0, 'retain': 0.98}, 'tool': 'Measure-CVal01.py', 'toolSha256': 'b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4', 'verdict': 'PASS'}"
+    },
+    {
+      "name": "coverage.thresholds:2",
+      "pass": true,
+      "detail": "{\"fullFrame\": true, \"height\": 360, \"width\": 640, \"x\": 0, \"y\": 0}"
+    },
+    {
+      "name": "coverage.exists:3",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3Item5Particles-20261227-4\\Coverage-003.json"
+    },
+    {
+      "name": "coverage.pass:3",
+      "pass": true,
+      "detail": "{'areaDeltaPoints': 0.0, 'coverageClassic': 0.026692708333333332, 'coverageRR': 0.026692708333333332, 'experiment': 'RGBA8 NNN-LDR.raw', 'item': 5, 'name': 'transparent/particle coverage (masks)', 'retainRatio': 1.0, 'roi': {'fullFrame': True, 'height': 360, 'width': 640, 'x': 0, 'y': 0}, 'survived': True, 'thresholds': {'areaDeltaPoints': 2.0, 'retain': 0.98}, 'tool': 'Measure-CVal01.py', 'toolSha256': 'b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4', 'verdict': 'PASS'}"
+    },
+    {
+      "name": "coverage.thresholds:3",
+      "pass": true,
+      "detail": "{\"fullFrame\": true, \"height\": 360, \"width\": 640, \"x\": 0, \"y\": 0}"
+    },
+    {
+      "name": "coverage.sameArea",
+      "pass": true,
+      "detail": "[(0.026692708333333332, 0.026692708333333332), (0.026254340277777777, 0.026254340277777777), (0.026644965277777776, 0.026644965277777776), (0.026692708333333332, 0.026692708333333332)]"
+    },
+    {
+      "name": "budget.singleSession",
+      "pass": true,
+      "detail": "{'de50eef46668412db13949379c9818ce'}"
+    },
+    {
+      "name": "budget.limits",
+      "pass": true,
+      "detail": "{'begin': 1, 'cameraFrame': 72, 'capture': 12, 'evaluateCall': 4, 'end': 1}"
+    },
+    {
+      "name": "budget.success",
+      "pass": true,
+      "detail": "4 Success / sdkResult 0"
+    },
+    {
+      "name": "release.exactAck",
+      "pass": true,
+      "detail": "release={'ticket': '7', 'lastWork': '292', 'target': '301', 'completed': '303'} lastTarget=292"
+    },
+    {
+      "name": "d3d12.infoQueueWindows",
+      "pass": true,
+      "detail": "4"
+    },
+    {
+      "name": "d3d12.infoQueueZero",
+      "pass": true,
+      "detail": "all windows observedError/Corruption/708 == 0"
+    },
+    {
+      "name": "d3d12.noErrors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "sdkStop.shutdown",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '307', 'completed': '308', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "sdkStop.knownUnloadResidency",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '307', 'completed': '308', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "control.onlyKnownUnloadError",
+      "pass": true,
+      "detail": "System.InvalidOperationException: SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    },
+    {
+      "name": "protected.unchanged",
+      "pass": true,
+      "detail": "lines=6/6"
+    }
+  ],
+  "metrics": {
+    "extraParticlePixels": {
+      "0": 6120,
+      "1": 6030,
+      "2": 6120,
+      "3": 6120
+    },
+    "coverage": [
+      {
+        "ordinal": 0,
+        "coverageClassic": 0.026692708333333332,
+        "coverageRR": 0.026692708333333332,
+        "areaDeltaPoints": 0.0,
+        "retainRatio": 1.0,
+        "verdict": "PASS"
+      },
+      {
+        "ordinal": 1,
+        "coverageClassic": 0.026254340277777777,
+        "coverageRR": 0.026254340277777777,
+        "areaDeltaPoints": 0.0,
+        "retainRatio": 1.0,
+        "verdict": "PASS"
+      },
+      {
+        "ordinal": 2,
+        "coverageClassic": 0.026644965277777776,
+        "coverageRR": 0.026644965277777776,
+        "areaDeltaPoints": 0.0,
+        "retainRatio": 1.0,
+        "verdict": "PASS"
+      },
+      {
+        "ordinal": 3,
+        "coverageClassic": 0.026692708333333332,
+        "coverageRR": 0.026692708333333332,
+        "areaDeltaPoints": 0.0,
+        "retainRatio": 1.0,
+        "verdict": "PASS"
+      }
+    ],
+    "session": "de50eef46668412db13949379c9818ce",
+    "cameraFrames": 72,
+    "evaluateCalls": 4,
+    "release": {
+      "ticket": "7",
+      "lastWork": "292",
+      "target": "301",
+      "completed": "303"
+    },
+    "infoQueueWindows": 4,
+    "sdkStop": {
+      "deviceGeneration": "1",
+      "ticket": "17",
+      "shutdownResult": "0",
+      "target": "307",
+      "completed": "308",
+      "unloadResult": "1",
+      "presentRestoreResult": "0",
+      "unloadError": "SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+verdict: PARTIAL (analysis complete; T12 GC/leak criterion still not certified)
+source: E:\DLSSRR-Evidence\RR-B3PerfCapture-20261227\Perf.csv
+Classic lastQuarter(249 frames): gcAlloc mean/max=0.00/0 B, totalAllocatedDelta=227082 (912.0 B/f, span=265536), monoUsedDelta=12828672 (51520.8 B/f, span=12828672), graphicsDriverDelta=0 (span=59832), gen0Delta=0
+Classic secondHalf(499 frames): totalAllocatedDelta=558106, monoUsedDelta=25710592, graphicsDriverDelta=0, gen0Delta=0
+RR lastQuarter(174 frames): gcAlloc mean/max=0.00/0 B, totalAllocatedDelta=681750 (3918.1 B/f, span=874996), monoUsedDelta=7704576 (44279.2 B/f, span=7704576), graphicsDriverDelta=0 (span=59832), gen0Delta=0
+RR secondHalf(349 frames): totalAllocatedDelta=1554110, monoUsedDelta=11497472, graphicsDriverDelta=0, gen0Delta=0
+findings: {'gcAllocObservedZero': True, 'graphicsDriverStableInTail': True, 'monoUsedStillGrowingInBothLanes': True, 'classicMonoGrowthHigherThanRr': True, 'rrSpecificMonoLeakNotIndicated': True}

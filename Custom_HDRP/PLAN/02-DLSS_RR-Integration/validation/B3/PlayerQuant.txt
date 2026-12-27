@@ -1,0 +1,8 @@
+verdict: PASS
+checks: 7/7 passed
+dxgi: E:\DLSSRR-Evidence\B2-PlayerHost01\Logs\PlayerRun05-PlayerHostLogs\Dxgi.csv
+present sequences: 1505 over 27.366 s -> 54.996 presents/s
+present->present all: mean=18.1951 p50=16.6450 p95=17.8451 p99=18.3824 max=2103.7413 ms
+present->present steady(presentCount>=170): mean=16.7066 p50=16.6443 p95=17.8151 p99=18.1703 max=75.2881 ms; startupOutliers=[{'intervalMs': 2103.7413, 'fromPresentCount': 158, 'toPresentCount': 159}, {'intervalMs': 159.3929, 'fromPresentCount': 162, 'toPresentCount': 163}]
+Present1 call: mean=0.1725 p50=0.1622 p95=0.2190 max=1.6229 ms
+events: {'Present1:begin': 1505, 'Present1:common-after': 1381, 'Present1:common-before': 1381, 'Present1:end': 1505, 'Streamline:sdk-close': 1, 'Streamline:sdk-open': 1}

@@ -19,6 +19,7 @@ using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.UI;
 using Debug = UnityEngine.Debug;
 using GuideSlot = Glx.DLSSRR.Contracts.DlssRRResourceSemantic;
 
@@ -44,6 +45,14 @@ public sealed class GlxRREditorHostControl : EditorWindow
     static bool LiveEvaluationFlag => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRLiveEvaluation") >= 0;
     static bool B2Capture => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRB2Capture") >= 0;
     static bool B2Smoke => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRB2Smoke") >= 0;
+    static bool FailEvalLive => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRFailEvalLive") >= 0;
+    static bool B2Rigid => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRB2Rigid") >= 0;
+    static bool Item5Capture => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRItem5Capture") >= 0;
+    static bool Item5Particles => Item5Capture && Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRItem5Particles") >= 0;
+    static bool Item5Sss => Item5Capture && Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRItem5Sss") >= 0;
+    static bool DofUi => B2Capture && LiveEvaluationFlag && Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRDofUi") >= 0;
+    static bool SrMutual => B2Capture && LiveEvaluationFlag && Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRSrMutual") >= 0;
+    static bool PerfCapture => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRPerfCapture") >= 0;
     static bool B2Live => B2Capture && LiveEvaluationFlag;
     static bool R5bLive => LiveEvaluationFlag && !B2Capture;
     static bool R5bRehearsal => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRR5bRehearsal") >= 0;
@@ -66,11 +75,21 @@ public sealed class GlxRREditorHostControl : EditorWindow
     static bool FullRigidScenario => Array.IndexOf(Environment.GetCommandLineArgs(), "-glxRRScenarioFullRigidDryRun") >= 0;
     static int MotionFirst => FullRigidScenario ? 0 : 32;
     static int MotionLast => FullRigidScenario ? 149 : 41;
-    static string SceneSegment => FullRigidScenario ? "fixed-rigid-motion-rehearsal" :
+    static string SceneSegment => B2Rigid ? "rigid" : FullRigidScenario ? "fixed-rigid-motion-rehearsal" :
         RigidScenario ? "fixed-rigid-motion-control" : MotionScenario ? "fixed-camera-motion-control" : "fixed-static-control";
     static Vector3 s_TrackOrigin, s_TrackRight;
     static RigidReplay s_RigidReplay;
     static bool s_RigidCameraPending;
+    static GameObject s_ParticleFixture;
+    static Material s_SssFixtureMaterial;
+    static DiffusionProfileSettings s_SssBaseProfile, s_SssProfile;
+    static GameObject s_DofUiFixture;
+    static GameObject s_DofProbeRoot;
+    static Camera s_DofUiCamera;
+    static RenderTexture s_DofUiTarget;
+    static Material s_DofUiCompositeMaterial;
+    static float s_DofFocusDistance;
+    static FieldInfo s_PerfSuppressHook;
 
     static void ApplyMotionSample(int ordinal)
     {
@@ -226,9 +245,14 @@ public sealed class GlxRREditorHostControl : EditorWindow
         public int CameraFrames { get; private set; }
         internal uint EvaluateCalls => m_EvaluateCalls;
         internal bool LastRrValidated { get; private set; }
+        internal bool LastRrSdkSuccess { get; private set; }
         internal bool LastRrReset { get; private set; }
         internal bool LastRrBeforeEvaluateProven { get; private set; }
         internal bool LastExecutionCancelled { get; private set; }
+        internal DlssRRExecutionOutcome LastRrOutcome { get; private set; }
+        internal int LastRrFailure { get; private set; }
+        internal int? LastRrSdkResult { get; private set; }
+        internal bool LastRrFallbackProven { get; private set; }
         internal ulong LastRrWork { get; private set; }
         internal ulong LastRrBoundary { get; private set; }
         byte[] m_RrLdr;
@@ -289,7 +313,11 @@ public sealed class GlxRREditorHostControl : EditorWindow
             m_LastLane = lane;
             if (lane != Lane.RR || m_ScenarioDryRun) return;
             m_RrViewport = rrViewport;
-            LastRrValidated = LastRrReset = LastRrBeforeEvaluateProven = LastExecutionCancelled = false;
+            LastRrValidated = LastRrSdkSuccess = LastRrReset = LastRrBeforeEvaluateProven = LastExecutionCancelled = false;
+            LastRrOutcome = DlssRRExecutionOutcome.NotSubmitted;
+            LastRrFailure = 0;
+            LastRrSdkResult = null;
+            LastRrFallbackProven = false;
             m_RrLdr = null;
             m_Pixels = new ExecutionPixels((uint)unityFrame, CancelExecutionProof);
             m_Backend.ExecutionReadback = m_Pixels.Observe;
@@ -353,10 +381,19 @@ public sealed class GlxRREditorHostControl : EditorWindow
             bool r5bInputMatches = !R5bExecution || (receipt.reset == (m_RrSample == 0) && receipt.exposureScale == 1 &&
                 Mathf.Abs(receipt.preExposure - m_RrBoundExposure) <= m_RrBoundExposure * 1e-7f);
             LastExecutionCancelled = receipt.outcome == DlssRRExecutionOutcome.QueueFailed && receipt.create > 0;
+            LastRrOutcome = receipt.outcome;
+            LastRrFailure = receipt.failure;
+            LastRrSdkResult = receipt.sdkResult;
+            LastRrFallbackProven = receipt.outcome == DlssRRExecutionOutcome.SpatialFallback &&
+                receipt.sdkResult is int failedSdk && failedSdk != 0 && receipt.handoffAccepted && receipt.handoffEntries == 1 &&
+                complete && m_Pixels.ProvesUberOutput(spatialFallback: true) && m_RrLdr != null && m_RrLdrSize == size &&
+                m_RrLdr.Any(channel => channel != 0);
             bool expectedHandoff = CancelExecutionProof ? LastExecutionCancelled && !receipt.handoffAccepted && receipt.handoffEntries == 0 :
                 receipt.outcome == DlssRRExecutionOutcome.SpatialFallback && receipt.handoffAccepted != UnknownExecutionProof && receipt.handoffEntries == 1;
             LastRrBeforeEvaluateProven = R5bBeforeEvaluate && r5bInputMatches && receipt.sdkResult == null && expectedHandoff &&
                 complete && m_Pixels.ProvesUberOutput(spatialFallback: true) && m_RrLdr != null && m_RrLdrSize == size;
+            LastRrSdkSuccess = receipt.sdkResult == 0 && receipt.outcome == DlssRRExecutionOutcome.Success &&
+                receipt.handoffAccepted && receipt.handoffEntries == 1;
             LastRrValidated = r5bInputMatches && receipt.sdkResult == 0 && receipt.outcome == DlssRRExecutionOutcome.Success &&
                 receipt.handoffAccepted && receipt.handoffEntries == 1 && complete && m_Pixels.ProvesUberOutput() &&
                 m_RrLdr != null && m_RrLdrSize == size && Enumerable.Range(0, m_RrLdr.Length / 4).Any(i =>
@@ -559,6 +596,38 @@ public sealed class GlxRREditorHostControl : EditorWindow
                     !args.Contains(AllocateFlag) && !args.Contains("-glxRRFormalR5bD10") &&
                     !args.Contains("-glxRRExposureFenceDryRun") && !args.Contains("-glxRRBeforeEvaluateProof"),
                     "B2 capture requires the explicit live three-lane launch.");
+            if (B2Rigid)
+                Require(B2Live && !B2Smoke && !Item5Capture && !args.Contains("-glxRRScenarioRigidDryRun") &&
+                    !File.Exists(Path.Combine(s_Dir, "RigidReplay.xml")),
+                    "B2 rigid live requires the explicit live B2 launch and fresh fixture evidence.");
+            if (Item5Capture)
+                Require(B2Live && !B2Smoke && !R5bBeforeEvaluate && !R5bRehearsal && !ScenarioDryRun && !RigidScenario &&
+                    !AutomaticExposureControl && !GuideControl && !FrameControl && !NoisyControl && !CancelControl &&
+                    !UnknownControl && !RebuildControl && !InheritedExposureControl && !args.Contains(RegisterFlag) &&
+                    !args.Contains(AllocateFlag) && !args.Contains("-glxRRFormalR5bD10") &&
+                    !args.Contains("-glxRRExposureFenceDryRun"),
+                    "Item5 capture requires the explicit live three-lane launch.");
+            Require(!args.Contains("-glxRRItem5Particles") || Item5Capture,
+                "Item5 particle probe requires the explicit Item5 capture launch.");
+            Require(!args.Contains("-glxRRItem5Sss") || (Item5Sss && !Item5Particles),
+                "Item5 SSS probe requires the explicit Item5 capture launch without the particle fixture.");
+            Require(!args.Contains("-glxRRDofUi") || (DofUi && !Item5Capture && !PerfCapture && !B2Rigid),
+                "DoF/UI probe requires the explicit live three-lane B2 launch.");
+            Require(!args.Contains("-glxRRSrMutual") || (SrMutual && !DofUi && !Item5Capture && !PerfCapture && !B2Rigid),
+                "SR mutual probe requires the explicit live B2 launch without other fixtures.");
+            Require(!FailEvalLive || (B2Live && B2Smoke && args.Contains("-glxRRFailEvaluateOnce") &&
+                !Item5Capture && !PerfCapture && !B2Rigid && !DofUi && !SrMutual && !R5bBeforeEvaluate && !R5bRehearsal &&
+                !ScenarioDryRun && !RigidScenario && !AutomaticExposureControl && !GuideControl && !FrameControl &&
+                !NoisyControl && !CancelControl && !UnknownControl && !RebuildControl && !InheritedExposureControl &&
+                !args.Contains(RegisterFlag) && !args.Contains(AllocateFlag)),
+                "Fail-eval probe requires the explicit live B2 smoke launch and native fail-evaluate injection.");
+            if (PerfCapture)
+                Require(B2Live && !B2Smoke && !Item5Capture && !B2Rigid && !R5bBeforeEvaluate && !R5bRehearsal &&
+                    !ScenarioDryRun && !RigidScenario && !AutomaticExposureControl && !GuideControl && !FrameControl &&
+                    !NoisyControl && !CancelControl && !UnknownControl && !RebuildControl && !InheritedExposureControl &&
+                    !args.Contains(RegisterFlag) && !args.Contains(AllocateFlag) && !args.Contains("-glxRRFormalR5bD10") &&
+                    !args.Contains("-glxRRExposureFenceDryRun") && !File.Exists(Path.Combine(s_Dir, "PerfCapture.xml")),
+                    "Perf capture requires the explicit live perf launch and fresh evidence.");
             if (R5bScene)
             {
                 Require(!ScenarioDryRun && !RigidScenario && !AutomaticExposureControl && !GuideControl &&
@@ -891,7 +960,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 FrameSettingsField.PaniniProjection, FrameSettingsField.LensFlareDataDriven,
                 FrameSettingsField.CustomPostProcess, FrameSettingsField.ColorGrading })
             {
-                data.renderingPathCustomFrameSettings.SetEnabled(field, field == FrameSettingsField.ColorGrading);
+                data.renderingPathCustomFrameSettings.SetEnabled(field, field == FrameSettingsField.ColorGrading || (DofUi && field == FrameSettingsField.DepthOfField));
                 data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
             }
         }
@@ -923,10 +992,50 @@ public sealed class GlxRREditorHostControl : EditorWindow
             data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.SSAO] = true;
         }
         profile.Add<SubSurfaceScattering>(true).rayTracing.Override(false);
+        if (Item5Sss)
+        {
+            DiffusionProfileSettings baseProfile = null;
+            foreach (var candidate in new[]
+            {
+                "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/defaultDiffusionProfile.asset",
+                "Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipelineResources/defaultDiffusionProfile.asset"
+            })
+            {
+                baseProfile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(candidate);
+                if (baseProfile != null) break;
+            }
+            if (baseProfile == null)
+            {
+                var prop = typeof(HDRenderPipeline).GetProperty("defaultDiffusionProfile", BindingFlags.Instance | BindingFlags.NonPublic);
+                baseProfile = prop?.GetValue(RenderPipelineManager.currentPipeline) as DiffusionProfileSettings;
+            }
+            Require(baseProfile != null, "Item5 SSS default diffusion profile missing.");
+            s_SssBaseProfile = baseProfile;
+            s_SssProfile = Instantiate(baseProfile);
+            s_SssProfile.name = "GLX Item5 SSS Profile";
+            s_SssProfile.scatteringDistance = baseProfile.scatteringDistance;
+            s_SssProfile.transmissionTint = baseProfile.transmissionTint;
+            s_SssProfile.worldScale = baseProfile.worldScale;
+            s_SssProfile.indexOfRefraction = baseProfile.indexOfRefraction;
+            var profiles = profile.Add<DiffusionProfileList>(true);
+            profiles.diffusionProfiles.Override(new[] { s_SssProfile });
+        }
         var exposure = profile.Add<Exposure>(true);
         exposure.mode.Override(AutomaticExposureControl ? ExposureMode.AutomaticHistogram : ExposureMode.Fixed);
         exposure.fixedExposure.Override(2f);
         exposure.compensation.Override(0f);
+        if (DofUi)
+        {
+            s_DofFocusDistance = Mathf.Max(camera.nearClipPlane + 0.15f, 0.25f);
+            var dof = profile.Add<DepthOfField>(true);
+            dof.focusMode.Override(DepthOfFieldMode.Manual);
+            dof.focusDistance.Override(s_DofFocusDistance);
+            dof.nearFocusStart.Override(0f);
+            dof.nearFocusEnd.Override(s_DofFocusDistance * 0.5f);
+            dof.farFocusStart.Override(s_DofFocusDistance + 0.05f);
+            dof.farFocusEnd.Override(s_DofFocusDistance + 0.45f);
+            dof.quality.levelAndOverride = (2, true);
+        }
         if (ScenarioDryRun || LiveScene)
         {
             profile.Add<Tonemapping>(true).mode.Override(TonemappingMode.Neutral);
@@ -1048,10 +1157,27 @@ public sealed class GlxRREditorHostControl : EditorWindow
         {
             s_RigidReplay?.Dispose();
             s_RigidReplay = null;
+            if (s_ParticleFixture != null) Destroy(s_ParticleFixture);
+            s_ParticleFixture = null;
+            if (s_SssFixtureMaterial != null) Destroy(s_SssFixtureMaterial);
+            s_SssFixtureMaterial = null;
+            if (s_DofUiFixture != null) Destroy(s_DofUiFixture);
+            s_DofUiFixture = null;
+            s_DofProbeRoot = null;
+            s_DofUiCamera = null;
+            if (s_DofUiTarget != null) { s_DofUiTarget.Release(); Destroy(s_DofUiTarget); }
+            s_DofUiTarget = null;
+            if (s_DofUiCompositeMaterial != null) Destroy(s_DofUiCompositeMaterial);
+            s_DofUiCompositeMaterial = null;
+            s_PerfSuppressHook?.SetValue(null, false);
+            s_PerfSuppressHook = null;
             if (previousService != null) DlssRRServiceRegistry.Register(previousService);
             pipeline.currentPlatformRenderPipelineSettings = originalSettings;
             Destroy(volumeObject);
             Destroy(profile);
+            if (s_SssProfile != null) Destroy(s_SssProfile);
+            s_SssProfile = null;
+            s_SssBaseProfile = null;
         }
     }
 
@@ -1997,6 +2123,367 @@ public sealed class GlxRREditorHostControl : EditorWindow
         }
     }
 
+    static GameObject CreateParticleFixture(Camera camera, XElement receipt)
+    {
+        Material template = null;
+        foreach (var candidate in new[]
+        {
+            "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Material/DefaultHDParticleMaterial.mat",
+            "Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipelineResources/Material/DefaultHDParticleMaterial.mat"
+        })
+        {
+            template = AssetDatabase.LoadAssetAtPath<Material>(candidate);
+            if (template != null) break;
+        }
+        Material material;
+        if (template != null)
+            material = new Material(template);
+        else
+        {
+            Shader shader = null;
+            foreach (var candidate in new[]
+            {
+                "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Unlit/Unlit.shader",
+                "Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/Material/Unlit/Unlit.shader"
+            })
+            {
+                shader = AssetDatabase.LoadAssetAtPath<Shader>(candidate);
+                if (shader != null) break;
+            }
+            if (shader == null) shader = Shader.Find("HDRP/Unlit");
+            Require(shader != null && shader.isSupported, "Item5 HDRP particle shader missing.");
+            material = new Material(shader);
+        }
+        material.name = "GLX Item5 Particle Fixture";
+        Require(material.shader && material.shader.isSupported, "Item5 HDRP particle material unsupported.");
+        var color = new Color(1f, 0.1f, 0.85f, 1f);
+        material.SetFloat("_SurfaceType", 1f);
+        material.SetFloat("_BlendMode", 0f);
+        material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        material.SetFloat("_AlphaSrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+        material.SetFloat("_AlphaDstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        material.SetFloat("_ZWrite", 0f);
+        material.SetFloat("_ZTestDepthEqualForOpaque", 4f);
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.EnableKeyword("_BLENDMODE_ALPHA");
+        material.SetOverrideTag("RenderType", "Transparent");
+        material.renderQueue = (int)RenderQueue.Transparent;
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+        if (material.HasProperty("_UnlitColor")) material.SetColor("_UnlitColor", color);
+        if (material.HasProperty("_EmissiveColor")) material.SetColor("_EmissiveColor", color * 4f);
+        var go = new GameObject("GLX Item5 Particle Fixture");
+        go.transform.position = camera.transform.position + camera.transform.forward * 1.2f;
+        go.transform.rotation = Quaternion.LookRotation(camera.transform.forward, camera.transform.up);
+        var ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = false;
+        main.playOnAwake = false;
+        main.startLifetime = 100000f;
+        main.startSpeed = 0f;
+        main.startSize = 0.05f;
+        main.startColor = color;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 16;
+        main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+        var emission = ps.emission;
+        emission.enabled = false;
+        var shape = ps.shape;
+        shape.enabled = false;
+        var renderer = go.GetComponent<ParticleSystemRenderer>();
+        renderer.material = material;
+        renderer.renderMode = ParticleSystemRenderMode.Billboard;
+        renderer.alignment = ParticleSystemRenderSpace.View;
+        renderer.sortMode = ParticleSystemSortMode.None;
+        renderer.enabled = true;
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        ps.Play(true);
+        var right = camera.transform.right;
+        var up = camera.transform.up;
+        int emitted = 0;
+        for (int i = 0; i < 12; ++i)
+        {
+            int cx = i % 4, cy = i / 4;
+            var emit = new ParticleSystem.EmitParams
+            {
+                position = go.transform.position + right * ((cx - 1.5f) * 0.11f) + up * ((cy - 1f) * 0.11f),
+                velocity = Vector3.zero,
+                startLifetime = 100000f,
+                startSize = 0.07f,
+                startColor = color,
+                rotation = 0f
+            };
+            ps.Emit(emit, 1);
+            ++emitted;
+        }
+        Require(ps.isPlaying && ps.particleCount == emitted, "Item5 particle fixture did not retain its fixed particles.");
+        receipt.Add(new XElement("particleFixture", new XAttribute("shader", material.shader.name),
+            new XAttribute("particles", ps.particleCount), new XAttribute("emitted", emitted),
+            new XAttribute("renderQueue", material.renderQueue),
+            new XAttribute("srcBlend", material.GetFloat("_SrcBlend")),
+            new XAttribute("dstBlend", material.GetFloat("_DstBlend")),
+            new XAttribute("zWrite", material.GetFloat("_ZWrite")),
+            new XAttribute("playing", ps.isPlaying),
+            new XAttribute("rendererEnabled", renderer.enabled),
+            new XAttribute("bounds", FormattableString.Invariant($"{renderer.bounds.center.x:R},{renderer.bounds.center.y:R},{renderer.bounds.center.z:R}/{renderer.bounds.size.x:R},{renderer.bounds.size.y:R},{renderer.bounds.size.z:R}")),
+            new XAttribute("center", FormattableString.Invariant($"{go.transform.position.x:R},{go.transform.position.y:R},{go.transform.position.z:R}")),
+            new XAttribute("spacing", 0.11f), new XAttribute("size", 0.07f)));
+        receipt.Save(Path.Combine(s_Dir, "B2Capture.xml"));
+        return go;
+    }
+
+    static GameObject CreateSssFixture(Camera camera, XElement receipt, string path)
+    {
+        var shader = Shader.Find("HDRP/Lit");
+        Require(shader != null && shader.isSupported, "Item5 SSS HDRP/Lit shader missing.");
+        var baseProfile = s_SssBaseProfile;
+        Require(baseProfile != null && s_SssProfile != null, "Item5 SSS diffusion profile missing.");
+        var material = new Material(shader) { name = "GLX Item5 SSS Fixture" };
+        material.SetFloat("_SurfaceType", 0f);
+        material.SetFloat("_BlendMode", 0f);
+        material.SetFloat("_ZWrite", 1f);
+        if (material.HasProperty("_MaterialID")) material.SetFloat("_MaterialID", 0f);
+        material.SetOverrideTag("RenderType", "Opaque");
+        material.EnableKeyword("_SURFACE_TYPE_OPAQUE");
+        material.EnableKeyword("_MATERIAL_FEATURE_SUBSURFACE_SCATTERING");
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", new Color(0.85f, 0.32f, 0.28f, 1f));
+        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.35f);
+        if (material.HasProperty("_Thickness")) material.SetFloat("_Thickness", 0.5f);
+        if (material.HasProperty("_DoubleSidedEnable")) material.SetFloat("_DoubleSidedEnable", 0f);
+        if (material.HasProperty("_TransmissionEnable")) material.SetFloat("_TransmissionEnable", 0f);
+        var profileField = typeof(DiffusionProfileSettings).GetField("profile", BindingFlags.Instance | BindingFlags.NonPublic);
+        var profileValue = profileField != null ? profileField.GetValue(baseProfile) : null;
+        var hashField = profileValue?.GetType().GetField("hash", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        Require(hashField != null, "Item5 SSS diffusion profile hash is unavailable.");
+        uint profileHash = (uint)hashField.GetValue(profileValue);
+        Require(profileHash != 0, "Item5 SSS diffusion profile hash is zero.");
+        material.SetFloat("_DiffusionProfileHash", BitConverter.Int32BitsToSingle(unchecked((int)profileHash)));
+        Require(HDMaterial.ValidateMaterial(material), "Item5 SSS material validation failed.");
+        s_SssFixtureMaterial = material;
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = "GLX Item5 SSS Fixture";
+        var collider = go.GetComponent<Collider>();
+        if (collider != null) DestroyImmediate(collider);
+        go.transform.position = camera.transform.position + camera.transform.forward * 1.2f + camera.transform.right * 0.18f;
+        go.transform.localScale = Vector3.one * 0.55f;
+        var renderer = go.GetComponent<Renderer>();
+        renderer.sharedMaterial = material;
+        material.renderQueue = 2000;
+        receipt.Add(new XElement("sssFixture", new XAttribute("shader", shader.name),
+            new XAttribute("keyword", material.IsKeywordEnabled("_MATERIAL_FEATURE_SUBSURFACE_SCATTERING")),
+            new XAttribute("diffusionProfileHash", material.GetFloat("_DiffusionProfileHash")),
+            new XAttribute("baseColor", "0.85,0.32,0.28,1"),
+            new XAttribute("scale", 0.55f), new XAttribute("distance", 1.2f), new XAttribute("offset", 0.18f),
+            new XAttribute("renderQueue", material.renderQueue),
+            new XAttribute("sceneCamera", camera.name), new XAttribute("scene", Scene)));
+        receipt.Save(path);
+        return go;
+    }
+
+    static Material CreateDofProbeMaterial(Color color)
+    {
+        Shader shader = null;
+        foreach (var candidate in new[]
+        {
+            "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Unlit/Unlit.shader",
+            "Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/Material/Unlit/Unlit.shader"
+        })
+        {
+            shader = AssetDatabase.LoadAssetAtPath<Shader>(candidate);
+            if (shader != null) break;
+        }
+        if (shader == null) shader = Shader.Find("HDRP/Unlit");
+        Require(shader != null && shader.isSupported, "DoF probe HDRP/Unlit shader missing.");
+        var material = new Material(shader) { name = "GLX DoF Probe Opaque Unlit" };
+        material.SetFloat("_SurfaceType", 0f);
+        material.SetFloat("_BlendMode", 0f);
+        material.SetFloat("_ZWrite", 1f);
+        material.SetFloat("_ZTestDepthEqualForOpaque", 4f);
+        material.EnableKeyword("_SURFACE_TYPE_OPAQUE");
+        material.SetOverrideTag("RenderType", "Opaque");
+        material.renderQueue = (int)RenderQueue.Geometry;
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+        if (material.HasProperty("_UnlitColor")) material.SetColor("_UnlitColor", color);
+        if (material.HasProperty("_EmissiveColor")) material.SetColor("_EmissiveColor", Color.black);
+        return material;
+    }
+
+    static void CreateDofProbeBoard(string boardName, Transform parent, Camera camera, float depth,
+        float uMin, float uMax, float vMin, float vMax, Material material, out string rect, out string depthInfo)
+    {
+        const int cells = 4;
+        int w = s_Target.width, h = s_Target.height;
+        Vector3 p00 = camera.ViewportToWorldPoint(new Vector3(uMin, vMin, depth));
+        Vector3 p10 = camera.ViewportToWorldPoint(new Vector3(uMax, vMin, depth));
+        Vector3 p01 = camera.ViewportToWorldPoint(new Vector3(uMin, vMax, depth));
+        Vector3 p11 = camera.ViewportToWorldPoint(new Vector3(uMax, vMax, depth));
+        Vector3 center = (p00 + p11) * 0.5f;
+        Vector3 right = (p10 - p00).normalized;
+        Vector3 up = (p01 - p00).normalized;
+        float spanW = (p10 - p00).magnitude;
+        float spanH = (p01 - p00).magnitude;
+        float cellW = spanW / cells, cellH = spanH / cells;
+        float thickness = Mathf.Max(0.002f, 0.01f * depth);
+        for (int cy = 0; cy < cells; ++cy)
+        {
+            for (int cx = 0; cx < cells; ++cx)
+            {
+                var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                cube.name = $"GLX {boardName} Probe {cx},{cy}";
+                var collider = cube.GetComponent<Collider>();
+                if (collider != null) Destroy(collider);
+                cube.transform.SetParent(parent, false);
+                float du = (cx + 0.5f) / cells - 0.5f;
+                float dv = (cy + 0.5f) / cells - 0.5f;
+                cube.transform.position = center + right * (du * spanW) + up * (dv * spanH);
+                cube.transform.rotation = camera.transform.rotation;
+                cube.transform.localScale = new Vector3(cellW * 0.55f, cellH * 0.55f, thickness);
+                var renderer = cube.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            }
+        }
+        int x0 = Mathf.RoundToInt(uMin * w), x1 = Mathf.RoundToInt(uMax * w) - 1;
+        int y0 = Mathf.RoundToInt(vMin * h), y1 = Mathf.RoundToInt(vMax * h) - 1;
+        rect = $"{x0},{y0},{x1},{y1}";
+        depthInfo = FormattableString.Invariant($"{depth:R}");
+    }
+
+    static GameObject CreateDofUiFixture(Camera camera, XElement receipt, string path)
+    {
+        const int uiLayer = 30;
+        if ((camera.cullingMask & (1 << uiLayer)) != 0)
+            camera.cullingMask &= ~(1 << uiLayer);
+        var root = new GameObject("GLX DoF UI Fixture");
+        var probeRoot = new GameObject("GLX DoF Probe Root");
+        probeRoot.transform.SetParent(root.transform, false);
+        s_DofProbeRoot = probeRoot;
+        var probeMaterial = CreateDofProbeMaterial(Color.black);
+        float nearDepth = s_DofFocusDistance;
+        float farDepth = s_DofFocusDistance + 0.90f;
+        Require(nearDepth > camera.nearClipPlane + 0.02f && farDepth < camera.farClipPlane * 0.5f,
+            "DoF probe depths must remain inside the camera clip range.");
+        CreateDofProbeBoard("DoF Near Focus", probeRoot.transform, camera, nearDepth,
+            0.55f, 0.78f, 0.10f, 0.38f, probeMaterial, out string nearRect, out string nearDepthText);
+        CreateDofProbeBoard("DoF Far Blur", probeRoot.transform, camera, farDepth,
+            0.55f, 0.78f, 0.58f, 0.86f, probeMaterial, out string farRect, out string farDepthText);
+        var uiTarget = new RenderTexture(s_Target.width, s_Target.height, 0, GraphicsFormat.R8G8B8A8_SRGB)
+        { name = "GLX Independent UI Target" };
+        uiTarget.Create();
+        s_DofUiTarget = uiTarget;
+        var uiCameraGo = new GameObject("GLX Independent UI Camera");
+        uiCameraGo.transform.SetParent(root.transform, false);
+        var uiCamera = uiCameraGo.AddComponent<Camera>();
+        uiCamera.enabled = false;
+        uiCamera.depth = camera.depth + 100;
+        uiCamera.clearFlags = CameraClearFlags.SolidColor;
+        uiCamera.backgroundColor = new Color(0f, 0f, 0f, 0f);
+        uiCamera.cullingMask = 1 << uiLayer;
+        uiCamera.orthographic = true;
+        uiCamera.orthographicSize = 1f;
+        uiCamera.nearClipPlane = 0.1f;
+        uiCamera.farClipPlane = 10f;
+        uiCamera.targetTexture = uiTarget;
+        uiCamera.allowHDR = false;
+        uiCamera.allowMSAA = false;
+        uiCamera.useOcclusionCulling = false;
+        uiCamera.aspect = (float)s_Target.width / s_Target.height;
+        var uiData = uiCameraGo.AddComponent<HDAdditionalCameraData>();
+        uiData.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color;
+        uiData.backgroundColorHDR = new Color(0f, 0f, 0f, 0f);
+        uiData.clearDepth = true;
+        uiData.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
+        uiData.volumeLayerMask = 0;
+        uiData.customRenderingSettings = true;
+        foreach (var field in new[] { FrameSettingsField.Postprocess, FrameSettingsField.CustomPostProcess,
+            FrameSettingsField.StopNaN, FrameSettingsField.DepthOfField, FrameSettingsField.MotionBlur,
+            FrameSettingsField.PaniniProjection, FrameSettingsField.Bloom, FrameSettingsField.LensFlareDataDriven,
+            FrameSettingsField.LensDistortion, FrameSettingsField.ChromaticAberration, FrameSettingsField.Vignette,
+            FrameSettingsField.ColorGrading, FrameSettingsField.Tonemapping, FrameSettingsField.FilmGrain,
+            FrameSettingsField.Dithering, FrameSettingsField.Antialiasing, FrameSettingsField.AfterPostprocess,
+            FrameSettingsField.ExposureControl, FrameSettingsField.RayTracing, FrameSettingsField.SSR,
+            FrameSettingsField.TransparentSSR, FrameSettingsField.SSGI, FrameSettingsField.SSAO,
+            FrameSettingsField.SubsurfaceScattering, FrameSettingsField.ShadowMaps,
+            FrameSettingsField.ContactShadows, FrameSettingsField.ScreenSpaceShadows,
+            FrameSettingsField.VolumetricClouds, FrameSettingsField.FullResolutionCloudsForSky,
+            FrameSettingsField.AtmosphericScattering, FrameSettingsField.Volumetrics,
+            FrameSettingsField.ReprojectionForVolumetrics, FrameSettingsField.SkyReflection,
+            FrameSettingsField.Decals, FrameSettingsField.DecalLayers, FrameSettingsField.TransparentPrepass,
+            FrameSettingsField.TransparentPostpass, FrameSettingsField.LowResTransparent,
+            FrameSettingsField.MotionVectors, FrameSettingsField.ObjectMotionVectors,
+            FrameSettingsField.TransparentsWriteMotionVector, FrameSettingsField.Refraction,
+            FrameSettingsField.Distortion, FrameSettingsField.CustomPass, FrameSettingsField.ReflectionProbe,
+            FrameSettingsField.PlanarProbe, FrameSettingsField.ProbeVolume, FrameSettingsField.Transmission })
+        {
+            uiData.renderingPathCustomFrameSettings.SetEnabled(field, false);
+            uiData.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+        }
+        foreach (var field in new[] { FrameSettingsField.OpaqueObjects, FrameSettingsField.TransparentObjects })
+        {
+            uiData.renderingPathCustomFrameSettings.SetEnabled(field, true);
+            uiData.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+        }
+        var canvasGo = new GameObject("GLX Independent UI Canvas", typeof(RectTransform));
+        canvasGo.layer = uiLayer;
+        canvasGo.transform.SetParent(root.transform, false);
+        var canvas = canvasGo.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        canvas.worldCamera = uiCamera;
+        canvas.planeDistance = 1f;
+        canvas.sortingOrder = 100;
+        canvas.pixelPerfect = false;
+        var scaler = canvasGo.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+        scaler.scaleFactor = 1f;
+        var imageGo = new GameObject("GLX Independent UI Marker", typeof(RectTransform));
+        imageGo.layer = uiLayer;
+        imageGo.transform.SetParent(canvasGo.transform, false);
+        var rect = imageGo.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = new Vector2(24f, -24f);
+        rect.sizeDelta = new Vector2(96f, 64f);
+        var image = imageGo.AddComponent<Image>();
+        image.color = new Color(1f, 0f, 1f, 1f);
+        image.raycastTarget = false;
+        s_DofUiCamera = uiCamera;
+        var compositeShader = Shader.Find("Sprites/Default");
+        Require(compositeShader != null, "Could not resolve the independent UI alpha-over composite shader.");
+        s_DofUiCompositeMaterial = new Material(compositeShader) { name = "GLX Independent UI AlphaOver" };
+        receipt.Add(new XElement("dofUiFixture",
+            new XAttribute("canvasRenderMode", canvas.renderMode.ToString()),
+            new XAttribute("canvasLayer", uiLayer),
+            new XAttribute("uiCameraDepth", uiCamera.depth),
+            new XAttribute("uiClear", uiCamera.clearFlags.ToString()),
+            new XAttribute("uiClearColorMode", uiData.clearColorMode.ToString()),
+            new XAttribute("uiBackgroundColor", FormattableString.Invariant($"{uiCamera.backgroundColor.r:R},{uiCamera.backgroundColor.g:R},{uiCamera.backgroundColor.b:R},{uiCamera.backgroundColor.a:R}")),
+            new XAttribute("uiComposite", "AlphaOverAfterDof"),
+            new XAttribute("uiTargetWidth", uiTarget.width), new XAttribute("uiTargetHeight", uiTarget.height),
+            new XAttribute("uiVolumeLayerMask", uiData.volumeLayerMask.value),
+            new XAttribute("uiCullingMask", uiCamera.cullingMask),
+            new XAttribute("uiCameraPos", FormattableString.Invariant($"{uiCamera.transform.position.x:R},{uiCamera.transform.position.y:R},{uiCamera.transform.position.z:R}")),
+            new XAttribute("uiCameraForward", FormattableString.Invariant($"{uiCamera.transform.forward.x:R},{uiCamera.transform.forward.y:R},{uiCamera.transform.forward.z:R}")),
+            new XAttribute("mainCameraPos", FormattableString.Invariant($"{camera.transform.position.x:R},{camera.transform.position.y:R},{camera.transform.position.z:R}")),
+            new XAttribute("probeLayer", probeRoot.layer),
+            new XAttribute("cubeLayer", probeRoot.transform.GetChild(0).gameObject.layer),
+            new XAttribute("uiRect", "24,24,96,64"),
+            new XAttribute("uiColor", "1,0,1,1"),
+            new XAttribute("dofMode", "Manual"),
+            new XAttribute("focusDistance", FormattableString.Invariant($"{s_DofFocusDistance:R}")),
+            new XAttribute("nearFocusStart", "0"),
+            new XAttribute("nearFocusEnd", FormattableString.Invariant($"{s_DofFocusDistance * 0.5f:R}")),
+            new XAttribute("farFocusStart", FormattableString.Invariant($"{s_DofFocusDistance + 0.05f:R}")),
+            new XAttribute("farFocusEnd", FormattableString.Invariant($"{s_DofFocusDistance + 0.45f:R}")),
+            new XAttribute("nearProbeDepth", nearDepthText), new XAttribute("farProbeDepth", farDepthText),
+            new XAttribute("nearProbeRect", nearRect), new XAttribute("farProbeRect", farRect),
+            new XAttribute("targetWidth", s_Target.width), new XAttribute("targetHeight", s_Target.height)));
+        receipt.Save(path);
+        return root;
+    }
+
     static IEnumerator<object> RunB2(ulong device, Camera camera, DlssRRCameraBinding binding, Exposure exposure)
     {
         var backend = DlssRREditorRegistrationBackend.BeginExecution(device, DlssRREditorRegistrationBackend.ExecutionStage.B2);
@@ -2004,17 +2491,31 @@ public sealed class GlxRREditorHostControl : EditorWindow
         using var service = new DLSSRRRuntimeService(backend) { RequestedQuality = DlssRRQualityMode.DLAA };
         service.Register();
         int id = camera.GetInstanceID();
+        var rigid = B2Rigid ? new RigidReplay(camera, binding) : null;
+        if (B2Rigid) s_RigidReplay = rigid;
         binding.Rebind();
-        Require(binding.CertifyContent(Array.Empty<ulong>()), "B2 requires the signed static Sponza inventory.");
+        if (B2Rigid)
+            Require(rigid.Certify(service), "B2 rigid live requires the signed rigid fixture inventory.");
+        else
+            Require(binding.CertifyContent(Array.Empty<ulong>()), "B2 requires the signed static Sponza inventory.");
         Require(service.QuerySupport(out var supportCode, out var supportReason), $"B2 SDK support: {supportCode} {supportReason}");
         exposure.mode.Override(ExposureMode.Fixed);
         exposure.adaptationMode.Override(AdaptationMode.Fixed);
-        int Warmup = B2Smoke ? 2 : 30, StaticSamples = B2Smoke ? 3 : 60, MovingSamples = B2Smoke ? 2 : 120;
+        int Warmup = FailEvalLive ? 2 : SrMutual ? 1 : B2Rigid ? 12 : PerfCapture ? 30 : Item5Capture ? 8 : DofUi ? 4 : B2Smoke ? 2 : 30;
+        int StaticSamples = FailEvalLive ? 2 : SrMutual ? 2 : B2Rigid ? 60 : PerfCapture ? 1000 : Item5Capture ? 4 : DofUi ? 2 : B2Smoke ? 3 : 60;
+        const int PerfRrSamples = 700;
+        int MovingSamples = FailEvalLive ? 0 : B2Rigid || PerfCapture || Item5Capture || DofUi || SrMutual ? 0 : B2Smoke ? 2 : 120;
         const int MotionStart = 30;
-        var receipt = new XElement("b2-capture", new XAttribute("stage", B2Smoke ? "smoke" : "formal"), new XAttribute("result", "Incomplete"),
+        var receipt = new XElement("b2-capture", new XAttribute("stage", FailEvalLive ? "fail-eval" : PerfCapture ? "perf" : B2Rigid ? "rigid" : Item5Capture ? "item5" : DofUi ? "dofui" : SrMutual ? "srmutual" : B2Smoke ? "smoke" : "formal"), new XAttribute("result", "Incomplete"),
             new XAttribute("viewport", unchecked((uint)id)), new XAttribute("device", device));
-        string path = Path.Combine(s_Dir, "B2Capture.xml");
+        string path = Path.Combine(s_Dir, PerfCapture ? "PerfCapture.xml" : B2Rigid ? "RigidLive.xml" : SrMutual ? "SrMutual.xml" : "B2Capture.xml");
         receipt.Save(path);
+        if (Item5Particles)
+            s_ParticleFixture = CreateParticleFixture(camera, receipt);
+        if (Item5Sss)
+            s_ParticleFixture = CreateSssFixture(camera, receipt, path);
+        if (DofUi)
+            s_DofUiFixture = CreateDofUiFixture(camera, receipt, path);
         var type = typeof(HDRenderPipeline).Assembly.GetType("UnityEngine.Rendering.HighDefinition.RRGuideCapture", true);
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         var inputHook = type.GetField("AllocationInputObserved", flags);
@@ -2022,8 +2523,223 @@ public sealed class GlxRREditorHostControl : EditorWindow
         var branchType = type.Assembly.GetType("UnityEngine.Rendering.HighDefinition.RRBranchProbe", true);
         var branchHook = branchType.GetField("current", flags);
         var phaseHook = typeof(HDCamera).GetField("RRReplayJitterPhase", flags);
-        Require(new[] { inputHook, guardHook, branchHook, phaseHook }.All(f => f != null && f.GetValue(null) == null),
+        var maskCameraHook = type.GetField("ProductionTransparencyMaskCamera", flags);
+        var maskCallbackHook = type.GetField("ProductionTransparencyMask", flags);
+        var sssCameraHook = type.GetField("ProductionSssMaskCamera", flags);
+        var sssCallbackHook = type.GetField("ProductionSssMask", flags);
+        var geometryHook = B2Rigid ? typeof(HDRenderPipeline).GetField("RRReplayGeometry", flags) : null;
+        var suppressHook = PerfCapture ? type.GetField("SuppressExecutionReadbacks", flags) : null;
+        Require(new[] { inputHook, guardHook, branchHook, phaseHook }.All(f => f != null && f.GetValue(null) == null) &&
+            (!B2Rigid || geometryHook != null && geometryHook.GetValue(null) == null) &&
+            (!PerfCapture || suppressHook != null && (bool)suppressHook.GetValue(null) == false),
             "B2 requires exclusive per-camera witness hooks.");
+        Require(!Item5Capture || (maskCameraHook != null && maskCallbackHook != null &&
+            maskCameraHook.GetValue(null) == null && maskCallbackHook.GetValue(null) == null),
+            "Item5 requires exclusive transparency mask hooks.");
+        Require(!Item5Sss || (sssCameraHook != null && sssCallbackHook != null &&
+            sssCameraHook.GetValue(null) == null && sssCallbackHook.GetValue(null) == null),
+            "Item5 SSS requires exclusive SSS mask hooks.");
+        bool depthInverted = false, depthJittered = false, motionVectorsJittered = false;
+        if (B2Rigid)
+        {
+            var inputCapture = typeof(HDRenderPipeline).Assembly.GetType("UnityEngine.Rendering.HighDefinition.RRInputCapture", true);
+            bool ConstBool(string name)
+            {
+                var field = inputCapture?.GetField(name, flags);
+                Require(field != null && field.IsLiteral && field.GetRawConstantValue() is bool, $"Missing RR input contract constant {name}.");
+                return (bool)field.GetRawConstantValue();
+            }
+            depthInverted = ConstBool("DepthInverted");
+            depthJittered = ConstBool("DepthJittered");
+            motionVectorsJittered = ConstBool("MotionVectorsJittered");
+        }
+
+        PropertyInfo rrCandidateProperty = null;
+        MethodInfo isDlssEnabledMethod = null, isDlssRrEnabledMethod = null;
+        FieldInfo dlssPassEnabledField = null, dlssPassField = null, cameraCanRenderDlssField = null;
+        if (SrMutual)
+        {
+            const BindingFlags probeFlags = BindingFlags.Instance | BindingFlags.NonPublic;
+            rrCandidateProperty = typeof(HDCamera).GetProperty("RRRequestedCandidate", probeFlags);
+            isDlssEnabledMethod = typeof(HDCamera).GetMethod("IsDLSSEnabled", probeFlags);
+            isDlssRrEnabledMethod = typeof(HDCamera).GetMethod("IsDLSSRREnabled", probeFlags);
+            dlssPassEnabledField = typeof(HDRenderPipeline).GetField("m_DLSSPassEnabled", probeFlags);
+            dlssPassField = typeof(HDRenderPipeline).GetField("m_DLSSPass", probeFlags);
+            cameraCanRenderDlssField = typeof(HDAdditionalCameraData).GetField("cameraCanRenderDLSS", probeFlags);
+            Require(rrCandidateProperty != null && isDlssEnabledMethod != null && isDlssRrEnabledMethod != null &&
+                dlssPassEnabledField != null && dlssPassField != null && cameraCanRenderDlssField != null,
+                "SR mutual probe requires exclusive HDRP RR/SR state fields.");
+            var hdData = camera.GetComponent<HDAdditionalCameraData>();
+            hdData.allowDynamicResolution = true;
+            hdData.allowDeepLearningSuperSampling = true;
+            hdData.deepLearningSuperSamplingUseOptimalSettings = false;
+            var capabilityType = typeof(HDRenderPipeline).Assembly.GetType("UnityEngine.Rendering.HighDefinition.HDDynamicResolutionPlatformCapabilities", true);
+            var detectedProperty = capabilityType.GetProperty("DLSSDetected", BindingFlags.Static | BindingFlags.Public);
+            var activateMethod = capabilityType.GetMethod("ActivateDLSS", BindingFlags.Static | BindingFlags.NonPublic);
+            Require(detectedProperty != null && activateMethod != null, "SR mutual probe requires the dynamic resolution capability probe.");
+            bool dlssDetectedBefore = (bool)detectedProperty.GetValue(null);
+            activateMethod.Invoke(null, null);
+            bool dlssDetectedAfter = (bool)detectedProperty.GetValue(null);
+            var liveAsset = (HDRenderPipelineAsset)QualitySettings.renderPipeline;
+            var liveSettings = liveAsset.currentPlatformRenderPipelineSettings;
+            var drs = liveSettings.dynamicResolutionSettings;
+            drs.enabled = true;
+            drs.enableDLSS = true;
+            drs.DLSSInjectionPoint = UnityEngine.Rendering.DynamicResolutionHandler.UpsamplerScheduleType.BeforePost;
+            drs.DLSSUseOptimalSettings = false;
+            drs.DLSSPerfQualitySetting = 0;
+            drs.dynResType = UnityEngine.Rendering.DynamicResolutionType.Software;
+            drs.forceResolution = true;
+            drs.forcedPercentage = 50f;
+            liveSettings.dynamicResolutionSettings = drs;
+            liveAsset.currentPlatformRenderPipelineSettings = liveSettings;
+            receipt.Add(new XElement("srConfig", new XAttribute("allowDynamicResolution", hdData.allowDynamicResolution),
+                new XAttribute("allowDeepLearningSuperSampling", hdData.allowDeepLearningSuperSampling),
+                new XAttribute("dlssDetectedBefore", dlssDetectedBefore), new XAttribute("dlssDetectedForced", dlssDetectedAfter),
+                new XAttribute("capabilityProbe", "forced_for_gating_probe"),
+                new XAttribute("enableDLSS", drs.enableDLSS), new XAttribute("drsEnabled", drs.enabled),
+                new XAttribute("injectionPoint", drs.DLSSInjectionPoint), new XAttribute("forcedPercentage", drs.forcedPercentage),
+                new XAttribute("dynResType", drs.dynResType), new XAttribute("outputWidth", s_Target.width),
+                new XAttribute("outputHeight", s_Target.height)));
+            receipt.Save(path);
+        }
+        XElement RecordSrProbe(string phase, int admission, int frame)
+        {
+            var livePipeline = (HDRenderPipeline)RenderPipelineManager.currentPipeline;
+            var hdData = camera.GetComponent<HDAdditionalCameraData>();
+            var hdc = HDCamera.GetOrCreate(camera);
+            var snap = service.GetCameraSnapshot(id);
+            var drh = UnityEngine.Rendering.DynamicResolutionHandler.instance;
+            var passObject = dlssPassField.GetValue(livePipeline);
+            string passFeatureSr = "unknown";
+            bool passDevicePresent = false;
+            if (passObject != null)
+            {
+                const BindingFlags passFlags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var featuresProperty = passObject.GetType().GetProperty("features", passFlags);
+                var featuresObject = featuresProperty?.GetValue(passObject);
+                var srField = featuresObject?.GetType().GetField("superResolution", passFlags);
+                if (srField != null) passFeatureSr = srField.GetValue(featuresObject).ToString();
+                var deviceField = passObject.GetType().GetField("m_Device", passFlags);
+                if (deviceField != null) passDevicePresent = deviceField.GetValue(passObject) != null;
+            }
+            return new XElement("srMutualState", new XAttribute("phase", phase),
+                new XAttribute("admission", admission), new XAttribute("unityFrame", frame),
+                new XAttribute("requestedMode", service.RequestedMode), new XAttribute("activeMode", snap.ActiveMode),
+                new XAttribute("outcome", snap.LastExecutionOutcome), new XAttribute("availability", snap.Availability),
+                new XAttribute("failureReason", snap.FailureReason ?? string.Empty),
+                new XAttribute("cameraCanRenderDLSS", (bool)cameraCanRenderDlssField.GetValue(hdData)),
+                new XAttribute("rrRequestedCandidate", (bool)rrCandidateProperty.GetValue(hdc)),
+                new XAttribute("isDlssEnabled", (bool)isDlssEnabledMethod.Invoke(hdc, null)),
+                new XAttribute("isDlssRrEnabled", (bool)isDlssRrEnabledMethod.Invoke(hdc, null)),
+                new XAttribute("dlssPassExists", passObject != null),
+                new XAttribute("dlssPassFeatureSr", passFeatureSr),
+                new XAttribute("dlssPassDevicePresent", passDevicePresent),
+                new XAttribute("dlssPassEnabled", (bool)dlssPassEnabledField.GetValue(livePipeline)),
+                new XAttribute("dynamicResolutionEnabled", drh.DynamicResolutionEnabled()),
+                new XAttribute("upscaleFilter", drh.filter), new XAttribute("evaluateCalls", s_RenderLedger.EvaluateCalls),
+                new XAttribute("targetWidth", camera.pixelWidth), new XAttribute("targetHeight", camera.pixelHeight));
+        }
+
+        byte[] item5Before = null, item5After = null;
+        string item5MaskError = null;
+        int item5MaskCount = 0;
+        RenderLedger.Lane item5Lane = default;
+        string item5Segment = null;
+        int item5Ordinal = 0, item5Admission = 0, item5Frame = 0;
+        Vector2Int item5Size = default;
+        byte[] item5SssBefore = null, item5SssAfter = null;
+        string item5SssMaskError = null;
+        int item5SssMaskCount = 0;
+        RenderLedger.Lane item5SssLane = default;
+        string item5SssSegment = null;
+        int item5SssOrdinal = 0, item5SssAdmission = 0, item5SssFrame = 0;
+        Vector2Int item5SssSize = default;
+        void OnItem5Mask(string name, AsyncGPUReadbackRequest request)
+        {
+            if (request.hasError) { item5MaskError = "mask readback error: " + name; return; }
+            var bytes = request.GetData<byte>().ToArray();
+            if (name == "beforeTransparencyColor") item5Before = bytes;
+            else if (name == "afterTransparencyColor") item5After = bytes;
+        }
+
+        void OnItem5SssMask(string name, AsyncGPUReadbackRequest request)
+        {
+            if (request.hasError) { item5SssMaskError = "mask readback error: " + name; return; }
+            var bytes = request.GetData<byte>().ToArray();
+            if (name == "beforeSssColor") item5SssBefore = bytes;
+            else if (name == "afterSssColor") item5SssAfter = bytes;
+        }
+
+        void FinishItem5SssMask()
+        {
+            Require(item5SssMaskError == null, item5SssMaskError ?? "Item5 SSS mask readback error.");
+            Require(item5SssBefore != null && item5SssAfter != null, "Item5 missing same-frame SSS color readbacks.");
+            int pixels = item5SssSize.x * item5SssSize.y;
+            Require(pixels > 0 && item5SssBefore.Length % pixels == 0 && item5SssAfter.Length == item5SssBefore.Length,
+                "Item5 SSS mask readbacks do not match the camera extent.");
+            int stride = item5SssBefore.Length / pixels;
+            Require(stride == 4 || stride == 8, $"Item5 SSS unexpected color readback stride {stride}.");
+            int rgbBytes = stride == 8 ? 6 : 4;
+            var contribution = new byte[pixels];
+            int changed = 0, first = -1, last = -1;
+            for (int i = 0; i < pixels; ++i)
+            {
+                int offset = i * stride;
+                bool differs = false;
+                for (int b = 0; b < rgbBytes; ++b)
+                    if (item5SssBefore[offset + b] != item5SssAfter[offset + b]) { differs = true; break; }
+                if (differs) { contribution[i] = 1; ++changed; if (first < 0) first = i; last = i; }
+            }
+            Require(changed > 0, $"Item5 SSS {item5SssLane} frame {item5SssOrdinal} recorded no SSS contribution.");
+            string maskDir = Path.Combine(s_Dir, "masksSss", item5SssSegment, item5SssLane.ToString());
+            Directory.CreateDirectory(maskDir);
+            string prefix = Path.Combine(maskDir, $"{item5SssOrdinal:000}");
+            File.WriteAllBytes(prefix + "-BeforeSss.raw", item5SssBefore);
+            File.WriteAllBytes(prefix + "-AfterSss.raw", item5SssAfter);
+            File.WriteAllBytes(prefix + "-Contribution.mask", contribution);
+            ++item5SssMaskCount;
+            receipt.Add(new XElement("item5SssMask", new XAttribute("segment", item5SssSegment), new XAttribute("lane", item5SssLane),
+                new XAttribute("ordinal", item5SssOrdinal), new XAttribute("admission", item5SssAdmission), new XAttribute("unityFrame", item5SssFrame),
+                new XAttribute("width", item5SssSize.x), new XAttribute("height", item5SssSize.y), new XAttribute("bytesPerPixel", stride),
+                new XAttribute("changed", changed), new XAttribute("firstPixel", first), new XAttribute("lastPixel", last)));
+            receipt.Save(path);
+        }
+
+        void FinishItem5Mask()
+        {
+            Require(item5MaskError == null, item5MaskError ?? "Item5 mask readback error.");
+            Require(item5Before != null && item5After != null, "Item5 missing same-frame transparency color readbacks.");
+            int pixels = item5Size.x * item5Size.y;
+            Require(pixels > 0 && item5Before.Length % pixels == 0 && item5After.Length == item5Before.Length,
+                "Item5 mask readbacks do not match the camera extent.");
+            int stride = item5Before.Length / pixels;
+            Require(stride == 4 || stride == 8, $"Item5 unexpected color readback stride {stride}.");
+            int rgbBytes = stride == 8 ? 6 : 4;
+            var contribution = new byte[pixels];
+            int changed = 0, first = -1, last = -1;
+            for (int i = 0; i < pixels; ++i)
+            {
+                int offset = i * stride;
+                bool differs = false;
+                for (int b = 0; b < rgbBytes; ++b)
+                    if (item5Before[offset + b] != item5After[offset + b]) { differs = true; break; }
+                if (differs) { contribution[i] = 1; ++changed; if (first < 0) first = i; last = i; }
+            }
+            Require(changed > 0, $"Item5 {item5Lane} frame {item5Ordinal} recorded no transparency contribution.");
+            string maskDir = Path.Combine(s_Dir, "masks", item5Segment, item5Lane.ToString());
+            Directory.CreateDirectory(maskDir);
+            string prefix = Path.Combine(maskDir, $"{item5Ordinal:000}");
+            File.WriteAllBytes(prefix + "-Before.raw", item5Before);
+            File.WriteAllBytes(prefix + "-After.raw", item5After);
+            File.WriteAllBytes(prefix + "-Contribution.mask", contribution);
+            ++item5MaskCount;
+            receipt.Add(new XElement("item5Mask", new XAttribute("segment", item5Segment), new XAttribute("lane", item5Lane),
+                new XAttribute("ordinal", item5Ordinal), new XAttribute("admission", item5Admission), new XAttribute("unityFrame", item5Frame),
+                new XAttribute("width", item5Size.x), new XAttribute("height", item5Size.y), new XAttribute("bytesPerPixel", stride),
+                new XAttribute("changed", changed), new XAttribute("firstPixel", first), new XAttribute("lastPixel", last)));
+            receipt.Save(path);
+        }
 
         (int unityFrame, int admission, float multiplier, int guardCalls) Draw(RenderLedger.Lane lane, string segment,
             int ordinal, int phase)
@@ -2033,12 +2749,18 @@ public sealed class GlxRREditorHostControl : EditorWindow
             var probe = CreateBranchProbes(branchType, camera, lane != RenderLedger.Lane.Classic);
             Vector2Int inputSize = default;
             RenderTexture boundExposure = null;
+            Vector4 taaJitter = default;
+            int geometryObservations = 0;
+            Vector2 rasterOffset = default;
+            byte[] depthReadback = null, motionReadback = null;
+            byte[] dofUiPreBytes = null;
             void CameraEnd(ScriptableRenderContext _, Camera endedCamera)
             {
                 if (endedCamera != camera) return;
                 Require(Time.frameCount == frame && ++ended == 1, "Duplicate or out-of-frame B2 camera callback.");
                 var hd = HDCamera.GetOrCreate(camera);
                 inputSize = new Vector2Int(hd.actualWidth, hd.actualHeight);
+                taaJitter = hd.taaJitter;
                 boundExposure = BoundExposure(camera);
             }
             void OnInput(Texture source, Texture input, Vector2Int size)
@@ -2047,6 +2769,17 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 matchingInput = Time.frameCount == frame && s_Frames == admission && source.GetInstanceID() != input.GetInstanceID() &&
                     size.x == s_Target.width && size.y == s_Target.height && source.graphicsFormat == GraphicsFormat.R16G16B16A16_SFloat &&
                     input.graphicsFormat == GraphicsFormat.R16G16B16A16_SFloat;
+            }
+            void OnGeometry(HDCamera hd, CommandBuffer commands, Texture depthSource, Texture motionSource, Vector2 actualOffset)
+            {
+                if (hd.camera != camera) return;
+                Require(Time.frameCount == frame && ++geometryObservations == 1 &&
+                    depthSource.graphicsFormat == GraphicsFormat.R32_SFloat && motionSource.graphicsFormat == GraphicsFormat.R16G16_SFloat,
+                    "Unexpected rigid live geometry frame or source format.");
+                rasterOffset = actualOffset;
+                int w = hd.actualWidth, h = hd.actualHeight;
+                commands.RequestAsyncReadback(depthSource, 0, 0, w, 0, h, 0, 1, r => depthReadback = r.hasError ? null : r.GetData<byte>().ToArray());
+                commands.RequestAsyncReadback(motionSource, 0, 0, w, 0, h, 0, 1, r => motionReadback = r.hasError ? null : r.GetData<byte>().ToArray());
             }
             bool Fresh()
             {
@@ -2058,15 +2791,116 @@ public sealed class GlxRREditorHostControl : EditorWindow
             branchHook.SetValue(null, probe);
             inputHook.SetValue(null, (Action<Texture, Texture, Vector2Int>)OnInput);
             guardHook.SetValue(null, (Func<bool>)Fresh);
+            if (Item5Capture && segment != null)
+            {
+                item5Before = null; item5After = null; item5MaskError = null;
+                maskCameraHook.SetValue(null, camera);
+                maskCallbackHook.SetValue(null, (Action<string, AsyncGPUReadbackRequest>)OnItem5Mask);
+                if (Item5Sss)
+                {
+                    item5SssBefore = null; item5SssAfter = null; item5SssMaskError = null;
+                    sssCameraHook.SetValue(null, camera);
+                    sssCallbackHook.SetValue(null, (Action<string, AsyncGPUReadbackRequest>)OnItem5SssMask);
+                }
+            }
+            if (B2Rigid && segment != null)
+                geometryHook.SetValue(null, (Action<HDCamera, CommandBuffer, Texture, Texture, Vector2>)OnGeometry);
             RenderPipelineManager.endCameraRendering += CameraEnd;
             try { RenderEligibleProductionCamera(camera, lane); }
             finally
             {
                 RenderPipelineManager.endCameraRendering -= CameraEnd;
+                if (Item5Capture && segment != null)
+                {
+                    maskCameraHook.SetValue(null, null);
+                    maskCallbackHook.SetValue(null, null);
+                    if (Item5Sss)
+                    {
+                        sssCameraHook.SetValue(null, null);
+                        sssCallbackHook.SetValue(null, null);
+                    }
+                }
+                geometryHook?.SetValue(null, null);
                 foreach (var hook in new[] { inputHook, guardHook, branchHook, phaseHook }) hook.SetValue(null, null);
+            }
+            if (SrMutual)
+            {
+                string probePhase = segment != null ? "rr-" + segment : lane == RenderLedger.Lane.RR ? "rr-registration" : "rr-warmup";
+                receipt.Add(RecordSrProbe(probePhase, admission, frame));
+                receipt.Save(path);
             }
             AsyncGPUReadback.WaitAllRequests();
             Require(ended == 1 && boundExposure, "Missing the actual B2 camera output or exposure binding.");
+            if (DofUi && segment != null)
+            {
+                bool dofActive = HDCamera.GetOrCreate(camera).frameSettings.IsEnabled(FrameSettingsField.DepthOfField);
+                Require(dofActive && s_DofUiCamera != null, "DoF/UI probe requires active DoF frame setting and independent UI camera.");
+                var preUi = AsyncGPUReadback.Request(s_Target, 0);
+                preUi.WaitForCompletion();
+                Require(!preUi.hasError, "Could not read pre-UI B2 target.");
+                var preBytes = preUi.GetData<byte>().ToArray();
+                dofUiPreBytes = preBytes;
+                var sceneRenderers = FindObjectsOfType<Renderer>();
+                var sceneRendererStates = sceneRenderers.Select(r => r.enabled).ToArray();
+                int disabledSceneRenderers = 0;
+                for (int r = 0; r < sceneRenderers.Length; ++r)
+                {
+                    if (sceneRenderers[r].gameObject.layer == 30) continue;
+                    if (sceneRendererStates[r]) ++disabledSceneRenderers;
+                    sceneRenderers[r].enabled = false;
+                }
+                s_DofUiCamera.enabled = true;
+                try { s_DofUiCamera.Render(); }
+                finally
+                {
+                    s_DofUiCamera.enabled = false;
+                    for (int r = 0; r < sceneRenderers.Length; ++r)
+                        if (sceneRenderers[r] != null) sceneRenderers[r].enabled = sceneRendererStates[r];
+                }
+                var uiReadback = AsyncGPUReadback.Request(s_DofUiTarget, 0);
+                uiReadback.WaitForCompletion();
+                Require(!uiReadback.hasError, "Could not read the independent UI target.");
+                var uiBytes = uiReadback.GetData<byte>().ToArray();
+                Graphics.Blit(s_DofUiTarget, s_Target, s_DofUiCompositeMaterial);
+                var postUi = AsyncGPUReadback.Request(s_Target, 0);
+                postUi.WaitForCompletion();
+                Require(!postUi.hasError, "Could not read post-UI B2 target.");
+                var postBytes = postUi.GetData<byte>().ToArray();
+                int w0 = s_Target.width, h0 = s_Target.height;
+                int changed = 0, inside = 0, outside = 0, minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
+                int uiX0 = 24, uiX1 = 120, uiY0 = h0 - 24 - 64, uiY1 = h0 - 24;
+                for (int py = 0; py < h0; ++py)
+                    for (int px = 0; px < w0; ++px)
+                    {
+                        int off = (py * w0 + px) * 4;
+                        if (preBytes[off] != postBytes[off] || preBytes[off + 1] != postBytes[off + 1] ||
+                            preBytes[off + 2] != postBytes[off + 2] || preBytes[off + 3] != postBytes[off + 3])
+                        {
+                            ++changed;
+                            if (px >= uiX0 && px < uiX1 && py >= uiY0 && py < uiY1) ++inside; else ++outside;
+                            minX = Math.Min(minX, px); maxX = Math.Max(maxX, px);
+                            minY = Math.Min(minY, py); maxY = Math.Max(maxY, py);
+                        }
+                    }
+                Require(inside == 96 * 64, $"Independent UI overlay did not fill its marker rect: inside={inside} outside={outside}");
+                Require(disabledSceneRenderers > 0, "Independent UI probe did not isolate scene renderers.");
+                string uiDir = Path.Combine(s_Dir, "dofui", segment, lane.ToString());
+                Directory.CreateDirectory(uiDir);
+                string uiPrefix = Path.Combine(uiDir, $"{ordinal:000}");
+                File.WriteAllBytes(uiPrefix + "-PreUi.raw", preBytes);
+                File.WriteAllBytes(uiPrefix + "-UiOverlay.raw", uiBytes);
+                File.WriteAllBytes(uiPrefix + "-PostUi.raw", postBytes);
+                receipt.Add(new XElement("dofUiSample", new XAttribute("segment", segment), new XAttribute("lane", lane),
+                    new XAttribute("ordinal", ordinal), new XAttribute("admission", admission), new XAttribute("unityFrame", frame),
+                    new XAttribute("width", w0), new XAttribute("height", h0), new XAttribute("dofActive", dofActive),
+                    new XAttribute("uiChanged", changed), new XAttribute("uiInside", inside), new XAttribute("uiOutside", outside),
+                    new XAttribute("uiDisabledSceneRenderers", disabledSceneRenderers), new XAttribute("mainCameraEnabled", camera.enabled),
+                    new XAttribute("uiOverlayWidth", s_DofUiTarget.width), new XAttribute("uiOverlayHeight", s_DofUiTarget.height),
+                    new XAttribute("uiComposite", "AlphaOverAfterDof"),
+                    new XAttribute("uiMinX", minX), new XAttribute("uiMinY", minY),
+                    new XAttribute("uiMaxX", maxX), new XAttribute("uiMaxY", maxY)));
+                receipt.Save(path);
+            }
             if (lane != RenderLedger.Lane.RR)
             {
                 var branches = RecordBranchProbes(probe, lane.ToString(), admission, frame);
@@ -2079,14 +2913,49 @@ public sealed class GlxRREditorHostControl : EditorWindow
                 receipt.Add(branches);
             }
             float multiplier = ReadExposureMultiplier(boundExposure);
-            if (segment != null)
+            if (Item5Capture && segment != null)
             {
-                var pixels = AsyncGPUReadback.Request(s_Target, 0);
-                pixels.WaitForCompletion();
-                Require(!pixels.hasError, "Could not read the admitted final B2 color.");
+                item5Lane = lane; item5Segment = segment; item5Ordinal = ordinal;
+                item5Admission = admission; item5Frame = frame; item5Size = inputSize;
+                if (Item5Sss)
+                {
+                    item5SssLane = lane; item5SssSegment = segment; item5SssOrdinal = ordinal;
+                    item5SssAdmission = admission; item5SssFrame = frame; item5SssSize = inputSize;
+                }
+            }
+            if (segment != null && !PerfCapture)
+            {
+                byte[] capturedBytes;
+                if (DofUi)
+                {
+                    Require(dofUiPreBytes != null, "DoF/UI capture requires the pre-UI admitted B2 color.");
+                    capturedBytes = dofUiPreBytes;
+                }
+                else
+                {
+                    var pixels = AsyncGPUReadback.Request(s_Target, 0);
+                    pixels.WaitForCompletion();
+                    Require(!pixels.hasError, "Could not read the admitted final B2 color.");
+                    capturedBytes = pixels.GetData<byte>().ToArray();
+                }
                 s_RenderLedger.RecordCapture(admission, frame, lane, segment, ordinal, inputSize,
                     new Vector2Int(s_Target.width, s_Target.height), camera.transform.position, camera.transform.rotation,
-                    multiplier, pixels.GetData<byte>().ToArray());
+                    multiplier, capturedBytes);
+                if (B2Rigid)
+                {
+                    Require(geometryObservations == 1 && depthReadback != null && motionReadback != null,
+                        "Missing same-frame rigid live depth/MV readback.");
+                    rigid.Save(lane, ordinal, admission, frame, inputSize, depthReadback, motionReadback, rasterOffset);
+                    receipt.Add(new XElement("rigidRuntime", new XAttribute("segment", segment), new XAttribute("ordinal", ordinal),
+                        new XAttribute("admission", admission), new XAttribute("unityFrame", frame),
+                        new XAttribute("jitter", FormattableString.Invariant($"{taaJitter.x:R},{taaJitter.y:R}")),
+                        new XAttribute("jitterOffset", FormattableString.Invariant($"{-taaJitter.x:R},{-taaJitter.y:R}")),
+                        new XAttribute("rasterOffset", FormattableString.Invariant($"{rasterOffset.x:R},{rasterOffset.y:R}")),
+                        new XAttribute("mvecScale", "1,1"), new XAttribute("motionVectorsJittered", motionVectorsJittered),
+                        new XAttribute("depthInverted", depthInverted), new XAttribute("depthJittered", depthJittered),
+                        new XAttribute("cameraPosition", FormattableString.Invariant($"{camera.transform.position.x:R},{camera.transform.position.y:R},{camera.transform.position.z:R}"))));
+                    receipt.Save(path);
+                }
             }
             if (lane == RenderLedger.Lane.RR)
                 receipt.Add(new XElement("rrInput", new XAttribute("segment", segment ?? "registration"),
@@ -2107,11 +2976,131 @@ public sealed class GlxRREditorHostControl : EditorWindow
             new XAttribute("target", target), new XAttribute("completed", completed)));
         receipt.Save(path);
 
-        int successful = 0;
+        int successful = 0, fallbackVerified = 0;
         ulong lastWork = 0, lastBoundary = target;
-        bool evidenceFailed = false;
-        var lanes = new[] { RenderLedger.Lane.Noisy, RenderLedger.Lane.Classic, RenderLedger.Lane.RR };
-        foreach (var (segment, samples, moving) in new[] { ("static", StaticSamples, false), ("moving", MovingSamples, true) })
+        bool evidenceFailed = false, postFailChecked = false;
+        var lanes = FailEvalLive ? new[] { RenderLedger.Lane.RR } :
+            B2Rigid || SrMutual ? new[] { RenderLedger.Lane.RR } :
+            PerfCapture ? new[] { RenderLedger.Lane.Classic, RenderLedger.Lane.RR } :
+            new[] { RenderLedger.Lane.Noisy, RenderLedger.Lane.Classic, RenderLedger.Lane.RR };
+        var segments = FailEvalLive ? new[] { ("static", StaticSamples, false) } :
+            B2Rigid ? new[] { ("rigid", StaticSamples, true) } :
+            SrMutual ? new[] { ("static", StaticSamples, false) } :
+            Item5Capture ? new[] { ("static", StaticSamples, false) } :
+            new[] { ("static", StaticSamples, false), ("moving", MovingSamples, true) };
+        if (PerfCapture)
+        {
+            s_PerfSuppressHook = suppressHook;
+            suppressHook.SetValue(null, true);
+            var csv = new List<string>
+            {
+                "lane,index,unityFrame,admission,renderCallMs,finishWaitMs,frameIntervalMs,gcAllocBytes,gen0,gen1,gen2,totalAllocatedBytes,totalReservedBytes,monoUsedBytes,tempAllocatorBytes,graphicsDriverBytes,sdkSuccess"
+            };
+            long totalGc = 0;
+            int startGen0 = GC.CollectionCount(0), startGen1 = GC.CollectionCount(1), startGen2 = GC.CollectionCount(2);
+            long startAllocated = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+            long startReserved = UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong();
+            long startMono = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
+            long startGraphics = UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver();
+            double Percentile(List<double> values, double percentile)
+            {
+                var sorted = values.OrderBy(value => value).ToList();
+                int index = Mathf.Clamp((int)Math.Round((sorted.Count - 1) * percentile), 0, sorted.Count - 1);
+                return sorted[index];
+            }
+            foreach (var lane in lanes)
+            {
+                bool evaluate = lane == RenderLedger.Lane.RR;
+                int samples = evaluate ? PerfRrSamples : StaticSamples;
+                service.RequestedMode = evaluate ? DlssRRRequestedMode.RayReconstruction : DlssRRRequestedMode.Off;
+                HDCamera.GetOrCreate(camera).Reset();
+                if (evaluate) service.RequestResetHistory(id);
+                for (int i = 0; i < Warmup; ++i)
+                {
+                    yield return null;
+                    Draw(evaluate ? RenderLedger.Lane.Noisy : lane, null, i, (i + 1) % 32);
+                }
+                var renderCall = new List<double>();
+                var finishWait = new List<double>();
+                var frameInterval = new List<double>();
+                var gcAlloc = new List<double>();
+                long laneStart = Stopwatch.GetTimestamp();
+                for (int i = 0; i < samples; ++i)
+                {
+                    long gcStart = GC.GetAllocatedBytesForCurrentThread();
+                    int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
+                    long frameStart = Stopwatch.GetTimestamp();
+                    yield return null;
+                    int phase = (Warmup + i + 1) % 32;
+                    var renderWatch = Stopwatch.StartNew();
+                    var row = Draw(lane, "perf", i, phase);
+                    renderWatch.Stop();
+                    double finishMs = 0;
+                    bool sdkOk = true;
+                    if (evaluate)
+                    {
+                        var finishWatch = Stopwatch.StartNew();
+                        for (int wait = 0; !s_RenderLedger.TryFinishRrFrame(recordIncompleteReadbacks: true); ++wait)
+                        {
+                            Require(wait < 60, "Perf RR frame did not finish; leave its lease pinned.");
+                            yield return null;
+                        }
+                        finishWatch.Stop();
+                        finishMs = finishWatch.Elapsed.TotalMilliseconds;
+                        sdkOk = row.guardCalls == 1 && s_RenderLedger.LastRrSdkSuccess;
+                        Require(sdkOk, $"Perf RR evaluate did not succeed at ordinal {i}.");
+                        if (s_RenderLedger.LastRrWork > lastWork) lastWork = s_RenderLedger.LastRrWork;
+                        if (s_RenderLedger.LastRrBoundary > lastBoundary) lastBoundary = s_RenderLedger.LastRrBoundary;
+                        ++successful;
+                    }
+                    long frameEnd = Stopwatch.GetTimestamp();
+                    long gcDelta = GC.GetAllocatedBytesForCurrentThread() - gcStart;
+                    double renderMs = renderWatch.Elapsed.TotalMilliseconds;
+                    double intervalMs = (frameEnd - frameStart) * 1000.0 / Stopwatch.Frequency;
+                    renderCall.Add(renderMs);
+                    finishWait.Add(finishMs);
+                    frameInterval.Add(intervalMs);
+                    gcAlloc.Add(gcDelta);
+                    totalGc += gcDelta;
+                    csv.Add(FormattableString.Invariant(
+                        $"{lane},{i},{row.unityFrame},{row.admission},{renderMs:R},{finishMs:R},{intervalMs:R},{gcDelta},{gen0},{gen1},{gen2},{UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()},{UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong()},{UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong()},{UnityEngine.Profiling.Profiler.GetTempAllocatorSize()},{UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver()},{sdkOk}"));
+                }
+                double laneSeconds = (Stopwatch.GetTimestamp() - laneStart) / (double)Stopwatch.Frequency;
+                receipt.Add(new XElement("perfSummary", new XAttribute("lane", lane), new XAttribute("samples", samples),
+                    new XAttribute("evaluates", evaluate ? samples : 0), new XAttribute("wallSeconds", laneSeconds),
+                    new XAttribute("renderCallMsP50", Percentile(renderCall, 0.5)), new XAttribute("renderCallMsP95", Percentile(renderCall, 0.95)),
+                    new XAttribute("renderCallMsMax", renderCall.Max()),
+                    new XAttribute("finishWaitMsP50", Percentile(finishWait, 0.5)), new XAttribute("finishWaitMsP95", Percentile(finishWait, 0.95)),
+                    new XAttribute("finishWaitMsMax", finishWait.Max()),
+                    new XAttribute("frameIntervalMsP50", Percentile(frameInterval, 0.5)), new XAttribute("frameIntervalMsP95", Percentile(frameInterval, 0.95)),
+                    new XAttribute("frameIntervalMsMax", frameInterval.Max()),
+                    new XAttribute("gcAllocBytesPerFrameMean", gcAlloc.Average()), new XAttribute("gcAllocBytesPerFrameMax", gcAlloc.Max())));
+                receipt.Save(path);
+                yield return null;
+            }
+            File.WriteAllLines(Path.Combine(s_Dir, "Perf.csv"), csv);
+            receipt.Add(new XElement("perfTotals", new XAttribute("classicFrames", StaticSamples),
+                new XAttribute("rrEvaluations", PerfRrSamples), new XAttribute("rrSuccess", successful),
+                new XAttribute("gcAllocBytesTotal", totalGc),
+                new XAttribute("gcGen0Delta", GC.CollectionCount(0) - startGen0),
+                new XAttribute("gcGen1Delta", GC.CollectionCount(1) - startGen1),
+                new XAttribute("gcGen2Delta", GC.CollectionCount(2) - startGen2),
+                new XAttribute("totalAllocatedStart", startAllocated),
+                new XAttribute("totalAllocatedEnd", UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()),
+                new XAttribute("totalReservedStart", startReserved),
+                new XAttribute("totalReservedEnd", UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong()),
+                new XAttribute("monoUsedStart", startMono),
+                new XAttribute("monoUsedEnd", UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong()),
+                new XAttribute("graphicsDriverStart", startGraphics),
+                new XAttribute("graphicsDriverEnd", UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver()),
+                new XAttribute("graphicsMemorySize", SystemInfo.graphicsMemorySize),
+                new XAttribute("unityVersion", Application.unityVersion),
+                new XAttribute("graphicsDevice", SystemInfo.graphicsDeviceName)));
+            receipt.Save(path);
+        }
+        else
+        {
+        foreach (var (segment, samples, moving) in segments)
         {
             foreach (var lane in lanes)
             {
@@ -2132,23 +3121,67 @@ public sealed class GlxRREditorHostControl : EditorWindow
                     if (moving) ApplyMotionSample(motionSample);
                     int phase = moving ? (motionSample + 1) % 32 : (Warmup + i + 1) % 32;
                     var row = Draw(lane, segment, i, phase);
+                    if (Item5Capture)
+                    {
+                        for (int wait = 0; (item5Before == null || item5After == null) && item5MaskError == null && wait < 120; ++wait)
+                            yield return null;
+                        FinishItem5Mask();
+                        if (Item5Sss)
+                        {
+                            for (int wait = 0; (item5SssBefore == null || item5SssAfter == null) && item5SssMaskError == null && wait < 120; ++wait)
+                                yield return null;
+                            FinishItem5SssMask();
+                        }
+                    }
                     if (lane == RenderLedger.Lane.RR)
                     {
+                        bool failFrame = FailEvalLive && i == 1;
                         for (int wait = 0; !s_RenderLedger.TryFinishRrFrame(recordIncompleteReadbacks: wait >= 12); ++wait)
                         {
                             Require(wait < 60, "B2 RR frame did not finish; leave its lease pinned.");
                             yield return null;
                         }
-                        bool valid = row.guardCalls == 1 && s_RenderLedger.LastRrValidated;
+                        bool valid = row.guardCalls == 1 && (failFrame
+                            ? s_RenderLedger.LastRrOutcome == DlssRRExecutionOutcome.SpatialFallback &&
+                              s_RenderLedger.LastRrSdkResult is int failedSdk && failedSdk != 0 &&
+                              s_RenderLedger.LastRrFailure != 0 && s_RenderLedger.LastRrFallbackProven && !s_RenderLedger.LastRrValidated
+                            : s_RenderLedger.LastRrValidated);
                         if (s_RenderLedger.LastRrWork > lastWork) lastWork = s_RenderLedger.LastRrWork;
                         if (s_RenderLedger.LastRrBoundary > lastBoundary) lastBoundary = s_RenderLedger.LastRrBoundary;
-                        if (valid) ++successful;
+                        if (valid && failFrame) ++fallbackVerified; else if (valid) ++successful;
                         receipt.Add(new XElement("rrSample", new XAttribute("segment", segment), new XAttribute("ordinal", i),
                             new XAttribute("admission", row.admission), new XAttribute("unityFrame", row.unityFrame),
-                            new XAttribute("actualExposure", row.multiplier), new XAttribute("sdkImageVerified", valid),
-                            new XAttribute("submittedReset", s_RenderLedger.LastRrReset)));
+                            new XAttribute("actualExposure", row.multiplier), new XAttribute("sdkImageVerified", valid && !failFrame),
+                            new XAttribute("submittedReset", s_RenderLedger.LastRrReset),
+                            new XAttribute("outcome", s_RenderLedger.LastRrOutcome),
+                            new XAttribute("sdkResult", s_RenderLedger.LastRrSdkResult),
+                            new XAttribute("failure", s_RenderLedger.LastRrFailure),
+                            new XAttribute("fallbackProven", failFrame && s_RenderLedger.LastRrFallbackProven)));
                         receipt.Save(path);
                         evidenceFailed |= !valid;
+                        if (failFrame && valid)
+                        {
+                            int failureCode = s_RenderLedger.LastRrFailure;
+                            service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Faulted,
+                                DlssRRExecutionOutcome.SpatialFallback, failureCode, "");
+                            uint beforePostEvaluate = s_RenderLedger.EvaluateCalls;
+                            yield return null;
+                            var postRow = Draw(RenderLedger.Lane.Classic, "postfail", 0, (Warmup + i + 2) % 32);
+                            var latchSnap = service.GetCameraSnapshot(id);
+                            bool latchOk = postRow.guardCalls == 0 && s_RenderLedger.EvaluateCalls == beforePostEvaluate &&
+                                latchSnap.ActiveMode == DlssRRActiveMode.Off && latchSnap.Availability == DlssRRAvailability.Faulted &&
+                                latchSnap.LastExecutionOutcome == DlssRRExecutionOutcome.SpatialFallback &&
+                                latchSnap.FailureCode == failureCode && latchSnap.FailureReason == "Execution failure";
+                            receipt.Add(new XElement("failEvalLatch", new XAttribute("admission", postRow.admission),
+                                new XAttribute("unityFrame", postRow.unityFrame), new XAttribute("guardCalls", postRow.guardCalls),
+                                new XAttribute("evaluateCallsBefore", beforePostEvaluate), new XAttribute("evaluateCallsAfter", s_RenderLedger.EvaluateCalls),
+                                new XAttribute("activeMode", latchSnap.ActiveMode), new XAttribute("availability", latchSnap.Availability),
+                                new XAttribute("outcome", latchSnap.LastExecutionOutcome), new XAttribute("failureCode", latchSnap.FailureCode),
+                                new XAttribute("failureReason", latchSnap.FailureReason ?? string.Empty), new XAttribute("latched", latchOk)));
+                            receipt.Save(path);
+                            evidenceFailed |= !latchOk;
+                            postFailChecked |= latchOk;
+                        }
                     }
                 }
                 receipt.Add(new XElement("laneComplete", new XAttribute("segment", segment), new XAttribute("lane", lane),
@@ -2158,9 +3191,48 @@ public sealed class GlxRREditorHostControl : EditorWindow
             }
             if (evidenceFailed) break;
         }
+        }
         ApplyMotionSample(0);
         service.RequestedMode = DlssRRRequestedMode.Off;
-
+        if (SrMutual)
+        {
+            HDCamera.GetOrCreate(camera).Reset();
+            for (int i = 0; i < 2; ++i)
+            {
+                yield return null;
+                RenderEligibleProductionCamera(camera);
+                receipt.Add(RecordSrProbe("sr-" + (i + 1), 0, Time.frameCount));
+                receipt.Save(path);
+            }
+            service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
+            HDCamera.GetOrCreate(camera).Reset();
+            service.RequestResetHistory(id);
+            yield return null;
+            Draw(RenderLedger.Lane.Noisy, null, 0, 1);
+            yield return null;
+            var returnRow = Draw(RenderLedger.Lane.RR, "srreturn", 0, 2);
+            for (int wait = 0; !s_RenderLedger.TryFinishRrFrame(recordIncompleteReadbacks: wait >= 12); ++wait)
+            {
+                Require(wait < 60, "SR mutual return RR frame did not finish; leave its lease pinned.");
+                yield return null;
+            }
+            bool returnValid = returnRow.guardCalls == 1 && s_RenderLedger.LastRrValidated;
+            if (s_RenderLedger.LastRrWork > lastWork) lastWork = s_RenderLedger.LastRrWork;
+            if (s_RenderLedger.LastRrBoundary > lastBoundary) lastBoundary = s_RenderLedger.LastRrBoundary;
+            if (returnValid) ++successful;
+            receipt.Add(new XElement("rrSample", new XAttribute("segment", "srreturn"), new XAttribute("ordinal", 0),
+                new XAttribute("admission", returnRow.admission), new XAttribute("unityFrame", returnRow.unityFrame),
+                new XAttribute("actualExposure", returnRow.multiplier), new XAttribute("sdkImageVerified", returnValid),
+                new XAttribute("submittedReset", s_RenderLedger.LastRrReset)));
+            receipt.Save(path);
+            evidenceFailed |= !returnValid;
+            service.RequestedMode = DlssRRRequestedMode.Off;
+            HDCamera.GetOrCreate(camera).Reset();
+            yield return null;
+            RenderEligibleProductionCamera(camera);
+            receipt.Add(RecordSrProbe("sr-after-return", 0, Time.frameCount));
+            receipt.Save(path);
+        }
         if (lastWork != 0)
         {
             Require(backend.TrySubmitRelease(), "B2 RELEASE was not submitted.");
@@ -2178,11 +3250,29 @@ public sealed class GlxRREditorHostControl : EditorWindow
         }
         else
             Require(backend.TryDiscardExecutionRegistration(), "Unused B2 registration could not be returned safely.");
-        receipt.SetAttributeValue("result", evidenceFailed ? "EvidenceRejected" : "CapturedNotMeasured");
+        receipt.SetAttributeValue("result", evidenceFailed ? "EvidenceRejected" : PerfCapture ? "PerfCaptured" : "CapturedNotMeasured");
         receipt.SetAttributeValue("sdkCalls", s_RenderLedger.EvaluateCalls);
         receipt.Save(path);
-        Require(!evidenceFailed && successful == StaticSamples + MovingSamples,
+        if (Item5Capture)
+            receipt.Save(Path.Combine(s_Dir, "Item5Capture.xml"));
+        if (Item5Sss)
+            receipt.Save(Path.Combine(s_Dir, "Item5SssCapture.xml"));
+        if (B2Rigid)
+            receipt.Save(Path.Combine(s_Dir, "RigidLive.xml"));
+        if (PerfCapture)
+            receipt.Save(Path.Combine(s_Dir, "PerfCapture.xml"));
+        Require(!evidenceFailed && (FailEvalLive ? successful == 1 && fallbackVerified == 1 && postFailChecked
+                : successful == (PerfCapture ? PerfRrSamples : StaticSamples + MovingSamples + (SrMutual ? 1 : 0))),
             "B2 driver did not complete the required three-lane sequence.");
+        Require(!B2Rigid || successful == StaticSamples, "B2 rigid live did not complete the required RR rigid sequence.");
+        Require(!PerfCapture || successful == PerfRrSamples && s_RenderLedger.EvaluateCalls == PerfRrSamples,
+            "Perf capture did not complete the required steady-state RR sequence.");
+        Require(!Item5Capture || item5MaskCount == lanes.Length * StaticSamples,
+            "Item5 did not export the required same-frame contribution masks.");
+        Require(!Item5Sss || item5SssMaskCount == lanes.Length * StaticSamples,
+            "Item5 SSS did not export the required same-frame contribution masks.");
+        Require(!DofUi || receipt.Elements("dofUiSample").Count() == lanes.Length * StaticSamples,
+            "DoF/UI probe did not export the required same-frame UI transition evidence.");
     }
 
     static IEnumerator<object> RunR5b(ulong device, Camera camera, DlssRRCameraBinding binding, Exposure exposure, bool stableMetering)

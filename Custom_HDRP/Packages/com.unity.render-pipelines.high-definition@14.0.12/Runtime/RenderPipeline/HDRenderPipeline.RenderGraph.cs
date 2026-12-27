@@ -259,7 +259,17 @@ namespace UnityEngine.Rendering.HighDefinition
                     if (aovRequest.isValid)
                         aovRequest.PushCameraTexture(m_RenderGraph, AOVBuffers.Normals, hdCamera, prepassOutput.resolvedNormalBuffer, aovBuffers);
 
+#if UNITY_EDITOR
+                    if (RRGuideCapture.ProductionSssMaskCamera == hdCamera.camera)
+                        RRGuideCapture.ReadSssMaskReference(m_RenderGraph, colorBuffer, "beforeSssColor",
+                            new Vector2Int(hdCamera.actualWidth, hdCamera.actualHeight));
+#endif
                     RenderSubsurfaceScattering(m_RenderGraph, hdCamera, colorBuffer, historyValidationTexture, ref lightingBuffers, ref prepassOutput);
+#if UNITY_EDITOR
+                    if (RRGuideCapture.ProductionSssMaskCamera == hdCamera.camera)
+                        RRGuideCapture.ReadSssMaskReference(m_RenderGraph, colorBuffer, "afterSssColor",
+                            new Vector2Int(hdCamera.actualWidth, hdCamera.actualHeight));
+#endif
 
                     var depthTexture = msaa ? prepassOutput.depthAsColor : prepassOutput.depthPyramidTexture;
                     RenderSky(m_RenderGraph, hdCamera, colorBuffer, volumetricLighting, prepassOutput.depthBuffer, depthTexture);
@@ -282,6 +292,9 @@ namespace UnityEngine.Rendering.HighDefinition
                     if (RRGuideCapture.ProductionTransparencyGeometryCamera == hdCamera.camera && RRGuideCapture.Request == null)
                         m_RRGuideCapture?.ReadTransparencyReference(m_RenderGraph, prepassOutput.resolvedDepthBuffer,
                             prepassOutput.resolvedMotionVectorsBuffer, colorBuffer, before: true);
+                    if (RRGuideCapture.ProductionTransparencyMaskCamera == hdCamera.camera)
+                        RRGuideCapture.ReadTransparencyMaskReference(m_RenderGraph, colorBuffer, "beforeTransparencyColor",
+                            new Vector2Int(hdCamera.actualWidth, hdCamera.actualHeight));
 #endif
 
                     colorBuffer = RenderTransparency(m_RenderGraph, hdCamera, colorBuffer, prepassOutput.resolvedNormalBuffer, vtFeedbackBuffer, currentColorPyramid, volumetricLighting, rayCountTexture, m_SkyManager.GetSkyReflection(hdCamera), gpuLightListOutput, ref prepassOutput,
@@ -289,6 +302,9 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
                     if (m_RRGuideCapture != null && RRGuideCapture.Request == null)
                         RRGuideCapture.ProductionTransparencyWitness?.Invoke(hdCamera, m_RenderGraph, m_RRGuideCapture, colorBuffer);
+                    if (RRGuideCapture.ProductionTransparencyMaskCamera == hdCamera.camera)
+                        RRGuideCapture.ReadTransparencyMaskReference(m_RenderGraph, colorBuffer, "afterTransparencyColor",
+                            new Vector2Int(hdCamera.actualWidth, hdCamera.actualHeight));
 #endif
 
                     uiBuffer = RenderTransparentUI(m_RenderGraph, hdCamera);

@@ -1,0 +1,10 @@
+verdict: PASS
+evidence: E:\DLSSRR-Evidence\RR-B3Item5Sss-20261227-4
+checks: 90/90 passed
+session: f8eba50125094493a960e6535203dcb2
+frames/evaluates: 72/4
+sss: shader=HDRP/Lit hash=3.66244841
+coverage: [{'ordinal': 0, 'coverageClassic': 0.11327690972222222, 'coverageRR': 0.11327690972222222, 'areaDeltaPoints': 0.0, 'retainRatio': 1.0, 'verdict': 'PASS'}, {'ordinal': 1, 'coverageClassic': 0.1132248263888889, 'coverageRR': 0.1132248263888889, 'areaDeltaPoints': 0.0, 'retainRatio': 1.0, 'verdict': 'PASS'}, {'ordinal': 2, 'coverageClassic': 0.11328125, 'coverageRR': 0.11328125, 'areaDeltaPoints': 0.0, 'retainRatio': 1.0, 'verdict': 'PASS'}, {'ordinal': 3, 'coverageClassic': 0.11321614583333334, 'coverageRR': 0.11321614583333334, 'areaDeltaPoints': 0.0, 'retainRatio': 1.0, 'verdict': 'PASS'}]
+extraSssPixels: {0: 26093, 1: 26081, 2: 26097, 3: 26079}
+InfoQueue windows: 4; release: {'ticket': '7', 'lastWork': '318', 'target': '329', 'completed': '332'}
+sdk stop: {'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '335', 'completed': '336', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}

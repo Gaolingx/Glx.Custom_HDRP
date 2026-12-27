@@ -1,0 +1,11 @@
+verdict: PASS
+evidence: E:\DLSSRR-Evidence\RR-B3RigidLive-20261227-3
+checks: 295/295 passed
+session: 0d93eaf2e78b43cb90c5a70e268e2671
+frames/evaluates: 108/60 (success=60)
+rigid moving probe delta: 0.460231; stationary delta: 0.000000
+jitter phases: 32; max jitter/raster offset error: 9.6e-06 px
+first/last jitter: (-0.484375, 0.290123463) -> (0.34375, -0.487654328)
+raw depth/MV files: 180 (hashes 60/60 unique); MV min nonzero pixels: 227183
+InfoQueue windows: 60; release: {'ticket': '63', 'lastWork': '945', 'target': '954', 'completed': '955'}
+sdk stop: {'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '960', 'completed': '961', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}

@@ -1,0 +1,82 @@
+tool=Diagnose-Watermark.py sha256=fa41ea12c74ab6a852e4c703d1c7af22bcb2436bbfdc1437e72a5ab29842636d
+scope=root-cause diagnostic only; frozen C-VAL-01 full-frame ROI/thresholds/verdicts unchanged
+watermarkBoxRaw x=0..543 y=296..308 (544x13 = 7072 px = 3.0694% of frame)
+--- presence ---
+b2/moving/classic/000-LDR.raw: darkLt200=0 meanCodeR=254.196 rows=None pattern=bef3c292768c06ac ok=True
+b2/moving/classic/119-LDR.raw: darkLt200=0 meanCodeR=253.799 rows=None pattern=51150d4b49b175a1 ok=True
+b2/moving/noisy/000-LDR.raw: darkLt200=0 meanCodeR=254.092 rows=None pattern=37a1143c7463e934 ok=True
+b2/moving/noisy/119-LDR.raw: darkLt200=0 meanCodeR=253.651 rows=None pattern=a4edc3dc2f1a9289 ok=True
+b2/moving/rr/000-LDR.raw: darkLt200=7072 meanCodeR=40.460 rows=[296, 308] pattern=dee32eed5a9fb0cf ok=True
+b2/moving/rr/119-LDR.raw: darkLt200=7072 meanCodeR=40.460 rows=[296, 308] pattern=dee32eed5a9fb0cf ok=True
+b2/static/classic/000-LDR.raw: darkLt200=0 meanCodeR=254.190 rows=None pattern=d7429a5e12b2fbe6 ok=True
+b2/static/classic/059-LDR.raw: darkLt200=0 meanCodeR=254.226 rows=None pattern=25415f4e251ff88b ok=True
+b2/static/noisy/000-LDR.raw: darkLt200=0 meanCodeR=254.073 rows=None pattern=1bd785631e07e174 ok=True
+b2/static/noisy/059-LDR.raw: darkLt200=0 meanCodeR=254.081 rows=None pattern=9bc14e9b8f445358 ok=True
+b2/static/rr/000-LDR.raw: darkLt200=7072 meanCodeR=40.460 rows=[296, 308] pattern=dee32eed5a9fb0cf ok=True
+b2/static/rr/059-LDR.raw: darkLt200=7072 meanCodeR=40.460 rows=[296, 308] pattern=dee32eed5a9fb0cf ok=True
+formal/fixed-exposure/classic/000-LDR.raw: darkLt200=0 meanCodeR=254.211 rows=None pattern=59062c7e007a5f05 ok=True
+formal/fixed-exposure/rr/000-LDR.raw: darkLt200=7072 meanCodeR=40.460 rows=[296, 308] pattern=dee32eed5a9fb0cf ok=True
+r5b/automatic-exposure/classic/000-LDR.raw: darkLt200=7041 meanCodeR=67.794 rows=[0, 359] pattern=0d9212a4d558a1ac ok=False
+r5b/automatic-exposure/classic/003-LDR.raw: darkLt200=7047 meanCodeR=67.627 rows=[0, 359] pattern=607b2338a7d25058 ok=False
+r5b/automatic-exposure/rr/000-LDR.raw: darkLt200=7072 meanCodeR=0.319 rows=[0, 359] pattern=d019a82491b1fdd0 ok=True
+r5b/automatic-exposure/rr/003-LDR.raw: darkLt200=7072 meanCodeR=0.319 rows=[0, 359] pattern=d019a82491b1fdd0 ok=True
+r5b/fixed-exposure/classic/000-LDR.raw: darkLt200=0 meanCodeR=254.211 rows=None pattern=59062c7e007a5f05 ok=True
+r5b/fixed-exposure/classic/003-LDR.raw: darkLt200=0 meanCodeR=254.208 rows=None pattern=5f706afda1f939ee ok=True
+r5b/fixed-exposure/rr/000-LDR.raw: darkLt200=7072 meanCodeR=40.460 rows=[296, 308] pattern=dee32eed5a9fb0cf ok=True
+r5b/fixed-exposure/rr/003-LDR.raw: darkLt200=7072 meanCodeR=40.460 rows=[296, 308] pattern=dee32eed5a9fb0cf ok=True
+--- B2 static samples ---
+f0: fullRatio=0.971720 outsideRatio=1.000283 fullMAD=0.029448 outsideMAD=0.001014
+f1: fullRatio=0.971441 outsideRatio=1.000000 fullMAD=0.029207 outsideMAD=0.000758
+f2: fullRatio=0.971389 outsideRatio=0.999942 fullMAD=0.029274 outsideMAD=0.000832
+f29: fullRatio=0.971540 outsideRatio=1.000099 fullMAD=0.029155 outsideMAD=0.000708
+f59: fullRatio=0.971447 outsideRatio=1.000006 fullMAD=0.029337 outsideMAD=0.000890
+--- B2 moving samples ---
+f0: fullRatio=0.971709 outsideRatio=1.000271 fullMAD=0.029452 outsideMAD=0.001017 fullLapRatio=39.252 outsideLapRatio=0.513
+f1: fullRatio=0.971506 outsideRatio=1.000063 fullMAD=0.029239 outsideMAD=0.000795 fullLapRatio=40.641 outsideLapRatio=0.599
+f2: fullRatio=0.971535 outsideRatio=1.000092 fullMAD=0.029226 outsideMAD=0.000784 fullLapRatio=40.307 outsideLapRatio=0.620
+f7: fullRatio=0.971410 outsideRatio=0.999964 fullMAD=0.029377 outsideMAD=0.000938 fullLapRatio=40.864 outsideLapRatio=0.678
+f30: fullRatio=0.971395 outsideRatio=0.999926 fullMAD=0.029246 outsideMAD=0.000825 fullLapRatio=42.845 outsideLapRatio=0.715
+f60: fullRatio=0.971540 outsideRatio=1.000002 fullMAD=0.029145 outsideMAD=0.000795 fullLapRatio=40.592 outsideLapRatio=0.674
+f119: fullRatio=0.971501 outsideRatio=0.999964 fullMAD=0.029309 outsideMAD=0.000964 fullLapRatio=40.434 outsideLapRatio=0.714
+--- B2 disocclusion 0..7 ---
+f0: fullMAD=0.029452 outsideMAD=0.001017 fullFrac>0.10=0.031176 outsideFrac>0.10=0.000497
+f1: fullMAD=0.029239 outsideMAD=0.000795 fullFrac>0.10=0.030907 outsideFrac>0.10=0.000219
+f2: fullMAD=0.029226 outsideMAD=0.000784 fullFrac>0.10=0.030911 outsideFrac>0.10=0.000224
+f3: fullMAD=0.029374 outsideMAD=0.000931 fullFrac>0.10=0.030942 outsideFrac>0.10=0.000255
+f4: fullMAD=0.029266 outsideMAD=0.000823 fullFrac>0.10=0.030937 outsideFrac>0.10=0.000251
+f5: fullMAD=0.029282 outsideMAD=0.000840 fullFrac>0.10=0.030981 outsideFrac>0.10=0.000296
+f6: fullMAD=0.029241 outsideMAD=0.000795 fullFrac>0.10=0.030872 outsideFrac>0.10=0.000184
+f7: fullMAD=0.029377 outsideMAD=0.000938 fullFrac>0.10=0.030964 outsideFrac>0.10=0.000278
+--- R5b C0 fixed-exposure ---
+f0: fullRatio=0.971653 outsideRatio=1.000219 fullMAD=0.029341 outsideMAD=0.000896
+f1: fullRatio=0.971495 outsideRatio=1.000051 fullMAD=0.029428 outsideMAD=0.000992
+f2: fullRatio=0.971331 outsideRatio=0.999888 fullMAD=0.029274 outsideMAD=0.000824
+f3: fullRatio=0.971380 outsideRatio=0.999935 fullMAD=0.029204 outsideMAD=0.000757
+--- R5b C0 automatic-exposure ---
+f0: fullRatio=0.962945 outsideRatio=0.985484 inBoxRRY=0.000097 inBoxClassicY=0.093925
+f1: fullRatio=0.963029 outsideRatio=0.985621 inBoxRRY=0.000097 inBoxClassicY=0.093890
+f2: fullRatio=0.961314 outsideRatio=0.983730 inBoxRRY=0.000097 inBoxClassicY=0.093391
+f3: fullRatio=0.961213 outsideRatio=0.983647 inBoxRRY=0.000097 inBoxClassicY=0.093454
+--- execution dumps (admission 246, FP16 mean channel value) ---
+BeforeNative: meanRGB=0.00000 boxMeanRGB=0.00000
+NativeOutput: meanRGB=192.08532 boxMeanRGB=0.06634
+BeforePost: meanRGB=192.08532 boxMeanRGB=0.06634
+PostChainInput: meanRGB=192.08532 boxMeanRGB=0.06634
+Fallback: meanRGB=200.39110 boxMeanRGB=148.44044
+--- attribution ---
+watermarkFrameFraction=0.030694444444444444
+b2StaticFrame0FullRatio=0.971720467820058
+b2StaticFrame0OutsideRatio=1.0002825332968142
+b2StaticFrame0FullMAD=0.029447543888239874
+b2StaticFrame0OutsideMAD=0.001013558924151035
+b2MovingFrame0FullMAD=0.029452339844523154
+b2MovingFrame0OutsideMAD=0.0010171634987455557
+b2MovingFrame0FullLaplacianRatio=39.252350407116396
+b2MovingFrame0OutsideLaplacianRatio=0.5129630253796079
+b2MovingFrame0WatermarkShareOfRRLapVar=0.9873750822587413
+r5bFixedFullRatioRange=[0.971331126593415, 0.9716532155525345]
+r5bFixedOutsideRatioRange=[0.9998881044081169, 1.0002190808331894]
+r5bAutoFullRatioRange=[0.9612126475347427, 0.9630291182365315]
+r5bAutoOutsideRatioRange=[0.9836473413958937, 0.9856209506707363]
+frozenVerdictUnchanged="FAIL"
+productionPathFinding="no exposure/tonemap/colorspace/guide defect detected outside the SDK watermark box"

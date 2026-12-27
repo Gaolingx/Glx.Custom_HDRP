@@ -1,0 +1,6 @@
+verdict: PARTIAL
+checks: 8/8 passed
+source: E:\DLSSRR-Evidence\B2-PlayerHost01\Logs\PlayerRun05.log
+device: NVIDIA GeForce RTX 5060 Ti (ID=0x2d04) driver=32.0.15.9597 VRAM=16052MB budget=15284MB
+allocator peaks: {'ALLOC_DEFAULT_MAIN': '135.0 MB', 'ALLOC_DEFAULT_THREAD': '88.6 MB', 'ALLOC_GFX_MAIN': '242.1 KB', 'ALLOC_CACHEOBJECTS_MAIN': '134.5 MB', 'ALLOC_CACHEOBJECTS_THREAD': '21.5 MB', 'ALLOC_TYPETREE_MAIN': '18.0 KB', 'ALLOC_PROFILER': '33.3 MB'}
+exit MemoryLeaks allocatedMemory=111003 B: [('JobScheduler', 48576), ('Manager', 33067), ('HashMap', 14592), ('Thread', 5760)]

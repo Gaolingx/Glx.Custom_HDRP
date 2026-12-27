@@ -1,0 +1,9 @@
+verdict: REAL_EVALUATE_FALLBACK_LATCH_LIVE_PASS
+evidence: E:\DLSSRR-Evidence\RR-B3FailEvalLive-20261227-1
+checks: 79/79 passed
+session: dd8151411d3e4d2b847a3e087e74a2d1
+events: {'begin': 1, 'cameraFrame': 41, 'capture': 3, 'evaluateCall': 2, 'end': 1}
+firstSuccess: {'segment': 'static', 'ordinal': '0', 'admission': '38', 'unityFrame': '39', 'actualExposure': '0.208333328', 'sdkImageVerified': 'true', 'submittedReset': 'true', 'outcome': 'Success', 'sdkResult': '0', 'failure': '0', 'fallbackProven': 'false'}
+realFailure: {'segment': 'static', 'ordinal': '1', 'admission': '39', 'unityFrame': '40', 'actualExposure': '0.208333328', 'sdkImageVerified': 'false', 'submittedReset': 'false', 'outcome': 'SpatialFallback', 'sdkResult': '26', 'failure': '6', 'fallbackProven': 'true'}
+latch: {'admission': '40', 'unityFrame': '41', 'guardCalls': '0', 'evaluateCallsBefore': '2', 'evaluateCallsAfter': '2', 'activeMode': 'Off', 'availability': 'Faulted', 'outcome': 'SpatialFallback', 'failureCode': '6', 'failureReason': 'Execution failure', 'latched': 'true'}
+release: {'ticket': '5', 'lastWork': '156', 'target': '167', 'completed': '168'}

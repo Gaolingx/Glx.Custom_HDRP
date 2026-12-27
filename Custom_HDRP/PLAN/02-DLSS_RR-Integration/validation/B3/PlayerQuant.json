@@ -1,0 +1,102 @@
+{
+  "verdict": "PASS",
+  "scope": "Offline quantitative timing of the existing Development Player RR opt-in DXGI trace (1280x720, D3D12 debug layer); present cadence and CPU Present1 call duration only, not GPU-isolated cost, not Classic comparison, not image/luminance quality",
+  "checks": [
+    {
+      "name": "present.count",
+      "pass": true,
+      "detail": "Counter({('Present1', 'begin'): 1505, ('Present1', 'end'): 1505, ('Present1', 'common-before'): 1381, ('Present1', 'common-after'): 1381, ('Streamline', 'sdk-open'): 1, ('Streamline', 'sdk-close'): 1})"
+    },
+    {
+      "name": "present.singleProcess",
+      "pass": true,
+      "detail": "{'47916'}"
+    },
+    {
+      "name": "present.dimension",
+      "pass": true,
+      "detail": "Counter({('1280', '720'): 1505})"
+    },
+    {
+      "name": "streamline.presentCommon",
+      "pass": true,
+      "detail": "Counter({('Present1', 'begin'): 1505, ('Present1', 'end'): 1505, ('Present1', 'common-before'): 1381, ('Present1', 'common-after'): 1381, ('Streamline', 'sdk-open'): 1, ('Streamline', 'sdk-close'): 1})"
+    },
+    {
+      "name": "timing.positive",
+      "pass": true,
+      "detail": "positive qpc deltas"
+    },
+    {
+      "name": "timing.startupOutliers",
+      "pass": true,
+      "detail": "[(2103.7413, 158, 159), (159.3929, 162, 163)]"
+    },
+    {
+      "name": "timing.steadyWindow",
+      "pass": true,
+      "detail": "steadyIntervals=1491"
+    }
+  ],
+  "metrics": {
+    "dxgi": "E:\\DLSSRR-Evidence\\B2-PlayerHost01\\Logs\\PlayerRun05-PlayerHostLogs\\Dxgi.csv",
+    "presentSequences": 1505,
+    "presentCountRange": [
+      "157",
+      "1662"
+    ],
+    "resolution": [
+      "1280",
+      "720"
+    ],
+    "wallSeconds": 27.3655259,
+    "averagePresentationFps": 54.99620235692236,
+    "presentToPresentMs": {
+      "count": 1504,
+      "meanMs": 18.195058843085107,
+      "p50Ms": 16.645,
+      "p95Ms": 17.8451,
+      "p99Ms": 18.3824,
+      "maxMs": 2103.7413
+    },
+    "presentToPresentSteadyMs": {
+      "count": 1491,
+      "meanMs": 16.70659986586184,
+      "p50Ms": 16.6443,
+      "p95Ms": 17.8151,
+      "p99Ms": 18.1703,
+      "maxMs": 75.2881
+    },
+    "presentToPresentSteadyStartPresentCount": 170,
+    "startupOutliers": [
+      {
+        "intervalMs": 2103.7413,
+        "fromPresentCount": 158,
+        "toPresentCount": 159
+      },
+      {
+        "intervalMs": 159.3929,
+        "fromPresentCount": 162,
+        "toPresentCount": 163
+      }
+    ],
+    "presentToPresentOutlierCountGt100ms": 2,
+    "presentToPresentMaxOutlierMs": 2103.7413,
+    "present1CallMs": {
+      "count": 1505,
+      "meanMs": 0.17253548172757477,
+      "p50Ms": 0.1622,
+      "p95Ms": 0.219,
+      "p99Ms": 0.2726,
+      "maxMs": 1.6229
+    },
+    "events": {
+      "Present1:begin": 1505,
+      "Present1:common-after": 1381,
+      "Present1:common-before": 1381,
+      "Present1:end": 1505,
+      "Streamline:sdk-close": 1,
+      "Streamline:sdk-open": 1
+    }
+  }
+}

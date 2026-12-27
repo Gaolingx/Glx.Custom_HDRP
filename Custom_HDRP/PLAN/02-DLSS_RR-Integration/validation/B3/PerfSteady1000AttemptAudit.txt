@@ -1,0 +1,8 @@
+verdict: BLOCKED_BY_FROZEN_B2_EVALUATE_LIMIT
+evidence: E:\DLSSRR-Evidence\RR-B3PerfSteady1000-20261227-1
+checks: 21/21 passed
+session: 2cbefdc6a0604ce88c16eec9879f9942
+frames/evaluates: 1776/700 (all 700 recorded evaluate calls Success)
+classic summary: {'lane': 'Classic', 'samples': '1000', 'evaluates': '0', 'wallSeconds': '13.0600771', 'renderCallMsP50': '11.4999', 'renderCallMsP95': '12.564300000000001', 'renderCallMsMax': '18.1172', 'finishWaitMsP50': '0', 'finishWaitMsP95': '0', 'finishWaitMsMax': '0', 'frameIntervalMsP50': '12.835', 'frameIntervalMsP95': '14.1366', 'frameIntervalMsMax': '22.0048', 'gcAllocBytesPerFrameMean': '0', 'gcAllocBytesPerFrameMax': '0'}
+native frozen limit: case Stage::B2: frameLimit = 2100; evaluateLimit = 700; break;
+control: {'result': 'Incomplete', 'cameraRenders': '1776', 'evaluate': '700'}

@@ -1,0 +1,289 @@
+{
+  "verdict": "ACTIVE_RESIZE_REJECTED_NO_AUTO_REBUILD",
+  "scope": "Failed active-RR resize attempt: live RR at 640x360 succeeded once, then target swap to 768x432 caused preflight rejection (guardCalls=0, inputCalls=0) and session closure; evidence only, not active-resize PASS",
+  "evidence": "E:\\DLSSRR-Evidence\\RR-B3ResizeLive-20261227-1",
+  "checks": [
+    {
+      "name": "exists:Control.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3ResizeLive-20261227-1\\Control.xml"
+    },
+    {
+      "name": "exists:B2Capture.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3ResizeLive-20261227-1\\B2Capture.xml"
+    },
+    {
+      "name": "exists:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3ResizeLive-20261227-1\\RenderBudget.jsonl"
+    },
+    {
+      "name": "exists:Editor.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3ResizeLive-20261227-1\\Editor.log"
+    },
+    {
+      "name": "exists:Command.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3ResizeLive-20261227-1\\Command.txt"
+    },
+    {
+      "name": "exists:Env.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3ResizeLive-20261227-1\\Env.txt"
+    },
+    {
+      "name": "exists:Run-EditorHostControl.cs",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3ResizeLive-20261227-1\\Run-EditorHostControl.cs"
+    },
+    {
+      "name": "exists:Evidence.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3ResizeLive-20261227-1\\Evidence.sha256"
+    },
+    {
+      "name": "manifest:Command.txt",
+      "pass": true,
+      "detail": "Command.txt"
+    },
+    {
+      "name": "manifest:Env.txt",
+      "pass": true,
+      "detail": "Env.txt"
+    },
+    {
+      "name": "manifest:Control.xml",
+      "pass": true,
+      "detail": "Control.xml"
+    },
+    {
+      "name": "manifest:B2Capture.xml",
+      "pass": true,
+      "detail": "B2Capture.xml"
+    },
+    {
+      "name": "manifest:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "RenderBudget.jsonl"
+    },
+    {
+      "name": "manifest:Editor.log",
+      "pass": true,
+      "detail": "Editor.log"
+    },
+    {
+      "name": "manifest:Run-EditorHostControl.cs",
+      "pass": true,
+      "detail": "Run-EditorHostControl.cs"
+    },
+    {
+      "name": "manifest:SdkStop.xml",
+      "pass": true,
+      "detail": "SdkStop.xml"
+    },
+    {
+      "name": "manifest:DlssdModules.xml",
+      "pass": true,
+      "detail": "DlssdModules.xml"
+    },
+    {
+      "name": "manifest:FirstRR.xml",
+      "pass": true,
+      "detail": "FirstRR.xml"
+    },
+    {
+      "name": "manifest:Lifecycle.csv",
+      "pass": true,
+      "detail": "Lifecycle.csv"
+    },
+    {
+      "name": "manifest:Dxgi.csv",
+      "pass": true,
+      "detail": "Dxgi.csv"
+    },
+    {
+      "name": "manifest:sl.log",
+      "pass": true,
+      "detail": "sl.log"
+    },
+    {
+      "name": "manifest:FirstRR.png",
+      "pass": true,
+      "detail": "FirstRR.png"
+    },
+    {
+      "name": "control.incomplete",
+      "pass": true,
+      "detail": "{'result': 'Incomplete', 'cameraRenders': '51', 'evaluate': '1'}"
+    },
+    {
+      "name": "control.rendersAndEvaluate",
+      "pass": true,
+      "detail": "{'result': 'Incomplete', 'cameraRenders': '51', 'evaluate': '1'}"
+    },
+    {
+      "name": "control.threeLaneError",
+      "pass": true,
+      "detail": "System.AggregateException: One or more errors occurred. (B2 driver did not complete the required three-lane sequence.) (SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll) ---> System.InvalidOperationException: B2 driver did not complete the required three-lane sequence."
+    },
+    {
+      "name": "control.knownUnload",
+      "pass": true,
+      "detail": "known unloadResult=1 deferred"
+    },
+    {
+      "name": "capture.rejected",
+      "pass": true,
+      "detail": "{'stage': 'smoke', 'result': 'EvidenceRejected', 'viewport': '34076', 'device': '1', 'sdkCalls': '1'}"
+    },
+    {
+      "name": "resize.bounds",
+      "pass": true,
+      "detail": "{'segment': 'static', 'ordinal': '1', 'unityFrame': '50', 'fromWidth': '640', 'fromHeight': '360', 'toWidth': '768', 'toHeight': '432'}"
+    },
+    {
+      "name": "rr.sampleCount",
+      "pass": true,
+      "detail": "[{'segment': 'static', 'ordinal': '0', 'admission': '48', 'unityFrame': '49', 'actualExposure': '0.208333328', 'sdkImageVerified': 'true', 'submittedReset': 'true'}, {'segment': 'static', 'ordinal': '1', 'admission': '49', 'unityFrame': '50', 'actualExposure': '0.208333328', 'sdkImageVerified': 'false', 'submittedReset': 'false'}]"
+    },
+    {
+      "name": "rr.registrationInputZeroCalls",
+      "pass": true,
+      "detail": "{'segment': 'registration', 'ordinal': '0', 'admission': '35', 'unityFrame': '36', 'guards': '0', 'inputCalls': '0', 'phase': '0'}"
+    },
+    {
+      "name": "rr.inputBeforeResize",
+      "pass": true,
+      "detail": "{'segment': 'static', 'ordinal': '0', 'admission': '48', 'unityFrame': '49', 'guards': '1', 'inputCalls': '1', 'phase': '3'}"
+    },
+    {
+      "name": "rr.inputAfterResizeAbsent",
+      "pass": true,
+      "detail": "{'segment': 'static', 'ordinal': '1', 'admission': '49', 'unityFrame': '50', 'guards': '0', 'inputCalls': '0', 'phase': '4'}"
+    },
+    {
+      "name": "rr.laneComplete",
+      "pass": true,
+      "detail": "{'segment': 'static', 'lane': 'RR', 'evaluates': '1'}"
+    },
+    {
+      "name": "release.ackExact",
+      "pass": true,
+      "detail": "{'ticket': '4', 'lastWork': '182', 'target': '195', 'completed': '196'}"
+    },
+    {
+      "name": "budget.singleSession",
+      "pass": true,
+      "detail": "{'07e4de983147469a95feb3be37b507ba'}"
+    },
+    {
+      "name": "budget.framesAndEvaluate",
+      "pass": true,
+      "detail": "{'begin': 1, 'cameraFrame': 51, 'capture': 8, 'evaluateCall': 1, 'end': 1}"
+    },
+    {
+      "name": "budget.evaluateSuccessAt640",
+      "pass": true,
+      "detail": "[640, 360]"
+    },
+    {
+      "name": "log.resizeRejected",
+      "pass": true,
+      "detail": "preflight rejection after target swap"
+    },
+    {
+      "name": "log.noD3d12Error",
+      "pass": true,
+      "detail": "InfoQueue allocation/retirement windows zero errors"
+    },
+    {
+      "name": "log.windowsZero",
+      "pass": true,
+      "detail": "2 InfoQueue windows"
+    }
+  ],
+  "metrics": {
+    "manifestEntries": 14,
+    "control": {
+      "result": "Incomplete",
+      "cameraRenders": "51",
+      "evaluate": "1"
+    },
+    "resize": {
+      "segment": "static",
+      "ordinal": "1",
+      "unityFrame": "50",
+      "fromWidth": "640",
+      "fromHeight": "360",
+      "toWidth": "768",
+      "toHeight": "432"
+    },
+    "rrSamples": [
+      {
+        "segment": "static",
+        "ordinal": "0",
+        "admission": "48",
+        "unityFrame": "49",
+        "actualExposure": "0.208333328",
+        "sdkImageVerified": "true",
+        "submittedReset": "true"
+      },
+      {
+        "segment": "static",
+        "ordinal": "1",
+        "admission": "49",
+        "unityFrame": "50",
+        "actualExposure": "0.208333328",
+        "sdkImageVerified": "false",
+        "submittedReset": "false"
+      }
+    ],
+    "rrInputs": [
+      {
+        "segment": "static",
+        "ordinal": "0",
+        "admission": "48",
+        "unityFrame": "49",
+        "guards": "1",
+        "inputCalls": "1",
+        "phase": "3"
+      },
+      {
+        "segment": "static",
+        "ordinal": "1",
+        "admission": "49",
+        "unityFrame": "50",
+        "guards": "0",
+        "inputCalls": "0",
+        "phase": "4"
+      }
+    ],
+    "registrationInput": {
+      "segment": "registration",
+      "ordinal": "0",
+      "admission": "35",
+      "unityFrame": "36",
+      "guards": "0",
+      "inputCalls": "0",
+      "phase": "0"
+    },
+    "release": {
+      "ticket": "4",
+      "lastWork": "182",
+      "target": "195",
+      "completed": "196"
+    },
+    "session": "07e4de983147469a95feb3be37b507ba",
+    "events": {
+      "begin": 1,
+      "cameraFrame": 51,
+      "capture": 8,
+      "evaluateCall": 1,
+      "end": 1
+    },
+    "resizeRejectionReason": "RR resource descriptors not validated.",
+    "infoQueueWindows": 2
+  }
+}

@@ -1,0 +1,10 @@
+verdict: PASS
+evidence: E:\DLSSRR-Evidence\RR-B3SrMutual-20261227-2
+checks: 44/44 passed
+session: 6441e32885884b76b715db35ca272ad8
+frames/evaluates: 45/3
+srConfig: {"allowDynamicResolution": "true", "allowDeepLearningSuperSampling": "true", "dlssDetectedBefore": "false", "dlssDetectedForced": "true", "capabilityProbe": "forced_for_gating_probe", "enableDLSS": "true", "drsEnabled": "true", "injectionPoint": "BeforePost", "forcedPercentage": "50", "dynResType": "Software", "outputWidth": "640", "outputHeight": "360"}
+phases: {"rr-registration": 1, "rr-warmup": 2, "rr-static": 2, "sr-1": 1, "sr-2": 1, "rr-srreturn": 1, "sr-after-return": 1}
+release: {'ticket': '6', 'lastWork': '167', 'target': '178', 'completed': '179'}
+sdk stop: {'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '184', 'completed': '186', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}
+scope: Active RR/SR injection gating roundtrip (RR -> SR-gate -> RR -> SR-gate) with forced platform capability; actual SR pass device unavailable in current project; partial evidence for Hard Gate 6 only

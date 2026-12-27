@@ -1,0 +1,1566 @@
+{
+  "evidence": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3",
+  "verdict": "PASS",
+  "scope": "live rigid probe RR lane (single-lane), 640x360, fixed exposure; not a three-lane B2 session",
+  "checks": [
+    {
+      "name": "exists:RigidLive.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\RigidLive.xml"
+    },
+    {
+      "name": "exists:RigidReplay.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\RigidReplay.xml"
+    },
+    {
+      "name": "exists:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\RenderBudget.jsonl"
+    },
+    {
+      "name": "exists:Editor.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\Editor.log"
+    },
+    {
+      "name": "exists:SdkStop.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\SdkStop.xml"
+    },
+    {
+      "name": "exists:Control.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\Control.xml"
+    },
+    {
+      "name": "exists:FirstRR.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\FirstRR.xml"
+    },
+    {
+      "name": "exists:FirstRR.png",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\FirstRR.png"
+    },
+    {
+      "name": "exists:Protected.before.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\Protected.before.sha256"
+    },
+    {
+      "name": "exists:Protected.after.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\Protected.after.sha256"
+    },
+    {
+      "name": "receipt.stage",
+      "pass": true,
+      "detail": "tag=b2-capture stage=rigid"
+    },
+    {
+      "name": "receipt.result",
+      "pass": true,
+      "detail": "{'stage': 'rigid', 'result': 'CapturedNotMeasured', 'viewport': '34224', 'device': '1', 'sdkCalls': '60'}"
+    },
+    {
+      "name": "receipt.sdkCalls",
+      "pass": true,
+      "detail": "60"
+    },
+    {
+      "name": "registration",
+      "pass": true,
+      "detail": "{'generation': '1', 'ticket': '1', 'target': '134', 'completed': '135'}"
+    },
+    {
+      "name": "rrSample.count",
+      "pass": true,
+      "detail": "60"
+    },
+    {
+      "name": "rrSample.allVerified",
+      "pass": true,
+      "detail": "60"
+    },
+    {
+      "name": "rrSample.resetOnlyFirst",
+      "pass": true,
+      "detail": "resetTrue=1"
+    },
+    {
+      "name": "rrSample.exposure",
+      "pass": true,
+      "detail": "0.208333328"
+    },
+    {
+      "name": "rigidRuntime.count",
+      "pass": true,
+      "detail": "60"
+    },
+    {
+      "name": "rigidRuntime.constants",
+      "pass": true,
+      "detail": "{'segment': 'rigid', 'ordinal': '0', 'admission': '48', 'unityFrame': '49', 'jitter': '-0.484375,0.290123463', 'jitterOffset': '0.484375,-0.290123463', 'rasterOffset': '0.484377176,0.290131629', 'mvecScale': '1,1', 'motionVectorsJittered': 'false', 'depthInverted': 'true', 'depthJittered': 'true', 'cameraPosition': '0.9966907,5.75,7.50113964'}"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=0 jitter=(-0.484375, 0.290123463) offset=(0.484375, -0.290123463)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=1 jitter=(0.0, -0.166666657) offset=(0.0, 0.166666657)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=2 jitter=(-0.25, 0.166666687) offset=(0.25, -0.166666687)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=3 jitter=(0.25, -0.3888889) offset=(-0.25, 0.3888889)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=4 jitter=(-0.375, -0.0555555522) offset=(0.375, 0.0555555522)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=5 jitter=(0.125, 0.2777778) offset=(-0.125, -0.2777778)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=6 jitter=(-0.125, -0.2777778) offset=(0.125, 0.2777778)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=7 jitter=(0.375, 0.055555582) offset=(-0.375, -0.055555582)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=8 jitter=(-0.4375, 0.3888889) offset=(0.4375, -0.3888889)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=9 jitter=(0.0625, -0.462962955) offset=(-0.0625, 0.462962955)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=10 jitter=(-0.1875, -0.129629612) offset=(0.1875, 0.129629612)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=11 jitter=(0.3125, 0.2037037) offset=(-0.3125, -0.2037037)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=12 jitter=(-0.3125, -0.351851851) offset=(0.3125, 0.351851851)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=13 jitter=(0.1875, -0.0185185075) offset=(-0.1875, 0.0185185075)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=14 jitter=(-0.0625, 0.3148148) offset=(0.0625, -0.3148148)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=15 jitter=(0.4375, -0.240740746) offset=(-0.4375, 0.240740746)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=16 jitter=(-0.46875, 0.0925926) offset=(0.46875, -0.0925926)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=17 jitter=(0.03125, 0.4259259) offset=(-0.03125, -0.4259259)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=18 jitter=(-0.21875, -0.4259259) offset=(0.21875, 0.4259259)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=19 jitter=(0.28125, -0.0925926) offset=(-0.28125, 0.0925926)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=20 jitter=(-0.34375, 0.240740776) offset=(0.34375, -0.240740776)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=21 jitter=(0.15625, -0.3148148) offset=(-0.15625, 0.3148148)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=22 jitter=(-0.09375, 0.0185185075) offset=(0.09375, -0.0185185075)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=23 jitter=(0.40625, 0.351851881) offset=(-0.40625, -0.351851881)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=24 jitter=(-0.40625, -0.2037037) offset=(0.40625, 0.2037037)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=25 jitter=(0.09375, 0.129629672) offset=(-0.09375, -0.129629672)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=26 jitter=(-0.15625, 0.462962985) offset=(0.15625, -0.462962985)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=27 jitter=(0.34375, -0.487654328) offset=(-0.34375, 0.487654328)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=28 jitter=(-0.28125, -0.154320985) offset=(0.28125, 0.154320985)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=29 jitter=(0.21875, 0.179012358) offset=(-0.21875, -0.179012358)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=30 jitter=(-0.03125, -0.376543224) offset=(0.03125, 0.376543224)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=31 jitter=(0.46875, -0.04320988) offset=(-0.46875, 0.04320988)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=32 jitter=(-0.484375, 0.290123463) offset=(0.484375, -0.290123463)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=33 jitter=(0.0, -0.166666657) offset=(0.0, 0.166666657)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=34 jitter=(-0.25, 0.166666687) offset=(0.25, -0.166666687)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=35 jitter=(0.25, -0.3888889) offset=(-0.25, 0.3888889)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=36 jitter=(-0.375, -0.0555555522) offset=(0.375, 0.0555555522)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=37 jitter=(0.125, 0.2777778) offset=(-0.125, -0.2777778)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=38 jitter=(-0.125, -0.2777778) offset=(0.125, 0.2777778)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=39 jitter=(0.375, 0.055555582) offset=(-0.375, -0.055555582)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=40 jitter=(-0.4375, 0.3888889) offset=(0.4375, -0.3888889)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=41 jitter=(0.0625, -0.462962955) offset=(-0.0625, 0.462962955)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=42 jitter=(-0.1875, -0.129629612) offset=(0.1875, 0.129629612)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=43 jitter=(0.3125, 0.2037037) offset=(-0.3125, -0.2037037)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=44 jitter=(-0.3125, -0.351851851) offset=(0.3125, 0.351851851)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=45 jitter=(0.1875, -0.0185185075) offset=(-0.1875, 0.0185185075)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=46 jitter=(-0.0625, 0.3148148) offset=(0.0625, -0.3148148)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=47 jitter=(0.4375, -0.240740746) offset=(-0.4375, 0.240740746)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=48 jitter=(-0.46875, 0.0925926) offset=(0.46875, -0.0925926)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=49 jitter=(0.03125, 0.4259259) offset=(-0.03125, -0.4259259)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=50 jitter=(-0.21875, -0.4259259) offset=(0.21875, 0.4259259)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=51 jitter=(0.28125, -0.0925926) offset=(-0.28125, 0.0925926)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=52 jitter=(-0.34375, 0.240740776) offset=(0.34375, -0.240740776)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=53 jitter=(0.15625, -0.3148148) offset=(-0.15625, 0.3148148)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=54 jitter=(-0.09375, 0.0185185075) offset=(0.09375, -0.0185185075)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=55 jitter=(0.40625, 0.351851881) offset=(-0.40625, -0.351851881)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=56 jitter=(-0.40625, -0.2037037) offset=(0.40625, 0.2037037)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=57 jitter=(0.09375, 0.129629672) offset=(-0.09375, -0.129629672)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=58 jitter=(-0.15625, 0.462962985) offset=(0.15625, -0.462962985)"
+    },
+    {
+      "name": "rigidRuntime.jitterNegation",
+      "pass": true,
+      "detail": "ordinal=59 jitter=(0.34375, -0.487654328) offset=(-0.34375, 0.487654328)"
+    },
+    {
+      "name": "rigidRuntime.jitterPhases",
+      "pass": true,
+      "detail": "32"
+    },
+    {
+      "name": "rigidRuntime.rasterOffsetAgreement",
+      "pass": true,
+      "detail": "maxErrorPixels=9.599999999998499e-06"
+    },
+    {
+      "name": "rigidRuntime.cameraMoved",
+      "pass": true,
+      "detail": "0.9966907,5.75,7.50113964 -> 0.8014411,5.75,7.56836939"
+    },
+    {
+      "name": "replay.profile",
+      "pass": true,
+      "detail": "{'profile': '295', 'productionProfile': '1', 'scope': 'isolated-zero-call', 'uvStartsAtTop': 'true'}"
+    },
+    {
+      "name": "replay.count",
+      "pass": true,
+      "detail": "60"
+    },
+    {
+      "name": "replay.probes",
+      "pass": true,
+      "detail": "['CVAL moving probe', 'CVAL stationary probe']"
+    },
+    {
+      "name": "replay.stationaryFixed",
+      "pass": true,
+      "detail": "delta=0.0"
+    },
+    {
+      "name": "replay.movingProbeMoved",
+      "pass": true,
+      "detail": "delta=0.46023124800000004"
+    },
+    {
+      "name": "replay.movingProbeCenterMoved",
+      "pass": true,
+      "detail": "0.2984085,0.5000008,0.152029991 -> 0.384210885,0.5000008,0.152029991"
+    },
+    {
+      "name": "raw.exists:0",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:0",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:0",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:1",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:1",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:1",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:2",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:2",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:2",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:3",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:3",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:3",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:4",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:4",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:4",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:5",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:5",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:5",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:6",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:6",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:6",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:7",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:7",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:7",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:8",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:8",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:8",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:9",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:9",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:9",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:10",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:10",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:10",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:11",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:11",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:11",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:12",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:12",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:12",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:13",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:13",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:13",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:14",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:14",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:14",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:15",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:15",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:15",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:16",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:16",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:16",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:17",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:17",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:17",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:18",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:18",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:18",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:19",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:19",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:19",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:20",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:20",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:20",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:21",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:21",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:21",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:22",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:22",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:22",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:23",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:23",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:23",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:24",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:24",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:24",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:25",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:25",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:25",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:26",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:26",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:26",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:27",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:27",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:27",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:28",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:28",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:28",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:29",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:29",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:29",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:30",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:30",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:30",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:31",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:31",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:31",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:32",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:32",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:32",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:33",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:33",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:33",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:34",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:34",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:34",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:35",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:35",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:35",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:36",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:36",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:36",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:37",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:37",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:37",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:38",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:38",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:38",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:39",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:39",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:39",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:40",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:40",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:40",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:41",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:41",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:41",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:42",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:42",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:42",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:43",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:43",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:43",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:44",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:44",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:44",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:45",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:45",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:45",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:46",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:46",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:46",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:47",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:47",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:47",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:48",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:48",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:48",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:49",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:49",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:49",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:50",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:50",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:50",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:51",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:51",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:51",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:52",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:52",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:52",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:53",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:53",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:53",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:54",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:54",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:54",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:55",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:55",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:55",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:56",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:56",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:56",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:57",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:57",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:57",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:58",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:58",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:58",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.exists:59",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\captures\\rigid\\rr"
+    },
+    {
+      "name": "raw.size:59",
+      "pass": true,
+      "detail": "depth=921600 mv=921600"
+    },
+    {
+      "name": "raw.hash:59",
+      "pass": true,
+      "detail": "depthMatch=True mvMatch=True"
+    },
+    {
+      "name": "raw.uniqueHashes",
+      "pass": true,
+      "detail": "depth=60 mv=60"
+    },
+    {
+      "name": "raw.mvNonzero",
+      "pass": true,
+      "detail": "minNonzeroPixels=227183"
+    },
+    {
+      "name": "budget.singleSession",
+      "pass": true,
+      "detail": "{'0d93eaf2e78b43cb90c5a70e268e2671'}"
+    },
+    {
+      "name": "budget.cameraFrames",
+      "pass": true,
+      "detail": "Counter({'cameraFrame': 108, 'capture': 60, 'evaluateCall': 60, 'begin': 1, 'end': 1})"
+    },
+    {
+      "name": "budget.evaluates",
+      "pass": true,
+      "detail": "Counter({'cameraFrame': 108, 'capture': 60, 'evaluateCall': 60, 'begin': 1, 'end': 1})"
+    },
+    {
+      "name": "budget.captures",
+      "pass": true,
+      "detail": "60"
+    },
+    {
+      "name": "budget.captureGeometry",
+      "pass": true,
+      "detail": "all 640x360 full-frame"
+    },
+    {
+      "name": "budget.allSdkSuccess",
+      "pass": true,
+      "detail": "60 Success / sdkResult 0"
+    },
+    {
+      "name": "budget.end",
+      "pass": true,
+      "detail": "[{'event': 'end', 'session': '0d93eaf2e78b43cb90c5a70e268e2671', 'cameraFrames': 108, 'nativeEvaluateCalls': 60}]"
+    },
+    {
+      "name": "budget.limits",
+      "pass": true,
+      "detail": "frames=108 evaluates=60"
+    },
+    {
+      "name": "release.exactAck",
+      "pass": true,
+      "detail": "release={'ticket': '63', 'lastWork': '945', 'target': '954', 'completed': '955'} lastTarget=945"
+    },
+    {
+      "name": "d3d12.infoQueueWindows",
+      "pass": true,
+      "detail": "60"
+    },
+    {
+      "name": "d3d12.infoQueueZero",
+      "pass": true,
+      "detail": "all windows observedError/Corruption/708 == 0"
+    },
+    {
+      "name": "d3d12.noErrors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "sdkStop.shutdown",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '960', 'completed': '961', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "sdkStop.knownUnloadResidency",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '960', 'completed': '961', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "control.cameraRenders",
+      "pass": true,
+      "detail": "{'result': 'Incomplete', 'cameraRenders': '108', 'evaluate': '60'}"
+    },
+    {
+      "name": "control.onlyKnownUnloadError",
+      "pass": true,
+      "detail": "System.InvalidOperationException: SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    },
+    {
+      "name": "firstRr",
+      "pass": true,
+      "detail": "{'session': '0d93eaf2e78b43cb90c5a70e268e2671', 'admission': '48', 'unityFrame': '49', 'ticket': '3', 'boundary': '178', 'completed': '186', 'sdkResult': '0', 'reset': 'true'}"
+    },
+    {
+      "name": "firstRr.readback:BeforeNative.rgba16f",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\execution\\48"
+    },
+    {
+      "name": "firstRr.readback:BeforePost.rgba16f",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\execution\\48"
+    },
+    {
+      "name": "firstRr.readback:NativeOutput.rgba16f",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\execution\\48"
+    },
+    {
+      "name": "firstRr.readback:Fallback.rgba16f",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\execution\\48"
+    },
+    {
+      "name": "firstRr.readback:PostChainInput.rgba16f",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\execution\\48"
+    },
+    {
+      "name": "firstRr.readback:Final.png",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3RigidLive-20261227-3\\execution\\48"
+    },
+    {
+      "name": "protected.unchanged",
+      "pass": true,
+      "detail": "lines=6/6"
+    }
+  ],
+  "metrics": {
+    "jitterPhases": 32,
+    "maxJitterRasterErrorPixels": 9.599999999998499e-06,
+    "firstJitter": [
+      -0.484375,
+      0.290123463
+    ],
+    "lastJitter": [
+      0.34375,
+      -0.487654328
+    ],
+    "firstCameraPosition": [
+      0.9966907,
+      5.75,
+      7.50113964
+    ],
+    "lastCameraPosition": [
+      0.8014411,
+      5.75,
+      7.56836939
+    ],
+    "mvecScale": "1,1",
+    "motionVectorsJittered": false,
+    "depthInverted": true,
+    "depthJittered": true,
+    "stationaryProbeWorldDelta": 0.0,
+    "movingProbeWorldDelta": 0.46023124800000004,
+    "movingProbeWorldFirst": [
+      0.9681263,
+      5.74999857,
+      5.39573526
+    ],
+    "movingProbeWorldLast": [
+      0.507895052,
+      5.74999857,
+      5.55420542
+    ],
+    "mvUniqueHashes": 60,
+    "depthUniqueHashes": 60,
+    "mvMinNonzeroPixels": 227183,
+    "rawFiles": 180,
+    "session": "0d93eaf2e78b43cb90c5a70e268e2671",
+    "cameraFrames": 108,
+    "evaluateCalls": 60,
+    "success": 60,
+    "release": {
+      "ticket": "63",
+      "lastWork": "945",
+      "target": "954",
+      "completed": "955"
+    },
+    "lastEvaluateReceipt": {
+      "target": 945,
+      "boundary": 945,
+      "completed": 953,
+      "outcome": "Success",
+      "reset": false
+    },
+    "budgetLimits": {
+      "cameraFrames": 2100,
+      "nativeEvaluateCalls": 700
+    },
+    "infoQueueWindows": 60,
+    "sdkStop": {
+      "deviceGeneration": "1",
+      "ticket": "17",
+      "shutdownResult": "0",
+      "target": "960",
+      "completed": "961",
+      "unloadResult": "1",
+      "presentRestoreResult": "0",
+      "unloadError": "SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    },
+    "firstRr": {
+      "session": "0d93eaf2e78b43cb90c5a70e268e2671",
+      "admission": "48",
+      "unityFrame": "49",
+      "ticket": "3",
+      "boundary": "178",
+      "completed": "186",
+      "sdkResult": "0",
+      "reset": "true"
+    }
+  }
+}

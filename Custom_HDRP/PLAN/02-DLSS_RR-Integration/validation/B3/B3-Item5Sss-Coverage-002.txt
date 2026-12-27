@@ -1,0 +1,10 @@
+tool=Measure-CVal01.py toolSha256=b3de39e024f458b08edf9624a79d3d90a53385ebcde38b163fafd3044bef9fd4
+item=5 name=transparent/particle coverage (masks) roi={"fullFrame": true, "height": 360, "width": 640, "x": 0, "y": 0}
+experiment="RGBA8 NNN-LDR.raw"
+coverageClassic=0.11328125
+coverageRR=0.11328125
+areaDeltaPoints=0.0
+retainRatio=1.0
+survived=true
+thresholds={"areaDeltaPoints": 2.0, "retain": 0.98}
+verdict=PASS

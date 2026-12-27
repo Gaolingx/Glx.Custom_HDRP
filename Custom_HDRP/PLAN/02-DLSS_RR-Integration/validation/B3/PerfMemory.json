@@ -1,0 +1,74 @@
+{
+  "verdict": "PARTIAL",
+  "scope": "Offline second-half/last-quarter memory tail analysis of existing Editor PerfCapture CSV; negative/limiting evidence only, not a GC leak-free certification",
+  "sourceCsv": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\Perf.csv",
+  "metrics": {
+    "Classic": {
+      "secondHalf": {
+        "frames": 499,
+        "totalAllocatedDelta": 558106,
+        "totalAllocatedBytesPerFrame": 1118.4488977955912,
+        "totalAllocatedSpan": 596560,
+        "monoUsedDelta": 25710592,
+        "monoUsedBytesPerFrame": 51524.23246492986,
+        "monoUsedSpan": 25710592,
+        "graphicsDriverDelta": 0,
+        "graphicsDriverSpan": 59832,
+        "gen0Delta": 0,
+        "gcAllocBytesPerFrameMean": 0.0,
+        "gcAllocBytesPerFrameMax": 0
+      },
+      "lastQuarter": {
+        "frames": 249,
+        "totalAllocatedDelta": 227082,
+        "totalAllocatedBytesPerFrame": 911.9759036144578,
+        "totalAllocatedSpan": 265536,
+        "monoUsedDelta": 12828672,
+        "monoUsedBytesPerFrame": 51520.77108433735,
+        "monoUsedSpan": 12828672,
+        "graphicsDriverDelta": 0,
+        "graphicsDriverSpan": 59832,
+        "gen0Delta": 0,
+        "gcAllocBytesPerFrameMean": 0.0,
+        "gcAllocBytesPerFrameMax": 0
+      }
+    },
+    "RR": {
+      "secondHalf": {
+        "frames": 349,
+        "totalAllocatedDelta": 1554110,
+        "totalAllocatedBytesPerFrame": 4453.037249283668,
+        "totalAllocatedSpan": 1582004,
+        "monoUsedDelta": 11497472,
+        "monoUsedBytesPerFrame": 32944.04584527221,
+        "monoUsedSpan": 11497472,
+        "graphicsDriverDelta": 0,
+        "graphicsDriverSpan": 59832,
+        "gen0Delta": 0,
+        "gcAllocBytesPerFrameMean": 0.0,
+        "gcAllocBytesPerFrameMax": 0
+      },
+      "lastQuarter": {
+        "frames": 174,
+        "totalAllocatedDelta": 681750,
+        "totalAllocatedBytesPerFrame": 3918.103448275862,
+        "totalAllocatedSpan": 874996,
+        "monoUsedDelta": 7704576,
+        "monoUsedBytesPerFrame": 44279.1724137931,
+        "monoUsedSpan": 7704576,
+        "graphicsDriverDelta": 0,
+        "graphicsDriverSpan": 59832,
+        "gen0Delta": 0,
+        "gcAllocBytesPerFrameMean": 0.0,
+        "gcAllocBytesPerFrameMax": 0
+      }
+    }
+  },
+  "findings": {
+    "gcAllocObservedZero": true,
+    "graphicsDriverStableInTail": true,
+    "monoUsedStillGrowingInBothLanes": true,
+    "classicMonoGrowthHigherThanRr": true,
+    "rrSpecificMonoLeakNotIndicated": true
+  }
+}

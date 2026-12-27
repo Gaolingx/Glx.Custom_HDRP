@@ -332,6 +332,8 @@ namespace UnityEngine.Rendering.HighDefinition
         internal static Action<HDCamera, RRGuideCapture> ProductionObserved;
 #if UNITY_EDITOR
         internal static Action<string, AsyncGPUReadbackRequest> ProductionReference;
+        internal static Action<string, AsyncGPUReadbackRequest> ProductionTransparencyMask;
+        internal static Action<string, AsyncGPUReadbackRequest> ProductionSssMask;
         internal static Camera ProductionFallbackWitnessCamera, ProductionBatchWitnessCamera;
         internal static Action<HDCamera, DlssRRViewportDesc, DlssRRFrameSubmission> ProductionBatchWitness;
         internal static Action<Texture, Texture, Texture, Texture> BeforePostOperands;
@@ -436,6 +438,41 @@ namespace UnityEngine.Rendering.HighDefinition
         internal static Action<HDCamera, RenderGraph, RRGuideCapture, TextureHandle> ProductionOpaqueWitness;
         internal static Action<HDCamera, RenderGraph, RRGuideCapture, TextureHandle> ProductionTransparencyWitness;
         internal static Camera ProductionTransparencyGeometryCamera;
+        internal static Camera ProductionTransparencyMaskCamera, ProductionSssMaskCamera;
+
+        sealed class TransparencyMaskData
+        {
+            internal TextureHandle source;
+            internal string stage;
+            internal Vector2Int size;
+            internal Action<string, AsyncGPUReadbackRequest> callback;
+        }
+
+        internal static void ReadTransparencyMaskReference(RenderGraph graph, TextureHandle color, string stage, Vector2Int size) =>
+            ReadMaskReference(graph, color, stage, size, ProductionTransparencyMaskCamera, ProductionTransparencyMask, "RR transparency mask ");
+
+        internal static void ReadSssMaskReference(RenderGraph graph, TextureHandle color, string stage, Vector2Int size) =>
+            ReadMaskReference(graph, color, stage, size, ProductionSssMaskCamera, ProductionSssMask, "RR sss mask ");
+
+        static void ReadMaskReference(RenderGraph graph, TextureHandle color, string stage, Vector2Int size,
+            Camera camera, Action<string, AsyncGPUReadbackRequest> callback, string passName)
+        {
+            if (camera == null || callback == null || !color.IsValid() || size.x <= 0 || size.y <= 0) return;
+            using (var builder = graph.AddRenderPass<TransparencyMaskData>(passName + stage, out var data))
+            {
+                data.source = builder.ReadTexture(color);
+                data.stage = stage;
+                data.size = size;
+                data.callback = callback;
+                builder.AllowPassCulling(false);
+                builder.SetRenderFunc((TransparencyMaskData d, RenderGraphContext ctx) =>
+                {
+                    var cb = d.callback;
+                    string name = d.stage;
+                    ctx.cmd.RequestAsyncReadback((Texture)d.source, 0, 0, d.size.x, 0, d.size.y, 0, 1, r => cb(name, r));
+                });
+            }
+        }
 
         internal void ReadCompositedColor(RenderGraph graph, TextureHandle color) =>
             ReadColorReference(graph, color, "RR diagnostic composited color", compositedColor);
@@ -854,7 +891,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
         internal void ReadExecutionPostChainInput(RenderGraph graph, TextureHandle source, Vector2Int size)
         {
-            if (executionReadback == null) return;
+            if (executionReadback == null || SuppressExecutionReadbacks) return;
             using var builder = graph.AddRenderPass<ExecutionPostChainProof>("RR post chain input proof", out var data);
             data.capture = this;
             data.source = builder.ReadTexture(source);
@@ -870,7 +907,7 @@ namespace UnityEngine.Rendering.HighDefinition
         internal void ReadExecutionPixels(CommandBuffer commands, Texture texture, Vector2Int size, string name)
         {
             var read = executionReadback;
-            if (read == null) return;
+            if (read == null || SuppressExecutionReadbacks) return;
             var frame = executionFrame;
             var id = texture.GetInstanceID();
             if (texture.graphicsFormat != GraphicsFormat.R16G16B16A16_SFloat &&
@@ -889,6 +926,7 @@ namespace UnityEngine.Rendering.HighDefinition
         internal RRProducer allocationRequiredProducers;
         internal static Action<Texture, Texture, Vector2Int> AllocationInputObserved;
         internal static Func<bool> ReplayFreshInputVerified;
+        internal static bool SuppressExecutionReadbacks;
 
         static void ReadAllocationPixels(CommandBuffer commands, Texture texture, Rect viewport, string name, Action<string, byte[]> read)
         {

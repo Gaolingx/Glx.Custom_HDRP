@@ -1,6 +1,6 @@
 # B2 单会话真实采集、三路对照与 item 5 贡献 mask 状态
 
-**判定：B2 单会话真实采集已执行但总体 FAIL（item 1 PASS；item 2/3 FAIL；补充静态曝光 FAIL）；item 5 贡献 mask 仍 PARTIAL（不能计算 RR/Classic 覆盖面积与保留率）。** 基线 `1109b3b`，2026-12-27；只记录证据与验收结果，不修改冻结阈值/ROI/水印，不重做接线。
+**判定：B2 单会话真实采集已执行但总体 FAIL（item 1 PASS；item 2/3 FAIL；补充静态曝光 FAIL）；item 5 透明贡献 mask 已补测 PASS（受控 Sponza 挂链透明内容，粒子/SSS/Forward 仍未测）。** 基线 `1109b3b`，2026-12-27；只记录证据与验收结果，不修改冻结阈值/ROI/水印，不重做接线。
 
 ## B2 单会话真实采集（已完成）
 
@@ -21,15 +21,15 @@
 | item 6 输出/日志 | **PASS** | 无全黑帧（0）；RGBA8 LDR 无 NaN/Inf 可表达，FP16 读回全有限；D3D12 validation error 0、无 Error 527；日志/回执齐全 | [B2-Verdict.json](B2-Verdict.json) |
 | 补充静态曝光（item 8 参考） | **FAIL** | RR/Classic 亮度比 0.9713089–0.9717205（<0.98）；maxFrameChangeRR 0.00022299（≤0.5%）、Classic 0.00011192；与 R5b/D10 新会话 0.9713–0.9717 一致；不改 item 8 冻结结论 | [B2-StaticExposure.json](B2-StaticExposure.json)、[B2-StaticExposure.txt](B2-StaticExposure.txt) |
 
-**异常记录（不规避、不改阈值）**：RR 画面在运动/遮挡解除下相对 Classic 的 Laplacian 方差高约 40 倍、MAD 约 2.93%，同时亮度稳定偏暗约 2.87%（比值 ~0.9713–0.9717）。两者为当前生产路径真实输出特性，需定位根因后重测；本轮按冻结口径如实 FAIL。
+**异常记录（不规避、不改阈值）**：RR 画面在运动/遮挡解除下相对 Classic 的 Laplacian 方差高约 40 倍、MAD 约 2.93%，同时亮度稳定偏暗约 2.87%（比值 ~0.9713–0.9717）。**根因已定位**（[RootCause-Watermark.md](RootCause-Watermark.md)）：B2 static/moving 每个 RR 帧都含锁定开发版 SDK 绘制的 544×13 授权水印（x 0..543、y 296..308，7,072 px = 3.0694% 帧占比；已在 `NativeOutput` 内并逐位传入 Final），Noisy/Classic 帧无水印。排除水印框后：静态 RR/Classic 亮度比 0.99994–1.00028、运动 MAD 0.0708%–0.1014%、遮挡解除 8 帧 MAD 0.078%–0.102% 且 |ΔY|>0.10 占比 0.018%–0.050%、Laplacian 比 0.513–0.715（RR 比 Classic 更平滑，全帧 ~40× 的 98.7% 来自水印）。冻结 C-VAL-01 全帧判定保持 FAIL，框外诊断值不冒充 PASS，不修改阈值/ROI/水印/原始帧。
 
 ## 三路对照（Noisy / Classic / RR）
 
 | 路 | 本轮真实证据 | 仍缺 |
 |---|---|---|
-| Noisy | 同会话 static 60 帧 + moving 120 帧，640×360 RGBA8 sRGB，全帧 ROI；`RRBranchProbe.noisy` 真实分支 | 固定透明/粒子探针场景与 item 5 mask |
+| Noisy | 同会话 static 60 帧 + moving 120 帧，640×360 RGBA8 sRGB，全帧 ROI；`RRBranchProbe.noisy` 真实分支 | 粒子/SSS 探针；item 5 透明贡献 mask 已另行补测 |
 | Classic | 同会话同帧 static 60 + moving 120，真实 Classic 后处理（RTR 降噪） | 同上 |
-| RR | 同会话同帧 static 60 + moving 120，180 次真实 SDK evaluate 全 Success；item 1 PASS、item 2/3 FAIL、静态曝光比 FAIL | 同上；需定位画质/亮度根因 |
+| RR | 同会话同帧 static 60 + moving 120，180 次真实 SDK evaluate 全 Success；item 1 PASS、item 2/3 FAIL、静态曝光比 FAIL | 同上；画质/亮度 FAIL 根因已定位为开发版 SDK 水印 |
 | 旧证据 | 原正式 R5b/D10 固定/自动各 4 对、Game View LocalPass、Development Player 1370 帧运行链路等仅复用不重跑 | 不拼入本 B2 会话 |
 
 结论：三路同会话/同帧/同 ROI 采集已补齐，三路定量判定已给出（总体 **FAIL**）；C-VAL-01 测量工具（[Measure-CVal01.py](../Measure-CVal01.py)，冻结定义，`static`/`moving`/`disocclusion`/`exposure`/`coverage` 子命令，离线 16/16）已实际用于本轮结果。
@@ -45,13 +45,12 @@
 - **SSS Guide**：C-RT-10 同帧公式与关闭省略已在隔离/生产同帧独立参考中通过（见 [G8-GuideContract.md](../B2/WP-G/G8-GuideContract.md)）。
 - **测量子命令**：`python validation/Measure-CVal01.py coverage --size WxH --classic-mask <file> --rr-mask <file>`；阈值 `areaDeltaPoints=2.0`、`retain=0.98`；离线自测 16/16 包含 coverage 边界用例。
 
-仍缺（导致 PARTIAL，不能算 PASS）：
-- 本轮 B2 会话只导出最终 LDR capture（`captures/{static,moving}/{noisy,classic,rr}/*.raw`）与执行 FP16 读回，没有导出透明/粒子贡献 mask；冻结 `RRGuideCapture` 生产路径当前只在 RR 请求时采集 guide，Noisy/Classic 尚无同判定 mask 导出，且本轮未构建固定透明/粒子探针场景；
-- 因此没有同一次采集/同判定/同 ROI 的 **RR 贡献 mask** 与 **Noisy 贡献 mask**，无法计算 `coverage_RR`、`areaDeltaPoints`、`retainRatio`，item 5 维持 PARTIAL（不伪造 mask，不用跨事件差异生成 mask）；
-- 透明/粒子/SSS 的真实 RR-active 场景（含固定透明/粒子探针或等效内容）与 coverage preflight / `RRGuideCoverageReport` 的同链一致性证据仍缺。
+本轮补测（2026-12-27，独立 Item5 采集会话 `df297c1c…`）：
+- 证据目录 `E:/DLSSRR-Evidence/RR-B3Item5Capture-20261227-2/`（[Item5Capture.xml](file:///E:/DLSSRR-Evidence/RR-B3Item5Capture-20261227-2/Item5Capture.xml)、[Evidence.sha256](file:///E:/DLSSRR-Evidence/RR-B3Item5Capture-20261227-2/Evidence.sha256) 90/90 校验一致；72 相机帧 / 4 次真实 evaluate 全 Success、0 D3D12 错误）。
+- 三路 Noisy / Classic / RR 各 4 帧，在同一渲染事件中读回 `RenderTransparency` 前后的 640×360 RGBA16F `colorBuffer`，按 RGB 是否变化生成同判定、同 ROI 的贡献 mask；12 个 mask 与独立前后差异复算逐像素一致，同 ordinal 三路 mask 逐字节相等。
+- 冻结 `Measure-CVal01.py coverage` 结果：4/4 **PASS**（coverageClassic = coverageRR = 0.00013020833（ordinal 0/3）或 0.00008246528（ordinal 1/2）；`areaDeltaPoints=0.0` ≤ 2.0；`retainRatio=1.0` ≥ 0.98）。归档 [Item5.md](Item5.md) 与 [B3-Item5-Coverage-000.json](B3-Item5-Coverage-000.json)–[003.json](B3-Item5-Coverage-003.json)。
+- 范围：这是 Sponza_2 / Camera_1 固定相机受控挂链透明内容的透明贡献判定，不覆盖粒子 / SSS / 通用 Forward 材质；`Measure-CVal01.py` 与冻结阈值未改。
 
-## 建议补齐方式（只补证据与验收）
-
-1. 基于当前生产路径，在独立采集会话中建立固定透明/粒子探针场景（或等效受控内容），为 Noisy/Classic/RR 导出同帧、同判定、同 ROI 的贡献 mask，保留执行回执/FP16 取证/预算审计。
-2. 用冻结 `Measure-CVal01.py coverage` 计算 item 5，并附 SHA-256 归档到 `validation/B3`；不得用跨事件两张 Guide 或 `StopNaNs` 差异生成 mask。
-3. 保持 `Sponza_2 / Camera_1` 静态签收范围与 `expectedDynamicKeys` 空集不变；若需固定透明/粒子测试场景，按 DESIGN 场景规则独立记录，不改变正式 Profile。
+仍缺（T9 保持 PARTIAL，不把透明子项通过扩大为 T9 全通过）：
+- 粒子系统与 SSS 皮肤的真实 RR-active 场景 / item 5 同判定 mask 尚未采集；透明/粒子/SSS 的 coverage preflight / `RRGuideCoverageReport` 同链一致性证据仍缺。
+- 通用 Forward/StackLit/LayeredLit 的 RR-active 支持或 unsupported→`ActiveMode=Off` 经典路径同链验收仍缺；受控 profile 声明 StackLit 不符→coverage 拒绝→Off/Classic→恢复真实 RR 已由 [CoverageRejectLive.md](CoverageRejectLive.md) 补 gate 路径 slice（会话 `c5a7ea0c…`，54/54 审计），但不替代真实材质覆盖（见 [Coverage.md](Coverage.md)）。

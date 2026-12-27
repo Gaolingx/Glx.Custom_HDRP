@@ -1,0 +1,842 @@
+{
+  "attribution": {
+    "b2MovingFrame0FullLaplacianRatio": 39.252350407116396,
+    "b2MovingFrame0FullMAD": 0.029452339844523154,
+    "b2MovingFrame0OutsideLaplacianRatio": 0.5129630253796079,
+    "b2MovingFrame0OutsideMAD": 0.0010171634987455557,
+    "b2MovingFrame0WatermarkShareOfRRLapVar": 0.9873750822587413,
+    "b2StaticFrame0FullMAD": 0.029447543888239874,
+    "b2StaticFrame0FullRatio": 0.971720467820058,
+    "b2StaticFrame0OutsideMAD": 0.001013558924151035,
+    "b2StaticFrame0OutsideRatio": 1.0002825332968142,
+    "frozenVerdictUnchanged": "FAIL",
+    "productionPathFinding": "no exposure/tonemap/colorspace/guide defect detected outside the SDK watermark box",
+    "r5bAutoFullRatioRange": [
+      0.9612126475347427,
+      0.9630291182365315
+    ],
+    "r5bAutoOutsideRatioRange": [
+      0.9836473413958937,
+      0.9856209506707363
+    ],
+    "r5bFixedFullRatioRange": [
+      0.971331126593415,
+      0.9716532155525345
+    ],
+    "r5bFixedOutsideRatioRange": [
+      0.9998881044081169,
+      1.0002190808331894
+    ],
+    "watermarkFrameFraction": 0.030694444444444444
+  },
+  "b2": {
+    "disocclusionWindow0to7": [
+      {
+        "fullFractionOver010": 0.031176215277777777,
+        "fullMAD": 0.029452339844523154,
+        "ordinal": 0,
+        "outsideFractionOver010": 0.0004970267946697235,
+        "outsideMAD": 0.0010171634987455557
+      },
+      {
+        "fullFractionOver010": 0.030907118055555554,
+        "fullMAD": 0.029238772681199832,
+        "ordinal": 1,
+        "outsideFractionOver010": 0.00021940822467402207,
+        "outsideMAD": 0.000794642003631151
+      },
+      {
+        "fullFractionOver010": 0.030911458333333332,
+        "fullMAD": 0.029226380104054143,
+        "ordinal": 2,
+        "outsideFractionOver010": 0.00022388594354492047,
+        "outsideMAD": 0.0007840780600599872
+      },
+      {
+        "fullFractionOver010": 0.030941840277777778,
+        "fullMAD": 0.0293735943681503,
+        "ordinal": 3,
+        "outsideFractionOver010": 0.00025522997564120936,
+        "outsideMAD": 0.0009312147827283037
+      },
+      {
+        "fullFractionOver010": 0.0309375,
+        "fullMAD": 0.029265781228879465,
+        "ordinal": 4,
+        "outsideFractionOver010": 0.00025075225677031093,
+        "outsideMAD": 0.0008228233048196785
+      },
+      {
+        "fullFractionOver010": 0.030980902777777777,
+        "fullMAD": 0.029281813816829892,
+        "ordinal": 5,
+        "outsideFractionOver010": 0.00029552944547929505,
+        "outsideMAD": 0.0008399444635117134
+      },
+      {
+        "fullFractionOver010": 0.030872395833333333,
+        "fullMAD": 0.029240500939880672,
+        "ordinal": 6,
+        "outsideFractionOver010": 0.00018358647370683479,
+        "outsideMAD": 0.0007953561347622413
+      },
+      {
+        "fullFractionOver010": 0.030963541666666667,
+        "fullMAD": 0.0293773308189966,
+        "ordinal": 7,
+        "outsideFractionOver010": 0.0002776185699957014,
+        "outsideMAD": 0.0009381027129926732
+      }
+    ],
+    "movingSamples": [
+      {
+        "fullFrameFractionOver010": 0.031176215277777777,
+        "fullFrameLaplacianClassic": 0.0002518904983546769,
+        "fullFrameLaplacianRR": 0.009887294105640954,
+        "fullFrameMAD": 0.029452339844523154,
+        "fullFrameMeanYClassic": 0.9969131605296258,
+        "fullFrameMeanYRR": 0.9687090784334681,
+        "fullFrameRatioRRClassic": 0.9717085868530677,
+        "inBoxMeanYClassic": 0.992989888889958,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 0,
+        "outsideFractionOver010": 0.0004970267946697235,
+        "outsideLaplacianClassic": 0.00024334361073095664,
+        "outsideLaplacianNoisy": 0.0015921696774087739,
+        "outsideLaplacianRR": 0.00012482627476734915,
+        "outsideMAD": 0.0010171634987455557,
+        "outsideMeanYClassic": 0.9970373965279588,
+        "outsideMeanYRR": 0.9973080186415119,
+        "outsideRatioRRClassic": 1.0002714262418797
+      },
+      {
+        "fullFrameFractionOver010": 0.030907118055555554,
+        "fullFrameLaplacianClassic": 0.00024355557900501823,
+        "fullFrameLaplacianRR": 0.00989832740078925,
+        "fullFrameMAD": 0.029238772681199832,
+        "fullFrameMeanYClassic": 0.9969678071595485,
+        "fullFrameMeanYRR": 0.9685598538388367,
+        "fullFrameRatioRRClassic": 0.9715056463040179,
+        "inBoxMeanYClassic": 0.9930590922314763,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 1,
+        "outsideFractionOver010": 0.00021940822467402207,
+        "outsideLaplacianClassic": 0.0002346980870171229,
+        "outsideLaplacianNoisy": 0.0015687099381382396,
+        "outsideLaplacianRR": 0.00014052834227219505,
+        "outsideMAD": 0.000794642003631151,
+        "outsideMeanYClassic": 0.9970915821988241,
+        "outsideMeanYRR": 0.9971540686370204,
+        "outsideRatioRRClassic": 1.0000626687049734
+      },
+      {
+        "fullFrameFractionOver010": 0.030911458333333332,
+        "fullFrameLaplacianClassic": 0.00024572273173186534,
+        "fullFrameLaplacianRR": 0.009904392182870793,
+        "fullFrameMAD": 0.029226380104054143,
+        "fullFrameMeanYClassic": 0.9969297576970605,
+        "fullFrameMeanYRR": 0.9685521501115044,
+        "fullFrameRatioRRClassic": 0.9715349979610306,
+        "inBoxMeanYClassic": 0.9929889528954319,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 2,
+        "outsideFractionOver010": 0.00022388594354492047,
+        "outsideLaplacianClassic": 0.0002365329332568791,
+        "outsideLaplacianNoisy": 0.0015677483534610969,
+        "outsideLaplacianRR": 0.00014657734066948853,
+        "outsideMAD": 0.0007840780600599872,
+        "outsideMeanYClassic": 0.9970545489080018,
+        "outsideMeanYRR": 0.9971461209601622,
+        "outsideRatioRRClassic": 1.0000918425699583
+      },
+      {
+        "fullFrameFractionOver010": 0.030963541666666667,
+        "fullFrameLaplacianClassic": 0.00024250853803796688,
+        "fullFrameLaplacianRR": 0.009909833660487023,
+        "fullFrameMAD": 0.0293773308189966,
+        "fullFrameMeanYClassic": 0.9969549244662138,
+        "fullFrameMeanYRR": 0.9684521432469158,
+        "fullFrameRatioRRClassic": 0.9714101605601086,
+        "inBoxMeanYClassic": 0.9930428311523029,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 7,
+        "outsideFractionOver010": 0.0002776185699957014,
+        "outsideLaplacianClassic": 0.00023318860369321876,
+        "outsideLaplacianNoisy": 0.0015552135739295965,
+        "outsideLaplacianRR": 0.00015812320960660942,
+        "outsideMAD": 0.0009381027129926732,
+        "outsideMeanYClassic": 0.9970788064869007,
+        "outsideMeanYRR": 0.9970429472354111,
+        "outsideRatioRRClassic": 0.9999640356898007
+      },
+      {
+        "fullFrameFractionOver010": 0.03088107638888889,
+        "fullFrameLaplacianClassic": 0.00023060453659959628,
+        "fullFrameLaplacianRR": 0.009880195442273174,
+        "fullFrameMAD": 0.029245993437525396,
+        "fullFrameMeanYClassic": 0.9969839761758015,
+        "fullFrameMeanYRR": 0.9684657093960118,
+        "fullFrameRatioRRClassic": 0.9713954612498598,
+        "inBoxMeanYClassic": 0.992342548344791,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 30,
+        "outsideFractionOver010": 0.00019254191144863161,
+        "outsideLaplacianClassic": 0.00022131887638209734,
+        "outsideLaplacianNoisy": 0.0015228745268690128,
+        "outsideLaplacianRR": 0.00015826035410127672,
+        "outsideMAD": 0.0008247818008086105,
+        "outsideMeanYClassic": 0.9971309536153564,
+        "outsideMeanYRR": 0.9970569429759888,
+        "outsideRatioRRClassic": 0.999925776409709
+      },
+      {
+        "fullFrameFractionOver010": 0.03090277777777778,
+        "fullFrameLaplacianClassic": 0.0002425355523813125,
+        "fullFrameLaplacianRR": 0.009844965111411775,
+        "fullFrameMAD": 0.02914507282701027,
+        "fullFrameMeanYClassic": 0.9969309697028532,
+        "fullFrameMeanYRR": 0.9685587398532659,
+        "fullFrameRatioRRClassic": 0.9715404268581966,
+        "inBoxMeanYClassic": 0.9899852097985583,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 60,
+        "outsideFractionOver010": 0.00021493050580312365,
+        "outsideLaplacianClassic": 0.00023005261679273664,
+        "outsideLaplacianNoisy": 0.0015091949901402607,
+        "outsideLaplacianRR": 0.00015515811730832174,
+        "outsideMAD": 0.000795313886065602,
+        "outsideMeanYClassic": 0.9971509171077607,
+        "outsideMeanYRR": 0.9971529193755058,
+        "outsideRatioRRClassic": 1.0000020079886711
+      },
+      {
+        "fullFrameFractionOver010": 0.030972222222222224,
+        "fullFrameLaplacianClassic": 0.00024380834975207464,
+        "fullFrameLaplacianRR": 0.009858102925992311,
+        "fullFrameMAD": 0.029309168189523078,
+        "fullFrameMeanYClassic": 0.9968606657706235,
+        "fullFrameMeanYRR": 0.9684513460976768,
+        "fullFrameRatioRRClassic": 0.9715012131098735,
+        "inBoxMeanYClassic": 0.9899963495792627,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 119,
+        "outsideFractionOver010": 0.0002865740077374982,
+        "outsideLaplacianClassic": 0.00023324223708319153,
+        "outsideLaplacianNoisy": 0.001522702592977909,
+        "outsideLaplacianRR": 0.00016656378136155925,
+        "outsideMAD": 0.0009642528054747592,
+        "outsideMeanYClassic": 0.9970780341440711,
+        "outsideMeanYRR": 0.9970421248433033,
+        "outsideRatioRRClassic": 0.9999639854659935
+      }
+    ],
+    "staticSamples": [
+      {
+        "fullFrameFractionOver010": 0.03119357638888889,
+        "fullFrameLaplacianClassic": 0.0002541462922130696,
+        "fullFrameLaplacianRR": 0.009890414852743378,
+        "fullFrameMAD": 0.029447543888239874,
+        "fullFrameMeanYClassic": 0.9969064267065658,
+        "fullFrameMeanYRR": 0.9687143793321266,
+        "fullFrameRatioRRClassic": 0.971720467820058,
+        "inBoxMeanYClassic": 0.9929474700702999,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 0,
+        "outsideFractionOver010": 0.0005149376701533171,
+        "outsideLaplacianClassic": 0.00024574100659974777,
+        "outsideLaplacianNoisy": 0.0015363092962197469,
+        "outsideLaplacianRR": 0.00012155327438613456,
+        "outsideMAD": 0.001013558924151035,
+        "outsideMeanYClassic": 0.9970317927212691,
+        "outsideMeanYRR": 0.9973134874006953,
+        "outsideRatioRRClassic": 1.0002825332968142
+      },
+      {
+        "fullFrameFractionOver010": 0.030911458333333332,
+        "fullFrameLaplacianClassic": 0.0002532052990795103,
+        "fullFrameLaplacianRR": 0.009920982890453381,
+        "fullFrameMAD": 0.029206857569429173,
+        "fullFrameMeanYClassic": 0.9969706538608947,
+        "fullFrameMeanYRR": 0.968498365725247,
+        "fullFrameRatioRRClassic": 0.9714411973658551,
+        "inBoxMeanYClassic": 0.9931691231058878,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 1,
+        "outsideFractionOver010": 0.00022388594354492047,
+        "outsideLaplacianClassic": 0.00024544890805581717,
+        "outsideLaplacianNoisy": 0.001645175844010768,
+        "outsideLaplacianRR": 0.00016167349902308762,
+        "outsideMAD": 0.0007582319695297477,
+        "outsideMeanYClassic": 0.9970910347602867,
+        "outsideMeanYRR": 0.9970906334145176,
+        "outsideRatioRRClassic": 0.9999995974833239
+      },
+      {
+        "fullFrameFractionOver010": 0.031011284722222223,
+        "fullFrameLaplacianClassic": 0.0002455629414565859,
+        "fullFrameLaplacianRR": 0.009933205522123973,
+        "fullFrameMAD": 0.029273565995831793,
+        "fullFrameMeanYClassic": 0.9969284833442965,
+        "fullFrameMeanYRR": 0.9684051270803529,
+        "fullFrameRatioRRClassic": 0.9713887638476743,
+        "inBoxMeanYClassic": 0.9930137626172075,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 2,
+        "outsideFractionOver010": 0.0003268734775755839,
+        "outsideLaplacianClassic": 0.00023717221172969062,
+        "outsideLaplacianNoisy": 0.0015477099807307245,
+        "outsideLaplacianRR": 0.00018041198922042503,
+        "outsideMAD": 0.0008319725252106758,
+        "outsideMeanYClassic": 0.9970524485657734,
+        "outsideMeanYRR": 0.9969944422348017,
+        "outsideRatioRRClassic": 0.9999418221869321
+      },
+      {
+        "fullFrameFractionOver010": 0.03095920138888889,
+        "fullFrameLaplacianClassic": 0.00025350093881848707,
+        "fullFrameLaplacianRR": 0.009922074456032251,
+        "fullFrameMAD": 0.029154661074179102,
+        "fullFrameMeanYClassic": 0.9969308483386967,
+        "fullFrameMeanYRR": 0.9685581251903638,
+        "fullFrameRatioRRClassic": 0.9715399285761758,
+        "inBoxMeanYClassic": 0.9930658865241241,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 29,
+        "outsideFractionOver010": 0.00027314085112480296,
+        "outsideLaplacianClassic": 0.00024413605117900244,
+        "outsideLaplacianNoisy": 0.001534504886538732,
+        "outsideLaplacianRR": 0.0001662790266167871,
+        "outsideMAD": 0.000707651731496978,
+        "outsideMeanYClassic": 0.9970532378731601,
+        "outsideMeanYRR": 0.9971522852484253,
+        "outsideRatioRRClassic": 1.0000993401069298
+      },
+      {
+        "fullFrameFractionOver010": 0.030993923611111113,
+        "fullFrameLaplacianClassic": 0.00023526096246641543,
+        "fullFrameLaplacianRR": 0.009922218263035075,
+        "fullFrameMAD": 0.029336542591521027,
+        "fullFrameMeanYClassic": 0.9970207677802897,
+        "fullFrameMeanYRR": 0.9685528295522235,
+        "fullFrameRatioRRClassic": 0.9714469957416779,
+        "inBoxMeanYClassic": 0.9932372141287136,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 59,
+        "outsideFractionOver010": 0.0003089626020919903,
+        "outsideLaplacianClassic": 0.0002265654559649535,
+        "outsideLaplacianNoisy": 0.001559462506577607,
+        "outsideLaplacianRR": 0.0001672101098790235,
+        "outsideMAD": 0.0008898674535556616,
+        "outsideMeanYClassic": 0.9971405794090328,
+        "outsideMeanYRR": 0.9971468219163419,
+        "outsideRatioRRClassic": 1.0000062604084499
+      }
+    ]
+  },
+  "executionDumps": {
+    "BeforeNative": {
+      "boxMeanRGB": 0.0,
+      "meanRGB": 0.0
+    },
+    "BeforePost": {
+      "boxMeanRGB": 0.0663449731887196,
+      "meanRGB": 192.08531721566794
+    },
+    "Fallback": {
+      "boxMeanRGB": 148.44043541817643,
+      "meanRGB": 200.39110122492283
+    },
+    "NativeOutput": {
+      "boxMeanRGB": 0.0663449731887196,
+      "meanRGB": 192.08531721566794
+    },
+    "PostChainInput": {
+      "boxMeanRGB": 0.0663449731887196,
+      "meanRGB": 192.08531721566794
+    }
+  },
+  "formal": {
+    "fixed-exposure": [
+      {
+        "fullFrameFractionOver010": 0.0310546875,
+        "fullFrameMAD": 0.0293547942741489,
+        "fullFrameMeanYClassic": 0.9969484930342151,
+        "fullFrameMeanYRR": 0.9686865716297602,
+        "fullFrameRatioRRClassic": 0.9716515731736154,
+        "inBoxMeanYClassic": 0.9931729863142206,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 0,
+        "outsideFractionOver010": 0.000371650666284568,
+        "outsideMAD": 0.0009107309672286319,
+        "outsideMeanYClassic": 0.9970680498453798,
+        "outsideMeanYRR": 0.9972847991277282,
+        "outsideRatioRRClassic": 1.000217386649168
+      },
+      {
+        "fullFrameFractionOver010": 0.030980902777777777,
+        "fullFrameMAD": 0.029345078493857868,
+        "fullFrameMeanYClassic": 0.9968972637061815,
+        "fullFrameMeanYRR": 0.9687248011323384,
+        "fullFrameRatioRRClassic": 0.9717398536443907,
+        "inBoxMeanYClassic": 0.992990179402063,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 1,
+        "outsideFractionOver010": 0.00029552944547929505,
+        "outsideMAD": 0.0009064963647771861,
+        "outsideMeanYClassic": 0.9970209871094211,
+        "outsideMeanYRR": 0.9973242392220916,
+        "outsideRatioRRClassic": 1.0003041582038805
+      },
+      {
+        "fullFrameFractionOver010": 0.031085069444444443,
+        "fullFrameMAD": 0.029316579845165714,
+        "fullFrameMeanYClassic": 0.9970017733123575,
+        "fullFrameMeanYRR": 0.9686930232353553,
+        "fullFrameRatioRRClassic": 0.9716061186301088,
+        "inBoxMeanYClassic": 0.9932636139441355,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 2,
+        "outsideFractionOver010": 0.00040299469838085683,
+        "outsideMAD": 0.0008684365704826565,
+        "outsideMeanYClassic": 0.9971201474663017,
+        "outsideMeanYRR": 0.9972914550326263,
+        "outsideRatioRRClassic": 1.0001718023317048
+      },
+      {
+        "fullFrameFractionOver010": 0.031050347222222222,
+        "fullFrameMAD": 0.029285190176109817,
+        "fullFrameMeanYClassic": 0.9969552471426693,
+        "fullFrameMeanYRR": 0.9685674773184342,
+        "fullFrameRatioRRClassic": 0.9715255324593596,
+        "inBoxMeanYClassic": 0.9931094244852001,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 3,
+        "outsideFractionOver010": 0.00036717294741366957,
+        "outsideMAD": 0.0008409355321135861,
+        "outsideMeanYClassic": 0.9970770306083951,
+        "outsideMeanYRR": 0.9971619335249845,
+        "outsideRatioRRClassic": 1.0000851518127316
+      }
+    ]
+  },
+  "frameSize": [
+    640,
+    360
+  ],
+  "presence": {
+    "b2/moving/classic/000-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 254.19570135746605,
+      "meanY": 0.992989888889958,
+      "minCodeR": 227,
+      "patternSha256": "bef3c292768c06aca5e9a1924f0cc34677b666952d92ff0a805896e2156fe425",
+      "pixels": 7072
+    },
+    "b2/moving/classic/119-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 253.79878393665157,
+      "meanY": 0.9899963495792627,
+      "minCodeR": 227,
+      "patternSha256": "51150d4b49b175a1580200c1f7a371e6d1e6dca4db120292e3c9ad4633b0e0b4",
+      "pixels": 7072
+    },
+    "b2/moving/noisy/000-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 254.09162895927602,
+      "meanY": 0.9922785103491508,
+      "minCodeR": 215,
+      "patternSha256": "37a1143c7463e934f8def245a0b44c241d4277e1eab56a368633bbce0dda3821",
+      "pixels": 7072
+    },
+    "b2/moving/noisy/119-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 253.65087669683257,
+      "meanY": 0.9888948112915427,
+      "minCodeR": 215,
+      "patternSha256": "a4edc3dc2f1a9289da5d0ac71a0a0a48233e2d1c58f5bfa8aa39c75ca3530347",
+      "pixels": 7072
+    },
+    "b2/moving/rr/000-LDR.raw": {
+      "darkLt200": 7072,
+      "darkRowRange": [
+        296,
+        308
+      ],
+      "matchesRRWatermark": true,
+      "maxCodeR": 127,
+      "meanCodeR": 40.459700226244344,
+      "meanY": 0.06557783991791526,
+      "minCodeR": 0,
+      "patternSha256": "dee32eed5a9fb0cf9136d07038107ea9ae2cc76d837fd9561a7bfdb5c080703f",
+      "pixels": 7072
+    },
+    "b2/moving/rr/119-LDR.raw": {
+      "darkLt200": 7072,
+      "darkRowRange": [
+        296,
+        308
+      ],
+      "matchesRRWatermark": true,
+      "maxCodeR": 127,
+      "meanCodeR": 40.459700226244344,
+      "meanY": 0.06557783991791526,
+      "minCodeR": 0,
+      "patternSha256": "dee32eed5a9fb0cf9136d07038107ea9ae2cc76d837fd9561a7bfdb5c080703f",
+      "pixels": 7072
+    },
+    "b2/static/classic/000-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 254.19004524886878,
+      "meanY": 0.9929474700702999,
+      "minCodeR": 227,
+      "patternSha256": "d7429a5e12b2fbe6837220cad9183447a752be6e592c257294cdbccc0bcf08e7",
+      "pixels": 7072
+    },
+    "b2/static/classic/059-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 254.2258201357466,
+      "meanY": 0.9932372141287136,
+      "minCodeR": 227,
+      "patternSha256": "25415f4e251ff88b9cd9c5ae4ded53b52064f615737a9f18572c27e1f2035937",
+      "pixels": 7072
+    },
+    "b2/static/noisy/000-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 254.0726809954751,
+      "meanY": 0.9921442092915688,
+      "minCodeR": 215,
+      "patternSha256": "1bd785631e07e174d317ac9ff4bc4b442c40396fb61973d9481c696c22886847",
+      "pixels": 7072
+    },
+    "b2/static/noisy/059-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 254.08130656108597,
+      "meanY": 0.9921475649471847,
+      "minCodeR": 218,
+      "patternSha256": "9bc14e9b8f44535877f156dd1c3ecd93ef9ed47fcfe43e6b151418cd329c07ed",
+      "pixels": 7072
+    },
+    "b2/static/rr/000-LDR.raw": {
+      "darkLt200": 7072,
+      "darkRowRange": [
+        296,
+        308
+      ],
+      "matchesRRWatermark": true,
+      "maxCodeR": 127,
+      "meanCodeR": 40.459700226244344,
+      "meanY": 0.06557783991791526,
+      "minCodeR": 0,
+      "patternSha256": "dee32eed5a9fb0cf9136d07038107ea9ae2cc76d837fd9561a7bfdb5c080703f",
+      "pixels": 7072
+    },
+    "b2/static/rr/059-LDR.raw": {
+      "darkLt200": 7072,
+      "darkRowRange": [
+        296,
+        308
+      ],
+      "matchesRRWatermark": true,
+      "maxCodeR": 127,
+      "meanCodeR": 40.459700226244344,
+      "meanY": 0.06557783991791526,
+      "minCodeR": 0,
+      "patternSha256": "dee32eed5a9fb0cf9136d07038107ea9ae2cc76d837fd9561a7bfdb5c080703f",
+      "pixels": 7072
+    },
+    "formal/fixed-exposure/classic/000-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 254.2112556561086,
+      "meanY": 0.9931729863142206,
+      "minCodeR": 228,
+      "patternSha256": "59062c7e007a5f0521bb3e3863d6466ebc2684149b06f05c2928dec582a12cca",
+      "pixels": 7072
+    },
+    "formal/fixed-exposure/rr/000-LDR.raw": {
+      "darkLt200": 7072,
+      "darkRowRange": [
+        296,
+        308
+      ],
+      "matchesRRWatermark": true,
+      "maxCodeR": 127,
+      "meanCodeR": 40.459700226244344,
+      "meanY": 0.06557783991791526,
+      "minCodeR": 0,
+      "patternSha256": "dee32eed5a9fb0cf9136d07038107ea9ae2cc76d837fd9561a7bfdb5c080703f",
+      "pixels": 7072
+    },
+    "r5b/automatic-exposure/classic/000-LDR.raw": {
+      "darkLt200": 7041,
+      "darkRowRange": [
+        0,
+        359
+      ],
+      "matchesRRWatermark": false,
+      "maxCodeR": 205,
+      "meanCodeR": 67.79411764705883,
+      "meanY": 0.09392543257325615,
+      "minCodeR": 8,
+      "patternSha256": "0d9212a4d558a1ac860cbca1fd95dea401955945695cd1708e1e1f9f48936b75",
+      "pixels": 7072
+    },
+    "r5b/automatic-exposure/classic/003-LDR.raw": {
+      "darkLt200": 7047,
+      "darkRowRange": [
+        0,
+        359
+      ],
+      "matchesRRWatermark": false,
+      "maxCodeR": 204,
+      "meanCodeR": 67.62697963800905,
+      "meanY": 0.09345413210610963,
+      "minCodeR": 8,
+      "patternSha256": "607b2338a7d25058d5b7b41d29bfb37dfdbeb74e1322770831c166982e2f66f0",
+      "pixels": 7072
+    },
+    "r5b/automatic-exposure/rr/000-LDR.raw": {
+      "darkLt200": 7072,
+      "darkRowRange": [
+        0,
+        359
+      ],
+      "matchesRRWatermark": true,
+      "maxCodeR": 1,
+      "meanCodeR": 0.3185803167420814,
+      "meanY": 9.66977225587572e-05,
+      "minCodeR": 0,
+      "patternSha256": "d019a82491b1fdd0e0c2cd9f72c105cb834b3b9e9e1928cb91e8dc152b72d3d0",
+      "pixels": 7072
+    },
+    "r5b/automatic-exposure/rr/003-LDR.raw": {
+      "darkLt200": 7072,
+      "darkRowRange": [
+        0,
+        359
+      ],
+      "matchesRRWatermark": true,
+      "maxCodeR": 1,
+      "meanCodeR": 0.3185803167420814,
+      "meanY": 9.66977225587572e-05,
+      "minCodeR": 0,
+      "patternSha256": "d019a82491b1fdd0e0c2cd9f72c105cb834b3b9e9e1928cb91e8dc152b72d3d0",
+      "pixels": 7072
+    },
+    "r5b/fixed-exposure/classic/000-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 254.2112556561086,
+      "meanY": 0.9931729863142206,
+      "minCodeR": 228,
+      "patternSha256": "59062c7e007a5f0521bb3e3863d6466ebc2684149b06f05c2928dec582a12cca",
+      "pixels": 7072
+    },
+    "r5b/fixed-exposure/classic/003-LDR.raw": {
+      "darkLt200": 0,
+      "darkRowRange": null,
+      "matchesRRWatermark": true,
+      "maxCodeR": 255,
+      "meanCodeR": 254.20757918552036,
+      "meanY": 0.9931094244852001,
+      "minCodeR": 227,
+      "patternSha256": "5f706afda1f939ee4c8c01655f7e60e98174f8fbda8fa1498e6b81cee64914cf",
+      "pixels": 7072
+    },
+    "r5b/fixed-exposure/rr/000-LDR.raw": {
+      "darkLt200": 7072,
+      "darkRowRange": [
+        296,
+        308
+      ],
+      "matchesRRWatermark": true,
+      "maxCodeR": 127,
+      "meanCodeR": 40.459700226244344,
+      "meanY": 0.06557783991791526,
+      "minCodeR": 0,
+      "patternSha256": "dee32eed5a9fb0cf9136d07038107ea9ae2cc76d837fd9561a7bfdb5c080703f",
+      "pixels": 7072
+    },
+    "r5b/fixed-exposure/rr/003-LDR.raw": {
+      "darkLt200": 7072,
+      "darkRowRange": [
+        296,
+        308
+      ],
+      "matchesRRWatermark": true,
+      "maxCodeR": 127,
+      "meanCodeR": 40.459700226244344,
+      "meanY": 0.06557783991791526,
+      "minCodeR": 0,
+      "patternSha256": "dee32eed5a9fb0cf9136d07038107ea9ae2cc76d837fd9561a7bfdb5c080703f",
+      "pixels": 7072
+    }
+  },
+  "r5b": {
+    "automatic-exposure": [
+      {
+        "fullFrameFractionOver010": 0.021631944444444443,
+        "fullFrameMAD": 0.01150488800370133,
+        "fullFrameMeanYClassic": 0.12592662090428158,
+        "fullFrameMeanYRR": 0.12126043957096401,
+        "fullFrameRatioRRClassic": 0.9629452350915984,
+        "inBoxMeanYClassic": 0.09392543257325615,
+        "inBoxMeanYRR": 9.66977225587572e-05,
+        "ordinal": 0,
+        "outsideFractionOver010": 0.0123898481157759,
+        "outsideMAD": 0.008897985846775392,
+        "outsideMeanYClassic": 0.12693998422584005,
+        "outsideMeanYRR": 0.1250972624608476,
+        "outsideRatioRRClassic": 0.985483519820563
+      },
+      {
+        "fullFrameFractionOver010": 0.03745659722222222,
+        "fullFrameMAD": 0.015213686238170519,
+        "fullFrameMeanYClassic": 0.12559837207452,
+        "fullFrameMeanYRR": 0.12095488951086879,
+        "fullFrameRatioRRClassic": 0.9630291182365315,
+        "inBoxMeanYClassic": 0.09389010154776625,
+        "inBoxMeanYRR": 9.66977225587572e-05,
+        "ordinal": 1,
+        "outsideFractionOver010": 0.028706655681329702,
+        "outsideMAD": 0.012725347280334845,
+        "outsideMeanYClassic": 0.12660245973556206,
+        "outsideMeanYRR": 0.12478203672181828,
+        "outsideRatioRRClassic": 0.9856209506707363
+      },
+      {
+        "fullFrameFractionOver010": 0.04583767361111111,
+        "fullFrameMAD": 0.017332714099946973,
+        "fullFrameMeanYClassic": 0.12566777436049362,
+        "fullFrameMeanYRR": 0.12080620238808645,
+        "fullFrameRatioRRClassic": 0.961314091881176,
+        "inBoxMeanYClassic": 0.09339122893508997,
+        "inBoxMeanYRR": 9.66977225587572e-05,
+        "ordinal": 2,
+        "outsideFractionOver010": 0.037375519415389025,
+        "outsideMAD": 0.014927274698617111,
+        "outsideMeanYClassic": 0.12668985725761558,
+        "outsideMeanYRR": 0.1246286412089894,
+        "outsideRatioRRClassic": 0.9837302204513907
+      },
+      {
+        "fullFrameFractionOver010": 0.03453125,
+        "fullFrameMAD": 0.01380092109057194,
+        "fullFrameMeanYClassic": 0.1256378459519279,
+        "fullFrameMeanYRR": 0.12076468653801477,
+        "fullFrameRatioRRClassic": 0.9612126475347427,
+        "inBoxMeanYClassic": 0.09345413210610963,
+        "inBoxMeanYRR": 9.66977225587572e-05,
+        "ordinal": 3,
+        "outsideFractionOver010": 0.02570658403782777,
+        "outsideMAD": 0.011281650501984987,
+        "outsideMeanYClassic": 0.12665698920453225,
+        "outsideMeanYRR": 0.12458581070024656,
+        "outsideRatioRRClassic": 0.9836473413958937
+      }
+    ],
+    "fixed-exposure": [
+      {
+        "fullFrameFractionOver010": 0.031002604166666666,
+        "fullFrameMAD": 0.029340546300874574,
+        "fullFrameMeanYClassic": 0.9969484930342151,
+        "fullFrameMeanYRR": 0.9686882089969486,
+        "fullFrameRatioRRClassic": 0.9716532155525345,
+        "inBoxMeanYClassic": 0.9931729863142206,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 0,
+        "outsideFractionOver010": 0.0003179180398337871,
+        "outsideMAD": 0.000896031811536533,
+        "outsideMeanYClassic": 0.9970680498453798,
+        "outsideMeanYRR": 0.9972864883444864,
+        "outsideRatioRRClassic": 1.0002190808331894
+      },
+      {
+        "fullFrameFractionOver010": 0.031180555555555555,
+        "fullFrameMAD": 0.029427940981691922,
+        "fullFrameMeanYClassic": 0.9968972661800074,
+        "fullFrameMeanYRR": 0.9684802938262159,
+        "fullFrameRatioRRClassic": 0.9714945829245957,
+        "inBoxMeanYClassic": 0.9929902599972992,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 1,
+        "outsideFractionOver010": 0.0005015045135406219,
+        "outsideMAD": 0.000991980259440892,
+        "outsideMeanYClassic": 0.9970209871094211,
+        "outsideMeanYRR": 0.9970719892429998,
+        "outsideRatioRRClassic": 1.0000511545235637
+      },
+      {
+        "fullFrameFractionOver010": 0.03090277777777778,
+        "fullFrameMAD": 0.02927373045134565,
+        "fullFrameMeanYClassic": 0.9970017498888285,
+        "fullFrameMeanYRR": 0.968418832935122,
+        "fullFrameRatioRRClassic": 0.971331126593415,
+        "inBoxMeanYClassic": 0.9932625985478927,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 2,
+        "outsideFractionOver010": 0.00021493050580312365,
+        "outsideMAD": 0.0008242624433964257,
+        "outsideMeanYClassic": 0.9971201554550052,
+        "outsideMeanYRR": 0.9970085821050321,
+        "outsideRatioRRClassic": 0.9998881044081169
+      },
+      {
+        "fullFrameFractionOver010": 0.030924479166666668,
+        "fullFrameMAD": 0.029203741105054297,
+        "fullFrameMeanYClassic": 0.9969552471426693,
+        "fullFrameMeanYRR": 0.9684219468583797,
+        "fullFrameRatioRRClassic": 0.9713795575417576,
+        "inBoxMeanYClassic": 0.9931094244852001,
+        "inBoxMeanYRR": 0.06557783991791526,
+        "ordinal": 3,
+        "outsideFractionOver010": 0.0002373191001576157,
+        "outsideMAD": 0.0007569072599256313,
+        "outsideMeanYClassic": 0.9970770306083951,
+        "outsideMeanYRR": 0.997011794635116,
+        "outsideRatioRRClassic": 0.999934572784974
+      }
+    ]
+  },
+  "scope": "root-cause diagnostic only; frozen C-VAL-01 full-frame ROI/thresholds/verdicts unchanged",
+  "tool": "Diagnose-Watermark.py",
+  "toolSha256": "fa41ea12c74ab6a852e4c703d1c7af22bcb2436bbfdc1437e72a5ab29842636d",
+  "watermarkBoxRaw": {
+    "frameFraction": 0.030694444444444444,
+    "height": 13,
+    "pixels": 7072,
+    "width": 544,
+    "x0": 0,
+    "x1": 543,
+    "y0": 296,
+    "y1": 308
+  }
+}

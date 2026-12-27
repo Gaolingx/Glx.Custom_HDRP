@@ -1,0 +1,11 @@
+verdict: PASS
+evidence: E:\DLSSRR-Evidence\RR-B3PerfCapture-20261227
+checks: 49/49 passed
+session: f0b8c552f8f445ef8dbb1131b92edc30
+frames/evaluates: 1798/700 (success=700)
+Classic frameIntervalMs mean/p50/p95/max: 13.0655/12.9306/13.9640/24.8854
+RR frameIntervalMs mean/p50/p95/max: 16.2729/15.7876/17.8520/96.0358
+GC alloc bytes/frame mean Classic/RR: 0.00/0.00
+graphics driver bytes Classic first->last: 870451716->870415536; RR first->last: 887968260->887932712
+InfoQueue windows: 700; release: {'ticket': '703', 'lastWork': '5526', 'target': '5529', 'completed': '5530'}
+sdk stop: {'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '5535', 'completed': '5537', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}

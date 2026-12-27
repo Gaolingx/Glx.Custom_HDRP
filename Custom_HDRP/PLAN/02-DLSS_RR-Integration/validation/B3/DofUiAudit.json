@@ -1,0 +1,722 @@
+{
+  "evidence": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5",
+  "verdict": "PASS",
+  "scope": "B3 DoF after active RR + independent UI alpha-over final composite; UI excluded from RR input/DoF readbacks; fixed 640x360 output resolution; development SDK watermark unchanged",
+  "checks": [
+    {
+      "name": "exists:B2Capture.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\B2Capture.xml"
+    },
+    {
+      "name": "exists:FirstRR.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\FirstRR.xml"
+    },
+    {
+      "name": "exists:FirstRR.png",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\FirstRR.png"
+    },
+    {
+      "name": "exists:Control.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\Control.xml"
+    },
+    {
+      "name": "exists:SdkStop.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\SdkStop.xml"
+    },
+    {
+      "name": "exists:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\RenderBudget.jsonl"
+    },
+    {
+      "name": "exists:Editor.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\Editor.log"
+    },
+    {
+      "name": "exists:Command.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\Command.txt"
+    },
+    {
+      "name": "exists:Env.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\Env.txt"
+    },
+    {
+      "name": "exists:DlssdModules.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\DlssdModules.xml"
+    },
+    {
+      "name": "exists:Dxgi.csv",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\Dxgi.csv"
+    },
+    {
+      "name": "exists:Lifecycle.csv",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\Lifecycle.csv"
+    },
+    {
+      "name": "exists:sl.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\sl.log"
+    },
+    {
+      "name": "exists:Protected.before.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\Protected.before.sha256"
+    },
+    {
+      "name": "exists:Protected.after.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\Protected.after.sha256"
+    },
+    {
+      "name": "exists:Run-EditorHostControl.cs",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\Run-EditorHostControl.cs"
+    },
+    {
+      "name": "receipt.stage",
+      "pass": true,
+      "detail": "tag=b2-capture stage=dofui"
+    },
+    {
+      "name": "receipt.result",
+      "pass": true,
+      "detail": "{'stage': 'dofui', 'result': 'CapturedNotMeasured', 'viewport': '34072', 'device': '1', 'sdkCalls': '2'}"
+    },
+    {
+      "name": "receipt.sdkCalls",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "fixture.exists",
+      "pass": true,
+      "detail": "dofUiFixture receipt"
+    },
+    {
+      "name": "fixture.uiCamera",
+      "pass": true,
+      "detail": "{'canvasRenderMode': 'ScreenSpaceCamera', 'canvasLayer': '30', 'uiCameraDepth': '99', 'uiClear': 'SolidColor', 'uiClearColorMode': 'Color', 'uiBackgroundColor': '0,0,0,0', 'uiComposite': 'AlphaOverAfterDof', 'uiTargetWidth': '640', 'uiTargetHeight': '360', 'uiVolumeLayerMask': '0', 'uiCullingMask': '1073741824', 'uiCameraPos': '0,0,0', 'uiCameraForward': '0,0,1', 'mainCameraPos': '1,5.75,7.5', 'probeLayer': '0', 'cubeLayer': '0', 'uiRect': '24,24,96,64', 'uiColor': '1,0,1,1', 'dofMode': 'Manual', 'focusDistance': '0.450000018', 'nearFocusStart': '0', 'nearFocusEnd': '0.225000009', 'farFocusStart': '0.5', 'farFocusEnd': '0.9', 'nearProbeDepth': '0.450000018', 'farProbeDepth': '1.35', 'nearProbeRect': '352,36,498,136', 'farProbeRect': '352,209,498,309', 'targetWidth': '640', 'targetHeight': '360'}"
+    },
+    {
+      "name": "fixture.dof",
+      "pass": true,
+      "detail": "focus=0.450000018 near=0.450000018 far=1.35"
+    },
+    {
+      "name": "fixture.probeLayers",
+      "pass": true,
+      "detail": "{'canvasRenderMode': 'ScreenSpaceCamera', 'canvasLayer': '30', 'uiCameraDepth': '99', 'uiClear': 'SolidColor', 'uiClearColorMode': 'Color', 'uiBackgroundColor': '0,0,0,0', 'uiComposite': 'AlphaOverAfterDof', 'uiTargetWidth': '640', 'uiTargetHeight': '360', 'uiVolumeLayerMask': '0', 'uiCullingMask': '1073741824', 'uiCameraPos': '0,0,0', 'uiCameraForward': '0,0,1', 'mainCameraPos': '1,5.75,7.5', 'probeLayer': '0', 'cubeLayer': '0', 'uiRect': '24,24,96,64', 'uiColor': '1,0,1,1', 'dofMode': 'Manual', 'focusDistance': '0.450000018', 'nearFocusStart': '0', 'nearFocusEnd': '0.225000009', 'farFocusStart': '0.5', 'farFocusEnd': '0.9', 'nearProbeDepth': '0.450000018', 'farProbeDepth': '1.35', 'nearProbeRect': '352,36,498,136', 'farProbeRect': '352,209,498,309', 'targetWidth': '640', 'targetHeight': '360'}"
+    },
+    {
+      "name": "registration",
+      "pass": true,
+      "detail": "{'generation': '1', 'ticket': '1', 'target': '133', 'completed': '134'}"
+    },
+    {
+      "name": "rrSample.count",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "rrSample.verified",
+      "pass": true,
+      "detail": "[{'segment': 'static', 'ordinal': '0', 'admission': '52', 'unityFrame': '53', 'actualExposure': '0.208333328', 'sdkImageVerified': 'true', 'submittedReset': 'true'}, {'segment': 'static', 'ordinal': '1', 'admission': '53', 'unityFrame': '54', 'actualExposure': '0.208333328', 'sdkImageVerified': 'true', 'submittedReset': 'false'}]"
+    },
+    {
+      "name": "rrSample.resetOnlyFirst",
+      "pass": true,
+      "detail": "first=true second=false"
+    },
+    {
+      "name": "rrInput.static",
+      "pass": true,
+      "detail": "[{'segment': 'registration', 'ordinal': '0', 'admission': '35', 'unityFrame': '36', 'guards': '0', 'inputCalls': '0', 'phase': '0'}, {'segment': 'static', 'ordinal': '0', 'admission': '52', 'unityFrame': '53', 'guards': '1', 'inputCalls': '1', 'phase': '5'}, {'segment': 'static', 'ordinal': '1', 'admission': '53', 'unityFrame': '54', 'guards': '1', 'inputCalls': '1', 'phase': '6'}]"
+    },
+    {
+      "name": "laneComplete.static",
+      "pass": true,
+      "detail": "[{'segment': 'static', 'lane': 'Noisy', 'evaluates': '0'}, {'segment': 'static', 'lane': 'Classic', 'evaluates': '0'}, {'segment': 'static', 'lane': 'RR', 'evaluates': '2'}, {'segment': 'moving', 'lane': 'Noisy', 'evaluates': '2'}, {'segment': 'moving', 'lane': 'Classic', 'evaluates': '2'}, {'segment': 'moving', 'lane': 'RR', 'evaluates': '2'}]"
+    },
+    {
+      "name": "dofUiSample.count",
+      "pass": true,
+      "detail": "6"
+    },
+    {
+      "name": "dofUiSample.perLane",
+      "pass": true,
+      "detail": "Counter({'Noisy': 2, 'Classic': 2, 'RR': 2})"
+    },
+    {
+      "name": "dofUiSample.admissions",
+      "pass": true,
+      "detail": "[52, 53]"
+    },
+    {
+      "name": "dofUiSample.allClean",
+      "pass": true,
+      "detail": "[{'segment': 'static', 'lane': 'Noisy', 'ordinal': '0', 'admission': '40', 'unityFrame': '41', 'width': '640', 'height': '360', 'dofActive': 'true', 'uiChanged': '6144', 'uiInside': '6144', 'uiOutside': '0', 'uiDisabledSceneRenderers': '249', 'mainCameraEnabled': 'false', 'uiOverlayWidth': '640', 'uiOverlayHeight': '360', 'uiComposite': 'AlphaOverAfterDof', 'uiMinX': '24', 'uiMinY': '272', 'uiMaxX': '119', 'uiMaxY': '335'}, {'segment': 'static', 'lane': 'Noisy', 'ordinal': '1', 'admission': '41', 'unityFrame': '42', 'width': '640', 'height': '360', 'dofActive': 'true', 'uiChanged': '6144', 'uiInside': '6144', 'uiOutside': '0', 'uiDisabledSceneRenderers': '249', 'mainCameraEnabled': 'false', 'uiOverlayWidth': '640', 'uiOverlayHeight': '360', 'uiComposite': 'AlphaOverAfterDof', 'uiMinX': '24', 'uiMinY': '272', 'uiMaxX': '119', 'uiMaxY': '335'}, {'segment': 'static', 'lane': 'Classic', 'ordinal': '0', 'admission': '46', 'unityFrame': '47', 'width': '640', 'height': '360', 'dofActive': 'true', 'uiChanged': '6144', 'uiInside': '6144', 'uiOutside': '0', 'uiDisabledSceneRenderers': '249', 'mainCameraEnabled': 'false', 'uiOverlayWidth': '640', 'uiOverlayHeight': '360', 'uiComposite': 'AlphaOverAfterDof', 'uiMinX': '24', 'uiMinY': '272', 'uiMaxX': '119', 'uiMaxY': '335'}, {'segment': 'static', 'lane': 'Classic', 'ordinal': '1', 'admission': '47', 'unityFrame': '48', 'width': '640', 'height': '360', 'dofActive': 'true', 'uiChanged': '6144', 'uiInside': '6144', 'uiOutside': '0', 'uiDisabledSceneRenderers': '249', 'mainCameraEnabled': 'false', 'uiOverlayWidth': '640', 'uiOverlayHeight': '360', 'uiComposite': 'AlphaOverAfterDof', 'uiMinX': '24', 'uiMinY': '272', 'uiMaxX': '119', 'uiMaxY': '335'}, {'segment': 'static', 'lane': 'RR', 'ordinal': '0', 'admission': '52', 'unityFrame': '53', 'width': '640', 'height': '360', 'dofActive': 'true', 'uiChanged': '6144', 'uiInside': '6144', 'uiOutside': '0', 'uiDisabledSceneRenderers': '249', 'mainCameraEnabled': 'false', 'uiOverlayWidth': '640', 'uiOverlayHeight': '360', 'uiComposite': 'AlphaOverAfterDof', 'uiMinX': '24', 'uiMinY': '272', 'uiMaxX': '119', 'uiMaxY': '335'}, {'segment': 'static', 'lane': 'RR', 'ordinal': '1', 'admission': '53', 'unityFrame': '54', 'width': '640', 'height': '360', 'dofActive': 'true', 'uiChanged': '6144', 'uiInside': '6144', 'uiOutside': '0', 'uiDisabledSceneRenderers': '249', 'mainCameraEnabled': 'false', 'uiOverlayWidth': '640', 'uiOverlayHeight': '360', 'uiComposite': 'AlphaOverAfterDof', 'uiMinX': '24', 'uiMinY': '272', 'uiMaxX': '119', 'uiMaxY': '335'}]"
+    },
+    {
+      "name": "uiRaw.size:Noisy:0",
+      "pass": true,
+      "detail": "lens=921600/921600/921600"
+    },
+    {
+      "name": "uiRaw.diff:Noisy:0",
+      "pass": true,
+      "detail": "changed=6144 inside=6144 outside=0 badOutside=0"
+    },
+    {
+      "name": "uiRaw.overlayRect:Noisy:0",
+      "pass": true,
+      "detail": "count=6144 badAlpha=0"
+    },
+    {
+      "name": "uiRaw.magenta:Noisy:0",
+      "pass": true,
+      "detail": "pre=0 postRect=6144"
+    },
+    {
+      "name": "dofPre.probes:Noisy:0",
+      "pass": true,
+      "detail": "near=0.082228 far=0.017313"
+    },
+    {
+      "name": "capture.size:Noisy:0",
+      "pass": true,
+      "detail": "921600"
+    },
+    {
+      "name": "capture.preUi:Noisy:0",
+      "pass": true,
+      "detail": "captureHash=e78b21a7e13676735f983fdb8b11ec2faf8c670e6b8bb27e6631983f54bca389 preHash=e78b21a7e13676735f983fdb8b11ec2faf8c670e6b8bb27e6631983f54bca389"
+    },
+    {
+      "name": "uiRaw.size:Noisy:1",
+      "pass": true,
+      "detail": "lens=921600/921600/921600"
+    },
+    {
+      "name": "uiRaw.diff:Noisy:1",
+      "pass": true,
+      "detail": "changed=6144 inside=6144 outside=0 badOutside=0"
+    },
+    {
+      "name": "uiRaw.overlayRect:Noisy:1",
+      "pass": true,
+      "detail": "count=6144 badAlpha=0"
+    },
+    {
+      "name": "uiRaw.magenta:Noisy:1",
+      "pass": true,
+      "detail": "pre=0 postRect=6144"
+    },
+    {
+      "name": "dofPre.probes:Noisy:1",
+      "pass": true,
+      "detail": "near=0.079952 far=0.020494"
+    },
+    {
+      "name": "capture.size:Noisy:1",
+      "pass": true,
+      "detail": "921600"
+    },
+    {
+      "name": "capture.preUi:Noisy:1",
+      "pass": true,
+      "detail": "captureHash=4131be76763357ef57660c19e2584f175a35787c94413a20a06a817560a28996 preHash=4131be76763357ef57660c19e2584f175a35787c94413a20a06a817560a28996"
+    },
+    {
+      "name": "uiRaw.size:Classic:0",
+      "pass": true,
+      "detail": "lens=921600/921600/921600"
+    },
+    {
+      "name": "uiRaw.diff:Classic:0",
+      "pass": true,
+      "detail": "changed=6144 inside=6144 outside=0 badOutside=0"
+    },
+    {
+      "name": "uiRaw.overlayRect:Classic:0",
+      "pass": true,
+      "detail": "count=6144 badAlpha=0"
+    },
+    {
+      "name": "uiRaw.magenta:Classic:0",
+      "pass": true,
+      "detail": "pre=0 postRect=6144"
+    },
+    {
+      "name": "dofPre.probes:Classic:0",
+      "pass": true,
+      "detail": "near=0.082220 far=0.017315"
+    },
+    {
+      "name": "capture.size:Classic:0",
+      "pass": true,
+      "detail": "921600"
+    },
+    {
+      "name": "capture.preUi:Classic:0",
+      "pass": true,
+      "detail": "captureHash=063c449f3bb0a2e44fe6172920124b09b728ce5f957d9182f138681d541eec34 preHash=063c449f3bb0a2e44fe6172920124b09b728ce5f957d9182f138681d541eec34"
+    },
+    {
+      "name": "uiRaw.size:Classic:1",
+      "pass": true,
+      "detail": "lens=921600/921600/921600"
+    },
+    {
+      "name": "uiRaw.diff:Classic:1",
+      "pass": true,
+      "detail": "changed=6144 inside=6144 outside=0 badOutside=0"
+    },
+    {
+      "name": "uiRaw.overlayRect:Classic:1",
+      "pass": true,
+      "detail": "count=6144 badAlpha=0"
+    },
+    {
+      "name": "uiRaw.magenta:Classic:1",
+      "pass": true,
+      "detail": "pre=0 postRect=6144"
+    },
+    {
+      "name": "dofPre.probes:Classic:1",
+      "pass": true,
+      "detail": "near=0.079951 far=0.020411"
+    },
+    {
+      "name": "capture.size:Classic:1",
+      "pass": true,
+      "detail": "921600"
+    },
+    {
+      "name": "capture.preUi:Classic:1",
+      "pass": true,
+      "detail": "captureHash=1a9e2aa3853ccfe14199a79c957ca2e846ee68582f2e3edb76aa7efc8c04196d preHash=1a9e2aa3853ccfe14199a79c957ca2e846ee68582f2e3edb76aa7efc8c04196d"
+    },
+    {
+      "name": "uiRaw.size:RR:0",
+      "pass": true,
+      "detail": "lens=921600/921600/921600"
+    },
+    {
+      "name": "uiRaw.diff:RR:0",
+      "pass": true,
+      "detail": "changed=6144 inside=6144 outside=0 badOutside=0"
+    },
+    {
+      "name": "uiRaw.overlayRect:RR:0",
+      "pass": true,
+      "detail": "count=6144 badAlpha=0"
+    },
+    {
+      "name": "uiRaw.magenta:RR:0",
+      "pass": true,
+      "detail": "pre=0 postRect=6144"
+    },
+    {
+      "name": "dofPre.probes:RR:0",
+      "pass": true,
+      "detail": "near=0.072861 far=0.023313"
+    },
+    {
+      "name": "readback.exists:52:BeforeNative",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\execution\\52\\BeforeNative.rgba16f"
+    },
+    {
+      "name": "readback.size:52:BeforeNative",
+      "pass": true,
+      "detail": "bytes=1843200"
+    },
+    {
+      "name": "readback.noUi:52:BeforeNative",
+      "pass": true,
+      "detail": "magInRect=0 magFrame=0"
+    },
+    {
+      "name": "readback.exists:52:Fallback",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\execution\\52\\Fallback.rgba16f"
+    },
+    {
+      "name": "readback.size:52:Fallback",
+      "pass": true,
+      "detail": "bytes=1843200"
+    },
+    {
+      "name": "readback.noUi:52:Fallback",
+      "pass": true,
+      "detail": "magInRect=0 magFrame=0"
+    },
+    {
+      "name": "readback.exists:52:NativeOutput",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\execution\\52\\NativeOutput.rgba16f"
+    },
+    {
+      "name": "readback.size:52:NativeOutput",
+      "pass": true,
+      "detail": "bytes=1843200"
+    },
+    {
+      "name": "readback.noUi:52:NativeOutput",
+      "pass": true,
+      "detail": "magInRect=0 magFrame=0"
+    },
+    {
+      "name": "readback.exists:52:BeforePost",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\execution\\52\\BeforePost.rgba16f"
+    },
+    {
+      "name": "readback.size:52:BeforePost",
+      "pass": true,
+      "detail": "bytes=1843200"
+    },
+    {
+      "name": "readback.noUi:52:BeforePost",
+      "pass": true,
+      "detail": "magInRect=0 magFrame=0"
+    },
+    {
+      "name": "readback.exists:52:PostChainInput",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\execution\\52\\PostChainInput.rgba16f"
+    },
+    {
+      "name": "readback.size:52:PostChainInput",
+      "pass": true,
+      "detail": "bytes=1843200"
+    },
+    {
+      "name": "readback.noUi:52:PostChainInput",
+      "pass": true,
+      "detail": "magInRect=0 magFrame=0"
+    },
+    {
+      "name": "dofOrder.chainProbes:52",
+      "pass": true,
+      "detail": "chain near=0.075561 far=0.079445"
+    },
+    {
+      "name": "dofOrder.farBlurredAfterRR:52",
+      "pass": true,
+      "detail": "nearKeep=0.9643 farKeep=0.2934"
+    },
+    {
+      "name": "capture.size:RR:0",
+      "pass": true,
+      "detail": "921600"
+    },
+    {
+      "name": "capture.preUi:RR:0",
+      "pass": true,
+      "detail": "captureHash=327e9f29610e476aedd729e304906ebe0724114af1901be198e91219ce0026fb preHash=327e9f29610e476aedd729e304906ebe0724114af1901be198e91219ce0026fb"
+    },
+    {
+      "name": "capture.noUi:0",
+      "pass": true,
+      "detail": "RR capture must remain pre-UI"
+    },
+    {
+      "name": "uiRaw.size:RR:1",
+      "pass": true,
+      "detail": "lens=921600/921600/921600"
+    },
+    {
+      "name": "uiRaw.diff:RR:1",
+      "pass": true,
+      "detail": "changed=6144 inside=6144 outside=0 badOutside=0"
+    },
+    {
+      "name": "uiRaw.overlayRect:RR:1",
+      "pass": true,
+      "detail": "count=6144 badAlpha=0"
+    },
+    {
+      "name": "uiRaw.magenta:RR:1",
+      "pass": true,
+      "detail": "pre=0 postRect=6144"
+    },
+    {
+      "name": "dofPre.probes:RR:1",
+      "pass": true,
+      "detail": "near=0.073803 far=0.024939"
+    },
+    {
+      "name": "readback.exists:53:BeforeNative",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\execution\\53\\BeforeNative.rgba16f"
+    },
+    {
+      "name": "readback.size:53:BeforeNative",
+      "pass": true,
+      "detail": "bytes=1843200"
+    },
+    {
+      "name": "readback.noUi:53:BeforeNative",
+      "pass": true,
+      "detail": "magInRect=0 magFrame=0"
+    },
+    {
+      "name": "readback.exists:53:Fallback",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\execution\\53\\Fallback.rgba16f"
+    },
+    {
+      "name": "readback.size:53:Fallback",
+      "pass": true,
+      "detail": "bytes=1843200"
+    },
+    {
+      "name": "readback.noUi:53:Fallback",
+      "pass": true,
+      "detail": "magInRect=0 magFrame=0"
+    },
+    {
+      "name": "readback.exists:53:NativeOutput",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\execution\\53\\NativeOutput.rgba16f"
+    },
+    {
+      "name": "readback.size:53:NativeOutput",
+      "pass": true,
+      "detail": "bytes=1843200"
+    },
+    {
+      "name": "readback.noUi:53:NativeOutput",
+      "pass": true,
+      "detail": "magInRect=0 magFrame=0"
+    },
+    {
+      "name": "readback.exists:53:BeforePost",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\execution\\53\\BeforePost.rgba16f"
+    },
+    {
+      "name": "readback.size:53:BeforePost",
+      "pass": true,
+      "detail": "bytes=1843200"
+    },
+    {
+      "name": "readback.noUi:53:BeforePost",
+      "pass": true,
+      "detail": "magInRect=0 magFrame=0"
+    },
+    {
+      "name": "readback.exists:53:PostChainInput",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3DofUi-20261227-5\\execution\\53\\PostChainInput.rgba16f"
+    },
+    {
+      "name": "readback.size:53:PostChainInput",
+      "pass": true,
+      "detail": "bytes=1843200"
+    },
+    {
+      "name": "readback.noUi:53:PostChainInput",
+      "pass": true,
+      "detail": "magInRect=0 magFrame=0"
+    },
+    {
+      "name": "dofOrder.chainProbes:53",
+      "pass": true,
+      "detail": "chain near=0.076576 far=0.080258"
+    },
+    {
+      "name": "dofOrder.farBlurredAfterRR:53",
+      "pass": true,
+      "detail": "nearKeep=0.9638 farKeep=0.3107"
+    },
+    {
+      "name": "capture.size:RR:1",
+      "pass": true,
+      "detail": "921600"
+    },
+    {
+      "name": "capture.preUi:RR:1",
+      "pass": true,
+      "detail": "captureHash=0932d3d5ac254d632f2d8ce2dc418bf6ee827251f774add68cfbcd7e6e3b213a preHash=0932d3d5ac254d632f2d8ce2dc418bf6ee827251f774add68cfbcd7e6e3b213a"
+    },
+    {
+      "name": "capture.noUi:1",
+      "pass": true,
+      "detail": "RR capture must remain pre-UI"
+    },
+    {
+      "name": "budget.singleSession",
+      "pass": true,
+      "detail": "{'0b57d6a7d68b4a739d8d5c7340874500'}"
+    },
+    {
+      "name": "budget.limits",
+      "pass": true,
+      "detail": "Counter({'cameraFrame': 67, 'capture': 6, 'evaluateCall': 2, 'begin': 1, 'end': 1})"
+    },
+    {
+      "name": "budget.captures",
+      "pass": true,
+      "detail": "6"
+    },
+    {
+      "name": "budget.success",
+      "pass": true,
+      "detail": "[(0, 'Success'), (0, 'Success')]"
+    },
+    {
+      "name": "release.exactAck",
+      "pass": true,
+      "detail": "release={'ticket': '5', 'lastWork': '214', 'target': '261', 'completed': '262'} lastTarget=214"
+    },
+    {
+      "name": "d3d12.infoQueueWindows",
+      "pass": true,
+      "detail": "3"
+    },
+    {
+      "name": "d3d12.infoQueueZero",
+      "pass": true,
+      "detail": "all windows observedError/Corruption/708 == 0"
+    },
+    {
+      "name": "d3d12.noErrors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "sdkStop.shutdown",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '267', 'completed': '269', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "sdkStop.knownUnloadResidency",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '267', 'completed': '269', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "control.onlyKnownUnloadError",
+      "pass": true,
+      "detail": "System.InvalidOperationException: SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    },
+    {
+      "name": "firstRr.sdk",
+      "pass": true,
+      "detail": "{'session': '0b57d6a7d68b4a739d8d5c7340874500', 'admission': '52', 'unityFrame': '53', 'ticket': '3', 'boundary': '201', 'completed': '209', 'sdkResult': '0', 'reset': 'true'}"
+    },
+    {
+      "name": "protected.unchanged",
+      "pass": true,
+      "detail": "lines=6/6"
+    }
+  ],
+  "metrics": {
+    "uiMarkerPixelsPerSample": 6144,
+    "uiSamples": 6,
+    "uiComposite": "AlphaOverAfterDof",
+    "dofOrder": {
+      "52": {
+        "postChainInputNear": {
+          "normalizedGradient": 0.07556083396278887,
+          "meanGradient": 0.05779417050331163,
+          "contrast": 0.7648694101467075,
+          "min": 0.23511787933435604,
+          "max": 0.9999872894810635
+        },
+        "postChainInputFar": {
+          "normalizedGradient": 0.07944456245731893,
+          "meanGradient": 0.07941052545347452,
+          "contrast": 0.9995715628258045,
+          "min": 0.0,
+          "max": 0.9995715628258045
+        },
+        "preUiNear": {
+          "normalizedGradient": 0.07286056431900452,
+          "meanGradient": 0.05465605230981286,
+          "contrast": 0.7501458823529411,
+          "min": 0.2498541176470588,
+          "max": 0.9999999999999999
+        },
+        "preUiFar": {
+          "normalizedGradient": 0.023312978381291337,
+          "meanGradient": 0.016743326219376655,
+          "contrast": 0.7181976470588234,
+          "min": 0.28180235294117645,
+          "max": 0.9999999999999999
+        },
+        "nearKeepRatio": 0.9642636336555769,
+        "farKeepRatio": 0.2934496416141266,
+        "preUiFarToNear": 0.31996703016491074,
+        "postChainFarToNear": 1.0513986981197516
+      },
+      "53": {
+        "postChainInputNear": {
+          "normalizedGradient": 0.07657626747497981,
+          "meanGradient": 0.06048841963450823,
+          "contrast": 0.7899107860574681,
+          "min": 0.2100763252340338,
+          "max": 0.999987111291502
+        },
+        "postChainInputFar": {
+          "normalizedGradient": 0.08025830953784753,
+          "meanGradient": 0.0802246155412861,
+          "contrast": 0.9995801805849706,
+          "min": 0.0,
+          "max": 0.9995801805849706
+        },
+        "preUiNear": {
+          "normalizedGradient": 0.07380255256377714,
+          "meanGradient": 0.057678055110933206,
+          "contrast": 0.781518431372549,
+          "min": 0.21848156862745097,
+          "max": 0.9999999999999999
+        },
+        "preUiFar": {
+          "normalizedGradient": 0.02493927101057037,
+          "meanGradient": 0.01719219454448446,
+          "contrast": 0.6893623529411763,
+          "min": 0.3106376470588236,
+          "max": 0.9999999999999999
+        },
+        "nearKeepRatio": 0.9637784002451029,
+        "farKeepRatio": 0.31073755669884523,
+        "preUiFarToNear": 0.33791881370253246,
+        "postChainFarToNear": 1.048083331615383
+      }
+    },
+    "session": "0b57d6a7d68b4a739d8d5c7340874500",
+    "cameraFrames": 67,
+    "evaluateCalls": 2,
+    "release": {
+      "ticket": "5",
+      "lastWork": "214",
+      "target": "261",
+      "completed": "262"
+    },
+    "infoQueueWindows": 3,
+    "sdkStop": {
+      "deviceGeneration": "1",
+      "ticket": "17",
+      "shutdownResult": "0",
+      "target": "267",
+      "completed": "269",
+      "unloadResult": "1",
+      "presentRestoreResult": "0",
+      "unloadError": "SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    }
+  }
+}

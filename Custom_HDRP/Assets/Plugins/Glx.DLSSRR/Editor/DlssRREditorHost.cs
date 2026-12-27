@@ -1412,8 +1412,14 @@ namespace Glx.DLSSRR.Editor
                     LastExposureScale = receipt.exposureScale;
                     Require(receipt.ordinal == admission && receipt.frame == (uint)unityFrame &&
                         receipt.viewport == unchecked((uint)cameraId), "Native execution receipt does not match the admitted frame.");
-                    Require(receipt.outcome == DlssRRExecutionOutcome.Success && receipt.sdkResult == 0 &&
-                        receipt.handoffAccepted && receipt.handoffEntries == 1,
+                    bool succeeded = receipt.outcome == DlssRRExecutionOutcome.Success && receipt.sdkResult == 0 &&
+                        receipt.handoffAccepted && receipt.handoffEntries == 1;
+                    if (!succeeded)
+                        service.ReportCameraState(cameraId, DlssRRActiveMode.Off, DlssRRAvailability.Faulted,
+                            receipt.outcome == DlssRRExecutionOutcome.Success
+                                ? DlssRRExecutionOutcome.SpatialFallback : receipt.outcome,
+                            receipt.failure, string.Empty);
+                    Require(succeeded,
                         $"RR execution failed: outcome={receipt.outcome} sdkResult={receipt.sdkResult} " +
                         $"failure={receipt.failure} handoffAccepted={receipt.handoffAccepted} entries={receipt.handoffEntries}");
                     if (!gameView || readbackFrame)

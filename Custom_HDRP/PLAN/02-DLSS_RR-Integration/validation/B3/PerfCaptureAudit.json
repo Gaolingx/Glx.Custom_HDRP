@@ -1,0 +1,409 @@
+{
+  "evidence": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227",
+  "verdict": "PASS",
+  "scope": "Editor D3D12 debug-layer supplemental perf session: Classic 1000 frames + RR 700 evaluated frames at 640x360 fixed exposure; not Player perf, not formal B2 three-lane, not a 1000-evaluated-RR-frame run",
+  "checks": [
+    {
+      "name": "exists:PerfCapture.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\PerfCapture.xml"
+    },
+    {
+      "name": "exists:Perf.csv",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\Perf.csv"
+    },
+    {
+      "name": "exists:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\RenderBudget.jsonl"
+    },
+    {
+      "name": "exists:Editor.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\Editor.log"
+    },
+    {
+      "name": "exists:SdkStop.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\SdkStop.xml"
+    },
+    {
+      "name": "exists:Control.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\Control.xml"
+    },
+    {
+      "name": "exists:Command.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\Command.txt"
+    },
+    {
+      "name": "exists:Env.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\Env.txt"
+    },
+    {
+      "name": "exists:Protected.before.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\Protected.before.sha256"
+    },
+    {
+      "name": "exists:Protected.after.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfCapture-20261227\\Protected.after.sha256"
+    },
+    {
+      "name": "receipt.stage",
+      "pass": true,
+      "detail": "tag=b2-capture stage=perf"
+    },
+    {
+      "name": "receipt.result",
+      "pass": true,
+      "detail": "{'stage': 'perf', 'result': 'PerfCaptured', 'viewport': '34078', 'device': '1', 'sdkCalls': '700'}"
+    },
+    {
+      "name": "receipt.sdkCalls",
+      "pass": true,
+      "detail": "700"
+    },
+    {
+      "name": "registration",
+      "pass": true,
+      "detail": "{'generation': '1', 'ticket': '1', 'target': '129', 'completed': '130'}"
+    },
+    {
+      "name": "summary.lanes",
+      "pass": true,
+      "detail": "['Classic', 'RR']"
+    },
+    {
+      "name": "summary.classicCounts",
+      "pass": true,
+      "detail": "{'lane': 'Classic', 'samples': '1000', 'evaluates': '0', 'wallSeconds': '13.0954484', 'renderCallMsP50': '11.5633', 'renderCallMsP95': '12.3156', 'renderCallMsMax': '23.3485', 'finishWaitMsP50': '0', 'finishWaitMsP95': '0', 'finishWaitMsMax': '0', 'frameIntervalMsP50': '12.9306', 'frameIntervalMsP95': '13.964', 'frameIntervalMsMax': '24.8854', 'gcAllocBytesPerFrameMean': '0', 'gcAllocBytesPerFrameMax': '0'}"
+    },
+    {
+      "name": "summary.rrCounts",
+      "pass": true,
+      "detail": "{'lane': 'RR', 'samples': '700', 'evaluates': '700', 'wallSeconds': '11.4114413', 'renderCallMsP50': '13.8571', 'renderCallMsP95': '15.2615', 'renderCallMsMax': '91.6662', 'finishWaitMsP50': '0.3362', 'finishWaitMsP95': '0.4829', 'finishWaitMsMax': '13.5073', 'frameIntervalMsP50': '15.7876', 'frameIntervalMsP95': '17.852', 'frameIntervalMsMax': '96.0358', 'gcAllocBytesPerFrameMean': '0', 'gcAllocBytesPerFrameMax': '0'}"
+    },
+    {
+      "name": "totals",
+      "pass": true,
+      "detail": "{'classicFrames': '1000', 'rrEvaluations': '700', 'rrSuccess': '700', 'gcAllocBytesTotal': '0', 'gcGen0Delta': '1', 'gcGen1Delta': '1', 'gcGen2Delta': '1', 'totalAllocatedStart': '404236402', 'totalAllocatedEnd': '406614710', 'totalReservedStart': '1065984000', 'totalReservedEnd': '1065984000', 'monoUsedStart': '701575168', 'monoUsedEnd': '728530944', 'graphicsDriverStart': '889598852', 'graphicsDriverEnd': '887850280', 'graphicsMemorySize': '16052', 'unityVersion': '2022.3.62f1', 'graphicsDevice': 'NVIDIA GeForce RTX 5060 Ti'}"
+    },
+    {
+      "name": "csv.rows",
+      "pass": true,
+      "detail": "1700"
+    },
+    {
+      "name": "csv.laneCounts",
+      "pass": true,
+      "detail": "Counter({'Classic': 1000, 'RR': 700})"
+    },
+    {
+      "name": "csv.columns",
+      "pass": true,
+      "detail": "['admission', 'finishWaitMs', 'frameIntervalMs', 'gcAllocBytes', 'gen0', 'gen1', 'gen2', 'graphicsDriverBytes', 'index', 'lane', 'monoUsedBytes', 'renderCallMs', 'sdkSuccess', 'tempAllocatorBytes', 'totalAllocatedBytes', 'totalReservedBytes', 'unityFrame']"
+    },
+    {
+      "name": "csv.order:Classic",
+      "pass": true,
+      "detail": "count=1000"
+    },
+    {
+      "name": "csv.sdkSuccess:Classic",
+      "pass": true,
+      "detail": "Counter({'True': 1000})"
+    },
+    {
+      "name": "csv.finite:Classic",
+      "pass": true,
+      "detail": "non-finite timing"
+    },
+    {
+      "name": "csv.classic.noFinishWait",
+      "pass": true,
+      "detail": "classic finish wait"
+    },
+    {
+      "name": "summary.p50:Classic",
+      "pass": true,
+      "detail": "12.9306 vs 12.9306"
+    },
+    {
+      "name": "summary.p95:Classic",
+      "pass": true,
+      "detail": "13.964 vs 13.964"
+    },
+    {
+      "name": "summary.gcMean:Classic",
+      "pass": true,
+      "detail": "0 vs 0.0"
+    },
+    {
+      "name": "csv.order:RR",
+      "pass": true,
+      "detail": "count=700"
+    },
+    {
+      "name": "csv.sdkSuccess:RR",
+      "pass": true,
+      "detail": "Counter({'True': 700})"
+    },
+    {
+      "name": "csv.finite:RR",
+      "pass": true,
+      "detail": "non-finite timing"
+    },
+    {
+      "name": "csv.rr.finishNonZero",
+      "pass": true,
+      "detail": "RR finish wait"
+    },
+    {
+      "name": "csv.rr.evaluateEveryFrame",
+      "pass": true,
+      "detail": "700 successes"
+    },
+    {
+      "name": "summary.p50:RR",
+      "pass": true,
+      "detail": "15.7876 vs 15.7876"
+    },
+    {
+      "name": "summary.p95:RR",
+      "pass": true,
+      "detail": "17.852 vs 17.852"
+    },
+    {
+      "name": "summary.gcMean:RR",
+      "pass": true,
+      "detail": "0 vs 0.0"
+    },
+    {
+      "name": "budget.singleSession",
+      "pass": true,
+      "detail": "{'f0b8c552f8f445ef8dbb1131b92edc30'}"
+    },
+    {
+      "name": "budget.evaluateCount",
+      "pass": true,
+      "detail": "Counter({'cameraFrame': 1798, 'evaluateCall': 700, 'begin': 1, 'end': 1})"
+    },
+    {
+      "name": "budget.allSuccess",
+      "pass": true,
+      "detail": "700 Success / sdkResult 0"
+    },
+    {
+      "name": "budget.frameLimit",
+      "pass": true,
+      "detail": "frames=1798 evaluates=700"
+    },
+    {
+      "name": "budget.end",
+      "pass": true,
+      "detail": "[{'event': 'end', 'session': 'f0b8c552f8f445ef8dbb1131b92edc30', 'cameraFrames': 1798, 'nativeEvaluateCalls': 700}]"
+    },
+    {
+      "name": "release.exactAck",
+      "pass": true,
+      "detail": "release={'ticket': '703', 'lastWork': '5526', 'target': '5529', 'completed': '5530'} lastTarget=5526"
+    },
+    {
+      "name": "d3d12.infoQueueWindows",
+      "pass": true,
+      "detail": "700"
+    },
+    {
+      "name": "d3d12.infoQueueZero",
+      "pass": true,
+      "detail": "all windows observedError/Corruption/708 == 0"
+    },
+    {
+      "name": "d3d12.noErrors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "sdkStop.shutdown",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '5535', 'completed': '5537', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "sdkStop.knownUnloadResidency",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '5535', 'completed': '5537', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "control.onlyKnownUnloadError",
+      "pass": true,
+      "detail": "System.InvalidOperationException: SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    },
+    {
+      "name": "protected.unchanged",
+      "pass": true,
+      "detail": "lines=6/6"
+    }
+  ],
+  "metrics": {
+    "perfSummary": {
+      "Classic": {
+        "lane": "Classic",
+        "samples": "1000",
+        "evaluates": "0",
+        "wallSeconds": "13.0954484",
+        "renderCallMsP50": "11.5633",
+        "renderCallMsP95": "12.3156",
+        "renderCallMsMax": "23.3485",
+        "finishWaitMsP50": "0",
+        "finishWaitMsP95": "0",
+        "finishWaitMsMax": "0",
+        "frameIntervalMsP50": "12.9306",
+        "frameIntervalMsP95": "13.964",
+        "frameIntervalMsMax": "24.8854",
+        "gcAllocBytesPerFrameMean": "0",
+        "gcAllocBytesPerFrameMax": "0"
+      },
+      "RR": {
+        "lane": "RR",
+        "samples": "700",
+        "evaluates": "700",
+        "wallSeconds": "11.4114413",
+        "renderCallMsP50": "13.8571",
+        "renderCallMsP95": "15.2615",
+        "renderCallMsMax": "91.6662",
+        "finishWaitMsP50": "0.3362",
+        "finishWaitMsP95": "0.4829",
+        "finishWaitMsMax": "13.5073",
+        "frameIntervalMsP50": "15.7876",
+        "frameIntervalMsP95": "17.852",
+        "frameIntervalMsMax": "96.0358",
+        "gcAllocBytesPerFrameMean": "0",
+        "gcAllocBytesPerFrameMax": "0"
+      }
+    },
+    "perfTotals": {
+      "classicFrames": "1000",
+      "rrEvaluations": "700",
+      "rrSuccess": "700",
+      "gcAllocBytesTotal": "0",
+      "gcGen0Delta": "1",
+      "gcGen1Delta": "1",
+      "gcGen2Delta": "1",
+      "totalAllocatedStart": "404236402",
+      "totalAllocatedEnd": "406614710",
+      "totalReservedStart": "1065984000",
+      "totalReservedEnd": "1065984000",
+      "monoUsedStart": "701575168",
+      "monoUsedEnd": "728530944",
+      "graphicsDriverStart": "889598852",
+      "graphicsDriverEnd": "887850280",
+      "graphicsMemorySize": "16052",
+      "unityVersion": "2022.3.62f1",
+      "graphicsDevice": "NVIDIA GeForce RTX 5060 Ti"
+    },
+    "Classic": {
+      "frameIntervalMs": {
+        "mean": 13.0655309,
+        "p50": 12.9306,
+        "p95": 13.964,
+        "max": 24.8854
+      },
+      "renderCallMs": {
+        "mean": 11.670154900000002,
+        "p50": 11.5633,
+        "p95": 12.3156,
+        "max": 23.3485
+      },
+      "finishWaitMs": {
+        "mean": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "gcAllocBytesPerFrame": {
+        "mean": 0.0,
+        "p95": 0,
+        "max": 0
+      },
+      "graphicsDriverBytes": {
+        "first": 870451716,
+        "last": 870415536,
+        "min": 870415536,
+        "max": 870475368
+      },
+      "totalAllocatedBytes": {
+        "first": 404384642,
+        "last": 405358442,
+        "min": 404344794,
+        "max": 405396896
+      }
+    },
+    "RR": {
+      "frameIntervalMs": {
+        "mean": 16.272921857142858,
+        "p50": 15.7876,
+        "p95": 17.852,
+        "max": 96.0358
+      },
+      "renderCallMs": {
+        "mean": 14.145810714285716,
+        "p50": 13.8571,
+        "p95": 15.2615,
+        "max": 91.6662
+      },
+      "finishWaitMs": {
+        "mean": 0.3806864285714286,
+        "p50": 0.3362,
+        "p95": 0.4829,
+        "max": 13.5073
+      },
+      "gcAllocBytesPerFrame": {
+        "mean": 0.0,
+        "p95": 0,
+        "max": 0
+      },
+      "graphicsDriverBytes": {
+        "first": 887968260,
+        "last": 887932712,
+        "min": 887932080,
+        "max": 887992544
+      },
+      "totalAllocatedBytes": {
+        "first": 405432494,
+        "last": 406787767,
+        "min": 405230109,
+        "max": 406857605
+      }
+    },
+    "session": "f0b8c552f8f445ef8dbb1131b92edc30",
+    "cameraFrames": 1798,
+    "evaluateCalls": 700,
+    "success": 700,
+    "release": {
+      "ticket": "703",
+      "lastWork": "5526",
+      "target": "5529",
+      "completed": "5530"
+    },
+    "budgetLimits": {
+      "cameraFrames": 2100,
+      "nativeEvaluateCalls": 700
+    },
+    "infoQueueWindows": 700,
+    "sdkStop": {
+      "deviceGeneration": "1",
+      "ticket": "17",
+      "shutdownResult": "0",
+      "target": "5535",
+      "completed": "5537",
+      "unloadResult": "1",
+      "presentRestoreResult": "0",
+      "unloadError": "SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    }
+  }
+}

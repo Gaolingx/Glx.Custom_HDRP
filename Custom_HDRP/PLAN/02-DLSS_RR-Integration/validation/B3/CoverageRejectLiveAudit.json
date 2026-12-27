@@ -1,0 +1,397 @@
+{
+  "verdict": "COVERAGE_REJECT_CLASSIC_PASS",
+  "scope": "Controlled unsupported-class coverage preflight probe: a mutated content profile declared StackLit on a Deferred camera; one RR-requested frame was rejected to Off/NotSubmitted with zero evaluate and non-empty Classic output, then restoring the profile recovered to a real RR evaluate. Gate-path evidence only, not actual Forward/StackLit material rendering coverage; T9 remains PARTIAL.",
+  "evidence": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4",
+  "checks": [
+    {
+      "name": "exists:Control.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\Control.xml"
+    },
+    {
+      "name": "exists:B2Capture.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\B2Capture.xml"
+    },
+    {
+      "name": "exists:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\RenderBudget.jsonl"
+    },
+    {
+      "name": "exists:Editor.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\Editor.log"
+    },
+    {
+      "name": "exists:SdkStop.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\SdkStop.xml"
+    },
+    {
+      "name": "exists:FirstRR.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\FirstRR.xml"
+    },
+    {
+      "name": "exists:Command.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\Command.txt"
+    },
+    {
+      "name": "exists:Env.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\Env.txt"
+    },
+    {
+      "name": "exists:Run-EditorHostControl.cs",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\Run-EditorHostControl.cs"
+    },
+    {
+      "name": "exists:Evidence.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\Evidence.sha256"
+    },
+    {
+      "name": "exists:DlssdModules.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\DlssdModules.xml"
+    },
+    {
+      "name": "exists:Lifecycle.csv",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\Lifecycle.csv"
+    },
+    {
+      "name": "exists:Dxgi.csv",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\Dxgi.csv"
+    },
+    {
+      "name": "exists:sl.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\sl.log"
+    },
+    {
+      "name": "exists:FirstRR.png",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\FirstRR.png"
+    },
+    {
+      "name": "manifest:Command.txt",
+      "pass": true,
+      "detail": "Command.txt"
+    },
+    {
+      "name": "manifest:Env.txt",
+      "pass": true,
+      "detail": "Env.txt"
+    },
+    {
+      "name": "manifest:Control.xml",
+      "pass": true,
+      "detail": "Control.xml"
+    },
+    {
+      "name": "manifest:B2Capture.xml",
+      "pass": true,
+      "detail": "B2Capture.xml"
+    },
+    {
+      "name": "manifest:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "RenderBudget.jsonl"
+    },
+    {
+      "name": "manifest:Editor.log",
+      "pass": true,
+      "detail": "Editor.log"
+    },
+    {
+      "name": "manifest:Run-EditorHostControl.cs",
+      "pass": true,
+      "detail": "Run-EditorHostControl.cs"
+    },
+    {
+      "name": "manifest:SdkStop.xml",
+      "pass": true,
+      "detail": "SdkStop.xml"
+    },
+    {
+      "name": "manifest:DlssdModules.xml",
+      "pass": true,
+      "detail": "DlssdModules.xml"
+    },
+    {
+      "name": "manifest:FirstRR.xml",
+      "pass": true,
+      "detail": "FirstRR.xml"
+    },
+    {
+      "name": "manifest:Lifecycle.csv",
+      "pass": true,
+      "detail": "Lifecycle.csv"
+    },
+    {
+      "name": "manifest:Dxgi.csv",
+      "pass": true,
+      "detail": "Dxgi.csv"
+    },
+    {
+      "name": "manifest:sl.log",
+      "pass": true,
+      "detail": "sl.log"
+    },
+    {
+      "name": "manifest:FirstRR.png",
+      "pass": true,
+      "detail": "FirstRR.png"
+    },
+    {
+      "name": "manifest.count",
+      "pass": true,
+      "detail": "14 entries"
+    },
+    {
+      "name": "control.knownUnloadOnly",
+      "pass": true,
+      "detail": "{'result': 'Incomplete', 'cameraRenders': '66', 'evaluate': '6'}"
+    },
+    {
+      "name": "control.noProbeError",
+      "pass": true,
+      "detail": "System.InvalidOperationException: SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    },
+    {
+      "name": "capture.smokeComplete",
+      "pass": true,
+      "detail": "{'stage': 'smoke', 'result': 'CapturedNotMeasured', 'viewport': '34070', 'device': '1', 'sdkCalls': '6'}"
+    },
+    {
+      "name": "registration.exact",
+      "pass": true,
+      "detail": "{'generation': '1', 'ticket': '1', 'target': '124', 'completed': '125'}"
+    },
+    {
+      "name": "reject.failClosedClassic",
+      "pass": true,
+      "detail": "{'activeMode': 'Off', 'availability': 'Unsupported', 'outcome': 'NotSubmitted', 'failureReason': 'RR coverage rejected: Unsupported RR renderable classes: StackLit visible=B3 unsupported=2 unknown=0 materials=4294967295 required=DF ready=5F', 'evaluateDelta': '0', 'guardCalls': '0', 'rejectNonZeroBytes': '921600', 'rejectOutputSha256': '6962b1f44066f9b1e3cfbd423bdb722d067eea1b0510828aad5fd47c2329c6ed'}"
+    },
+    {
+      "name": "reject.classicRawMatches",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3CoverageRejectLive-20261227-4\\captures\\coverage-reject\\rr\\000-LDR.raw"
+    },
+    {
+      "name": "recovery.realRrAfterRestore",
+      "pass": true,
+      "detail": "{'admission': '52', 'unityFrame': '53', 'actualExposure': '0.208333328', 'sdkImageVerified': 'true', 'submittedReset': 'false', 'evaluateDelta': '1'}"
+    },
+    {
+      "name": "inputs.segments",
+      "pass": true,
+      "detail": "{'registration': 1, 'static': 3, 'coverage-reject': 1, 'coverage-recover': 1, 'moving': 2}"
+    },
+    {
+      "name": "inputs.rejectNoGuard",
+      "pass": true,
+      "detail": "[{'segment': 'registration', 'ordinal': '0', 'admission': '35', 'unityFrame': '36', 'guards': '0', 'inputCalls': '0', 'phase': '0'}, {'segment': 'coverage-reject', 'ordinal': '0', 'admission': '51', 'unityFrame': '52', 'guards': '0', 'inputCalls': '0', 'phase': '1'}]"
+    },
+    {
+      "name": "inputs.submittedGuards",
+      "pass": true,
+      "detail": "[{'segment': 'static', 'ordinal': '0', 'admission': '48', 'unityFrame': '49', 'guards': '1', 'inputCalls': '1', 'phase': '3'}, {'segment': 'static', 'ordinal': '1', 'admission': '49', 'unityFrame': '50', 'guards': '1', 'inputCalls': '1', 'phase': '4'}, {'segment': 'static', 'ordinal': '2', 'admission': '50', 'unityFrame': '51', 'guards': '1', 'inputCalls': '1', 'phase': '5'}, {'segment': 'coverage-recover', 'ordinal': '0', 'admission': '52', 'unityFrame': '53', 'guards': '1', 'inputCalls': '1', 'phase': '1'}, {'segment': 'moving', 'ordinal': '0', 'admission': '63', 'unityFrame': '64', 'guards': '1', 'inputCalls': '1', 'phase': '31'}, {'segment': 'moving', 'ordinal': '1', 'admission': '64', 'unityFrame': '65', 'guards': '1', 'inputCalls': '1', 'phase': '0'}]"
+    },
+    {
+      "name": "samples.countAndSequence",
+      "pass": true,
+      "detail": "[('static', '0', 'true', 'true'), ('static', '1', 'true', 'false'), ('static', '2', 'true', 'false'), ('moving', '0', 'true', 'true'), ('moving', '1', 'true', 'false')]"
+    },
+    {
+      "name": "samples.exposure",
+      "pass": true,
+      "detail": "['0.208333328', '0.208333328', '0.208333328', '0.208333328', '0.208333328']"
+    },
+    {
+      "name": "lanes.completeThreeWay",
+      "pass": true,
+      "detail": "[('static', 'Noisy', '0'), ('static', 'Classic', '0'), ('static', 'RR', '3'), ('moving', 'Noisy', '4'), ('moving', 'Classic', '4'), ('moving', 'RR', '6')]"
+    },
+    {
+      "name": "release.exactAck",
+      "pass": true,
+      "detail": "{'ticket': '9', 'lastWork': '266', 'target': '273', 'completed': '274'}"
+    },
+    {
+      "name": "budget.singleSession",
+      "pass": true,
+      "detail": "{'c5a7ea0c4db045aa9447855415ec49ef'}"
+    },
+    {
+      "name": "budget.events",
+      "pass": true,
+      "detail": "{'begin': 1, 'cameraFrame': 66, 'capture': 17, 'evaluateCall': 6, 'end': 1}"
+    },
+    {
+      "name": "budget.evaluateSequence",
+      "pass": true,
+      "detail": "[(0, 'Success', True), (0, 'Success', False), (0, 'Success', False), (0, 'Success', False), (0, 'Success', True), (0, 'Success', False)]"
+    },
+    {
+      "name": "budget.rejectCapture",
+      "pass": true,
+      "detail": "[{'event': 'capture', 'session': 'c5a7ea0c4db045aa9447855415ec49ef', 'frame': 51, 'unityFrame': 52, 'lane': 'RR', 'capture': {'segment': 'coverage-reject', 'ordinal': 0, 'inputSize': [640, 360], 'size': [640, 360], 'roi': [0, 0, 640, 360], 'pose': [1, 5.75, 7.5, 0, 0.9862856, 0, -0.165047318], 'exposure': 0.208333328, 'exposureSource': 'HDRP-bound-texture', 'sha256': '6962b1f44066f9b1e3cfbd423bdb722d067eea1b0510828aad5fd47c2329c6ed'}}]"
+    },
+    {
+      "name": "shutdown.sdkAndPresent",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '281', 'completed': '282', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "shutdown.knownUnload",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '281', 'completed': '282', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "firstRr.session",
+      "pass": true,
+      "detail": "{'session': 'c5a7ea0c4db045aa9447855415ec49ef', 'admission': '48', 'unityFrame': '49', 'ticket': '3', 'boundary': '174', 'completed': '180', 'sdkResult': '0', 'reset': 'true'}"
+    },
+    {
+      "name": "log.windowsZero",
+      "pass": true,
+      "detail": "7 windows"
+    },
+    {
+      "name": "log.coverageRejected",
+      "pass": true,
+      "detail": "exact rejection reason logged"
+    },
+    {
+      "name": "log.noD3d12Error",
+      "pass": true,
+      "detail": "no validation error/descriptor rejection"
+    }
+  ],
+  "metrics": {
+    "manifestEntries": 14,
+    "control": {
+      "result": "Incomplete",
+      "cameraRenders": "66",
+      "evaluate": "6"
+    },
+    "coverageReject": {
+      "activeMode": "Off",
+      "availability": "Unsupported",
+      "outcome": "NotSubmitted",
+      "failureReason": "RR coverage rejected: Unsupported RR renderable classes: StackLit visible=B3 unsupported=2 unknown=0 materials=4294967295 required=DF ready=5F",
+      "evaluateDelta": "0",
+      "guardCalls": "0",
+      "rejectNonZeroBytes": "921600",
+      "rejectOutputSha256": "6962b1f44066f9b1e3cfbd423bdb722d067eea1b0510828aad5fd47c2329c6ed"
+    },
+    "coverageRecovery": {
+      "admission": "52",
+      "unityFrame": "53",
+      "actualExposure": "0.208333328",
+      "sdkImageVerified": "true",
+      "submittedReset": "false",
+      "evaluateDelta": "1"
+    },
+    "samples": [
+      {
+        "segment": "static",
+        "ordinal": "0",
+        "admission": "48",
+        "unityFrame": "49",
+        "actualExposure": "0.208333328",
+        "sdkImageVerified": "true",
+        "submittedReset": "true"
+      },
+      {
+        "segment": "static",
+        "ordinal": "1",
+        "admission": "49",
+        "unityFrame": "50",
+        "actualExposure": "0.208333328",
+        "sdkImageVerified": "true",
+        "submittedReset": "false"
+      },
+      {
+        "segment": "static",
+        "ordinal": "2",
+        "admission": "50",
+        "unityFrame": "51",
+        "actualExposure": "0.208333328",
+        "sdkImageVerified": "true",
+        "submittedReset": "false"
+      },
+      {
+        "segment": "moving",
+        "ordinal": "0",
+        "admission": "63",
+        "unityFrame": "64",
+        "actualExposure": "0.208333328",
+        "sdkImageVerified": "true",
+        "submittedReset": "true"
+      },
+      {
+        "segment": "moving",
+        "ordinal": "1",
+        "admission": "64",
+        "unityFrame": "65",
+        "actualExposure": "0.208333328",
+        "sdkImageVerified": "true",
+        "submittedReset": "false"
+      }
+    ],
+    "lanes": [
+      {
+        "segment": "static",
+        "lane": "Noisy",
+        "evaluates": "0"
+      },
+      {
+        "segment": "static",
+        "lane": "Classic",
+        "evaluates": "0"
+      },
+      {
+        "segment": "static",
+        "lane": "RR",
+        "evaluates": "3"
+      },
+      {
+        "segment": "moving",
+        "lane": "Noisy",
+        "evaluates": "4"
+      },
+      {
+        "segment": "moving",
+        "lane": "Classic",
+        "evaluates": "4"
+      },
+      {
+        "segment": "moving",
+        "lane": "RR",
+        "evaluates": "6"
+      }
+    ],
+    "release": {
+      "ticket": "9",
+      "lastWork": "266",
+      "target": "273",
+      "completed": "274"
+    },
+    "session": "c5a7ea0c4db045aa9447855415ec49ef",
+    "events": {
+      "begin": 1,
+      "cameraFrame": 66,
+      "capture": 17,
+      "evaluateCall": 6,
+      "end": 1
+    },
+    "infoQueueWindows": 7
+  }
+}

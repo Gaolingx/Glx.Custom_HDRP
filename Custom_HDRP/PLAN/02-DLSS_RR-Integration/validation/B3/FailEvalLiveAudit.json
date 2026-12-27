@@ -1,0 +1,472 @@
+{
+  "verdict": "REAL_EVALUATE_FALLBACK_LATCH_LIVE_PASS",
+  "scope": "Controlled real slEvaluateFeature failure (sdkResult=26) on second active RR evaluate: same-frame full-image fallback copied to output and Uber, service latch Off/Faulted/SpatialFallback, next frame guardCalls=0 with zero replay; supplementary slice, production hosts still throw on failed receipt",
+  "evidence": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1",
+  "checks": [
+    {
+      "name": "exists:Control.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\Control.xml"
+    },
+    {
+      "name": "exists:B2Capture.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\B2Capture.xml"
+    },
+    {
+      "name": "exists:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\RenderBudget.jsonl"
+    },
+    {
+      "name": "exists:Editor.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\Editor.log"
+    },
+    {
+      "name": "exists:SdkStop.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\SdkStop.xml"
+    },
+    {
+      "name": "exists:FirstRR.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\FirstRR.xml"
+    },
+    {
+      "name": "exists:Command.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\Command.txt"
+    },
+    {
+      "name": "exists:Env.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\Env.txt"
+    },
+    {
+      "name": "exists:Run-EditorHostControl.cs",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\Run-EditorHostControl.cs"
+    },
+    {
+      "name": "exists:NativeProbe.diff",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\NativeProbe.diff"
+    },
+    {
+      "name": "exists:ProbeBuild.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\ProbeBuild.txt"
+    },
+    {
+      "name": "exists:FirstRR.png",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\FirstRR.png"
+    },
+    {
+      "name": "exists:DlssdModules.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\DlssdModules.xml"
+    },
+    {
+      "name": "exists:Dxgi.csv",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\Dxgi.csv"
+    },
+    {
+      "name": "exists:Lifecycle.csv",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\Lifecycle.csv"
+    },
+    {
+      "name": "exists:sl.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\sl.log"
+    },
+    {
+      "name": "exists:Evidence.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\Evidence.sha256"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "9bdc2406e68889728865eb2155b88628b760f7932f68c10ce86e859d416639d8 *Command.txt"
+    },
+    {
+      "name": "manifest:Command.txt",
+      "pass": true,
+      "detail": "Command.txt"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "c07802f008186f3f213ada6af84f9204020314d63db72395f33256be8d0a50c5 *Env.txt"
+    },
+    {
+      "name": "manifest:Env.txt",
+      "pass": true,
+      "detail": "Env.txt"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "7c798c32e7af52883f54f90565c8beb757bba04ce5f17fb0a246bc9542a30f11 *Control.xml"
+    },
+    {
+      "name": "manifest:Control.xml",
+      "pass": true,
+      "detail": "Control.xml"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "ee2438f091df1a13f0c3de096bf9e33255a79e4354868b50e778edfbca7fcd54 *B2Capture.xml"
+    },
+    {
+      "name": "manifest:B2Capture.xml",
+      "pass": true,
+      "detail": "B2Capture.xml"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "5bbf3961398aada2e11df50bf02aab9bd489b66f50afe376f6dd8e73799bd17f *RenderBudget.jsonl"
+    },
+    {
+      "name": "manifest:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "RenderBudget.jsonl"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "f2fd01876aff97e3090539b335da74bd86ac30548426d700538950bf9be26ad3 *Editor.log"
+    },
+    {
+      "name": "manifest:Editor.log",
+      "pass": true,
+      "detail": "Editor.log"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "dce579d5c4ebb53284fe2748a8c41b141b5622039c8917c08aae763fbf75d244 *Run-EditorHostControl.cs"
+    },
+    {
+      "name": "manifest:Run-EditorHostControl.cs",
+      "pass": true,
+      "detail": "Run-EditorHostControl.cs"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "137acd4b28bb5294a393d4cbda3d82b6158f4b759935b5cdd05d4e3486c46344 *SdkStop.xml"
+    },
+    {
+      "name": "manifest:SdkStop.xml",
+      "pass": true,
+      "detail": "SdkStop.xml"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "da178e9102ce78deed8cb7fb30a5c7d619ae1029c0856c1824f8af8e2a4dcd87 *DlssdModules.xml"
+    },
+    {
+      "name": "manifest:DlssdModules.xml",
+      "pass": true,
+      "detail": "DlssdModules.xml"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "1040147e428af4cb6c884f9758a33229c5dd5de63def89720286a7651190d490 *FirstRR.xml"
+    },
+    {
+      "name": "manifest:FirstRR.xml",
+      "pass": true,
+      "detail": "FirstRR.xml"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "9ecb23f093ddb014aa5b0e5ca363251409cd4e7edb891fb2c5df731c9dc2440f *Lifecycle.csv"
+    },
+    {
+      "name": "manifest:Lifecycle.csv",
+      "pass": true,
+      "detail": "Lifecycle.csv"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "1db42f9e692261d3b42e4f1c2ed9cc3fecfb148fcfb8b53168aa47e44327df65 *Dxgi.csv"
+    },
+    {
+      "name": "manifest:Dxgi.csv",
+      "pass": true,
+      "detail": "Dxgi.csv"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "3643cd2527b8ce8d563e6af714db9ea4f9588e6575303d68bd27105c1da17fa8 *sl.log"
+    },
+    {
+      "name": "manifest:sl.log",
+      "pass": true,
+      "detail": "sl.log"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "ac8493e09cfaea828ca21011e320db5cf06a7fb280ecd1a994a6b3ada790b72d *FirstRR.png"
+    },
+    {
+      "name": "manifest:FirstRR.png",
+      "pass": true,
+      "detail": "FirstRR.png"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "155f85268bff558834f6f6e9fdea197bcbf67c2ebfb4dd56d252a1a8194c1750 *NativeProbe.diff"
+    },
+    {
+      "name": "manifest:NativeProbe.diff",
+      "pass": true,
+      "detail": "NativeProbe.diff"
+    },
+    {
+      "name": "manifest.format",
+      "pass": true,
+      "detail": "ccb836529a24b093bdebd9c59e9fd0305e3e199f58c01f27356717c5291ee363 *ProbeBuild.txt"
+    },
+    {
+      "name": "manifest:ProbeBuild.txt",
+      "pass": true,
+      "detail": "ProbeBuild.txt"
+    },
+    {
+      "name": "manifest.count",
+      "pass": true,
+      "detail": "16 entries"
+    },
+    {
+      "name": "control.incompleteOnlyUnload",
+      "pass": true,
+      "detail": "{'result': 'Incomplete', 'cameraRenders': '41', 'evaluate': '2'}"
+    },
+    {
+      "name": "control.onlyUnloadError",
+      "pass": true,
+      "detail": "System.InvalidOperationException: SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    },
+    {
+      "name": "capture.failEval",
+      "pass": true,
+      "detail": "{'stage': 'fail-eval', 'result': 'CapturedNotMeasured', 'viewport': '34076', 'device': '1', 'sdkCalls': '2'}"
+    },
+    {
+      "name": "registration.exact",
+      "pass": true,
+      "detail": "{'generation': '1', 'ticket': '1', 'target': '131', 'completed': '132'}"
+    },
+    {
+      "name": "inputs.sequence",
+      "pass": true,
+      "detail": "[{'segment': 'registration', 'ordinal': '0', 'admission': '35', 'unityFrame': '36', 'guards': '0', 'inputCalls': '0', 'phase': '0'}, {'segment': 'static', 'ordinal': '0', 'admission': '38', 'unityFrame': '39', 'guards': '1', 'inputCalls': '1', 'phase': '3'}, {'segment': 'static', 'ordinal': '1', 'admission': '39', 'unityFrame': '40', 'guards': '1', 'inputCalls': '1', 'phase': '4'}]"
+    },
+    {
+      "name": "samples.count",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "samples.firstSuccess",
+      "pass": true,
+      "detail": "{'segment': 'static', 'ordinal': '0', 'admission': '38', 'unityFrame': '39', 'actualExposure': '0.208333328', 'sdkImageVerified': 'true', 'submittedReset': 'true', 'outcome': 'Success', 'sdkResult': '0', 'failure': '0', 'fallbackProven': 'false'}"
+    },
+    {
+      "name": "samples.secondRealFailure",
+      "pass": true,
+      "detail": "{'segment': 'static', 'ordinal': '1', 'admission': '39', 'unityFrame': '40', 'actualExposure': '0.208333328', 'sdkImageVerified': 'false', 'submittedReset': 'false', 'outcome': 'SpatialFallback', 'sdkResult': '26', 'failure': '6', 'fallbackProven': 'true'}"
+    },
+    {
+      "name": "samples.exposure",
+      "pass": true,
+      "detail": "[<Element 'rrSample' at 0x00000212D9700A40>, <Element 'rrSample' at 0x00000212D9700AE0>]"
+    },
+    {
+      "name": "latch.nextFrameNoReplay",
+      "pass": true,
+      "detail": "{'admission': '40', 'unityFrame': '41', 'guardCalls': '0', 'evaluateCallsBefore': '2', 'evaluateCallsAfter': '2', 'activeMode': 'Off', 'availability': 'Faulted', 'outcome': 'SpatialFallback', 'failureCode': '6', 'failureReason': 'Execution failure', 'latched': 'true'}"
+    },
+    {
+      "name": "lane.complete",
+      "pass": true,
+      "detail": "{'segment': 'static', 'lane': 'RR', 'evaluates': '2'}"
+    },
+    {
+      "name": "release.ackExact",
+      "pass": true,
+      "detail": "{'ticket': '5', 'lastWork': '156', 'target': '167', 'completed': '168'}"
+    },
+    {
+      "name": "budget.singleSession",
+      "pass": true,
+      "detail": "{'dd8151411d3e4d2b847a3e087e74a2d1'}"
+    },
+    {
+      "name": "budget.events",
+      "pass": true,
+      "detail": "{'begin': 1, 'cameraFrame': 41, 'capture': 3, 'evaluateCall': 2, 'end': 1}"
+    },
+    {
+      "name": "budget.evaluateSequence",
+      "pass": true,
+      "detail": "[(0, 'Success', 145), (26, 'SpatialFallback', 156)]"
+    },
+    {
+      "name": "budget.latchFrameClassic",
+      "pass": true,
+      "detail": "[{'event': 'cameraFrame', 'session': 'dd8151411d3e4d2b847a3e087e74a2d1', 'frame': 40, 'unityFrame': 41, 'lane': 'Classic'}]"
+    },
+    {
+      "name": "fallback.size",
+      "pass": true,
+      "detail": "{'BeforeNative': 1843200, 'Fallback': 1843200, 'NativeOutput': 1843200, 'BeforePost': 1843200, 'PostChainInput': 1843200}"
+    },
+    {
+      "name": "fallback.nativeEqualsFallback",
+      "pass": true,
+      "detail": "{'BeforeNative': '8df6d450b5a7cb358b9e8373af9fd9304e5912389c644f6c4bc66068380e88a3', 'Fallback': 'cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9', 'NativeOutput': 'cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9', 'BeforePost': 'cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9', 'PostChainInput': 'cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9'}"
+    },
+    {
+      "name": "fallback.fallbackToUber",
+      "pass": true,
+      "detail": "{'BeforeNative': '8df6d450b5a7cb358b9e8373af9fd9304e5912389c644f6c4bc66068380e88a3', 'Fallback': 'cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9', 'NativeOutput': 'cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9', 'BeforePost': 'cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9', 'PostChainInput': 'cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9'}"
+    },
+    {
+      "name": "fallback.beforeNativeZero",
+      "pass": true,
+      "detail": "BeforeNative all zero"
+    },
+    {
+      "name": "fallback.varying",
+      "pass": true,
+      "detail": "450 distinct samples"
+    },
+    {
+      "name": "firstRr.session",
+      "pass": true,
+      "detail": "{'session': 'dd8151411d3e4d2b847a3e087e74a2d1', 'admission': '38', 'unityFrame': '39', 'ticket': '3', 'boundary': '145', 'completed': '151', 'sdkResult': '0', 'reset': 'true'}"
+    },
+    {
+      "name": "shutdown.sdkAndPresent",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '173', 'completed': '174', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "shutdown.knownUnload",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '173', 'completed': '174', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "log.windowsZero",
+      "pass": true,
+      "detail": "3 windows"
+    },
+    {
+      "name": "log.noD3d12Error",
+      "pass": true,
+      "detail": "no validation error/descriptor rejection"
+    },
+    {
+      "name": "log.resetSequence",
+      "pass": true,
+      "detail": "allocation resets observed"
+    },
+    {
+      "name": "production.hostRestored",
+      "pass": true,
+      "detail": "E:\\GitHub\\Glx.Custom_HDRP\\Custom_HDRP\\Assets\\Plugins\\Glx.DLSSRR\\x86_64\\GlxDLSSRREditorHost.dll"
+    },
+    {
+      "name": "probe.hostHash",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3FailEvalLive-20261227-1\\..\\Build\\EditorReleaseInfoQueueProbe-20261226-024403\\Release\\GlxDLSSRREditorHost.dll"
+    }
+  ],
+  "metrics": {
+    "manifestEntries": 16,
+    "control": {
+      "result": "Incomplete",
+      "cameraRenders": "41",
+      "evaluate": "2"
+    },
+    "firstSuccess": {
+      "segment": "static",
+      "ordinal": "0",
+      "admission": "38",
+      "unityFrame": "39",
+      "actualExposure": "0.208333328",
+      "sdkImageVerified": "true",
+      "submittedReset": "true",
+      "outcome": "Success",
+      "sdkResult": "0",
+      "failure": "0",
+      "fallbackProven": "false"
+    },
+    "realFailure": {
+      "segment": "static",
+      "ordinal": "1",
+      "admission": "39",
+      "unityFrame": "40",
+      "actualExposure": "0.208333328",
+      "sdkImageVerified": "false",
+      "submittedReset": "false",
+      "outcome": "SpatialFallback",
+      "sdkResult": "26",
+      "failure": "6",
+      "fallbackProven": "true"
+    },
+    "latch": {
+      "admission": "40",
+      "unityFrame": "41",
+      "guardCalls": "0",
+      "evaluateCallsBefore": "2",
+      "evaluateCallsAfter": "2",
+      "activeMode": "Off",
+      "availability": "Faulted",
+      "outcome": "SpatialFallback",
+      "failureCode": "6",
+      "failureReason": "Execution failure",
+      "latched": "true"
+    },
+    "release": {
+      "ticket": "5",
+      "lastWork": "156",
+      "target": "167",
+      "completed": "168"
+    },
+    "session": "dd8151411d3e4d2b847a3e087e74a2d1",
+    "events": {
+      "begin": 1,
+      "cameraFrame": 41,
+      "capture": 3,
+      "evaluateCall": 2,
+      "end": 1
+    },
+    "fallbackSha256": {
+      "BeforeNative": "8df6d450b5a7cb358b9e8373af9fd9304e5912389c644f6c4bc66068380e88a3",
+      "Fallback": "cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9",
+      "NativeOutput": "cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9",
+      "BeforePost": "cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9",
+      "PostChainInput": "cb1b1939ced5c8e7371c053cd0bfa0d5c6ce0c189ebdb6e6ab910f827a3950d9"
+    },
+    "infoQueueWindows": 3,
+    "probeDllVerified": true
+  }
+}

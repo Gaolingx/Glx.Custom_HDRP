@@ -1,0 +1,10 @@
+verdict: ACTIVE_RESIZE_REJECTED_NO_AUTO_REBUILD
+evidence: E:\DLSSRR-Evidence\RR-B3ResizeLive-20261227-1
+checks: 40/40 passed
+session: 07e4de983147469a95feb3be37b507ba
+events: {'begin': 1, 'cameraFrame': 51, 'capture': 8, 'evaluateCall': 1, 'end': 1}
+resize: {'segment': 'static', 'ordinal': '1', 'unityFrame': '50', 'fromWidth': '640', 'fromHeight': '360', 'toWidth': '768', 'toHeight': '432'}
+rrSamples: [{'segment': 'static', 'ordinal': '0', 'admission': '48', 'unityFrame': '49', 'actualExposure': '0.208333328', 'sdkImageVerified': 'true', 'submittedReset': 'true'}, {'segment': 'static', 'ordinal': '1', 'admission': '49', 'unityFrame': '50', 'actualExposure': '0.208333328', 'sdkImageVerified': 'false', 'submittedReset': 'false'}]
+rrInputs: [{'segment': 'static', 'ordinal': '0', 'admission': '48', 'unityFrame': '49', 'guards': '1', 'inputCalls': '1', 'phase': '3'}, {'segment': 'static', 'ordinal': '1', 'admission': '49', 'unityFrame': '50', 'guards': '0', 'inputCalls': '0', 'phase': '4'}]
+release: {'ticket': '4', 'lastWork': '182', 'target': '195', 'completed': '196'}
+rejection: RR resource descriptors not validated.

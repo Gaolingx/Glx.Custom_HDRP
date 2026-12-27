@@ -1,0 +1,97 @@
+{
+  "verdict": "PARTIAL",
+  "scope": "Offline exit-memory snapshot of the existing Development Player PlayerRun05.log (Unity MemoryLeaks / allocator peaks); not a per-frame leak series, not RR-specific attribution, not VRAM time series",
+  "sourceLog": "E:\\DLSSRR-Evidence\\B2-PlayerHost01\\Logs\\PlayerRun05.log",
+  "checks": [
+    {
+      "name": "memory.statisticsPresent",
+      "pass": true,
+      "detail": "Unity exit memory statistics block"
+    },
+    {
+      "name": "shutdown.hostStopped",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "shutdown.hostCleanup",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "memory.deviceFields",
+      "pass": true,
+      "detail": "VRAM/budget/renderer/driver"
+    },
+    {
+      "name": "memory.peaksParsed",
+      "pass": true,
+      "detail": "{'ALLOC_DEFAULT_MAIN': '135.0 MB', 'ALLOC_DEFAULT_THREAD': '88.6 MB', 'ALLOC_GFX_MAIN': '242.1 KB', 'ALLOC_CACHEOBJECTS_MAIN': '134.5 MB', 'ALLOC_CACHEOBJECTS_THREAD': '21.5 MB', 'ALLOC_TYPETREE_MAIN': '18.0 KB', 'ALLOC_PROFILER': '33.3 MB'}"
+    },
+    {
+      "name": "memory.memoryLeaksJson",
+      "pass": true,
+      "detail": "Unity MemoryLeaks utp record"
+    },
+    {
+      "name": "memory.memoryLeaksAllocated",
+      "pass": true,
+      "detail": "allocatedMemory=111003 sumLabels=111003"
+    },
+    {
+      "name": "memory.topLabelJobScheduler",
+      "pass": true,
+      "detail": "[('JobScheduler', 48576), ('Manager', 33067), ('HashMap', 14592), ('Thread', 5760)]"
+    }
+  ],
+  "metrics": {
+    "renderer": "NVIDIA GeForce RTX 5060 Ti (ID=0x2d04)",
+    "driver": "32.0.15.9597",
+    "vramMb": 16052,
+    "appVramBudgetMb": 15284,
+    "allocatorPeakAllocated": {
+      "ALLOC_DEFAULT_MAIN": "135.0 MB",
+      "ALLOC_DEFAULT_THREAD": "88.6 MB",
+      "ALLOC_GFX_MAIN": "242.1 KB",
+      "ALLOC_CACHEOBJECTS_MAIN": "134.5 MB",
+      "ALLOC_CACHEOBJECTS_THREAD": "21.5 MB",
+      "ALLOC_TYPETREE_MAIN": "18.0 KB",
+      "ALLOC_PROFILER": "33.3 MB"
+    },
+    "memoryLeaksAllocatedBytes": 111003,
+    "memoryLeaksLabels": {
+      "Default": -128,
+      "NewDelete": 752,
+      "Thread": 5760,
+      "Manager": 33067,
+      "GfxDevice": 5016,
+      "Serialization": 508,
+      "JobScheduler": 48576,
+      "String": 228,
+      "DynamicArray": 512,
+      "HashMap": 14592,
+      "PoolAlloc": 112,
+      "VR": 1784,
+      "Subsystems": 96,
+      "CoreBusinessMetrics": 128
+    },
+    "memoryLeaksTopLabels": [
+      {
+        "label": "JobScheduler",
+        "bytes": 48576
+      },
+      {
+        "label": "Manager",
+        "bytes": 33067
+      },
+      {
+        "label": "HashMap",
+        "bytes": 14592
+      },
+      {
+        "label": "Thread",
+        "bytes": 5760
+      }
+    ]
+  }
+}

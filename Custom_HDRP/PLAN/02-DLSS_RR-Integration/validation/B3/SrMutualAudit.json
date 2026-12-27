@@ -1,0 +1,274 @@
+{
+  "evidence": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2",
+  "verdict": "PASS",
+  "scope": "Active RR/SR injection gating roundtrip (RR -> SR-gate -> RR -> SR-gate) with forced platform capability; actual SR pass device unavailable in current project; partial evidence for Hard Gate 6 only",
+  "checks": [
+    {
+      "name": "exists:SrMutual.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\SrMutual.xml"
+    },
+    {
+      "name": "exists:Control.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Control.xml"
+    },
+    {
+      "name": "exists:SdkStop.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\SdkStop.xml"
+    },
+    {
+      "name": "exists:FirstRR.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\FirstRR.xml"
+    },
+    {
+      "name": "exists:FirstRR.png",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\FirstRR.png"
+    },
+    {
+      "name": "exists:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\RenderBudget.jsonl"
+    },
+    {
+      "name": "exists:Editor.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Editor.log"
+    },
+    {
+      "name": "exists:Command.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Command.txt"
+    },
+    {
+      "name": "exists:Env.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Env.txt"
+    },
+    {
+      "name": "exists:DlssdModules.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\DlssdModules.xml"
+    },
+    {
+      "name": "exists:Dxgi.csv",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Dxgi.csv"
+    },
+    {
+      "name": "exists:Lifecycle.csv",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Lifecycle.csv"
+    },
+    {
+      "name": "exists:sl.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\sl.log"
+    },
+    {
+      "name": "exists:Protected.before.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Protected.before.sha256"
+    },
+    {
+      "name": "exists:Protected.after.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Protected.after.sha256"
+    },
+    {
+      "name": "exists:Run-EditorHostControl.cs",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Run-EditorHostControl.cs"
+    },
+    {
+      "name": "exists:Measure-CVal01.py",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Measure-CVal01.py"
+    },
+    {
+      "name": "exists:Evidence.sha256",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3SrMutual-20261227-2\\Evidence.sha256"
+    },
+    {
+      "name": "manifest.all",
+      "pass": true,
+      "detail": "entries=39 bad=[]"
+    },
+    {
+      "name": "protected.unchanged",
+      "pass": true,
+      "detail": "Protected.before == Protected.after"
+    },
+    {
+      "name": "receipt.root",
+      "pass": true,
+      "detail": "{'stage': 'srmutual', 'result': 'CapturedNotMeasured', 'viewport': '34072', 'device': '1', 'sdkCalls': '3'}"
+    },
+    {
+      "name": "srConfig.flags",
+      "pass": true,
+      "detail": "{'allowDynamicResolution': 'true', 'allowDeepLearningSuperSampling': 'true', 'dlssDetectedBefore': 'false', 'dlssDetectedForced': 'true', 'capabilityProbe': 'forced_for_gating_probe', 'enableDLSS': 'true', 'drsEnabled': 'true', 'injectionPoint': 'BeforePost', 'forcedPercentage': '50', 'dynResType': 'Software', 'outputWidth': '640', 'outputHeight': '360'}"
+    },
+    {
+      "name": "srConfig.forcedCapability",
+      "pass": true,
+      "detail": "project DLSSDetected was false; harness forced capability only to exercise the SR/RR injection gates"
+    },
+    {
+      "name": "states.counts",
+      "pass": true,
+      "detail": "{'rr-registration': 1, 'rr-warmup': 2, 'rr-static': 2, 'sr-1': 1, 'sr-2': 1, 'rr-srreturn': 1, 'sr-after-return': 1}"
+    },
+    {
+      "name": "rrStates.mutual",
+      "pass": true,
+      "detail": "[('rr-registration', 'true', 'false', 'false'), ('rr-warmup', 'true', 'false', 'false'), ('rr-static', 'true', 'false', 'false'), ('rr-static', 'true', 'false', 'false'), ('rr-warmup', 'true', 'false', 'false'), ('rr-srreturn', 'true', 'false', 'false')]"
+    },
+    {
+      "name": "rrStates.srCapabilityVisible",
+      "pass": true,
+      "detail": "post-SR RR frames keep cameraCanRenderDLSS=true while IsDLSSEnabled and m_DLSSPassEnabled remain false"
+    },
+    {
+      "name": "srStates.gateEnabled",
+      "pass": true,
+      "detail": "[('sr-1', 'true', 'true', 'true', 'false'), ('sr-2', 'true', 'true', 'true', 'false'), ('sr-after-return', 'true', 'true', 'true', 'false')]"
+    },
+    {
+      "name": "srStates.noRrEvaluate",
+      "pass": true,
+      "detail": "[('sr-1', '2'), ('sr-2', '2'), ('sr-after-return', '3')]"
+    },
+    {
+      "name": "rrSample.count",
+      "pass": true,
+      "detail": "3"
+    },
+    {
+      "name": "rrSample.verified",
+      "pass": true,
+      "detail": "[{'segment': 'static', 'ordinal': '0', 'admission': '37', 'unityFrame': '38', 'actualExposure': '0.208333328', 'sdkImageVerified': 'true', 'submittedReset': 'true'}, {'segment': 'static', 'ordinal': '1', 'admission': '38', 'unityFrame': '39', 'actualExposure': '0.208333328', 'sdkImageVerified': 'true', 'submittedReset': 'false'}, {'segment': 'srreturn', 'ordinal': '0', 'admission': '42', 'unityFrame': '43', 'actualExposure': '0.208333328', 'sdkImageVerified': 'true', 'submittedReset': 'true'}]"
+    },
+    {
+      "name": "rrSample.resetPattern",
+      "pass": true,
+      "detail": "[('static', '0', 'true'), ('static', '1', 'false'), ('srreturn', '0', 'true')]"
+    },
+    {
+      "name": "registration",
+      "pass": true,
+      "detail": "{'generation': '1', 'ticket': '1', 'target': '126', 'completed': '127'}"
+    },
+    {
+      "name": "release.exactAck",
+      "pass": true,
+      "detail": "{'ticket': '6', 'lastWork': '167', 'target': '178', 'completed': '179'}"
+    },
+    {
+      "name": "budget.singleSession",
+      "pass": true,
+      "detail": "{'6441e32885884b76b715db35ca272ad8'}"
+    },
+    {
+      "name": "budget.counts",
+      "pass": true,
+      "detail": "Counter({'cameraFrame': 45, 'capture': 3, 'evaluateCall': 3, 'begin': 1, 'end': 1})"
+    },
+    {
+      "name": "budget.success",
+      "pass": true,
+      "detail": "[(0, 'Success'), (0, 'Success'), (0, 'Success')]"
+    },
+    {
+      "name": "release.coversLastWork",
+      "pass": true,
+      "detail": "release={'ticket': '6', 'lastWork': '167', 'target': '178', 'completed': '179'} lastTarget=167"
+    },
+    {
+      "name": "d3d12.infoQueueWindows",
+      "pass": true,
+      "detail": "4"
+    },
+    {
+      "name": "d3d12.infoQueueZero",
+      "pass": true,
+      "detail": "all windows observedError/Corruption/708 == 0"
+    },
+    {
+      "name": "d3d12.noErrors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "sdkStop.shutdown",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '184', 'completed': '186', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "sdkStop.knownUnloadResidency",
+      "pass": true,
+      "detail": "{'deviceGeneration': '1', 'ticket': '17', 'shutdownResult': '0', 'target': '184', 'completed': '186', 'unloadResult': '1', 'presentRestoreResult': '0', 'unloadError': 'SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll'}"
+    },
+    {
+      "name": "control.onlyKnownUnloadError",
+      "pass": true,
+      "detail": "System.InvalidOperationException: SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    },
+    {
+      "name": "firstRr.sdk",
+      "pass": true,
+      "detail": "{'session': '6441e32885884b76b715db35ca272ad8', 'admission': '37', 'unityFrame': '38', 'ticket': '3', 'boundary': '137', 'completed': '143', 'sdkResult': '0', 'reset': 'true'}"
+    }
+  ],
+  "metrics": {
+    "session": "6441e32885884b76b715db35ca272ad8",
+    "cameraFrames": 45,
+    "evaluateCalls": 3,
+    "release": {
+      "ticket": "6",
+      "lastWork": "167",
+      "target": "178",
+      "completed": "179"
+    },
+    "infoQueueWindows": 4,
+    "sdkStop": {
+      "deviceGeneration": "1",
+      "ticket": "17",
+      "shutdownResult": "0",
+      "target": "184",
+      "completed": "186",
+      "unloadResult": "1",
+      "presentRestoreResult": "0",
+      "unloadError": "SDK module unload: 1 Editor SDK modules still loaded after shutdown: nvngx_dlssd.dll"
+    },
+    "srConfig": {
+      "allowDynamicResolution": "true",
+      "allowDeepLearningSuperSampling": "true",
+      "dlssDetectedBefore": "false",
+      "dlssDetectedForced": "true",
+      "capabilityProbe": "forced_for_gating_probe",
+      "enableDLSS": "true",
+      "drsEnabled": "true",
+      "injectionPoint": "BeforePost",
+      "forcedPercentage": "50",
+      "dynResType": "Software",
+      "outputWidth": "640",
+      "outputHeight": "360"
+    },
+    "phases": {
+      "rr-registration": 1,
+      "rr-warmup": 2,
+      "rr-static": 2,
+      "sr-1": 1,
+      "sr-2": 1,
+      "rr-srreturn": 1,
+      "sr-after-return": 1
+    },
+    "actualSrDeviceAvailable": false,
+    "limitation": "Project manifest lacks the NVIDIA Unity module; DLSSPass SR device is absent. Capability was forced in the validation harness to exercise RR/SR injection gates only; no actual SR frame rendered in this session."
+  }
+}

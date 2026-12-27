@@ -1,0 +1,140 @@
+{
+  "evidence": "E:\\DLSSRR-Evidence\\RR-B3PerfSteady1000-20261227-1",
+  "verdict": "BLOCKED_BY_FROZEN_B2_EVALUATE_LIMIT",
+  "scope": "Failed attempt to collect 1000 evaluated RR frames; native Stage::B2 evaluateLimit=700 (frozen B2 budget) rejected ordinal 700; T12 remains PARTIAL",
+  "checks": [
+    {
+      "name": "exists:Control.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfSteady1000-20261227-1\\Control.xml"
+    },
+    {
+      "name": "exists:PerfCapture.xml",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfSteady1000-20261227-1\\PerfCapture.xml"
+    },
+    {
+      "name": "exists:RenderBudget.jsonl",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfSteady1000-20261227-1\\RenderBudget.jsonl"
+    },
+    {
+      "name": "exists:Editor.log",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfSteady1000-20261227-1\\Editor.log"
+    },
+    {
+      "name": "exists:Command.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfSteady1000-20261227-1\\Command.txt"
+    },
+    {
+      "name": "exists:Env.txt",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfSteady1000-20261227-1\\Env.txt"
+    },
+    {
+      "name": "exists:Run-EditorHostControl.cs",
+      "pass": true,
+      "detail": "E:\\DLSSRR-Evidence\\RR-B3PerfSteady1000-20261227-1\\Run-EditorHostControl.cs"
+    },
+    {
+      "name": "control.result",
+      "pass": true,
+      "detail": "{'result': 'Incomplete', 'cameraRenders': '1776', 'evaluate': '700'}"
+    },
+    {
+      "name": "control.evaluateCap",
+      "pass": true,
+      "detail": "700"
+    },
+    {
+      "name": "control.failureOrdinal",
+      "pass": true,
+      "detail": "System.AggregateException: One or more errors occurred. (Perf RR evaluate did not succeed at ordinal 700.) (stage SDK stop; native lease retained: 8 supported (sl=0)) ---> System.InvalidOperationException: Perf RR evaluate did not succeed at ordinal 700."
+    },
+    {
+      "name": "control.stagingError",
+      "pass": true,
+      "detail": "SDK stop after failed evaluate"
+    },
+    {
+      "name": "receipt.incomplete",
+      "pass": true,
+      "detail": "{'stage': 'perf', 'result': 'Incomplete', 'viewport': '34078', 'device': '1'}"
+    },
+    {
+      "name": "receipt.classicCompleted",
+      "pass": true,
+      "detail": "{'lane': 'Classic', 'samples': '1000', 'evaluates': '0', 'wallSeconds': '13.0600771', 'renderCallMsP50': '11.4999', 'renderCallMsP95': '12.564300000000001', 'renderCallMsMax': '18.1172', 'finishWaitMsP50': '0', 'finishWaitMsP95': '0', 'finishWaitMsMax': '0', 'frameIntervalMsP50': '12.835', 'frameIntervalMsP95': '14.1366', 'frameIntervalMsMax': '22.0048', 'gcAllocBytesPerFrameMean': '0', 'gcAllocBytesPerFrameMax': '0'}"
+    },
+    {
+      "name": "receipt.rrNotCompleted",
+      "pass": true,
+      "detail": "['Classic']"
+    },
+    {
+      "name": "budget.singleSession",
+      "pass": true,
+      "detail": "{'2cbefdc6a0604ce88c16eec9879f9942'}"
+    },
+    {
+      "name": "budget.evaluateCalls",
+      "pass": true,
+      "detail": "{'begin': 1, 'cameraFrame': 1776, 'evaluateCall': 700}"
+    },
+    {
+      "name": "budget.evaluationsSuccess",
+      "pass": true,
+      "detail": "all 700 recorded evaluate calls succeeded"
+    },
+    {
+      "name": "budget.frameBudgetAvailable",
+      "pass": true,
+      "detail": "frames=1776/2100"
+    },
+    {
+      "name": "native.frozenLimit",
+      "pass": true,
+      "detail": "case Stage::B2: frameLimit = 2100; evaluateLimit = 700; break;"
+    },
+    {
+      "name": "native.refusesOverLimit",
+      "pass": true,
+      "detail": "native rejects evaluate past frozen limit"
+    },
+    {
+      "name": "evidence.noPerfCsv",
+      "pass": true,
+      "detail": "Perf.csv is only written after both lanes complete"
+    }
+  ],
+  "metrics": {
+    "control": {
+      "result": "Incomplete",
+      "cameraRenders": "1776",
+      "evaluate": "700"
+    },
+    "classicSummary": {
+      "lane": "Classic",
+      "samples": "1000",
+      "evaluates": "0",
+      "wallSeconds": "13.0600771",
+      "renderCallMsP50": "11.4999",
+      "renderCallMsP95": "12.564300000000001",
+      "renderCallMsMax": "18.1172",
+      "finishWaitMsP50": "0",
+      "finishWaitMsP95": "0",
+      "finishWaitMsMax": "0",
+      "frameIntervalMsP50": "12.835",
+      "frameIntervalMsP95": "14.1366",
+      "frameIntervalMsMax": "22.0048",
+      "gcAllocBytesPerFrameMean": "0",
+      "gcAllocBytesPerFrameMax": "0"
+    },
+    "session": "2cbefdc6a0604ce88c16eec9879f9942",
+    "cameraFrames": 1776,
+    "evaluateCalls": 700,
+    "nativeFrozenB2": "case Stage::B2: frameLimit = 2100; evaluateLimit = 700; break;"
+  }
+}
