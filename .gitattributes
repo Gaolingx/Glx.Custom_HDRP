@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# The B3 evidence manifest checks these files byte-for-byte.
+Custom_HDRP/PLAN/02-DLSS_RR-Integration/validation/B3/Diagnose-Watermark.py text eol=lf
+Custom_HDRP/PLAN/02-DLSS_RR-Integration/validation/B3/RootCause-Watermark.md text eol=crlf

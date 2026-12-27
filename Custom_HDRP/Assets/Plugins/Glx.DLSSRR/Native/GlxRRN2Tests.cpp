@@ -39,6 +39,7 @@ void mapping()
         CHECK(o.worldToCameraView[3].x == 7 && o.cameraViewToWorld[3].x == -7 && o.worldToCameraView[0].w == 0);
         CHECK(o.normalRoughnessMode == sl::DLSSDNormalRoughnessMode::ePacked);
         CHECK(o.colorBuffersHDR == sl::Boolean::eTrue && o.alphaUpscalingEnabled == sl::Boolean::eFalse);
+        CHECK(o.indicatorInvertAxisX == sl::Boolean::eFalse && o.indicatorInvertAxisY == sl::Boolean::eTrue);
     }
     d.normalRoughnessMode = 0;
     CHECK(options(d, o) && o.normalRoughnessMode == sl::DLSSDNormalRoughnessMode::eUnpacked);

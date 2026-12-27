@@ -8,16 +8,16 @@ NOT acceptance verdicts: the frozen full-frame C-VAL-01 judgments are
 unchanged and remain FAIL. This tool never launches Unity, never loads
 Streamline, and never writes into the evidence directories.
 
-Watermark geometry (observed in every RR frame, 640x360):
-  * stored raw frames (R,G,B,A bytes, top-down as written by the harness)
-    carry the watermark as a 544x13 box: x 0..543, y 296..308
-    = 7072 px = 3.0694% of the 640x360 frame;
+Watermark geometry (archived 640x360 RR captures before Y compensation):
+  * in raw readback row order, the right-anchored box is clipped on the left:
+    x 0..543, y 296..308 = 544x13 = 7072 px (3.0694% of the frame);
   * it is absent from Noisy, Classic and spatial-fallback frames;
-  * it is already present in NativeOutput.rgba16f (RR HDR output) and copied
-    byte-for-byte into BeforePost/PostChainInput;
-  * its pixel pattern decodes to the dev SDK license notice
-    "... - DO NOT DISTRIBUTE - CONTACT NVIDIA TO OBTAIN NGS SDK LICENSE"
-    (mirrored/vertically inverted in stored raw orientation).
+  * it is already present in the NativeOutput RR HDR readback and is carried
+    unchanged into BeforePost/PostChainInput;
+  * the letters are upright in raw row order, but the scene is inverted;
+    reversing rows to orient the scene maps the box to y 51..63 and inverts
+    the letters vertically without reversing their left-to-right order.
+    The diagnostic crop PNG intentionally shows that scene-upright orientation.
 """
 from __future__ import annotations
 

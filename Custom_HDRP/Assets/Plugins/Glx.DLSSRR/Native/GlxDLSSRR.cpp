@@ -1030,6 +1030,8 @@ bool options(const GlxRRViewportDesc& d, sl::DLSSDOptions& o, float preExposure 
     o.preExposure = preExposure;
     o.exposureScale = exposureScale;
     o.colorBuffersHDR = sl::Boolean::eTrue;
+    // HDRP presents this output with Y inverted relative to NGX's indicator coordinates.
+    o.indicatorInvertAxisY = sl::Boolean::eTrue;
     o.alphaUpscalingEnabled = sl::Boolean::eFalse;
     o.normalRoughnessMode = d.normalRoughnessMode ? sl::DLSSDNormalRoughnessMode::ePacked : sl::DLSSDNormalRoughnessMode::eUnpacked;
     return matrix(d.worldToCameraView, o.worldToCameraView) && matrix(d.cameraViewToWorld, o.cameraViewToWorld);
