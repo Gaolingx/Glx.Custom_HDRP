@@ -9,6 +9,7 @@ namespace UnityEditor.Rendering.HighDefinition
 
         public SerializedProperty enabled;
         public SerializedProperty enableDLSS;
+        public SerializedProperty allowDLSSSRPresent;
         public SerializedProperty useMipBias;
         public SerializedProperty DLSSPerfQualitySetting;
         public SerializedProperty DLSSInjectionPoint;
@@ -33,6 +34,7 @@ namespace UnityEditor.Rendering.HighDefinition
 
             enabled = root.Find((GlobalDynamicResolutionSettings s) => s.enabled);
             enableDLSS = root.Find((GlobalDynamicResolutionSettings s) => s.enableDLSS);
+            allowDLSSSRPresent = root.Find((GlobalDynamicResolutionSettings s) => s.allowDLSSSRPresent);
             useMipBias = root.Find((GlobalDynamicResolutionSettings s) => s.useMipBias);
             DLSSPerfQualitySetting = root.Find((GlobalDynamicResolutionSettings s) => s.DLSSPerfQualitySetting);
             DLSSInjectionPoint = root.Find((GlobalDynamicResolutionSettings s) => s.DLSSInjectionPoint);

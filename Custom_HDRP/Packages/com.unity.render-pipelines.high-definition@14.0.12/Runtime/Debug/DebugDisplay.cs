@@ -258,10 +258,6 @@ namespace UnityEngine.Rendering.HighDefinition
 
         internal DebugFrameTiming debugFrameTiming = new DebugFrameTiming();
 
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-        internal UnityEngine.NVIDIA.DebugView nvidiaDebugView { get; } = new UnityEngine.NVIDIA.DebugView();
-#endif
-
         /// <summary>
         /// Debug data.
         /// </summary>
@@ -1931,10 +1927,6 @@ namespace UnityEngine.Rendering.HighDefinition
                     }
                 }
             });
-
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-            widgetList.Add(nvidiaDebugView.CreateWidget());
-#endif
 
             m_DebugRenderingItems = widgetList.ToArray();
             var panel = DebugManager.instance.GetPanel(k_PanelRendering, true);

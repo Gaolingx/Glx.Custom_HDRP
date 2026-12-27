@@ -38,11 +38,12 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
             Ordered(Source("RenderPipeline/HDRenderPipeline.RRDispatch"), "DecalSystem.CullResult decals)",
                 "RRGuideCoverageBuilder.HasDecalProjectorCandidate(", "FrameSettingsField.Decals), decals);",
                 "RRProductionProducerMask(", "RRGuideCoverageBuilder.Build(",
-                "ready, customPass, decalProjector);", "CreateRRViewport(", "PrepareRRProductionCapture(",
+                "ready, customPass, decalProjector,", "hdCamera.frameSettings.litShaderMode);",
+                "CreateRRViewport(", "PrepareRRProductionCapture(",
                 "RRPreflight.Evaluate(");
-            Ordered(pipeline, "hdCamera.BeginRRFrame(rrTarget);", "FrameSettingsField.Antialiasing", "!additionalCameraData.cameraCanRenderDLSS", "hdCamera.Update(");
+            Ordered(pipeline, "hdCamera.BeginRRFrame(rrTarget);", "additionalCameraData.streamlineSRRouteActive", "FrameSettingsField.Antialiasing", "hdCamera.Update(");
             Ordered(pipeline, "if (rrPinned)", "cameraRequestedDynamicRes = true;",
-                "UpdateAndUseCamera(camera, drsSettings);", "else", "SetupDLSSForCameraDataAndDynamicResHandler(");
+                "UpdateAndUseCamera(camera, drsSettings);", "else", "TrySelectClassicForStreamlineSR(");
             Ordered(Source("RenderPipeline/Camera/HDCamera"), "RRRequestedCandidate ? 32 : 8", "++taaFrameIndex", "UpdateAllViewConstants();");
         }
 

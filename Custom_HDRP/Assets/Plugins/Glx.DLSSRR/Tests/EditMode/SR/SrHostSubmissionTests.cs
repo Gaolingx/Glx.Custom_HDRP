@@ -824,7 +824,7 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
-        public void HdrpOutcomeClassificationCoversThreeBranches()
+        public void HdrpOutcomeClassificationRequiresConfirmedOutput()
         {
             var classify = HdrpPass().GetMethod("ClassifyStreamlineSROutcome", AnyStatic);
             Assert.IsNotNull(classify);
@@ -834,15 +834,25 @@ namespace Glx.DLSSRR.Tests.EditMode
                 SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Busy, 0)), Is.EqualTo("RejectClassic"));
             Assert.That(Classify(new SrOutcomeSnapshot(true, 10, 41, SrHandoff.Handed, SrOutcome.Evaluated,
                 SrDisposition.SrOutput, SrSdkObservation.CorrelatedSuccess, SrApiResult.Ok, 0)), Is.EqualTo("ConsumeSrOutput"));
-            Assert.That(Classify(new SrOutcomeSnapshot(true, 10, 41, SrHandoff.Handed, SrOutcome.Pending,
-                SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Ok, 0)), Is.EqualTo("ConsumeSrOutput"));
             Assert.That(Classify(new SrOutcomeSnapshot(true, 10, 42, SrHandoff.Handed, SrOutcome.SpatialFallback,
                 SrDisposition.SpatialOutput, SrSdkObservation.CorrelatedFailure, SrApiResult.SdkError, -1)),
                 Is.EqualTo("ConsumeSpatialFallback"));
-            Assert.That(Classify(new SrOutcomeSnapshot(true, 10, 43, SrHandoff.Unknown, SrOutcome.Faulted,
-                SrDisposition.SuppressConsumption, SrSdkObservation.NoCall, SrApiResult.DeviceLost, 0)),
-                Is.EqualTo("SuppressConsumption"));
-            Assert.That(Classify(default), Is.EqualTo("SuppressConsumption"));
+
+            foreach (var unconfirmed in new[]
+            {
+                new SrOutcomeSnapshot(true, 10, 41, SrHandoff.Handed, SrOutcome.Pending,
+                    SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Ok, 0),
+                new SrOutcomeSnapshot(true, 10, 41, SrHandoff.Handed, SrOutcome.Evaluated,
+                    SrDisposition.SrOutput, SrSdkObservation.OuterResultOnly, SrApiResult.Ok, 0),
+                new SrOutcomeSnapshot(true, 10, 0, SrHandoff.Handed, SrOutcome.Evaluated,
+                    SrDisposition.SrOutput, SrSdkObservation.CorrelatedSuccess, SrApiResult.Ok, 0),
+                new SrOutcomeSnapshot(true, 10, 42, SrHandoff.Handed, SrOutcome.SpatialFallback,
+                    SrDisposition.SpatialOutput, SrSdkObservation.OuterResultOnly, SrApiResult.SdkError, -1),
+                new SrOutcomeSnapshot(true, 10, 43, SrHandoff.Unknown, SrOutcome.Faulted,
+                    SrDisposition.SuppressConsumption, SrSdkObservation.NoCall, SrApiResult.DeviceLost, 0),
+                default
+            })
+                Assert.That(Classify(unconfirmed), Is.EqualTo("SuppressConsumption"));
         }
 
         static object MakeDeclaration(SrSettings? settings = null, SrCameraConstants? constants = null,
@@ -997,7 +1007,9 @@ namespace Glx.DLSSRR.Tests.EditMode
                     SrDisposition.SuppressConsumption, SrSdkObservation.NoCall, SrApiResult.DeviceLost, 0),
                     "SuppressConsumption", 4, false),
                 ("pending handed", f => new SrOutcomeSnapshot(true, f.FrameId, 68, SrHandoff.Handed, SrOutcome.Pending,
-                    SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Ok, 0), "ConsumeSrOutput", 4, false),
+                    SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Ok, 0), "SuppressConsumption", 4, false),
+                ("stale rejection", f => new SrOutcomeSnapshot(true, f.FrameId - 1, 0, SrHandoff.NotHanded, SrOutcome.Rejected,
+                    SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Busy, 0), "SuppressConsumption", 4, false),
                 ("outer only", f => new SrOutcomeSnapshot(true, f.FrameId, 69, SrHandoff.Handed, SrOutcome.Evaluated,
                     SrDisposition.SrOutput, SrSdkObservation.OuterResultOnly, SrApiResult.Ok, 0),
                     "SuppressConsumption", 4, false)

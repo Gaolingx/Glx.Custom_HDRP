@@ -175,17 +175,13 @@ namespace UnityEngine.Rendering.HighDefinition
 
         System.Random m_Random;
 
-        bool m_DLSSPassEnabled = false;
         bool m_StreamlineSROutputGuaranteed = false;
-        Material m_DLSSBiasColorMaskMaterial;
-        DLSSPass m_DLSSPass = null;
         void InitializePostProcess()
         {
             m_FinalPassMaterial = CoreUtils.CreateEngineMaterial(defaultResources.shaders.finalPassPS);
             m_ClearBlackMaterial = CoreUtils.CreateEngineMaterial(defaultResources.shaders.clearBlackPS);
             m_SMAAMaterial = CoreUtils.CreateEngineMaterial(defaultResources.shaders.SMAAPS);
             m_TemporalAAMaterial = CoreUtils.CreateEngineMaterial(defaultResources.shaders.temporalAntialiasingPS);
-            m_DLSSBiasColorMaskMaterial = CoreUtils.CreateEngineMaterial(defaultResources.shaders.DLSSBiasColorMaskPS);
 
             // Lens Flare
             m_LensFlareDataDrivenShader = CoreUtils.CreateEngineMaterial(defaultResources.shaders.lensFlareDataDrivenPS);
@@ -250,8 +246,6 @@ namespace UnityEngine.Rendering.HighDefinition
             m_GradingAndTonemappingLUT = RTHandles.Alloc(m_LutSize, m_LutSize, m_LutSize, dimension: TextureDimension.Tex3D, colorFormat: m_LutFormat, filterMode: FilterMode.Bilinear, wrapMode: TextureWrapMode.Clamp, enableRandomWrite: true);
 
             resGroup = ResolutionGroup.BeforeDynamicResUpscale;
-
-            m_DLSSPass = DLSSPass.Create(m_GlobalSettings);
         }
 
         GraphicsFormat GetPostprocessTextureFormat(HDCamera camera)
@@ -302,7 +296,6 @@ namespace UnityEngine.Rendering.HighDefinition
             m_HistogramBuffer = null;
             m_DebugImageHistogramBuffer = null;
             m_DebugExposureData = null;
-            m_DLSSPass = null;
         }
 
         // In some cases, the internal buffer of render textures might be invalid.
@@ -423,8 +416,6 @@ namespace UnityEngine.Rendering.HighDefinition
             // Override full screen anti-aliasing when doing path tracing (which is naturally anti-aliased already)
             m_AntialiasingFS &= !camera.IsPathTracingEnabled();
 
-            // Sanity check, cant run dlss unless the pass is not null
-            m_DLSSPassEnabled = m_DLSSPass != null && camera.IsDLSSEnabled();
             m_StreamlineSROutputGuaranteed = false;
 
             m_DebugExposureCompensation = m_CurrentDebugDisplaySettings.data.lightingDebugSettings.debugExposure;
@@ -461,8 +452,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 cmd.SetGlobalTexture(HDShaderIDs._PrevExposureTexture, GetPreviousExposureTexture(camera));
             }
 
-            if (m_DLSSPass != null)
-                m_DLSSPass.BeginFrame(camera);
         }
 
         int ComputeLUTHash(HDCamera hdCamera)
@@ -598,7 +587,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 TextureHandle rrOutput = default;
                 if (m_RRGuideCapture != null && hdCamera.RRRequestedCandidate)
-                    rrOutput = m_DLSSPass.RenderRRBeforePost(renderGraph, hdCamera, m_RRGuideCapture, source,
+                    rrOutput = DLSSPass.RenderRRBeforePost(renderGraph, hdCamera, m_RRGuideCapture, source,
                         GetExposureTexture(hdCamera), m_AfterDynamicResUpscaleRes);
                 if (rrOutput.IsValid())
                 {
@@ -687,7 +676,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
             if (DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost)
             {
-                if (hdCamera.IsDLSSEnabled() || hdCamera.StreamlineSRActiveRoute)
+                if (hdCamera.StreamlineSRActiveRoute)
                 {
                     source = DoDLSSPasses(renderGraph, hdCamera, DynamicResolutionHandler.UpsamplerScheduleType.AfterPost, source, depthBuffer, motionVectors);
                 }
@@ -779,54 +768,6 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
         #region DLSS
-        class DLSSColorMaskPassData
-        {
-            public Material colorMaskMaterial;
-            public int destWidth;
-            public int destHeight;
-        }
-
-        TextureHandle DoDLSSColorMaskPass(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle inputDepth)
-        {
-            TextureHandle output = TextureHandle.nullHandle;
-            using (var builder = renderGraph.AddRenderPass<DLSSColorMaskPassData>("DLSS Color Mask", out var passData, ProfilingSampler.Get(HDProfileId.DeepLearningSuperSamplingColorMask)))
-            {
-                output = builder.UseColorBuffer(renderGraph.CreateTexture(
-                    new TextureDesc(Vector2.one, true, true)
-                    {
-                        colorFormat = GraphicsFormat.R8G8B8A8_UNorm,
-                        clearBuffer = true,
-                        clearColor = Color.black,
-                        name = "DLSS Color Mask"
-                    }), 0);
-                builder.UseDepthBuffer(inputDepth, DepthAccess.Read);
-
-                passData.colorMaskMaterial = m_DLSSBiasColorMaskMaterial;
-
-                passData.destWidth = hdCamera.actualWidth;
-                passData.destHeight = hdCamera.actualHeight;
-
-                builder.SetRenderFunc(
-                    (DLSSColorMaskPassData data, RenderGraphContext ctx) =>
-                    {
-                        Rect targetViewport = new Rect(0.0f, 0.0f, data.destWidth, data.destHeight);
-                        data.colorMaskMaterial.SetInt(HDShaderIDs._StencilMask, (int)StencilUsage.ExcludeFromTUAndAA);
-                        data.colorMaskMaterial.SetInt(HDShaderIDs._StencilRef, (int)StencilUsage.ExcludeFromTUAndAA);
-                        ctx.cmd.SetViewport(targetViewport);
-                        ctx.cmd.DrawProcedural(Matrix4x4.identity, data.colorMaskMaterial, 0, MeshTopology.Triangles, 3, 1, null);
-                    });
-            }
-
-            return output;
-        }
-
-        class DLSSData
-        {
-            public DLSSPass.Parameters parameters;
-            public DLSSPass.CameraResourcesHandles resourceHandles;
-            public DLSSPass pass;
-        }
-
         TextureHandle DoDLSSPasses(RenderGraph renderGraph, HDCamera hdCamera, DynamicResolutionHandler.UpsamplerScheduleType upsamplerSchedule,
             TextureHandle source, TextureHandle depthBuffer, TextureHandle motionVectors)
         {
@@ -846,52 +787,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 m_StreamlineSROutputGuaranteed = true;
                 SetCurrentResolutionGroup(renderGraph, hdCamera, ResolutionGroup.AfterDynamicResUpscale);
                 return srOutput;
-            }
-            if (!m_DLSSPassEnabled || upsamplerSchedule != currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSInjectionPoint)
-                return source;
-
-            TextureHandle colorBiasMask = DoDLSSColorMaskPass(renderGraph, hdCamera, depthBuffer);
-            source = DoDLSSPass(renderGraph, hdCamera, source, depthBuffer, motionVectors, colorBiasMask);
-            SetCurrentResolutionGroup(renderGraph, hdCamera, ResolutionGroup.AfterDynamicResUpscale);
-            return source;
-        }
-
-        TextureHandle DoDLSSPass(
-            RenderGraph renderGraph, HDCamera hdCamera,
-            TextureHandle source, TextureHandle depthBuffer, TextureHandle motionVectors, TextureHandle biasColorMask)
-        {
-            using (var builder = renderGraph.AddRenderPass<DLSSData>("Deep Learning Super Sampling", out var passData, ProfilingSampler.Get(HDProfileId.DeepLearningSuperSampling)))
-            {
-                hdCamera.RequestGpuExposureValue(GetExposureTexture(hdCamera));
-                passData.parameters = new DLSSPass.Parameters();
-                passData.parameters.resetHistory = hdCamera.resetPostProcessingHistory;
-                passData.parameters.hdCamera = hdCamera;
-                passData.parameters.drsSettings = currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings;
-                // Must check this with nvidia. After trying many things this gives the least amount of ghosting.
-                // For now we clamp the exposure to a reasonable value.
-                passData.parameters.preExposure = Mathf.Clamp(hdCamera.GpuExposureValue(), 0.35f, 2.0f);
-
-                var viewHandles = new DLSSPass.ViewResourceHandles();
-                viewHandles.source = builder.ReadTexture(source);
-                viewHandles.output = builder.WriteTexture(GetPostprocessUpsampledOutputHandle(hdCamera, renderGraph, "DLSS destination"));
-                viewHandles.depth = builder.ReadTexture(depthBuffer);
-                viewHandles.motionVectors = builder.ReadTexture(motionVectors);
-
-                if (biasColorMask.IsValid())
-                    viewHandles.biasColorMask = builder.ReadTexture(biasColorMask);
-                else
-                    viewHandles.biasColorMask = TextureHandle.nullHandle;
-
-                passData.resourceHandles = DLSSPass.CreateCameraResources(hdCamera, renderGraph, builder, viewHandles);
-
-                source = viewHandles.output;
-                passData.pass = m_DLSSPass;
-
-                builder.SetRenderFunc(
-                    (DLSSData data, RenderGraphContext ctx) =>
-                    {
-                        data.pass.Render(data.parameters, DLSSPass.GetCameraResources(data.resourceHandles), ctx.cmd);
-                    });
             }
             return source;
         }
@@ -3199,8 +3094,8 @@ namespace UnityEngine.Rendering.HighDefinition
             bool stabilizeCoC = m_AntialiasingFS && hdCamera.antialiasing == HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
             bool isOrtho = hdCamera.camera.orthographic;
 
-            // If DLSS is enabled (legacy baseline or Streamline SR), stabilize the CoC buffer.
-            if ((m_DLSSPassEnabled || hdCamera.StreamlineSRActiveRoute) && currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSInjectionPoint == DynamicResolutionHandler.UpsamplerScheduleType.BeforePost)
+            // Stabilize CoC when BeforePost has already produced full-resolution color.
+            if (m_StreamlineSROutputGuaranteed && currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSInjectionPoint == DynamicResolutionHandler.UpsamplerScheduleType.BeforePost)
                 stabilizeCoC = true;
 
             // If Path tracing is enabled, then DoF is computed in the path tracer by sampling the lens aperure (when using the physical camera mode)
@@ -4991,7 +4886,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     passData.uberPostCS.EnableKeyword("ENABLE_ALPHA");
                 }
 
-                if (hdCamera.DynResRequest.enabled && hdCamera.DynResRequest.filter == DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres && DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost && !hdCamera.IsDLSSEnabled())
+                if (hdCamera.DynResRequest.enabled && hdCamera.DynResRequest.filter == DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres && DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost && !m_StreamlineSROutputGuaranteed)
                 {
                     passData.uberPostCS.EnableKeyword("GAMMA2_OUTPUT");
                 }
@@ -5344,7 +5239,7 @@ namespace UnityEngine.Rendering.HighDefinition
             {
                 // General
                 passData.postProcessEnabled = m_PostProcessEnabled;
-                passData.performUpsampling = !hdCamera.IsDLSSEnabled() && !m_StreamlineSROutputGuaranteed && DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost;
+                passData.performUpsampling = !m_StreamlineSROutputGuaranteed && DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost;
                 passData.finalPassMaterial = m_FinalPassMaterial;
                 passData.hdCamera = hdCamera;
                 passData.blueNoise = blueNoise;

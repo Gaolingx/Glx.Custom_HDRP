@@ -71,6 +71,7 @@ namespace UnityEngine.Rendering
 
             // Defaults for dlss
             enableDLSS = false,
+            allowDLSSSRPresent = false,
             DLSSUseOptimalSettings = true,
             DLSSPerfQualitySetting = 0,
             DLSSSharpness = 0.5f,
@@ -88,7 +89,10 @@ namespace UnityEngine.Rendering
         /// <summary>Toggle NVIDIA Deep Learning Super Sampling (DLSS).</summary>
         public bool enableDLSS;
 
-        /// <summary>Opaque quality setting of NVIDIA Deep Learning Super Sampling (DLSS). Use the system enum UnityEngine.NVIDIA.DLSSQuality to set the quality.</summary>
+        /// <summary>Permits Streamline SR to use an admitted host's Present integration. It does not change Unity's normal presentation.</summary>
+        public bool allowDLSSSRPresent;
+
+        /// <summary>Numeric DLSS Super Resolution quality setting.</summary>
         public uint DLSSPerfQualitySetting;
 
         /// <summary>The injection point at which to apply DLSS upscaling.</summary>

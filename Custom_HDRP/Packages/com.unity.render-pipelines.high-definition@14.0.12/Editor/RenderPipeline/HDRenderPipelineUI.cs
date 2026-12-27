@@ -496,10 +496,6 @@ namespace UnityEditor.Rendering.HighDefinition
                 serialized.renderPipelineSettings.lightLoopSettings.maxLightsPerClusterCell.intValue = Mathf.Clamp(serialized.renderPipelineSettings.lightLoopSettings.maxLightsPerClusterCell.intValue, 1, HDRenderPipeline.k_MaxLightsPerClusterCell);
         }
 
-#if ENABLE_NVIDIA && !ENABLE_NVIDIA_MODULE
-        static bool s_DisplayNvidiaModuleButtonInstall = true;
-#endif
-
         static readonly GUIContent s_AllowRayReconstruction = EditorGUIUtility.TrTextContent("Allow DLSS Ray Reconstruction",
             "Grants permission for HDRP to use DLSS Ray Reconstruction. RR still requires Windows D3D12 (launch the Editor with -force-d3d12-debug), the explicit user RR opt-in, Ray Tracing + SSR + SSGI enabled, and an eligible primary Game camera with post-processing. Off by default; otherwise HDRP falls back to Classic.");
 
@@ -512,14 +508,16 @@ namespace UnityEditor.Rendering.HighDefinition
 
             EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.enabled, Styles.enabled);
 
-            bool showUpsampleFilterAsFallback = false;
-
             ++EditorGUI.indentLevel;
 
             using (new EditorGUI.DisabledScope(!serialized.renderPipelineSettings.dynamicResolutionSettings.enabled.boolValue))
             {
                 var drs = serialized.renderPipelineSettings.dynamicResolutionSettings;
                 EditorGUILayout.PropertyField(drs.enableDLSS, Styles.enableDLSS);
+                using (new EditorGUI.IndentLevelScope())
+                using (new EditorGUI.DisabledScope(!drs.enableDLSS.boolValue || drs.enableDLSS.hasMultipleDifferentValues))
+                    EditorGUILayout.PropertyField(drs.allowDLSSSRPresent, Styles.allowDLSSSRPresent);
+
                 if (drs.enableDLSS.boolValue && !drs.enableDLSS.hasMultipleDifferentValues)
                 {
                     using (new EditorGUI.IndentLevelScope())
@@ -527,36 +525,11 @@ namespace UnityEditor.Rendering.HighDefinition
                         EditorGUILayout.IntPopup(drs.DLSSPerfQualitySetting, Styles.DLSSQualityNames, Styles.DLSSQualityValues, Styles.DLSSQualitySettingContent);
                         EditorGUILayout.IntPopup(drs.DLSSInjectionPoint, Styles.DLSSInjectionPointNames, Styles.DLSSInjectionPointValues, Styles.DLSSInjectionPoint);
                         EditorGUILayout.PropertyField(drs.DLSSUseOptimalSettings, Styles.DLSSUseOptimalSettingsContent);
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-                        using (new EditorGUI.DisabledScope(drs.DLSSUseOptimalSettings.boolValue))
-                            EditorGUILayout.PropertyField(drs.DLSSSharpness, Styles.DLSSSharpnessContent);
-#endif
                     }
                 }
 
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-                bool dlssDetected = HDDynamicResolutionPlatformCapabilities.DLSSDetected;
-                showUpsampleFilterAsFallback = serialized.renderPipelineSettings.dynamicResolutionSettings.enableDLSS.boolValue;
-                if (serialized.renderPipelineSettings.dynamicResolutionSettings.enableDLSS.boolValue)
-                {
-                    EditorGUILayout.HelpBox(
-                        dlssDetected ? Styles.DLSSFeatureDetectedMsg : Styles.DLSSFeatureNotDetectedMsg,
-                        dlssDetected ? MessageType.Info : MessageType.Warning);
-                }
-
-                if (dlssDetected && EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64 && serialized.renderPipelineSettings.dynamicResolutionSettings.enableDLSS.boolValue)
-                {
-                    --EditorGUI.indentLevel;
-                    EditorGUILayout.BeginHorizontal();
-                    EditorGUILayout.HelpBox(Styles.DLSSWinTargetWarning, MessageType.Info);
-                    if (GUILayout.Button(Styles.DLSSSwitchTarget64Button, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true)))
-                    {
-                        EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64);
-                    }
-                    EditorGUILayout.EndHorizontal();
-                    ++EditorGUI.indentLevel;
-                }
-#endif
+                if (drs.enableDLSS.boolValue && drs.allowDLSSSRPresent.boolValue && !HDRenderPipeline.StreamlineSRGraphAdmitted)
+                    EditorGUILayout.HelpBox(L10n.Tr("Streamline SR is not admitted. HDRP continues to use its configured upscaler and normal Unity Present."), MessageType.Info);
 
                 EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.dynamicResType, Styles.dynResType);
                 if (serialized.renderPipelineSettings.dynamicResolutionSettings.dynamicResType.hasMultipleDifferentValues)
@@ -565,7 +538,7 @@ namespace UnityEditor.Rendering.HighDefinition
                         EditorGUILayout.LabelField(Styles.multipleDifferenteValueMessage);
                 }
                 else
-                    EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.softwareUpsamplingFilter, showUpsampleFilterAsFallback ? Styles.fallbackUpsampleFilter : Styles.upsampleFilter);
+                    EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.softwareUpsamplingFilter, Styles.upsampleFilter);
 
                 // When the FSR upscaling filter is selected, allow the user to configure its sharpness.
                 DynamicResUpscaleFilter currentUpscaleFilter = (DynamicResUpscaleFilter)serialized.renderPipelineSettings.dynamicResolutionSettings.softwareUpsamplingFilter.intValue;
@@ -592,12 +565,6 @@ namespace UnityEditor.Rendering.HighDefinition
                 if (!serialized.renderPipelineSettings.dynamicResolutionSettings.forcePercentage.hasMultipleDifferentValues
                     && !serialized.renderPipelineSettings.dynamicResolutionSettings.forcePercentage.boolValue)
                 {
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-                    if (dlssDetected && serialized.renderPipelineSettings.dynamicResolutionSettings.enableDLSS.boolValue && serialized.renderPipelineSettings.dynamicResolutionSettings.DLSSUseOptimalSettings.boolValue)
-                    {
-                        EditorGUILayout.HelpBox(Styles.DLSSIgnorePercentages, MessageType.Info);
-                    }
-#endif
                     float minPercentage = serialized.renderPipelineSettings.dynamicResolutionSettings.minPercentage.floatValue;
                     float maxPercentage = serialized.renderPipelineSettings.dynamicResolutionSettings.maxPercentage.floatValue;
 
@@ -676,15 +643,6 @@ namespace UnityEditor.Rendering.HighDefinition
             }
             --EditorGUI.indentLevel;
 
-#if ENABLE_NVIDIA && !ENABLE_NVIDIA_MODULE
-            if (s_DisplayNvidiaModuleButtonInstall)
-            {
-                CoreEditorUtils.DrawFixMeBox(Styles.DLSSPackageLabel, MessageType.Info, () => {
-                    PackageManager.Client.Add("com.unity.modules.nvidia");
-                    s_DisplayNvidiaModuleButtonInstall = false;
-                });
-            }
-#endif
         }
 
         static void Drawer_SectionLowResTransparentSettings(SerializedHDRenderPipelineAsset serialized, Editor owner)

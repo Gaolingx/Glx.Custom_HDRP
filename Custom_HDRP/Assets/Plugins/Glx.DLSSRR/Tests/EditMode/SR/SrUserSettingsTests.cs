@@ -201,7 +201,7 @@ namespace Glx.DLSSRR.Tests.EditMode
         [TestCase(false, CameraType.Game, false)]
         [TestCase(true, CameraType.Game, true)]
         [TestCase(true, CameraType.SceneView, false)]
-        public void HdrpClassicSelectionOnlyClearsLegacyFlagForRequestedGameCamera(bool requested, CameraType cameraType, bool classic)
+        public void HdrpClassicSelectionReportsReasonOnlyForRequestedGameCamera(bool requested, CameraType cameraType, bool classic)
         {
             const string key = DlssSRUserSettings.PreferenceKey;
             const string hdrp = ", Unity.RenderPipelines.HighDefinition.Runtime";
@@ -209,7 +209,7 @@ namespace Glx.DLSSRR.Tests.EditMode
             var pipeline = Type.GetType("UnityEngine.Rendering.HighDefinition.HDRenderPipeline" + hdrp, true);
             var cameraDataType = Type.GetType("UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData" + hdrp, true);
             var chooseClassic = pipeline.GetMethod("TrySelectClassicForStreamlineSR", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
-            var legacy = cameraDataType.GetField("cameraCanRenderDLSS", fields);
+            var route = cameraDataType.GetField("streamlineSRRouteActive", fields);
             bool hadChoice = PlayerPrefs.HasKey(key);
             int oldChoice = PlayerPrefs.GetInt(key);
             var before = DlssSRServiceRegistry.Service;
@@ -219,11 +219,10 @@ namespace Glx.DLSSRR.Tests.EditMode
                 var camera = go.AddComponent<Camera>();
                 camera.cameraType = cameraType;
                 var cameraData = go.AddComponent(cameraDataType);
-                legacy.SetValue(cameraData, true);
                 DlssSRUserSettings.SetRequested(requested);
                 var settings = Activator.CreateInstance(chooseClassic.GetParameters()[2].ParameterType);
                 Assert.That(chooseClassic.Invoke(null, new[] { cameraData, camera, settings, false, false }), Is.EqualTo(classic));
-                Assert.That(legacy.GetValue(cameraData), Is.EqualTo(!classic));
+                Assert.That(route.GetValue(cameraData), Is.False);
                 Assert.That(cameraDataType.GetField("streamlineSRRejection", fields).GetValue(cameraData).ToString(),
                     Is.EqualTo(classic ? "AssetPermissionOff" : "None"));
                 Assert.That(DlssSRUserSettings.Requested, Is.EqualTo(requested));
@@ -241,6 +240,7 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [TestCase("AssetPermissionOff")]
+        [TestCase("PresentPermissionOff")]
         [TestCase("CameraPermissionOff")]
         [TestCase("DynamicResolutionUnavailable")]
         [TestCase("XRNotAdmitted")]
@@ -258,6 +258,7 @@ namespace Glx.DLSSRR.Tests.EditMode
             var settingsType = reject.GetParameters()[1].ParameterType;
             var settings = Activator.CreateInstance(settingsType);
             settingsType.GetField("enableDLSS").SetValue(settings, expected != "AssetPermissionOff");
+            settingsType.GetField("allowDLSSSRPresent").SetValue(settings, expected != "PresentPermissionOff");
             settingsType.GetField("enabled").SetValue(settings, true);
             settingsType.GetField("DLSSPerfQualitySetting").SetValue(settings, 99u);
             var point = settingsType.GetField("DLSSInjectionPoint");
@@ -493,15 +494,23 @@ namespace Glx.DLSSRR.Tests.EditMode
                 using (var serialized = new SerializedObject(asset))
                 {
                     var sr = serialized.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.enableDLSS");
+                    var present = serialized.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.allowDLSSSRPresent");
                     var rr = serialized.FindProperty("m_RenderPipelineSettings.allowDLSSRayReconstruction");
                     Assert.IsNotNull(sr);
+                    Assert.IsNotNull(present);
                     Assert.IsNotNull(rr);
                     Assert.IsFalse(sr.boolValue);
+                    Assert.IsFalse(present.boolValue);
                     Assert.IsFalse(rr.boolValue);
                     sr.boolValue = true;
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                     serialized.Update();
                     Assert.IsTrue(sr.boolValue);
+                    Assert.IsFalse(present.boolValue);
+                    present.boolValue = true;
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                    serialized.Update();
+                    Assert.IsTrue(present.boolValue);
                     Assert.IsFalse(rr.boolValue);
                 }
             }

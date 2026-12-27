@@ -75,7 +75,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                 typeof(HDCamera).GetField("m_AdditionalCameraData", Instance).SetValue(hd, data);
                 hd.BeginRRFrame(default);
                 Assert.IsFalse(hd.IsAnyDLSSEnabled());
-                data.cameraCanRenderDLSS = true;
+                data.streamlineSRRouteActive = true;
                 Assert.IsTrue(hd.IsDLSSEnabled());
                 Assert.IsTrue(hd.IsAnyDLSSEnabled());
                 Assert.IsFalse(hd.IsDLSSRREnabled());

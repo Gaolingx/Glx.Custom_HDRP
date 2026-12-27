@@ -398,10 +398,6 @@ namespace UnityEngine.Rendering.HighDefinition
         [Range(0, 1)]
         public float deepLearningSuperSamplingSharpening = 0;
 
-        /// internal state set by the runtime wether DLSS is enabled or not on this camera, depending on the results of all other settings.
-        [ExcludeCopy]
-        internal bool cameraCanRenderDLSS = false;
-
         [ExcludeCopy]
         internal HDRenderPipeline.StreamlineSRRejection streamlineSRRejection;
 

@@ -1020,10 +1020,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
         internal HDAdditionalCameraData additionalCameraData => m_AdditionalCameraData;
 
-        internal bool IsDLSSEnabled()
-        {
-            return !RRRequestedCandidate && m_AdditionalCameraData != null && m_AdditionalCameraData.cameraCanRenderDLSS;
-        }
+        internal bool IsDLSSEnabled() => StreamlineSRActiveRoute;
 
         internal bool IsTAAUEnabled()
         {

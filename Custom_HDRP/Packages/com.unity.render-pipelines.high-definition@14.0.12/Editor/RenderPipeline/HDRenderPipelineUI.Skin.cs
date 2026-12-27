@@ -235,6 +235,7 @@ namespace UnityEditor.Rendering.HighDefinition
 
             public static readonly GUIContent enabled = EditorGUIUtility.TrTextContent("Enable", "When enabled, HDRP dynamically lowers the resolution of render targets to reduce the workload on the GPU.");
             public static readonly GUIContent enableDLSS = EditorGUIUtility.TrTextContent("Allow DLSS Super Resolution", "Permits DLSS Super Resolution on this asset. Streamline SR still requires an explicit user request and an admitted runtime backend. This setting does not enable Ray Reconstruction.");
+            public static readonly GUIContent allowDLSSSRPresent = EditorGUIUtility.TrTextContent("DLSS SR Present", "Allows an admitted Streamline SR host to integrate with Unity's existing Present on Windows D3D12. Off by default. This does not enable SR, add a Present call, or affect Ray Reconstruction.");
             public static readonly GUIContent DLSSQualitySettingContent = EditorGUIUtility.TrTextContent("Mode", "Selects the DLSS Super Resolution quality mode. This does not activate a runtime backend.");
             public static readonly GUIContent[] DLSSQualityNames =
             {

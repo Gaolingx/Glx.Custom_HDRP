@@ -20,11 +20,98 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
         [UnityTest, Category("B1Classic")]
         public IEnumerator ClassicWithRROff() => RenderScene(false);
 
-        [UnityTest, Category("B1SR"), Explicit("Requires the NVIDIA module and SR-enabled HDRP asset")]
-        public IEnumerator SuperResolutionWithRROff() => RenderScene(true);
+        [UnityTest, Explicit("Requires Windows D3D12 without an admitted Streamline SR host")]
+        public IEnumerator PresentSwitchPreservesClassicPixelsWithoutAdmittedHost()
+        {
+            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            Assert.IsNull(DlssSRServiceRegistry.Service);
+            var previous = QualitySettings.renderPipeline;
+            var asset = Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
+            var settings = asset.currentPlatformRenderPipelineSettings;
+            settings.supportRayTracing = false;
+            settings.allowDLSSRayReconstruction = false;
+            settings.supportMotionVectors = true;
+            settings.dynamicResolutionSettings.enabled = true;
+            settings.dynamicResolutionSettings.enableDLSS = true;
+            settings.dynamicResolutionSettings.allowDLSSSRPresent = false;
+            settings.dynamicResolutionSettings.DLSSInjectionPoint = DynamicResolutionHandler.UpsamplerScheduleType.BeforePost;
+            settings.dynamicResolutionSettings.forceResolution = true;
+            settings.dynamicResolutionSettings.forcedPercentage = 50;
+            settings.dynamicResolutionSettings.dynResType = DynamicResolutionType.Software;
+            asset.currentPlatformRenderPipelineSettings = settings;
+            bool hadRequest = PlayerPrefs.HasKey(DlssSRUserSettings.PreferenceKey);
+            int previousRequest = PlayerPrefs.GetInt(DlssSRUserSettings.PreferenceKey);
+            const int width = 640, height = 480;
+            var go = new GameObject("SR Present permission camera");
+            var camera = go.AddComponent<Camera>();
+            var data = go.AddComponent<HDAdditionalCameraData>();
+            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            try
+            {
+                PlayerPrefs.SetInt(DlssSRUserSettings.PreferenceKey, 1);
+                camera.targetTexture = target;
+                camera.allowDynamicResolution = true;
+                camera.cullingMask = 0;
+                camera.stereoTargetEye = StereoTargetEyeMask.None;
+                data.xrRendering = false;
+                data.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color;
+                data.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
+                data.allowDynamicResolution = data.allowDeepLearningSuperSampling = true;
+                data.customRenderingSettings = true;
+                foreach (var field in new[] { FrameSettingsField.MotionVectors, FrameSettingsField.Postprocess, FrameSettingsField.Antialiasing })
+                {
+                    data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                    data.renderingPathCustomFrameSettings.SetEnabled(field, field == FrameSettingsField.MotionVectors);
+                }
+                QualitySettings.renderPipeline = asset;
+                for (int i = 0; i < 12; ++i)
+                    yield return null;
+                Assert.AreSame(asset, GraphicsSettings.currentRenderPipeline);
+                camera.enabled = false;
+                foreach (var phase in new[] { (false, Color.blue), (true, Color.green), (false, Color.red) })
+                {
+                    var (present, clearColor) = phase;
+                    settings.dynamicResolutionSettings.allowDLSSSRPresent = present;
+                    asset.currentPlatformRenderPipelineSettings = settings;
+                    data.backgroundColorHDR = clearColor;
+                    camera.Render();
+                    var hd = HDCamera.GetOrCreate(camera);
+                    Assert.AreEqual(present ? HDRenderPipeline.StreamlineSRRejection.NoAdmittedBackend :
+                        HDRenderPipeline.StreamlineSRRejection.PresentPermissionOff, data.streamlineSRRejection);
+                    Assert.IsFalse(hd.StreamlineSRActiveRoute || hd.RRRequestedCandidate || hd.IsAnyDLSSEnabled());
+                    Assert.AreEqual(new Vector2Int(width / 2, height / 2), new Vector2Int(hd.actualWidth, hd.actualHeight));
+                    var request = AsyncGPUReadback.Request(target, 0, TextureFormat.RGBA32);
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    while (!request.done)
+                    {
+                        Assert.Less(clock.Elapsed.TotalSeconds, 20.0);
+                        yield return null;
+                    }
+                    Assert.IsFalse(request.hasError);
+                    int matching = 0;
+                    foreach (var color in request.GetData<Color32>())
+                        if ((clearColor.r > 0f ? color.r > 64 : color.r < 16) &&
+                            (clearColor.g > 0f ? color.g > 64 : color.g < 16) &&
+                            (clearColor.b > 0f ? color.b > 64 : color.b < 16))
+                            ++matching;
+                    Assert.AreEqual(width * height, matching, $"Present={present}, clear={clearColor}");
+                    Debug.Log($"[present-switch] enabled={present} rejection={data.streamlineSRRejection} input={hd.actualWidth}x{hd.actualHeight} output={width}x{height} clear={clearColor} classicPixels={matching}");
+                }
+            }
+            finally
+            {
+                QualitySettings.renderPipeline = previous;
+                if (hadRequest) PlayerPrefs.SetInt(DlssSRUserSettings.PreferenceKey, previousRequest);
+                else PlayerPrefs.DeleteKey(DlssSRUserSettings.PreferenceKey);
+                camera.targetTexture = null;
+                Object.Destroy(go);
+                Object.Destroy(target);
+                Object.Destroy(asset);
+            }
+        }
 
         [UnityTest, Category("WPVFakeBackend")]
-        public IEnumerator CandidatePinsWithoutActivatingAndUnpins() => RenderScene(false, true);
+        public IEnumerator CandidatePinsWithoutActivatingAndUnpins() => RenderScene(true);
 
         [UnityTest, Category("W2bSizeSwitch")]
         public IEnumerator FixedRRSizeSwitchRestoresClassicSoftwareDRS()
@@ -42,8 +129,12 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
             drs.dynResType = DynamicResolutionType.Software;
             drs.forceResolution = false;
             drs.minPercentage = drs.maxPercentage = 75;
+            drs.enableDLSS = true;
+            drs.allowDLSSSRPresent = true;
             settings.dynamicResolutionSettings = drs;
             asset.currentPlatformRenderPipelineSettings = settings;
+            bool hadSrRequest = PlayerPrefs.HasKey(DlssSRUserSettings.PreferenceKey);
+            int previousSrRequest = PlayerPrefs.GetInt(DlssSRUserSettings.PreferenceKey);
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
@@ -59,7 +150,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                 var data = go.AddComponent<HDAdditionalCameraData>();
                 data.xrRendering = false;
                 data.allowDynamicResolution = true;
-                data.allowDeepLearningSuperSampling = false;
+                data.allowDeepLearningSuperSampling = true;
+                PlayerPrefs.SetInt(DlssSRUserSettings.PreferenceKey, 1);
                 QualitySettings.renderPipeline = asset;
                 if (oldService != null) DlssRRServiceRegistry.Unregister(oldService);
                 service.Register();
@@ -85,7 +177,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                     Assert.AreEqual(new Vector2Int(1920, 1080), new Vector2Int(camera.pixelWidth, camera.pixelHeight), phase);
                     Assert.AreEqual(new Vector2Int(expectedWidth, expectedHeight), new Vector2Int(hd.actualWidth, hd.actualHeight), phase);
                     Assert.AreEqual(pinned, candidate, phase);
-                    Assert.IsFalse(active, phase);
+                    Assert.IsFalse(active || hd.StreamlineSRActiveRoute, phase);
+                    Assert.AreEqual(pinned, data.streamlineSRRejection == HDRenderPipeline.StreamlineSRRejection.None, phase);
                     Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome, phase);
                     Assert.Zero(snapshot.LastCompletedFrame, phase);
                     Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts, phase);
@@ -95,12 +188,16 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                 Check("measured Quality size replay", DlssRRRequestedMode.RayReconstruction, DlssRRQualityMode.Quality, 1280, 720, 1280, 720, true);
                 Check("DLAA size replay", DlssRRRequestedMode.RayReconstruction, DlssRRQualityMode.DLAA, 1920, 1080, 1920, 1080, true);
                 Check("unrepresentable size", DlssRRRequestedMode.RayReconstruction, DlssRRQualityMode.Quality, 1279, 720, 1440, 810, false);
-                StringAssert.Contains("cannot be pinned", service.GetCameraSnapshot(camera.GetInstanceID()).FailureReason);
+                var rejected = service.GetCameraSnapshot(camera.GetInstanceID());
+                Assert.AreEqual(DlssRRAvailability.Unsupported, rejected.Availability);
+                Assert.AreEqual((int)RRResult.InvalidArg, rejected.FailureCode);
                 Check("RR retry", DlssRRRequestedMode.RayReconstruction, DlssRRQualityMode.DLAA, 1920, 1080, 1920, 1080, true);
                 Check("Off restored", DlssRRRequestedMode.Off, DlssRRQualityMode.DLAA, 0, 0, 1440, 810, false);
             }
             finally
             {
+                if (hadSrRequest) PlayerPrefs.SetInt(DlssSRUserSettings.PreferenceKey, previousSrRequest);
+                else PlayerPrefs.DeleteKey(DlssSRUserSettings.PreferenceKey);
                 service.Dispose();
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 camera.targetTexture = null;
@@ -359,20 +456,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
         }
 #endif
 
-        internal static object RequireSRContext(Camera camera)
-        {
-            var pass = typeof(HDRenderPipeline).GetField("m_DLSSPass", PrivateInstance).GetValue(RenderPipelineManager.currentPipeline);
-            Assert.NotNull(pass);
-            var states = (IDictionary)pass.GetType().GetField("m_CameraStates", PrivateInstance).GetValue(pass);
-            var state = states[camera.GetInstanceID()];
-            Assert.NotNull(state);
-            var views = (IList)state.GetType().GetProperty("ViewStates").GetValue(state);
-            var context = views[0].GetType().GetProperty("DLSSContext").GetValue(views[0]);
-            Assert.NotNull(context);
-            return context;
-        }
-
-        static IEnumerator RenderScene(bool sr, bool candidate = false)
+        static IEnumerator RenderScene(bool candidate)
         {
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
@@ -399,9 +483,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                 var data = camera.GetComponent<HDAdditionalCameraData>();
                 camera.stereoTargetEye = StereoTargetEyeMask.None;
                 data.xrRendering = false;
-                data.allowDynamicResolution = sr;
-                data.allowDeepLearningSuperSampling = sr;
-                service.RequestedMode = sr ? DlssRRRequestedMode.SuperResolution : DlssRRRequestedMode.Off;
+                data.allowDynamicResolution = false;
+                data.allowDeepLearningSuperSampling = false;
+                service.RequestedMode = DlssRRRequestedMode.Off;
                 DlssRRServiceRegistry.Register(service);
                 data.customRenderingSettings = true;
                 data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.CustomPass, true);
@@ -411,7 +495,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                 volume.targetCamera = camera;
                 volume.injectionPoint = CustomPassInjectionPoint.BeforePostProcess;
                 volume.AddPassOfType(typeof(CameraColorFormatProbePass));
-                object firstContext = null;
                 if (candidate)
                 {
                     Assert.AreSame(camera, Camera.main);
@@ -430,28 +513,19 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                     Assert.IsTrue(CameraColorFormatProbePass.Captured);
                     Assert.AreEqual(camera.GetInstanceID(), CameraColorFormatProbePass.CameraId);
                     var hd = HDCamera.GetOrCreate(camera);
-                    Assert.AreEqual(sr, typeof(HDAdditionalCameraData).GetField("cameraCanRenderDLSS", PrivateInstance).GetValue(data));
-                    if (sr)
+                    Assert.IsFalse(hd.IsDLSSEnabled());
+                    Assert.AreEqual(pin ? camera.pixelWidth / 2 : camera.pixelWidth, hd.actualWidth);
+                    Assert.AreEqual(pin ? camera.pixelHeight / 2 : camera.pixelHeight, hd.actualHeight);
+                    Assert.AreEqual(pin, typeof(HDCamera).GetProperty("RRRequestedCandidate", PrivateInstance).GetValue(hd));
+                    Assert.AreEqual(false, typeof(HDCamera).GetMethod("IsDLSSRREnabled", PrivateInstance).Invoke(hd, null));
+                    if (pin)
                     {
-                        var context = RequireSRContext(camera);
-                        if (i == 0) firstContext = context;
-                        else Assert.AreSame(firstContext, context);
-                    }
-                    else
-                    {
-                        Assert.AreEqual(pin ? camera.pixelWidth / 2 : camera.pixelWidth, hd.actualWidth);
-                        Assert.AreEqual(pin ? camera.pixelHeight / 2 : camera.pixelHeight, hd.actualHeight);
-                        Assert.AreEqual(pin, typeof(HDCamera).GetProperty("RRRequestedCandidate", PrivateInstance).GetValue(hd));
-                        Assert.AreEqual(false, typeof(HDCamera).GetMethod("IsDLSSRREnabled", PrivateInstance).Invoke(hd, null));
-                        if (pin)
-                        {
-                            Assert.AreEqual(HDAdditionalCameraData.AntialiasingMode.None,
-                                typeof(HDCamera).GetProperty("antialiasing", PrivateInstance).GetValue(hd));
-                            Assert.AreNotEqual(Vector4.zero, hd.taaJitter);
-                        }
+                        Assert.AreEqual(HDAdditionalCameraData.AntialiasingMode.None,
+                            typeof(HDCamera).GetProperty("antialiasing", PrivateInstance).GetValue(hd));
+                        Assert.AreNotEqual(Vector4.zero, hd.taaJitter);
                     }
                     Assert.AreEqual(0, backend.FrameAttempts + backend.ViewportAttempts);
-                    Debug.Log($"[B1] SR={sr} frame={i} camera={camera.name} input={hd.actualWidth}x{hd.actualHeight} output={camera.pixelWidth}x{camera.pixelHeight} color={CameraColorFormatProbePass.Format} jitter={hd.taaJitter} RR submissions=0");
+                    Debug.Log($"[B1] SR=False frame={i} camera={camera.name} input={hd.actualWidth}x{hd.actualHeight} output={camera.pixelWidth}x{camera.pixelHeight} color={CameraColorFormatProbePass.Format} jitter={hd.taaJitter} RR submissions=0");
                     yield return null;
                 }
             }

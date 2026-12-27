@@ -3,12 +3,12 @@ using UnityEngine.Experimental.Rendering.RenderGraphModule;
 
 namespace UnityEngine.Rendering.HighDefinition
 {
-    internal partial class DLSSPass
+    internal static partial class DLSSPass
     {
         internal static bool SupportsRayReconstruction(IDlssRRRuntimeService service)
             => service?.RequestedMode == DlssRRRequestedMode.RayReconstruction && service.QuerySupport(out _, out _);
 
-        internal TextureHandle RenderRRBeforePost(RenderGraph graph, HDCamera camera, RRGuideCapture capture,
+        internal static TextureHandle RenderRRBeforePost(RenderGraph graph, HDCamera camera, RRGuideCapture capture,
             TextureHandle source, RTHandle exposure, Vector2Int outputSize)
         {
             if (!camera.RRRequestedCandidate || capture == null) return default;

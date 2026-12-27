@@ -96,6 +96,7 @@ namespace UnityEditor.Rendering.HighDefinition
                     var reason = cameraData.streamlineSRRejection switch
                     {
                         HDRenderPipeline.StreamlineSRRejection.AssetPermissionOff => "The active HDRP asset does not allow DLSS Super Resolution.",
+                        HDRenderPipeline.StreamlineSRRejection.PresentPermissionOff => "DLSS SR Present is disabled on the active HDRP asset.",
                         HDRenderPipeline.StreamlineSRRejection.CameraPermissionOff => "This camera does not allow DLSS Super Resolution.",
                         HDRenderPipeline.StreamlineSRRejection.DynamicResolutionUnavailable => "Dynamic resolution is unavailable for this camera.",
                         HDRenderPipeline.StreamlineSRRejection.XRNotAdmitted => "XR has not been admitted.",
@@ -107,7 +108,7 @@ namespace UnityEditor.Rendering.HighDefinition
                         HDRenderPipeline.StreamlineSRRejection.MotionVectorsDisabled => "Motion vectors are disabled in this camera's effective Frame Settings.",
                         HDRenderPipeline.StreamlineSRRejection.BackendUnavailable => "The registered Streamline SR provider is unavailable on this host.",
                         HDRenderPipeline.StreamlineSRRejection.OptimalSettingsRejected => "The Streamline SR provider rejected the optimal settings query.",
-                        HDRenderPipeline.StreamlineSRRejection.ExecutionPathUnavailable => "Streamline SR is ready, but the HDRP SR execution path is not wired yet.",
+                        HDRenderPipeline.StreamlineSRRejection.ExecutionPathUnavailable => "The Streamline SR host is available, but HDRP has not admitted its output for rendering.",
                         _ => null
                     };
                     if (reason != null)
@@ -153,23 +154,10 @@ namespace UnityEditor.Rendering.HighDefinition
                         using (new EditorGUI.IndentLevelScope())
                         {
                             EditorGUILayout.PropertyField(p.deepLearningSuperSamplingUseOptimalSettings, HDRenderPipelineUI.Styles.DLSSUseOptimalSettingsContent);
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-                            using (new EditorGUI.DisabledScope(p.deepLearningSuperSamplingUseOptimalSettings.boolValue))
-                                EditorGUILayout.PropertyField(p.deepLearningSuperSamplingSharpening, HDRenderPipelineUI.Styles.DLSSSharpnessContent);
-#endif
                         }
                     }
                 }
 
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-                if (isDLSSEnabledInQualityAsset)
-                {
-                    bool featureDetected = HDDynamicResolutionPlatformCapabilities.DLSSDetected;
-                    EditorGUILayout.HelpBox(
-                        featureDetected ? Styles.DLSSFeatureDetectedMsg : Styles.DLSSFeatureNotDetectedMsg,
-                        featureDetected ? MessageType.Info : MessageType.Warning);
-                }
-#endif
             }
             static void Drawer_Draw_FSR_Section(SerializedHDCamera p, Editor owner)
             {
@@ -193,21 +181,13 @@ namespace UnityEditor.Rendering.HighDefinition
 
             static void Drawer_Rendering_Antialiasing(SerializedHDCamera p, Editor owner)
             {
-                bool showAntialiasContentAsFallback = false;
-
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-                bool isDLSSEnabled = HDRenderPipeline.currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enableDLSS
-                    && p.allowDeepLearningSuperSampling.boolValue;
-                showAntialiasContentAsFallback = isDLSSEnabled;
-#endif
-
                 using (new EditorGUI.DisabledScope(s_IsRunningTAAU))
                 {
                     Rect antiAliasingRect = EditorGUILayout.GetControlRect();
                     EditorGUI.BeginProperty(antiAliasingRect, Styles.antialiasing, p.antialiasing);
                     {
                         EditorGUI.BeginChangeCheck();
-                        int selectedValue = (int)(HDAdditionalCameraData.AntialiasingMode)EditorGUI.EnumPopup(antiAliasingRect, showAntialiasContentAsFallback ? Styles.antialiasingContentFallback : Styles.antialiasing, (HDAdditionalCameraData.AntialiasingMode)p.antialiasing.intValue);
+                        int selectedValue = (int)(HDAdditionalCameraData.AntialiasingMode)EditorGUI.EnumPopup(antiAliasingRect, Styles.antialiasing, (HDAdditionalCameraData.AntialiasingMode)p.antialiasing.intValue);
 
                         if (EditorGUI.EndChangeCheck())
                             p.antialiasing.intValue = selectedValue;

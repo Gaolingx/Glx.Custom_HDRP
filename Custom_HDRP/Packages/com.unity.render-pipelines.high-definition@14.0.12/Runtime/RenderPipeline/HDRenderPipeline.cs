@@ -774,25 +774,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 Debug.LogError("High Definition Render Pipeline doesn't support Gamma mode, change to Linear mode (HDRP isn't set up properly. Go to Window > Rendering > HDRP Wizard to fix your settings).");
             }
 #endif
-
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-            m_DebugDisplaySettings.nvidiaDebugView.Reset();
-#endif
-            HDRenderPipeline.SetupDLSSFeature(m_GlobalSettings);
-        }
-
-        internal static void SetupDLSSFeature(HDRenderPipelineGlobalSettings globalSettings)
-        {
-            if (globalSettings == null)
-            {
-                Debug.LogError("Tried to setup DLSS with a null globalSettings object.");
-                return;
-            }
-
-            if (DLSSPass.SetupFeature(globalSettings))
-            {
-                HDDynamicResolutionPlatformCapabilities.ActivateDLSS();
-            }
         }
 
         bool CheckAPIValidity()
@@ -1315,7 +1296,8 @@ namespace UnityEngine.Rendering.HighDefinition
             MotionVectorsDisabled,
             BackendUnavailable,
             OptimalSettingsRejected,
-            ExecutionPathUnavailable
+            ExecutionPathUnavailable,
+            PresentPermissionOff
         }
 
         static StreamlineSRRejection GetStreamlineSRRejection(HDAdditionalCameraData hdCam, GlobalDynamicResolutionSettings settings,
@@ -1323,6 +1305,8 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             if (!settings.enableDLSS)
                 return StreamlineSRRejection.AssetPermissionOff;
+            if (!settings.allowDLSSSRPresent)
+                return StreamlineSRRejection.PresentPermissionOff;
             if (!hdCam.allowDeepLearningSuperSampling)
                 return StreamlineSRRejection.CameraPermissionOff;
             if (!settings.enabled || !cameraRequestedDynamicRes)
@@ -1380,7 +1364,7 @@ namespace UnityEngine.Rendering.HighDefinition
             var optimal = service.GetOptimalSettings(in request);
             if (optimal.Reason != SrApiResult.Ok)
                 return StreamlineSRRejection.OptimalSettingsRejected;
-            // HDRP has no Streamline SR execution path (pass, handoff, fallback) wired yet.
+            // An optimal-settings response does not admit frame execution or consumption.
             return StreamlineSRRejection.ExecutionPathUnavailable;
         }
 
@@ -1393,34 +1377,7 @@ namespace UnityEngine.Rendering.HighDefinition
             hdCam.streamlineSRRejection = GetStreamlineSRRejection(hdCam, settings, cameraRequestedDynamicRes, xrEnabled,
                 Application.platform, SystemInfo.graphicsDeviceType, new Vector2Int(camera.pixelWidth, camera.pixelHeight));
             // A registered diagnostic provider is not a production admission.
-            hdCam.streamlineSRRouteActive = false;
-            hdCam.cameraCanRenderDLSS = false;
             return true;
-        }
-
-        void SetupDLSSForCameraDataAndDynamicResHandler(
-            in HDAdditionalCameraData hdCam,
-            Camera camera,
-            XRPass xrPass,
-            bool cameraRequestedDynamicRes,
-            ref GlobalDynamicResolutionSettings outDrsSettings)
-        {
-            if (hdCam == null)
-                return;
-
-            hdCam.cameraCanRenderDLSS = cameraRequestedDynamicRes
-                && HDDynamicResolutionPlatformCapabilities.DLSSDetected
-                && hdCam.allowDeepLearningSuperSampling
-                && m_Asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enableDLSS
-                && m_Asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enabled;
-
-            if (m_DLSSPass != null && hdCam.cameraCanRenderDLSS)
-            {
-                bool useOptimalSettings = hdCam.deepLearningSuperSamplingUseCustomAttributes
-                    ? hdCam.deepLearningSuperSamplingUseOptimalSettings
-                    : m_Asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSUseOptimalSettings;
-                m_DLSSPass.SetupDRSScaling(useOptimalSettings, camera, xrPass, ref outDrsSettings);
-            }
         }
 
         struct RenderRequest
@@ -2161,9 +2118,6 @@ namespace UnityEngine.Rendering.HighDefinition
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
 
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-            m_DebugDisplaySettings.nvidiaDebugView.Update();
-#endif
 
             if (DebugManager.instance.isAnyDebugUIActive)
                 m_DebugDisplaySettings.debugFrameTiming.UpdateFrameTiming();
@@ -2246,12 +2200,12 @@ namespace UnityEngine.Rendering.HighDefinition
                     ////////////////////////////////
                     // setup of DRS in the camera //
                     ////////////////////////////////
-                    // First step we tell the DRS handler that we will be using the scaler set by the user. Note DLSS can set a system slot in case it wants to provide
-                    // the scale.
+                    // Start from the user scaler before resolving an upscaler route.
                     DynamicResolutionHandler.SetActiveDynamicScalerSlot(DynamicResScalerSlot.User);
                     if (camera.TryGetComponent<HDAdditionalCameraData>(out hdCam))
                     {
                         hdCam.streamlineSRRejection = StreamlineSRRejection.None;
+                        hdCam.streamlineSRRouteActive = false;
                         cameraRequestedDynamicRes = hdCam.allowDynamicResolution && camera.cameraType == CameraType.Game;
 
                         // DRS should be disabled in case this camera will be path tracing.
@@ -2270,9 +2224,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     else
                     {
                         streamlineClassic = TrySelectClassicForStreamlineSR(hdCam, camera, drsSettings, cameraRequestedDynamicRes, xrPass.enabled);
-                        if (!streamlineClassic)
-                            SetupDLSSForCameraDataAndDynamicResHandler(hdCam, camera, xrPass, cameraRequestedDynamicRes, ref drsSettings);
-                        // On unpin, do not reapply last frame's cached forced fraction before the user/SR scaler.
+                        // On unpin, do not reapply last frame's cached forced fraction before the user scaler.
                         if (streamlineClassic || (hdCam != null && HDCamera.GetOrCreate(camera, xrPass.multipassId).RRRequestedCandidate))
                             DynamicResolutionHandler.UpdateAndUseCamera(camera, drsSettings);
                         else
@@ -2295,7 +2247,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
                     // Notify the hanlder if this camera requests DRS.
                     dynResHandler.SetCurrentCameraRequest(cameraRequestedDynamicRes);
-                    dynResHandler.runUpscalerFilterOnFullResolution = rrPinned || (hdCam != null && hdCam.cameraCanRenderDLSS) || DynamicResolutionHandler.instance.filter == DynamicResUpscaleFilter.TAAU;
+                    dynResHandler.runUpscalerFilterOnFullResolution = rrPinned || dynResHandler.filter == DynamicResUpscaleFilter.TAAU;
 
                     // Finally, our configuration is prepared. Push it to the drs handler
                     dynResHandler.Update(drsSettings);
@@ -2750,9 +2702,8 @@ namespace UnityEngine.Rendering.HighDefinition
             hdCamera = HDCamera.GetOrCreate(camera, xrPass.multipassId);
             hdCamera.BeginRRFrame(rrTarget);
 
-            //Forcefully disable antialiasing if DLSS is enabled.
-            if (additionalCameraData != null)
-                currentFrameSettings.SetEnabled(FrameSettingsField.Antialiasing, currentFrameSettings.IsEnabled(FrameSettingsField.Antialiasing) && !additionalCameraData.cameraCanRenderDLSS);
+            if (additionalCameraData != null && additionalCameraData.streamlineSRRouteActive && !hdCamera.RRRequestedCandidate)
+                currentFrameSettings.SetEnabled(FrameSettingsField.Antialiasing, false);
 
             // From this point, we should only use frame settings from the camera
             hdCamera.Update(currentFrameSettings, this, xrPass);

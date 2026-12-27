@@ -14,16 +14,12 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
     public sealed class RRUnsupportedTests
     {
         [UnityTest, Category("W2AssetGate")]
-        public IEnumerator UnavailableRRPreservesClassic() => CheckAssetSwitch(false);
+        public IEnumerator UnavailableRRPreservesClassic() => CheckAssetSwitch();
 
-        [UnityTest, Category("W2SRFallback"), Explicit("Requires the NVIDIA module and RTX D3D12")]
-        public IEnumerator UnavailableRRPreservesConfiguredSR() => CheckAssetSwitch(true);
-
-        static IEnumerator CheckAssetSwitch(bool sr)
+        static IEnumerator CheckAssetSwitch()
         {
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
             bool d3d12 = SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12;
-            if (sr) Assert.IsTrue(d3d12);
             var savedAsset = QualitySettings.renderPipeline;
             var savedService = DlssRRServiceRegistry.Service;
             var source = (HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
@@ -33,9 +29,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
             var settings = legacy.currentPlatformRenderPipelineSettings;
             settings.supportRayTracing = false;
             var drs = settings.dynamicResolutionSettings;
-            drs.enabled = sr;
-            drs.enableDLSS = sr;
-            drs.DLSSUseOptimalSettings = true;
+            drs.enabled = false;
+            drs.enableDLSS = false;
             settings.dynamicResolutionSettings = drs;
             legacy.currentPlatformRenderPipelineSettings = settings;
             settings.allowDLSSRayReconstruction = true;
@@ -53,7 +48,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 camera.stereoTargetEye = StereoTargetEyeMask.None;
                 camera.cullingMask = 0;
                 var data = go.AddComponent<HDAdditionalCameraData>();
-                data.allowDynamicResolution = data.allowDeepLearningSuperSampling = sr;
+                data.allowDynamicResolution = data.allowDeepLearningSuperSampling = false;
                 data.xrRendering = false;
 
                 Vector2Int Render(string phase, HDRenderPipelineAsset asset, DLSSRRRuntimeService service, DlssRRRequestedMode mode)
@@ -65,8 +60,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                     camera.Render();
                     Assert.AreSame(asset, GraphicsSettings.currentRenderPipeline, phase);
                     var hd = HDCamera.GetOrCreate(camera);
-                    Assert.AreEqual(sr, typeof(HDCamera).GetMethod("IsDLSSEnabled", flags).Invoke(hd, null), phase);
-                    if (sr) WPV.CameraRegressionTests.RequireSRContext(camera);
+                    Assert.IsFalse(hd.IsDLSSEnabled(), phase);
                     Assert.IsFalse((bool)typeof(HDCamera).GetProperty("RRRequestedCandidate", flags).GetValue(hd), phase);
                     Assert.IsFalse((bool)typeof(HDCamera).GetMethod("IsDLSSRREnabled", flags).Invoke(hd, null), phase);
                     var state = service.GetCameraSnapshot(camera.GetInstanceID());
@@ -75,12 +69,12 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                     Assert.Zero(backend.InitializationAttempts, $"{phase}: initialization");
                     Assert.Zero(backend.ViewportAttempts, $"{phase}: viewport");
                     Assert.Zero(backend.FrameAttempts, $"{phase}: frame");
-                    TestContext.WriteLine($"AssetGate phase={phase} request={mode} SR={sr} RR=False initialization=0 submissions=0");
+                    TestContext.WriteLine($"AssetGate phase={phase} request={mode} SR=False RR=False initialization=0 submissions=0");
                     return new Vector2Int(hd.actualWidth, hd.actualHeight);
                 }
 
                 var baseline = Render("legacy-off", legacy, probe, DlssRRRequestedMode.Off);
-                if (!sr) Assert.AreEqual(new Vector2Int(640, 480), baseline);
+                Assert.AreEqual(new Vector2Int(640, 480), baseline);
                 Render("legacy-requested", legacy, probe, DlssRRRequestedMode.RayReconstruction);
                 Render("opted-in-off", optedIn, probe, DlssRRRequestedMode.Off);
                 Render("backend-missing", optedIn, missing, DlssRRRequestedMode.RayReconstruction);
@@ -89,7 +83,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 if (!d3d12)
                     Render("unsupported-api", optedIn, probe, DlssRRRequestedMode.RayReconstruction);
                 Render("restored-legacy", legacy, probe, DlssRRRequestedMode.RayReconstruction);
-                if (!sr) Assert.AreEqual(baseline, new Vector2Int(HDCamera.GetOrCreate(camera).actualWidth, HDCamera.GetOrCreate(camera).actualHeight));
+                Assert.AreEqual(baseline, new Vector2Int(HDCamera.GetOrCreate(camera).actualWidth, HDCamera.GetOrCreate(camera).actualHeight));
             }
             finally
             {

@@ -8,7 +8,7 @@
 #include <sl.h>
 #include <sl_dlss.h>
 #ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
-#include <dxgi.h>
+#include <dxgi1_4.h>
 #include "IUnityGraphicsD3D12.h"
 #include <mutex>
 #include <wrl/client.h>

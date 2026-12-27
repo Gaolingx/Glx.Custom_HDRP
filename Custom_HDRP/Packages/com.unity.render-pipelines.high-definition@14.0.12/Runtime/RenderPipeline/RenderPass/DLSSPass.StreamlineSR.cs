@@ -9,7 +9,7 @@ using NumericsVector3 = System.Numerics.Vector3;
 
 namespace UnityEngine.Rendering.HighDefinition
 {
-    internal partial class DLSSPass
+    internal static partial class DLSSPass
     {
         static readonly Matrix4x4 s_StreamlineSRViewAxis = Matrix4x4.Scale(new Vector3(1, 1, -1));
 
@@ -120,15 +120,15 @@ namespace UnityEngine.Rendering.HighDefinition
             if (!outcome.Requested || outcome.Disposition == SrDisposition.SuppressConsumption || outcome.Handoff == SrHandoff.Unknown)
                 return StreamlineSROutcomeAction.SuppressConsumption;
             if (outcome.Handoff == SrHandoff.NotHanded && outcome.Outcome == SrOutcome.Rejected &&
-                outcome.Disposition == SrDisposition.None)
+                outcome.Disposition == SrDisposition.None && outcome.Observation == SrSdkObservation.NoCall &&
+                outcome.Failure != SrApiResult.Ok)
                 return StreamlineSROutcomeAction.RejectClassic;
-            if (outcome.Disposition == SrDisposition.SrOutput)
+            if (outcome.Active && outcome.BatchId != 0)
                 return StreamlineSROutcomeAction.ConsumeSrOutput;
-            if (outcome.Disposition == SrDisposition.SpatialOutput)
+            if (outcome.Handoff == SrHandoff.Handed && outcome.BatchId != 0 &&
+                outcome.Outcome == SrOutcome.SpatialFallback && outcome.Disposition == SrDisposition.SpatialOutput &&
+                outcome.Observation == SrSdkObservation.CorrelatedFailure && outcome.Failure != SrApiResult.Ok)
                 return StreamlineSROutcomeAction.ConsumeSpatialFallback;
-            if (outcome.Handoff == SrHandoff.Handed && outcome.Outcome == SrOutcome.Pending &&
-                outcome.Disposition == SrDisposition.None)
-                return StreamlineSROutcomeAction.ConsumeSrOutput;
             return StreamlineSROutcomeAction.SuppressConsumption;
         }
 
@@ -254,6 +254,16 @@ namespace UnityEngine.Rendering.HighDefinition
                 : RejectedStreamlineSRFrame(frame.FrameId, SrApiResult.Unavailable);
         }
 
+        internal static float GetSRScale(float width, float height, Rect viewport)
+            => Mathf.Min(width / viewport.width, height / viewport.height) * 100f;
+
+        internal static void ApplySRLimits(ref GlobalDynamicResolutionSettings settings, Rect viewport,
+            float minWidth, float minHeight, float maxWidth, float maxHeight)
+        {
+            settings.maxPercentage = GetSRScale(maxWidth, maxHeight, viewport);
+            settings.minPercentage = Mathf.Max(minWidth / viewport.width, minHeight / viewport.height) * 100f;
+        }
+
         // DESIGN §4.3: SR DRS consumes service optimal settings; invalid ranges keep the Classic scale.
         internal static float GetStreamlineSRScale(in SrOptimalSize optimal, Rect viewport)
         {
@@ -290,7 +300,7 @@ namespace UnityEngine.Rendering.HighDefinition
             if (asset == null)
                 return false;
             var drs = asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings;
-            if (!drs.enableDLSS || drs.DLSSInjectionPoint != schedule ||
+            if (!drs.enableDLSS || !drs.allowDLSSSRPresent || drs.DLSSInjectionPoint != schedule ||
                 hdCamera.camera.cameraType != CameraType.Game || hdCamera.camera.orthographic ||
                 !hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors) ||
                 hdCamera.additionalCameraData == null || !hdCamera.additionalCameraData.allowDeepLearningSuperSampling)
@@ -477,10 +487,12 @@ namespace UnityEngine.Rendering.HighDefinition
                 declaration.sdkFrameIndex, declaration.resourceGeneration, declaration.requestRevision,
                 declaration.settings, declaration.constants, declaration.preExposure, declaration.exposureScale,
                 inputColor, outputColor, depth, motionVectors, exposureBinding, biasBinding);
-            outcome = SubmitStreamlineSRFrame(in frame);
-            if (outcome.Handoff == SrHandoff.NotHanded && outcome.Outcome == SrOutcome.Rejected)
+            outcome = service.SubmitFrame(in frame);
+            action = outcome.FrameId == frame.FrameId
+                ? ClassifyStreamlineSROutcome(in outcome)
+                : StreamlineSROutcomeAction.SuppressConsumption;
+            if (action == StreamlineSROutcomeAction.RejectClassic)
                 RetireStreamlineSRLeeases(service, bound, boundCount);
-            action = ClassifyStreamlineSROutcome(in outcome);
             return true;
         }
 
