@@ -101,6 +101,86 @@ namespace Glx.DLSSRR.Tests.EditMode
             }
         }
 
+        static SrKeyV1 RetirementKey() => new SrKeyV1
+        {
+            header = NativeSR.Header<SrKeyV1>(), sessionGeneration = 3, deviceGeneration = 4,
+            resourceGeneration = 5, cameraId = 42, viewId = 1, viewportId = 6, featureKind = 1
+        };
+
+        sealed class FakeRetirement : ISrNativeRetirement
+        {
+            public readonly List<string> Calls = new List<string>();
+            public SrApiResult Prepare = SrApiResult.Ok, Read = SrApiResult.Ok, Ack = SrApiResult.Ok;
+            public Func<SrReceiptV1, SrReceiptV1> ChangeReceipt = receipt => receipt;
+            public SrReceiptV1 Returned, Acknowledged;
+
+            public SrApiResult Begin(in SrKeyV1 key)
+            {
+                Calls.Add("stop");
+                Assert.That(key.viewportId, Is.EqualTo(6));
+                return SrApiResult.Ok;
+            }
+
+            public SrApiResult PrepareRelease(in SrKeyV1 key, out int ticket)
+            {
+                Calls.Add("drain");
+                ticket = Prepare == SrApiResult.Ok ? 31 : 0;
+                return Prepare;
+            }
+
+            public SrApiResult PrepareClose(ulong session, ulong device, out int ticket) { ticket = 0; return SrApiResult.Unavailable; }
+            public SrApiResult GetClose(ulong session, ulong device, int ticket, ref SrCloseV1 result) => SrApiResult.Unavailable;
+
+            public SrApiResult GetEvent(uint kind, out IntPtr callback, out int eventId)
+            {
+                callback = new IntPtr(5678);
+                eventId = 12;
+                return SrApiResult.Ok;
+            }
+
+            public SrApiResult BeginHandoff(in SrDispatchV1 dispatch)
+            {
+                Calls.Add("release-begin");
+                Assert.That(dispatch.eventKind, Is.EqualTo(2));
+                Assert.That(dispatch.sessionGeneration, Is.EqualTo(3));
+                Assert.That(dispatch.deviceGeneration, Is.EqualTo(4));
+                Assert.That(dispatch.dispatchTicket, Is.EqualTo(31));
+                return SrApiResult.Ok;
+            }
+
+            public SrApiResult CompleteHandoff(in SrDispatchV1 dispatch, SrHandoff handoff)
+            {
+                Calls.Add("release:" + handoff);
+                return SrApiResult.Ok;
+            }
+
+            public SrApiResult GetReceipt(in SrKeyV1 key, int ticket, ref SrReceiptV1 receipt)
+            {
+                Calls.Add("receipt");
+                if (Read == SrApiResult.Ok)
+                {
+                    receipt.key = key;
+                    receipt.releaseTicket = ticket;
+                    receipt.lastWorkTarget = 9;
+                    receipt.releaseTarget = 10;
+                    receipt.completed = 11;
+                    Returned = receipt = ChangeReceipt(receipt);
+                }
+                return Read;
+            }
+
+            public SrApiResult Acknowledge(in SrReceiptV1 receipt)
+            {
+                Calls.Add("ack");
+                Acknowledged = receipt;
+                return Ack;
+            }
+        }
+
+        static DlssSRHostSubmission RetirementHost(FakeNative native, FakeRetirement retirement, FakeExecutor executor,
+            Action release) => new DlssSRHostSubmission(native, new DlssSRResourceLeaseTable(), () => new FakeBuffer(),
+                executor, retirement, RetirementKey(), () => { release(); return true; });
+
         sealed class FakeBuffer : ISrHostCommandBuffer
         {
             public readonly List<(IntPtr callback, int eventId, IntPtr data)> Events =
@@ -444,6 +524,148 @@ namespace Glx.DLSSRR.Tests.EditMode
             Assert.That(handedNative.Calls, Is.EqualTo(new[] { "prepare", "begin", "complete:Handed" }));
             Assert.That(handedExecutor.Executes, Is.EqualTo(1));
             Assert.That(handedHost.Leases.Count, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void RetirementCancelsOnlyUnhandedWorkAndAcksTheMatchingReceiptOnce()
+        {
+            var native = new FakeNative();
+            var retirement = new FakeRetirement { Prepare = SrApiResult.Pending, Read = SrApiResult.Pending };
+            var executor = new FakeExecutor();
+            var timeout = TimeSpan.FromSeconds(10);
+            using var host = RetirementHost(native, retirement, executor, () => retirement.Calls.Add("host-release"));
+            var handed = BoundFrame(host.Leases);
+            Assert.That(host.SubmitFrame(in handed).Handoff, Is.EqualTo(SrHandoff.Handed));
+            var unhanded = BoundFrame(host.Leases, frameId: 11);
+            Assert.IsTrue(host.TryPrepare(in unhanded, out var batch, out _));
+            Assert.IsTrue(host.TryRecord(batch, out _));
+            Assert.IsFalse(host.TryRetireResourceLease(handed.OutputColor.LeaseId));
+            Assert.IsFalse(host.TryRetireResourceLease(unhanded.OutputColor.LeaseId));
+
+            Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.Pending));
+            Assert.IsFalse(host.Accepting);
+            Assert.That(batch.State, Is.EqualTo(SrHostBatchState.Cancelled));
+            Assert.That(native.Calls.Count(call => call == "cancel"), Is.EqualTo(1));
+            Assert.That(host.Leases.Count, Is.EqualTo(4));
+            Assert.That(executor.Executes, Is.EqualTo(1));
+            Assert.IsFalse(host.TryExecuteHandoff(batch, out _));
+            Assert.That(host.SubmitFrame(in handed).Failure, Is.EqualTo(SrApiResult.Unavailable));
+
+            retirement.Prepare = SrApiResult.Ok;
+            Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.Pending));
+            Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.Pending));
+            Assert.That(executor.Executes, Is.EqualTo(2));
+            var releaseBuffer = (FakeBuffer)executor.Last;
+            Assert.That(releaseBuffer.Events, Is.EqualTo(new[] { (new IntPtr(5678), 12, new IntPtr(31)) }));
+            Assert.IsTrue(releaseBuffer.Released);
+            Assert.That(host.Leases.Count, Is.EqualTo(4));
+            Assert.That(retirement.Calls, Does.Not.Contain("host-release"));
+
+            retirement.Read = SrApiResult.Ok;
+            Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.Ok));
+            Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.Ok));
+            Assert.That(host.Leases.Count, Is.Zero);
+            Assert.That(retirement.Acknowledged, Is.EqualTo(retirement.Returned));
+            Assert.That(retirement.Calls, Is.EqualTo(new[] { "stop", "drain", "drain", "release-begin",
+                "release:Handed", "receipt", "receipt", "receipt", "host-release", "ack" }));
+        }
+
+        [TestCase("session", SrApiResult.StaleIdentity)]
+        [TestCase("device", SrApiResult.StaleIdentity)]
+        [TestCase("generation", SrApiResult.StaleIdentity)]
+        [TestCase("viewport", SrApiResult.StaleIdentity)]
+        [TestCase("ticket", SrApiResult.StaleIdentity)]
+        [TestCase("header", SrApiResult.StaleIdentity)]
+        [TestCase("short-fence", SrApiResult.InvalidState)]
+        [TestCase("device-lost", SrApiResult.DeviceLost)]
+        public void InvalidRetirementReceiptNeverReleasesHostResources(string fault, SrApiResult expected)
+        {
+            var retirement = new FakeRetirement
+            {
+                ChangeReceipt = receipt =>
+                {
+                    switch (fault)
+                    {
+                        case "session": ++receipt.key.sessionGeneration; break;
+                        case "device": ++receipt.key.deviceGeneration; break;
+                        case "generation": ++receipt.key.resourceGeneration; break;
+                        case "viewport": ++receipt.key.viewportId; break;
+                        case "ticket": --receipt.releaseTicket; break;
+                        case "header": ++receipt.header.abiVersion; break;
+                        case "short-fence": receipt.completed = receipt.releaseTarget - 1; break;
+                        case "device-lost": receipt.completed = ulong.MaxValue; break;
+                    }
+                    return receipt;
+                }
+            };
+            using var host = RetirementHost(new FakeNative(), retirement, new FakeExecutor(),
+                () => retirement.Calls.Add("host-release"));
+            var frame = BoundFrame(host.Leases);
+            Assert.That(host.SubmitFrame(in frame).Handoff, Is.EqualTo(SrHandoff.Handed));
+            var timeout = TimeSpan.FromSeconds(10);
+            Assert.That(host.PollRetirement(timeout), Is.EqualTo(expected));
+            retirement.ChangeReceipt = receipt => receipt;
+            Assert.That(host.PollRetirement(timeout), Is.EqualTo(expected));
+            Assert.That(retirement.Calls, Does.Not.Contain("host-release").And.Not.Contain("ack"));
+            Assert.That(host.SubmitFrame(in frame).Disposition, Is.EqualTo(SrDisposition.SuppressConsumption));
+            Assert.IsTrue(host.Leases.TryGet(frame.OutputColor.LeaseId, out var lease));
+            Assert.IsTrue(lease.IsQuarantined);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FailedRetirementNeverResendsReleaseOrRepeatsHostDestruction(bool unknownHandoff)
+        {
+            var retirement = new FakeRetirement { Ack = SrApiResult.SdkError };
+            var executor = new FakeExecutor();
+            using var host = RetirementHost(new FakeNative(), retirement, executor, () => retirement.Calls.Add("host-release"));
+            var frame = BoundFrame(host.Leases);
+            Assert.That(host.SubmitFrame(in frame).Handoff, Is.EqualTo(SrHandoff.Handed));
+            executor.Throw = unknownHandoff;
+            var expected = unknownHandoff ? SrApiResult.Internal : SrApiResult.SdkError;
+            Assert.That(host.PollRetirement(TimeSpan.FromSeconds(10)), Is.EqualTo(expected));
+            Assert.That(host.PollRetirement(TimeSpan.FromSeconds(10)), Is.EqualTo(expected));
+            Assert.That(executor.Executes, Is.EqualTo(2));
+            Assert.That(retirement.Calls, Is.EqualTo(unknownHandoff
+                ? new[] { "stop", "drain", "release-begin", "release:Unknown" }
+                : new[] { "stop", "drain", "release-begin", "release:Handed", "receipt", "host-release", "ack" }));
+            Assert.IsTrue(host.Leases.TryGet(frame.OutputColor.LeaseId, out var lease));
+            Assert.IsTrue(lease.IsQuarantined);
+        }
+
+        [Test]
+        public void RetirementTimeoutQuarantinesWithoutReleasingOrAcknowledging()
+        {
+            var retirement = new FakeRetirement { Read = SrApiResult.Pending };
+            using var host = RetirementHost(new FakeNative(), retirement, new FakeExecutor(),
+                () => retirement.Calls.Add("host-release"));
+            var frame = BoundFrame(host.Leases);
+            Assert.That(host.SubmitFrame(in frame).Handoff, Is.EqualTo(SrHandoff.Handed));
+            var timeout = TimeSpan.FromTicks(1);
+            host.PollRetirement(timeout);
+            Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => host.PollRetirement(timeout) == SrApiResult.Busy, 1000));
+            Assert.IsTrue(host.RetirementTimedOut);
+            Assert.IsTrue(host.Quarantined);
+            Assert.That(retirement.Calls, Does.Not.Contain("host-release").And.Not.Contain("ack"));
+            Assert.IsFalse(host.TryRetireResourceLease(frame.OutputColor.LeaseId));
+        }
+
+        [Test]
+        public void DisposingDuringPendingReleaseQuarantinesWithoutAcceptingLateReceipt()
+        {
+            var retirement = new FakeRetirement { Read = SrApiResult.Pending };
+            using var host = RetirementHost(new FakeNative(), retirement, new FakeExecutor(),
+                () => retirement.Calls.Add("host-release"));
+            var frame = BoundFrame(host.Leases);
+            Assert.That(host.SubmitFrame(in frame).Handoff, Is.EqualTo(SrHandoff.Handed));
+            var timeout = TimeSpan.FromSeconds(10);
+            Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.Pending));
+            host.Dispose();
+            retirement.Read = SrApiResult.Ok;
+            Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.InvalidState));
+            Assert.That(retirement.Calls, Does.Not.Contain("host-release").And.Not.Contain("ack"));
+            Assert.IsTrue(host.Leases.TryGet(frame.OutputColor.LeaseId, out var lease));
+            Assert.IsTrue(lease.IsQuarantined);
         }
 
         [Test]

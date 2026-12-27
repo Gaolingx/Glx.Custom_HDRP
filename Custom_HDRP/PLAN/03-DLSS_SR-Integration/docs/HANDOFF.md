@@ -1,6 +1,6 @@
 # 03 · DLSS-SR 交接
 
-**状态：SR-B0 已签收；ABI/DTO v1 已定稿；SR-B1 离线范围已签收；B2 启动探针开发版以 App ID 0 单次实跑通过（dev lane，evaluate 0、common 未验证），封存候选未改动未运行；evaluate 待 NVIDIA 答复后单独审批；开发阶段推进生产 HDRP 接入，Runtime 执行 facade、HDRP Streamline SR pass 辅助、RenderGraph 三注入点声明/执行回调与资源租约绑定、宿主提交交接与 Editor/Player 宿主 provider 门控已落地并离线验证（Graph 准入关闭、生产后端未注册、Classic 路由未切换）。** 本页只记录状态与下一跳；契约见 [DESIGN](DESIGN.md)，出处见 [research](research.md)，分工见 [todolist](todolist.md)。
+**状态：SR-B0、SR-B1 离线范围已签收，ABI/DTO v1 已定稿。Owner 已放行 SR 开发宿主、诊断路由及 evaluate，要求先补资源退役；本轮不启动 evaluate。NGX SDK 水印为 `PARTIAL`，不阻断诊断。HDRP 三注入点与宿主交接已提交检查点 `2c0b09b`；K/L/M 托管接口已离线验证，独立 B2 单帧候选已编译。生产 Graph 与 Editor/Player 准入仍关闭，Classic 路由未切换。** 本页只记录状态与下一跳；契约见 [DESIGN](DESIGN.md)，出处见 [research](research.md)，分工见 [todolist](todolist.md)。
 
 ## 当前状态
 
@@ -9,7 +9,7 @@
 | 源码基线 | `f3e1531a45be39b58d48aee0eae16d368190e2f8`；本轮复核 HEAD `73209a2557d4c45729f4bc74e1cb23f9a4508249`。不沿用旧 `cf19a6d` 的 RR 快照。 |
 | RR 保护 | [RR B2](../../02-DLSS_RR-Integration/validation/B2/Summary.md) 与 [RR B3](../../02-DLSS_RR-Integration/validation/B3/Summary.md) 仍未通过正式验收；已有本机 Editor 与 opt-in Development Player 证据，不是生产准入或 SR 授权。本轮未修改 RR。 |
 | 用户工作树 | B0 首次检查见 Day Profile、HDRP Performant 与 `QualitySettings.asset` 有未提交变化；复查时已不再出现。B0/B1 均未写入、恢复、暂存或提交这些资产，未替换主工程原生 DLL。 |
-| 锁版 SDK | SR 头文件/指南及两套候选 SR DLL 已静态核对；未加载 Streamline SR DLL、未执行 evaluate，SR 专项授权仍待签。 |
+| 锁版 SDK | SR 头文件/指南及两套候选 SR DLL 已静态核对；只有获批的开发启动探针加载过 SR SDK，未执行 evaluate，SR 专项身份仍待签。 |
 | 基线封存 | [源码哈希](file:///E:/DLSSSR-Evidence/SR-B0/Baseline-f3e1531/SHA256SUMS.txt) 和 [复跑配方及补丁哈希](file:///E:/DLSSSR-Evidence/SR-B0/Baseline-f3e1531/OverlayAndReplay.sha256) 已核验；[复跑清单](file:///E:/DLSSSR-Evidence/SR-B0/Baseline-f3e1531/Replay.txt) 可按隔离副本执行。无图形导入/编译通过；[D3D12 初始化探测](file:///E:/DLSSSR-Evidence/SR-B0/Init-f3e1531-02/Editor.log#L383) 在 SR 资产关闭、未进入 PlayMode 下确认旧插件支持，退出码 0。首次[采集脚本失败](file:///E:/DLSSSR-Evidence/SR-B0/Init-f3e1531-01/Editor.log#L23282) 已保留。仍没有旧插件的真实画面对照，不是 Streamline SR 或宿主准入证据。 |
 | 交叉审查 | 已做独立只读审查，并复核会话 profile、晚取消、pin 前切换及阶段准入的修订。锁版 SR 外层返回值与底层失败之间的差异仍为 B2 待证。 |
 | SR-B0 签收 | 2026-12-27，项目 owner 通过「确认签收 SR-B0」确认技术 owner 已评审同意，并接受源码/配置封存与 D3D12 初始化证据。[B0 原件归档](file:///E:/DLSSSR-Evidence/SR-B0/Accepted-73209a2/SHA256SUMS.txt) 中签收 `DESIGN.md` SHA-256：`764db854d74dacf62e6c9049ca5e488962f0f6704b17c4559d2993f04e3642f6`；新 §12 为追加，B0 文本未改。 |
@@ -35,14 +35,18 @@
 | facade/pass 离线验证 | [SDK-free EditMode](file:///E:/DLSSSR-Evidence/SR-Configuration/Eligibility-06/manifest.json)：新增 `SrExecutionTests` 18、`SrUserSettingsTests` 32、`SrB1Tests` 13、RR 纯离线 82，共 145 通过；3 项原生夹具跳过，不计通过。覆盖无服务/仅查询后端/能力门拒绝、帧与 binding 校验、patch scope、相关成功/空间回退/隔离发布、Editor/Player provider 关闭、pass 质量/设置/提交/DRS helper；输入输出哈希一致且隔离工程已恢复。未测试真实宿主、RenderGraph 注入点、UI 或 evaluate。首次运行 [Eligibility-05](file:///E:/DLSSSR-Evidence/SR-Configuration/Eligibility-05/manifest.json) 因两处测试夹具（Editor 程序集名、重载选择）失败，原件保留，不计通过。 |
 | RenderGraph/租约/交接离线验证 | [SDK-free EditMode](file:///E:/DLSSSR-Evidence/SR-Configuration/Eligibility-09/manifest.json)：`SrHostSubmissionTests` 18、`SrExecutionTests` 18、`SrUserSettingsTests` 32、`SrB1Tests` 13、RR 纯离线 82，共 163 通过 / 0 失败；3 项原生夹具跳过，不计通过。覆盖租约表校验与隔离、facade 租约委托、宿主提交成功/拒绝/取消/未知/矛盾、HDRP 三注入点映射与常量/flags/DXGI、结果分类三分支、执行核心绑定与部分绑定回滚；34 个 overlay 文件哈希校验恢复，Null 设备且隔离工程无 SDK DLL。首次 [Eligibility-07](file:///E:/DLSSSR-Evidence/SR-Configuration/Eligibility-07/manifest.json) 编译 CS0121（`Vector4` jitter 重载）与 [Eligibility-08](file:///E:/DLSSSR-Evidence/SR-Configuration/Eligibility-08/manifest.json) 测试侧 by-ref 枚举类型查找失败均已独立保留、不计通过。未测试真实 RTHandle 解析、RenderGraph 实际执行、UI、SDK/evaluate 或宿主。 |
 | 设置覆盖审计 | SR 只读当前 Pipeline Asset 与 Camera 的既有许可、DRS、质量与注入点；未覆写 Pipeline/Quality Settings、Frame Settings、Volume Profile 或 Volume Stack。SR 不依赖 RR 的 Ray Tracing、SSR、SSGI 或 Volume 配置。保留显式请求、Asset/Camera 许可、HDRP 原有 DRS 限制及 RR 互斥。 |
-| 授权 | `PARTIAL`（2026-12-27 项目 owner 决定）：继续 HDRP 源码/生产路径接线开发；开发阶段使用 App ID 0、跳过 SR App ID 取证并忽略水印，证据后续补齐。启动探针范围已获批并以开发版候选单次运行（evaluate 预算 0）；evaluate 待 NVIDIA 答复后单独审批；SR 专项身份、Editor/Player 生产准入与发布未获批准。`PARTIAL` 不是 B2 通过或生产实跑许可。 |
-| 未开放 | B2–B4、Editor/Player 宿主准入、独立退役和发布均未签收；未授权 evaluate。真实旧插件画面对照仍是 B3 必验。 |
+| HDRP 打包基线 | [Development Player](file:///E:/DLSSSR-Evidence/SR-Verification-01/manifest.json) 使用实际 Sponza 场景，完成 D3D12 Classic 烟测；该包未载入 SR SDK，不是 SR 热切换、DRS、画质或 Present/common 证据。 |
+| K/L/M 诊断接口 | `dlss-sr-preset <Default\|K\|L\|M>`（Editor/Development Player）保存 requested preset，不切换 SR/RR 路由；托管 `GetDiagnosticOptimalSettings` 只向 `Synthetic` / `IsolatedHDRP` 后端转发，不代表模型已应用。[SDK-free EditMode](file:///E:/DLSSSR-Evidence/SR-Configuration/Eligibility-10/manifest.json) 165 通过 / 0 失败 / 3 跳过，隔离副本已恢复。独立 [1080p 查询候选](file:///E:/DLSSSR-Evidence/SR-B2/PresetQueryCandidate-01/Build.log) 仅编译，计划查询 Quality、Performance、UltraPerformance × K/L/M 的 optimal/min/max 和 2×/3×/4× 尺寸范围；4× 支持仍未知。 |
+| B2 单帧求值候选 | [编译及参数隔离](file:///E:/DLSSSR-Evidence/SR-B2/EvaluateCandidate-01/manifest.json)：MSVC x64 Release 编译，拒绝参数检查 4/4；未加载 SDK、未初始化图形、未执行 evaluate。默认关闭的 `--evaluate-one` 使用隔离 D3D12 合成帧、独立命令列表与一个 frame token，接通 `slInit`、`slSetD3DDevice`、options/constants、`slSetTagForFrame`、一次 `slEvaluateFeature` 与围栏退役。独立色块 Present 不消费 SR 纹理；不提供逐帧成功、出图或 `presentCommon` 证据，不接 Unity Native ABI。 |
+| 资源退役接线 | 托管宿主停收后只撤销未交接批次；轮询 Native drain，提交一次 RELEASE，校验回执 ABI、世代、viewport、票据与 fence，在宿主同步释放后回传同一回执作 ACK。错配、未知交接、超时或设备丢失隔离，禁止重发或复用。[SDK-free EditMode](file:///E:/DLSSSR-Evidence/SR-Configuration/Eligibility-11/manifest.json) 178 通过 / 0 失败 / 3 跳过，含 13 项新增退役用例；隔离工程已恢复并核验 35 个文件。Unity 的 SR Native DLL 仍是冷态，尚无真实 RELEASE 回执与 RTHandle 释放，SharedSession CLOSE 未接入。独立 [D3D12 候选 02](file:///E:/DLSSSR-Evidence/SR-B2/EvaluateCandidate-02/manifest.json) 先排空，再调用 `slFreeResources` 并等待释放后的队列围栏，才销毁合成纹理；仅编译和 3/3 参数拒绝，无 SDK 加载、evaluate 或真实退役执行。 |
+| 授权 | 项目 owner 已放行 SR 开发宿主/路由及真实 evaluate 用于诊断，并要求先补齐资源退役。本轮未启动 evaluate。App ID 0 仅限开发；NGX SDK 水印继续为 `PARTIAL`、不算画质验收。SR 专项身份、Editor/Player 生产准入与发布未获批准。 |
+| 未开放 | B2–B4、Editor/Player 生产宿主准入、独立退役和发布均未签收；Unity SR 诊断 provider 尚未接通。生产 Graph 下游没有相关成功或保证全尺寸写入的安全输出，继续关闭并保留 Classic。真实旧插件画面对照仍是 B3 必验。 |
 
 ## 下一轮目标与下一跳
 
 正式把 DLSS-SR 接入主工程 HDRP，并在获准的 Windows D3D12 Editor 与 Player 中分别观察真实出帧。以用户显式开启后走 Streamline SR、同帧成功与输出可关联、失败按 DESIGN 安全回退且 RR 不被改动为验收；不以启动、Classic 画面或外层 `eOk` 代替真实 SR 出帧。授权继续记 `PARTIAL`，未批准的运行保持关闭。
 
-1. `SR-B2-VENDOR` 的[身份与逐提交结果两问](research.md#nvidia-待确认项目身份与逐提交结果)已备好，尚未外发。owner 决定等 NVIDIA 答复后再单独审批 evaluate；下一跳是项目 owner 通过 NVIDIA 支持渠道外发两问（Project ID 路径未获厂商或 owner 确认，不替代现有 App ID 要求）。
-2. 启动探针单次范围已按封存候选获批（2026-12-27）；因封存候选拒绝 App ID 0 且 owner 决定开发阶段使用 App ID 0，改用开发版候选（新增 `GLX_SR_B2_DEV_APPID_ZERO` 开关）完成单次运行，见 [StartupRun-01](file:///E:/DLSSSR-Evidence/SR-B2/StartupRun-01/manifest.json)；封存候选保持不变。`sr_app_id_reference` 仍为空，正式 B2/生产不能以 0 替代获批 App ID；启动批准不包含 evaluate，`common_observed=unverified` 仍需单独逐 Present 取证。
-3. `SR-V` 拿到受支持的故障取证路径及单独 evaluate 批准后（owner 决定等 NVIDIA 答复后再批），用 D3D12 合成夹具验证 `SR-FAIL-01`；在此之前不注册生产后端，不将 SDK 外层返回成功视为帧成功。
-4. 开发阶段按 owner 决定推进生产 HDRP 接入（忽略水印，证据后续补齐）；真实 SR 出帧与失败回退验收仍需上述授权与证据。Runtime 执行 facade、HDRP Streamline SR pass 辅助与 RenderGraph 三注入点声明/执行回调、资源租约表与宿主提交交接已落地并离线验证（Eligibility-09）；下一跳：Native adapter 接入宿主 provider（保持 `StreamlineSRGraphAdmitted` 与 Editor/Player 宿主准入关闭）、退役 release/receipt/ack 协议与三注入点真实画面验证；evaluate 与宿主准入门未关闭前不注册生产后端、不切换 Classic 路由。
+1. `SR-B2-VENDOR` 的[身份与逐提交结果两问](research.md#nvidia-待确认项目身份与逐提交结果)已备好，尚未外发。项目 owner 可通过 NVIDIA 支持渠道外发两问；Project ID 路径未获厂商或 owner 确认，不替代现有 App ID 要求。
+2. [StartupRun-01](file:///E:/DLSSSR-Evidence/SR-B2/StartupRun-01/manifest.json) 是 App ID 0 开发启动探针，evaluate 预算 0；原封存候选保持不变。`sr_app_id_reference` 仍为空，正式 B2/生产不能以 0 替代获批 App ID；`common_observed=unverified` 仍需单独逐 Present 取证。
+3. 先完成退役，再按已批准的诊断范围执行隔离候选；保留 evaluate、末次工作围栏、RELEASE 围栏、宿主资源释放与 shutdown 的顺序证据。`SR-FAIL-01` 仍需受支持的同票据故障取证；不将 SDK 外层返回成功视为帧成功。
+4. 将 Unity Native adapter 接入显式 opt-in 隔离诊断 provider，并补齐 Native RELEASE 回执、RTHandle 实际释放与 SharedSession CLOSE；诊断纹理不交给 HDRP 下游。待逐帧结果能关联、可确认全尺寸回退或阻断下游消费，并取得生产宿主准入后，再打开 `StreamlineSRGraphAdmitted`、切换 Classic 并验证三注入点、热切换与 DRS。

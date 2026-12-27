@@ -1,5 +1,5 @@
 // Standalone offline host preflight, or separately built B2 manual-hook SDK probe.
-// Neither build demonstrates DLSS rendering or verifies presentCommon().
+// DXGI proxy telemetry is not direct evidence of presentCommon().
 #include <windows.h>
 #include <d3d12.h>
 #include <dxgi1_4.h>
@@ -23,6 +23,9 @@
 #include <string>
 #include <sl.h>
 #include <sl_security.h>
+#ifdef GLX_SR_B2_PRESET_QUERY
+#include <sl_dlss.h>
+#endif
 #endif
 
 #if !defined(_M_X64) && !defined(__x86_64__)
@@ -39,6 +42,17 @@ constexpr DWORD kFenceTimeoutMs = 5000;
 FILE* probeLog{};
 PFun_slShutdown* shutdownProbe{};
 bool gpuInFlight{};
+#ifdef GLX_SR_B2_EVALUATE_CANDIDATE
+bool srCleanupOutstanding{};
+#endif
+
+bool CanShutdownProbe()
+{
+#ifdef GLX_SR_B2_EVALUATE_CANDIDATE
+    if (srCleanupOutstanding) return false;
+#endif
+    return !gpuInFlight;
+}
 
 void Report(FILE* stream, const char* format, ...)
 {
@@ -52,7 +66,7 @@ void Report(FILE* stream, const char* format, ...)
         va_end(args);
         if (written < 0 || std::fflush(probeLog) != 0) {
             std::fputs("probe log write failed\n", stderr);
-            if (shutdownProbe && !gpuInFlight) shutdownProbe();
+            if (shutdownProbe && CanShutdownProbe()) shutdownProbe();
             std::exit(1);
         }
     }
@@ -65,12 +79,12 @@ void Report(FILE* stream, const char* format, ...)
 [[noreturn]] void ExitFailure()
 {
 #ifdef GLX_SR_B2_SDK_PROBE
-    if (shutdownProbe && !gpuInFlight) {
+    if (shutdownProbe && CanShutdownProbe()) {
         auto shutdown = shutdownProbe;
         shutdownProbe = nullptr;
         Report(stderr, "slShutdown after failure: result=%d\n", static_cast<int>(shutdown()));
     } else if (shutdownProbe) {
-        Report(stderr, "slShutdown skipped: GPU completion unproven; terminating process\n");
+        Report(stderr, "slShutdown skipped: GPU completion or SR retirement unproven; terminating process\n");
     }
 #endif
     std::exit(1);
@@ -314,7 +328,7 @@ void RejectOverrides()
     RegCloseKey(key);
 }
 
-void StartProbeLog(const std::wstring& logs)
+void StartProbeLog(const std::wstring& logs, bool evaluate)
 {
     const auto path = Child(logs, L"GlxSRB2SdkProbe.log");
     const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW,
@@ -322,7 +336,7 @@ void StartProbeLog(const std::wstring& logs)
     if (file == INVALID_HANDLE_VALUE) Win32Fail("create new probe log");
     const int fd = _open_osfhandle(reinterpret_cast<intptr_t>(file), _O_WRONLY | _O_TEXT);
     if (fd == -1 || !(probeLog = _fdopen(fd, "w"))) Fail("cannot attach probe log stream");
-    Report(stdout, "GlxSRB2SdkProbe: no evaluate; approval is external; SDK raw logs disabled\n");
+    Report(stdout, "GlxSRB2SdkProbe: evaluate_budget=%u; approval is external; SDK raw logs disabled\n", unsigned(evaluate));
     Report(stdout, "common_observed=unverified; requires matching signed-candidate symbols and separate per-Present evidence\n");
 }
 
@@ -368,7 +382,7 @@ struct SdkProbe {
         }
     }
 
-    void Start(wchar_t** argv)
+    void Start(wchar_t** argv, bool evaluate)
     {
         root = LocalPath(argv[2]);
         const auto appPath = LocalPath(argv[3]);
@@ -396,7 +410,7 @@ struct SdkProbe {
         if (!sl::security::verifyEmbeddedSignature(path.c_str())) Fail("NVIDIA interposer signature rejected");
         VerifyDirectory(root, true);
         VerifyDirectory(logs, false);
-        StartProbeLog(logs);
+        StartProbeLog(logs, evaluate);
         cookie = AddDllDirectory(root.c_str());
         if (!cookie) Win32Fail("AddDllDirectory");
         interposer = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -420,6 +434,7 @@ struct SdkProbe {
         prefs.renderAPI = sl::RenderAPI::eD3D12;
         prefs.flags = sl::PreferenceFlags::eUseManualHooking | sl::PreferenceFlags::eUseDXGIFactoryProxy
                     | sl::PreferenceFlags::eDisableCLStateTracking | sl::PreferenceFlags::eDisableDebugText;
+        if (evaluate) prefs.flags = prefs.flags | sl::PreferenceFlags::eUseFrameBasedResourceTagging;
         prefs.applicationId = appId;
         prefs.logLevel = sl::LogLevel::eOff;
         prefs.pathToLogsAndData = nullptr;
@@ -447,6 +462,60 @@ struct SdkProbe {
         if (!(req.flags & sl::FeatureRequirementFlags::eD3D12Supported)) Fail("SR does not report D3D12 support");
         CheckLoadedFiles(true);
     }
+
+#ifdef GLX_SR_B2_PRESET_QUERY
+    template<class Fn> Fn* ResolveDlss(const char* name)
+    {
+        const auto lookup = Resolve<PFun_slGetFeatureFunction>("slGetFeatureFunction");
+        void* address{};
+        SLCheck(name, lookup(kFeature, name, address));
+        if (!address) Fail("DLSS feature function has no entry point");
+        return reinterpret_cast<Fn*>(address);
+    }
+
+    bool QueryPresets1080p()
+    {
+        const auto query = ResolveDlss<PFun_slDLSSGetOptimalSettings>("slDLSSGetOptimalSettings");
+        using Mode = sl::DLSSMode;
+        using Preset = sl::DLSSPreset;
+        struct ModeCase { const char* name; Mode mode; Preset sl::DLSSOptions::*field; };
+        constexpr ModeCase modes[] = {
+            {"Quality", Mode::eMaxQuality, &sl::DLSSOptions::qualityPreset},
+            {"Performance", Mode::eMaxPerformance, &sl::DLSSOptions::performancePreset},
+            {"UltraPerformance", Mode::eUltraPerformance, &sl::DLSSOptions::ultraPerformancePreset}
+        };
+        constexpr Preset presets[] = {Preset::ePresetK, Preset::ePresetL, Preset::ePresetM};
+        bool allRangesValid = true;
+        for (const auto& mode : modes) {
+            for (unsigned i = 0; i < ARRAYSIZE(presets); ++i) {
+                sl::DLSSOptions options{};
+                options.mode = mode.mode;
+                options.outputWidth = 1920;
+                options.outputHeight = 1080;
+                options.colorBuffersHDR = sl::Boolean::eTrue;
+                options.useAutoExposure = sl::Boolean::eTrue;
+                options.*(mode.field) = presets[i];
+                sl::DLSSOptimalSettings bounds{};
+                const auto result = query(options, bounds);
+                const bool valid = result == sl::Result::eOk && bounds.renderWidthMin && bounds.renderHeightMin &&
+                    bounds.renderWidthMin <= bounds.optimalRenderWidth && bounds.optimalRenderWidth <= bounds.renderWidthMax &&
+                    bounds.renderHeightMin <= bounds.optimalRenderHeight && bounds.optimalRenderHeight <= bounds.renderHeightMax &&
+                    bounds.renderWidthMax <= options.outputWidth && bounds.renderHeightMax <= options.outputHeight;
+                const auto inRange = [&](uint32_t width, uint32_t height) {
+                    return valid && bounds.renderWidthMin <= width && width <= bounds.renderWidthMax &&
+                        bounds.renderHeightMin <= height && height <= bounds.renderHeightMax;
+                };
+                Report(stdout, "sr_optimal requested_preset=%c mode=%s result=%d range_valid=%u optimal=%ux%u min=%ux%u max=%ux%u in_range_2x=%u in_range_3x=%u in_range_4x=%u\n",
+                       "KLM"[i], mode.name, static_cast<int>(result), unsigned(valid),
+                       bounds.optimalRenderWidth, bounds.optimalRenderHeight, bounds.renderWidthMin, bounds.renderHeightMin,
+                       bounds.renderWidthMax, bounds.renderHeightMax, unsigned(inRange(960, 540)),
+                       unsigned(inRange(640, 360)), unsigned(inRange(480, 270)));
+                allRangesValid &= valid;
+            }
+        }
+        return allRangesValid;
+    }
+#endif
 
     template<class T> ComPtr<T> Native(T* proxy) const
     {
@@ -647,6 +716,127 @@ struct Host {
         if (!passed) ExitFailure();
     }
 
+#ifdef GLX_SR_B2_EVALUATE_CANDIDATE
+    void EvaluateOne(SdkProbe& sdk, HWND window, UINT windowWidth, UINT windowHeight)
+    {
+        const auto query = sdk.ResolveDlss<PFun_slDLSSGetOptimalSettings>("slDLSSGetOptimalSettings");
+        const auto setOptions = sdk.ResolveDlss<PFun_slDLSSSetOptions>("slDLSSSetOptions");
+        const auto getToken = sdk.Resolve<PFun_slGetNewFrameToken>("slGetNewFrameToken");
+        const auto setConstants = sdk.Resolve<PFun_slSetConstants>("slSetConstants");
+        const auto setTags = sdk.Resolve<PFun_slSetTagForFrame>("slSetTagForFrame");
+        const auto evaluate = sdk.Resolve<PFun_slEvaluateFeature>("slEvaluateFeature");
+        const auto release = sdk.Resolve<PFun_slFreeResources>("slFreeResources");
+        sl::DLSSOptions options{};
+        options.mode = sl::DLSSMode::eMaxPerformance;
+        options.performancePreset = sl::DLSSPreset::ePresetM;
+        options.outputWidth = 1920;
+        options.outputHeight = 1080;
+        options.colorBuffersHDR = sl::Boolean::eTrue;
+        options.useAutoExposure = sl::Boolean::eTrue;
+        sl::DLSSOptimalSettings optimal{};
+        SLCheck("slDLSSGetOptimalSettings(M, Performance)", query(options, optimal));
+        if (optimal.optimalRenderWidth != 960 || optimal.optimalRenderHeight != 540 ||
+            !optimal.renderWidthMin || !optimal.renderHeightMin || optimal.renderWidthMin > 960 ||
+            optimal.renderHeightMin > 540 || optimal.renderWidthMax < 960 || optimal.renderHeightMax < 540 ||
+            optimal.renderWidthMax > options.outputWidth || optimal.renderHeightMax > options.outputHeight)
+            Fail("unexpected SDK bounds for the isolated 2x candidate");
+
+        ComPtr<ID3D12CommandAllocator> allocator;
+        ComPtr<ID3D12GraphicsCommandList> list;
+        HR(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(allocator.GetAddressOf())));
+        HR(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr,
+                                     IID_PPV_ARGS(list.GetAddressOf())));
+        ComPtr<ID3D12DescriptorHeap> descriptors;
+        const D3D12_DESCRIPTOR_HEAP_DESC rtvHeap = {D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 4};
+        HR(device->CreateDescriptorHeap(&rtvHeap, IID_PPV_ARGS(descriptors.GetAddressOf())));
+        auto rtv = descriptors->GetCPUDescriptorHandleForHeapStart();
+        const auto stride = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+        constexpr D3D12_HEAP_PROPERTIES gpu = {D3D12_HEAP_TYPE_DEFAULT, D3D12_CPU_PAGE_PROPERTY_UNKNOWN,
+                                                D3D12_MEMORY_POOL_UNKNOWN, 1, 1};
+        constexpr DXGI_FORMAT formats[] = {DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT,
+                                          DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R16G16_FLOAT};
+        constexpr sl::BufferType semantics[] = {sl::kBufferTypeScalingInputColor, sl::kBufferTypeScalingOutputColor,
+                                               sl::kBufferTypeDepth, sl::kBufferTypeMotionVectors};
+        constexpr float clear[][4] = {{0.25f, 0.5f, 0.75f, 1}, {-16, -16, -16, 1}, {0.5f, 0, 0, 0}, {0, 0, 0, 0}};
+        std::array<ComPtr<ID3D12Resource>, 4> textures;
+        sl::Resource resources[4]{};
+        sl::ResourceTag tags[4]{};
+        for (unsigned i = 0; i < textures.size(); ++i) {
+            const bool output = i == 1;
+            D3D12_RESOURCE_DESC desc{};
+            desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+            desc.Width = output ? options.outputWidth : optimal.optimalRenderWidth;
+            desc.Height = output ? options.outputHeight : optimal.optimalRenderHeight;
+            desc.DepthOrArraySize = desc.MipLevels = desc.SampleDesc.Count = 1;
+            desc.Format = formats[i];
+            desc.Flags = output ? D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS
+                                : D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+            HR(device->CreateCommittedResource(&gpu, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_RENDER_TARGET,
+                                               nullptr, IID_PPV_ARGS(textures[i].GetAddressOf())));
+            device->CreateRenderTargetView(textures[i].Get(), nullptr, rtv);
+            list->ClearRenderTargetView(rtv, clear[i], 0, nullptr);
+            rtv.ptr += stride;
+            const auto state = output ? D3D12_RESOURCE_STATE_UNORDERED_ACCESS : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+            Transition(list.Get(), textures[i].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, state);
+            resources[i] = sl::Resource(sl::ResourceType::eTex2d, textures[i].Get(), state);
+            resources[i].width = static_cast<uint32_t>(desc.Width);
+            resources[i].height = desc.Height;
+            resources[i].nativeFormat = desc.Format;
+            const sl::Extent extent{0, 0, resources[i].width, resources[i].height};
+            tags[i] = sl::ResourceTag(&resources[i], semantics[i], sl::eValidUntilPresent, &extent);
+        }
+
+        sl::Constants constants{};
+        for (unsigned i = 0; i < 4; ++i) {
+            const sl::float4 row{i == 0 ? 1.f : 0.f, i == 1 ? 1.f : 0.f, i == 2 ? 1.f : 0.f, i == 3 ? 1.f : 0.f};
+            constants.cameraViewToClip[i] = constants.clipToCameraView[i] = row;
+            constants.clipToPrevClip[i] = constants.prevClipToClip[i] = row;
+        }
+        constants.jitterOffset = {0, 0};
+        constants.mvecScale = {1, 1};
+        constants.cameraPinholeOffset = {0, 0};
+        constants.cameraPos = {0, 0, 0};
+        constants.cameraUp = {0, 1, 0};
+        constants.cameraRight = {1, 0, 0};
+        constants.cameraFwd = {0, 0, 1};
+        constants.cameraNear = 0.1f;
+        constants.cameraFar = 100.f;
+        constants.cameraFOV = 1.f;
+        constants.cameraAspectRatio = 16.f / 9.f;
+        constants.depthInverted = constants.motionVectors3D = sl::Boolean::eFalse;
+        constants.reset = constants.cameraMotionIncluded = sl::Boolean::eTrue;
+
+        const sl::ViewportHandle view(1);
+        const uint32_t index = 1;
+        sl::FrameToken* token{};
+        SLCheck("slGetNewFrameToken", getToken(token, &index));
+        if (!token || static_cast<uint32_t>(*token) != index) Fail("unexpected frame token");
+        SLCheck("slDLSSSetOptions", setOptions(view, options));
+        SLCheck("slSetConstants", setConstants(constants, *token, view));
+        srCleanupOutstanding = true;
+        gpuInFlight = true;
+        SLCheck("slSetTagForFrame", setTags(*token, view, tags, ARRAYSIZE(tags), list.Get()));
+        const sl::BaseStructure* args[] = {&view};
+        const auto observation = evaluate(kFeature, *token, args, ARRAYSIZE(args), list.Get());
+        Report(stdout, "sr_evaluate frame=%u viewport=1 result=%d observation=outer-only output_consumed=no\n",
+               index, static_cast<int>(observation));
+        HR(list->Close());
+        ID3D12CommandList* lists[] = {list.Get()};
+        queue->ExecuteCommandLists(1, lists);
+        Drain("sr-evaluate-submit");
+        Phase(window, "sr-bookkeeping-present", windowWidth, windowHeight, false);
+        const auto lastWorkTarget = target;
+        SLCheck("slFreeResources", release(kFeature, view));
+        gpuInFlight = true;
+        Drain("sr-release");
+        for (auto& texture : textures) texture.Reset();
+        srCleanupOutstanding = false;
+        Report(stdout, "sr_retired frame=%u viewport=1 last_work_target=%llu release_target=%llu host_textures_released=yes\n",
+               index, lastWorkTarget, target);
+        SLCheck("slEvaluateFeature outer result", observation);
+    }
+#endif
+
     void Phase(HWND window, const char* phase, UINT width, UINT height, bool green)
     {
         MSG message{};
@@ -775,13 +965,30 @@ struct Host {
 #ifdef GLX_SR_B2_SDK_PROBE
 int wmain(int argc, wchar_t** argv)
 {
-    if (argc != 5 || std::wcscmp(argv[1], L"--sdk-probe") != 0) {
-        std::fprintf(stderr, "Usage: GlxSRB2SdkProbe --sdk-probe <absolute-sdk-root> <absolute-local-approved-AppID-file> <absolute-logs-dir>\n");
+#ifdef GLX_SR_B2_PRESET_QUERY
+    const bool presetQuery = argc == 5 && std::wcscmp(argv[1], L"--preset-query") == 0;
+#else
+    constexpr bool presetQuery = false;
+#endif
+#ifdef GLX_SR_B2_EVALUATE_CANDIDATE
+    const bool evaluateOne = argc == 5 && std::wcscmp(argv[1], L"--evaluate-one") == 0;
+#else
+    constexpr bool evaluateOne = false;
+#endif
+    if (argc != 5 || (!presetQuery && !evaluateOne && std::wcscmp(argv[1], L"--sdk-probe") != 0)) {
+        std::fprintf(stderr, "Usage: GlxSRB2SdkProbe (--sdk-probe"
+#ifdef GLX_SR_B2_PRESET_QUERY
+                             " | --preset-query"
+#endif
+#ifdef GLX_SR_B2_EVALUATE_CANDIDATE
+                             " | --evaluate-one"
+#endif
+                             ") <absolute-sdk-root> <absolute-local-approved-AppID-file> <absolute-logs-dir>\n");
         return 2;
     }
     // Declared before all COM objects so the interposer stays mapped through their release.
     SdkProbe sdk;
-    sdk.Start(argv);
+    sdk.Start(argv, evaluateOne);
 #else
 int main(int argc, char** argv)
 {
@@ -815,6 +1022,18 @@ int main(int argc, char** argv)
     const D3D12_COMMAND_QUEUE_DESC queueDesc = {D3D12_COMMAND_LIST_TYPE_DIRECT};
 #ifdef GLX_SR_B2_SDK_PROBE
     sdk.Bind(host.device.Get(), adapterDesc.AdapterLuid);
+#ifdef GLX_SR_B2_PRESET_QUERY
+    if (presetQuery) {
+        const bool valid = sdk.QueryPresets1080p();
+        sdk.Shutdown();
+        Report(stdout, "sr_preset_query=%s presents=0 evaluate=not-requested applied_preset=unverified\n",
+               valid ? "complete" : "incomplete");
+        const int logResult = std::fclose(probeLog);
+        probeLog = nullptr;
+        if (logResult != 0) Fail("probe log close failed");
+        return valid ? 0 : 1;
+    }
+#endif
     auto proxyFactory = sdk.Upgrade(factory.Get());
     auto proxyDevice = sdk.Upgrade(host.device.Get());
     ComPtr<ID3D12CommandQueue> proxyQueue;
@@ -868,12 +1087,19 @@ int main(int argc, char** argv)
     HR(factory->MakeWindowAssociation(window, DXGI_MWA_NO_WINDOW_CHANGES | DXGI_MWA_NO_ALT_ENTER));
     ShowWindow(window, SW_SHOW);
 
-    host.Phase(window, "initial", width, height, false);
-    if (!SetWindowPos(window, nullptr, 0, 0, resizedWidth, resizedHeight,
-                      SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)) Win32Fail("SetWindowPos");
-    HR(host.swap->ResizeBuffers(kBuffers, resizedWidth, resizedHeight, kFormat, 0));
-    Report(stdout, "ResizeBuffers: S_OK\n");
-    host.Phase(window, "resized", resizedWidth, resizedHeight, true);
+#ifdef GLX_SR_B2_EVALUATE_CANDIDATE
+    if (evaluateOne) {
+        host.EvaluateOne(sdk, window, width, height);
+    } else
+#endif
+    {
+        host.Phase(window, "initial", width, height, false);
+        if (!SetWindowPos(window, nullptr, 0, 0, resizedWidth, resizedHeight,
+                          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)) Win32Fail("SetWindowPos");
+        HR(host.swap->ResizeBuffers(kBuffers, resizedWidth, resizedHeight, kFormat, 0));
+        Report(stdout, "ResizeBuffers: S_OK\n");
+        host.Phase(window, "resized", resizedWidth, resizedHeight, true);
+    }
 #ifdef GLX_SR_B2_SDK_PROBE
     gpuInFlight = true;
 #endif
@@ -889,7 +1115,8 @@ int main(int argc, char** argv)
     if (!CloseHandle(host.event)) Win32Fail("CloseHandle");
     if (!DestroyWindow(window)) Win32Fail("DestroyWindow");
 #ifdef GLX_SR_B2_SDK_PROBE
-    Report(stdout, "sdk_probe=proxy-path-pass dxgi_presents=%u common_observed=unverified evaluate=not-requested\n", host.presents);
+    Report(stdout, "sdk_probe=proxy-path-pass dxgi_presents=%u common_observed=unverified evaluate=%s\n",
+           host.presents, evaluateOne ? "outer-only-no-image-proof" : "not-requested");
     const int logResult = std::fclose(probeLog);
     probeLog = nullptr;
     if (logResult != 0) Fail("probe log close failed");

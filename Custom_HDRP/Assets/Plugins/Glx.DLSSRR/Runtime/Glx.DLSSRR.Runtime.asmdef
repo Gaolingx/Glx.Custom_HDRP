@@ -2,7 +2,8 @@
   "name": "Glx.DLSSRR.Runtime",
   "rootNamespace": "Glx.DLSSRR.Runtime",
   "references": [
-    "Glx.DLSSRR.Contracts"
+    "Glx.DLSSRR.Contracts",
+    "Unity.RenderPipelines.Core.Runtime"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

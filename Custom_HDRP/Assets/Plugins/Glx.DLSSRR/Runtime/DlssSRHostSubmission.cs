@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using Glx.DLSSRR.Contracts;
 
 namespace Glx.DLSSRR.Runtime
@@ -53,7 +55,7 @@ namespace Glx.DLSSRR.Runtime
     {
         public readonly SrFrameSnapshot Frame;
         public readonly SrHostDispatchTicket Ticket;
-        public readonly ulong[] LeaseIds;
+        internal readonly ulong[] LeaseIds;
         internal SrDispatchHandoff Handoff;
         internal ISrHostCommandBuffer CommandBuffer;
         public SrHostBatchState State { get; internal set; }
@@ -77,7 +79,21 @@ namespace Glx.DLSSRR.Runtime
         readonly DlssSRResourceLeaseTable m_Leases;
         readonly Func<ISrHostCommandBuffer> m_CreateBuffer;
         readonly ISrHostHandoffExecutor m_Executor;
-        bool m_Disposed, m_Stopped;
+        readonly HashSet<SrHostPreparedBatch> m_Prepared = new HashSet<SrHostPreparedBatch>();
+        readonly List<ulong[]> m_HandedLeases = new List<ulong[]>();
+        readonly ISrNativeRetirement m_Retirement;
+        readonly SrKeyV1 m_Key;
+        readonly Func<bool> m_PollHostResourcesReleased;
+        SrReceiptV1 m_Receipt;
+        SrCloseV1 m_Close;
+        int m_CloseTicket;
+        Stopwatch m_CloseClock;
+        TimeSpan m_CloseTimeout;
+        Stopwatch m_RetirementClock;
+        TimeSpan m_RetirementTimeout;
+        SrApiResult m_RetirementResult;
+        int m_ReleaseTicket;
+        bool m_Disposed, m_Stopped, m_AdvancingRetirement, m_RetirementBegun, m_FrameHandoff, m_ReleaseAcked;
 
         public DlssSRHostSubmission(ISrNativeDispatchAdapter native, DlssSRResourceLeaseTable leases,
             Func<ISrHostCommandBuffer> createBuffer, ISrHostHandoffExecutor executor)
@@ -88,15 +104,31 @@ namespace Glx.DLSSRR.Runtime
             m_Executor = executor ?? throw new ArgumentNullException(nameof(executor));
         }
 
+        internal DlssSRHostSubmission(ISrNativeDispatchAdapter native, DlssSRResourceLeaseTable leases,
+            Func<ISrHostCommandBuffer> createBuffer, ISrHostHandoffExecutor executor, ISrNativeRetirement retirement,
+            in SrKeyV1 key, Func<bool> pollHostResourcesReleased)
+            : this(native, leases, createBuffer, executor)
+        {
+            if (!SameHeader(key.header, NativeSR.Header<SrKeyV1>()) || key.sessionGeneration == 0 ||
+                key.deviceGeneration == 0 || key.resourceGeneration == 0 ||
+                key.viewportId == 0 || key.featureKind != 1)
+                throw new ArgumentException("Expected a reserved SR viewport key.", nameof(key));
+            m_Key = key;
+            m_Retirement = retirement ?? throw new ArgumentNullException(nameof(retirement));
+            m_PollHostResourcesReleased = pollHostResourcesReleased ?? throw new ArgumentNullException(nameof(pollHostResourcesReleased));
+        }
+
         public DlssSRResourceLeaseTable Leases => m_Leases;
-        public bool Accepting => !m_Disposed && !m_Stopped;
+        public bool Accepting => !m_Disposed && !m_Stopped && m_RetirementClock == null;
+        internal bool RetirementTimedOut { get; private set; }
         public bool Quarantined => m_Stopped;
 
         public bool TryBindResourceLease(in SrLeaseRequest request, in SrResolvedResource resource,
             out SrResourceBinding binding)
         {
             binding = default;
-            return Accepting && m_Leases.TryBind(in request, in resource, out binding);
+            return Accepting && (m_Retirement == null || (request.ViewId == m_Key.viewId &&
+                request.ResourceGeneration == m_Key.resourceGeneration)) && m_Leases.TryBind(in request, in resource, out binding);
         }
 
         public bool TryRetireResourceLease(ulong leaseId) => !m_Disposed && m_Leases.TryRetire(leaseId);
@@ -105,14 +137,14 @@ namespace Glx.DLSSRR.Runtime
         {
             batch = null;
             outcome = default;
-            if (m_Disposed)
-            {
-                outcome = Reject(frame.FrameId, SrApiResult.Unavailable);
-                return false;
-            }
             if (m_Stopped)
             {
                 outcome = Fault(frame.FrameId, 0, SrHandoff.Unknown, SrApiResult.InvalidState);
+                return false;
+            }
+            if (m_Disposed || m_RetirementClock != null || m_FrameHandoff)
+            {
+                outcome = Reject(frame.FrameId, SrApiResult.Unavailable);
                 return false;
             }
             var invalid = SrFrameRules.Validate(in frame);
@@ -127,9 +159,17 @@ namespace Glx.DLSSRR.Runtime
                 return false;
             }
 
-            bool prepared = false;
-            SrHostDispatchTicket ticket = default;
-            SrApiResult prepareFailure = SrApiResult.Ok;
+            if ((m_Retirement != null && (frame.CameraId != m_Key.cameraId || frame.ViewId != m_Key.viewId ||
+                frame.ResourceGeneration != m_Key.resourceGeneration)) || !m_Leases.TryPin(leaseIds))
+            {
+                outcome = Reject(frame.FrameId, SrApiResult.StaleIdentity);
+                return false;
+            }
+
+            bool prepared;
+            SrHostDispatchTicket ticket;
+            SrApiResult prepareFailure;
+            m_FrameHandoff = true;
             try
             {
                 prepared = m_Native.TryPrepare(in frame, out ticket, out prepareFailure);
@@ -141,9 +181,13 @@ namespace Glx.DLSSRR.Runtime
                 outcome = Fault(frame.FrameId, 0, SrHandoff.Unknown, SrApiResult.Internal);
                 return false;
             }
+            finally
+            {
+                m_FrameHandoff = false;
+            }
             if (!prepared)
             {
-                Retire(leaseIds);
+                m_Leases.RetirePinned(leaseIds);
                 outcome = Reject(frame.FrameId, prepareFailure == SrApiResult.Ok ? SrApiResult.InvalidState : prepareFailure);
                 return false;
             }
@@ -155,17 +199,30 @@ namespace Glx.DLSSRR.Runtime
                 return false;
             }
             batch = new SrHostPreparedBatch(in frame, in ticket, leaseIds);
+            m_Prepared.Add(batch);
             return true;
         }
 
         public bool TryRecord(SrHostPreparedBatch batch, out SrOutcomeSnapshot outcome)
         {
-            outcome = default;
-            if (batch == null || batch.State != SrHostBatchState.Prepared)
+            if (!Accepting || m_FrameHandoff || batch == null || !m_Prepared.Contains(batch) || batch.State != SrHostBatchState.Prepared)
             {
                 outcome = Reject(batch?.Frame.FrameId ?? 0, SrApiResult.InvalidState);
                 return false;
             }
+            m_FrameHandoff = true;
+            try
+            {
+                return Record(batch, out outcome);
+            }
+            finally
+            {
+                m_FrameHandoff = false;
+            }
+        }
+
+        bool Record(SrHostPreparedBatch batch, out SrOutcomeSnapshot outcome)
+        {
             ISrHostCommandBuffer buffer;
             try
             {
@@ -187,14 +244,26 @@ namespace Glx.DLSSRR.Runtime
 
         public bool TryExecuteHandoff(SrHostPreparedBatch batch, out SrOutcomeSnapshot outcome)
         {
-            outcome = default;
-            if (batch == null || batch.State != SrHostBatchState.Recorded || batch.CommandBuffer == null)
+            if (!Accepting || m_FrameHandoff || batch == null || !m_Prepared.Contains(batch) ||
+                batch.State != SrHostBatchState.Recorded || batch.CommandBuffer == null)
             {
                 outcome = Reject(batch?.Frame.FrameId ?? 0, SrApiResult.InvalidState);
                 return false;
             }
+            m_FrameHandoff = true;
+            try
+            {
+                return ExecuteHandoff(batch, out outcome);
+            }
+            finally
+            {
+                m_FrameHandoff = false;
+            }
+        }
 
-            bool begun = false;
+        bool ExecuteHandoff(SrHostPreparedBatch batch, out SrOutcomeSnapshot outcome)
+        {
+            bool begun;
             try
             {
                 begun = m_Native.TryBeginHandoff(in batch.Ticket);
@@ -243,15 +312,17 @@ namespace Glx.DLSSRR.Runtime
             {
                 completed = false;
             }
+            m_Prepared.Remove(batch);
             if (!completed)
             {
                 // The batch was handed off, but the Native state contradicts the completed handoff.
-                m_Stopped = true;
+                Stop();
                 Quarantine(batch.LeaseIds);
                 batch.State = SrHostBatchState.Handed;
                 outcome = Fault(batch.Frame.FrameId, batch.Ticket.BatchId, SrHandoff.Handed, SrApiResult.InvalidState);
                 return false;
             }
+            m_HandedLeases.Add(batch.LeaseIds);
             batch.State = SrHostBatchState.Handed;
             outcome = new SrOutcomeSnapshot(true, batch.Frame.FrameId, batch.Ticket.BatchId, SrHandoff.Handed,
                 SrOutcome.Pending, SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Ok, 0);
@@ -260,9 +331,22 @@ namespace Glx.DLSSRR.Runtime
 
         public bool TryCancelUnhanded(SrHostPreparedBatch batch)
         {
-            if (batch == null ||
-                (batch.State != SrHostBatchState.Prepared && batch.State != SrHostBatchState.Recorded))
+            if (!Accepting || m_FrameHandoff || batch == null || !m_Prepared.Contains(batch))
                 return false;
+            m_FrameHandoff = true;
+            try
+            {
+                return CancelUnhanded(batch);
+            }
+            finally
+            {
+                m_FrameHandoff = false;
+            }
+        }
+
+        bool CancelUnhanded(SrHostPreparedBatch batch)
+        {
+            m_Prepared.Remove(batch);
             ReleaseBuffer(batch);
             bool cancelled;
             try
@@ -276,14 +360,244 @@ namespace Glx.DLSSRR.Runtime
             if (!cancelled)
             {
                 Quarantine(batch.LeaseIds);
-                m_Stopped = true;
+                Stop();
                 batch.State = SrHostBatchState.Unknown;
                 return false;
             }
-            Retire(batch.LeaseIds);
+            m_Leases.RetirePinned(batch.LeaseIds);
             batch.State = SrHostBatchState.Cancelled;
             return true;
         }
+
+        internal SrApiResult PollRetirement(TimeSpan timeout)
+        {
+            if (m_ReleaseAcked)
+                return SrApiResult.Ok;
+            if (m_AdvancingRetirement || m_FrameHandoff)
+                return SrApiResult.Busy;
+            if (m_Retirement == null)
+                return SrApiResult.Unavailable;
+            if (m_Stopped || m_Disposed)
+                return m_RetirementResult == SrApiResult.Ok ? SrApiResult.InvalidState : m_RetirementResult;
+
+            if (m_RetirementClock == null)
+            {
+                if (timeout <= TimeSpan.Zero)
+                    return SrApiResult.InvalidArgument;
+                m_RetirementTimeout = timeout;
+                m_RetirementClock = Stopwatch.StartNew();
+            }
+            if (m_RetirementClock.Elapsed >= m_RetirementTimeout)
+            {
+                RetirementTimedOut = true;
+                return FaultRetirement(SrApiResult.Busy);
+            }
+
+            m_AdvancingRetirement = true;
+            try
+            {
+                return AdvanceRetirement();
+            }
+            catch (Exception)
+            {
+                return FaultRetirement(SrApiResult.Internal);
+            }
+            finally
+            {
+                m_AdvancingRetirement = false;
+            }
+        }
+
+        SrApiResult AdvanceRetirement()
+        {
+            if (!m_RetirementBegun)
+            {
+                var begin = m_Retirement.Begin(in m_Key);
+                if (begin == SrApiResult.Pending)
+                    return begin;
+                if (begin != SrApiResult.Ok)
+                    return FaultRetirement(begin);
+                m_RetirementBegun = true;
+                foreach (var batch in new List<SrHostPreparedBatch>(m_Prepared))
+                    if (!CancelUnhanded(batch))
+                        return FaultRetirement(SrApiResult.InvalidState);
+            }
+
+            if (m_ReleaseTicket == 0)
+            {
+                var prepared = m_Retirement.PrepareRelease(in m_Key, out int ticket);
+                if (prepared == SrApiResult.Pending || prepared == SrApiResult.Busy)
+                    return SrApiResult.Pending;
+                if (prepared != SrApiResult.Ok || ticket <= 0)
+                    return FaultRetirement(prepared == SrApiResult.Ok ? SrApiResult.InvalidState : prepared);
+                m_ReleaseTicket = ticket;
+                var handed = DispatchLifecycle(SrNativeRetirement.ReleaseEvent, ticket);
+                if (handed != SrApiResult.Ok)
+                    return FaultRetirement(handed);
+            }
+
+            if (m_Receipt.releaseTicket == 0)
+            {
+                var result = ReadReleaseReceipt();
+                if (result != SrApiResult.Ok)
+                    return result;
+            }
+            if (m_RetirementClock.Elapsed >= m_RetirementTimeout)
+            {
+                RetirementTimedOut = true;
+                return FaultRetirement(SrApiResult.Busy);
+            }
+            if (m_Stopped || m_Disposed)
+                return FaultRetirement(SrApiResult.InvalidState);
+            if (!m_PollHostResourcesReleased())
+                return SrApiResult.Pending;
+            if (m_Stopped || m_Disposed)
+                return FaultRetirement(SrApiResult.InvalidState);
+            var ack = m_Retirement.Acknowledge(in m_Receipt);
+            if (ack != SrApiResult.Ok)
+                return FaultRetirement(ack);
+            foreach (var ids in m_HandedLeases)
+                m_Leases.RetirePinned(ids);
+            m_HandedLeases.Clear();
+            m_ReleaseAcked = true;
+            return SrApiResult.Ok;
+        }
+
+        SrApiResult ReadReleaseReceipt()
+        {
+            var receipt = new SrReceiptV1 { header = NativeSR.Header<SrReceiptV1>() };
+            var received = m_Retirement.GetReceipt(in m_Key, m_ReleaseTicket, ref receipt);
+            if (received == SrApiResult.Pending || received == SrApiResult.Busy)
+                return SrApiResult.Pending;
+            if (received != SrApiResult.Ok)
+                return FaultRetirement(received);
+            if (!SameHeader(receipt.header, NativeSR.Header<SrReceiptV1>()) || !SameKey(in receipt.key, in m_Key) ||
+                receipt.releaseTicket != m_ReleaseTicket || receipt.reserved != 0)
+                return FaultRetirement(SrApiResult.StaleIdentity);
+            if (receipt.completed == ulong.MaxValue)
+                return FaultRetirement(SrApiResult.DeviceLost);
+            if (receipt.releaseTarget == 0 || receipt.lastWorkTarget > receipt.releaseTarget || receipt.completed < receipt.releaseTarget)
+                return FaultRetirement(SrApiResult.InvalidState);
+
+            m_Receipt = receipt;
+            return SrApiResult.Ok;
+        }
+
+        internal SrApiResult PollSessionClose(TimeSpan timeout, out SrCloseV1 result)
+        {
+            result = m_Close;
+            if (result.closeTicket != 0)
+                return SrApiResult.Ok;
+            if (m_AdvancingRetirement || m_FrameHandoff)
+                return SrApiResult.Busy;
+            if (m_Stopped || m_Disposed)
+                return m_RetirementResult == SrApiResult.Ok ? SrApiResult.InvalidState : m_RetirementResult;
+            if (!m_ReleaseAcked)
+                return SrApiResult.Pending;
+            if (m_CloseClock == null)
+            {
+                if (timeout <= TimeSpan.Zero)
+                    return SrApiResult.InvalidArgument;
+                m_CloseTimeout = timeout;
+                m_CloseClock = Stopwatch.StartNew();
+            }
+            if (m_CloseClock.Elapsed >= m_CloseTimeout)
+                return FaultRetirement(SrApiResult.Busy);
+
+            m_AdvancingRetirement = true;
+            try
+            {
+                if (m_CloseTicket == 0)
+                {
+                    var prepared = m_Retirement.PrepareClose(m_Key.sessionGeneration, m_Key.deviceGeneration, out var ticket);
+                    if (prepared == SrApiResult.Pending || prepared == SrApiResult.Busy)
+                        return SrApiResult.Pending;
+                    if (prepared != SrApiResult.Ok || ticket <= 0)
+                        return FaultRetirement(prepared == SrApiResult.Ok ? SrApiResult.InvalidState : prepared);
+                    m_CloseTicket = ticket;
+                    var handed = DispatchLifecycle(SrNativeRetirement.CloseEvent, ticket);
+                    if (handed != SrApiResult.Ok)
+                        return FaultRetirement(handed);
+                }
+                var closed = new SrCloseV1 { header = NativeSR.Header<SrCloseV1>() };
+                var read = m_Retirement.GetClose(m_Key.sessionGeneration, m_Key.deviceGeneration, m_CloseTicket, ref closed);
+                if (read == SrApiResult.Pending || read == SrApiResult.Busy)
+                    return SrApiResult.Pending;
+                if (read != SrApiResult.Ok)
+                    return FaultRetirement(read);
+                if (!SameHeader(closed.header, NativeSR.Header<SrCloseV1>()) || closed.sessionGeneration != m_Key.sessionGeneration ||
+                    closed.deviceGeneration != m_Key.deviceGeneration || closed.closeTicket != m_CloseTicket)
+                    return FaultRetirement(SrApiResult.StaleIdentity);
+                if (closed.fenceObserved == ulong.MaxValue)
+                    return FaultRetirement(SrApiResult.DeviceLost);
+                if (closed.stopStatus != (uint)SrApiResult.Ok || closed.fenceTarget <= m_Receipt.releaseTarget ||
+                    closed.fenceObserved < closed.fenceTarget || m_Stopped || m_Disposed)
+                    return FaultRetirement(SrApiResult.InvalidState);
+                if (m_CloseClock.Elapsed >= m_CloseTimeout)
+                    return FaultRetirement(SrApiResult.Busy);
+                result = m_Close = closed;
+                return SrApiResult.Ok;
+            }
+            catch (Exception)
+            {
+                return FaultRetirement(SrApiResult.Internal);
+            }
+            finally
+            {
+                m_AdvancingRetirement = false;
+            }
+        }
+
+        SrApiResult DispatchLifecycle(uint kind, int ticket)
+        {
+            var callbackResult = m_Retirement.GetEvent(kind, out var callback, out var eventId);
+            if (callbackResult != SrApiResult.Ok)
+                return callbackResult;
+            if (callback == IntPtr.Zero || eventId <= 0)
+                return SrApiResult.InvalidState;
+            var dispatch = new SrDispatchV1
+            {
+                header = NativeSR.Header<SrDispatchV1>(), sessionGeneration = m_Key.sessionGeneration,
+                deviceGeneration = m_Key.deviceGeneration, dispatchTicket = ticket, eventKind = kind
+            };
+            var buffer = m_CreateBuffer();
+            if (buffer == null)
+                return SrApiResult.Internal;
+            try
+            {
+                buffer.IssuePluginEventAndData(callback, eventId, new IntPtr(ticket));
+                var begun = m_Retirement.BeginHandoff(in dispatch);
+                if (begun != SrApiResult.Ok)
+                    return begun;
+                try
+                {
+                    m_Executor.Execute(buffer);
+                }
+                catch (Exception)
+                {
+                    m_Retirement.CompleteHandoff(in dispatch, SrHandoff.Unknown);
+                    throw;
+                }
+                return m_Retirement.CompleteHandoff(in dispatch, SrHandoff.Handed);
+            }
+            finally
+            {
+                ReleaseBuffer(buffer);
+            }
+        }
+
+        SrApiResult FaultRetirement(SrApiResult failure)
+        {
+            Stop();
+            return m_RetirementResult = failure == SrApiResult.Pending ? SrApiResult.InvalidState : failure;
+        }
+
+        static bool SameHeader(SrHeaderV1 a, SrHeaderV1 b) => a.structSize == b.structSize && a.abiVersion == b.abiVersion;
+
+        static bool SameKey(in SrKeyV1 a, in SrKeyV1 b) => SameHeader(a.header, b.header) &&
+            a.sessionGeneration == b.sessionGeneration && a.deviceGeneration == b.deviceGeneration &&
+            a.resourceGeneration == b.resourceGeneration && a.cameraId == b.cameraId && a.viewId == b.viewId &&
+            a.viewportId == b.viewportId && a.featureKind == b.featureKind;
 
         public SrOutcomeSnapshot SubmitFrame(in SrFrameSnapshot frame)
         {
@@ -297,28 +611,9 @@ namespace Glx.DLSSRR.Runtime
 
         bool CancelPrepared(SrHostPreparedBatch batch, SrApiResult failure, out SrOutcomeSnapshot outcome)
         {
-            ReleaseBuffer(batch);
-            bool cancelled;
-            try
-            {
-                cancelled = m_Native.TryCancelUnhanded(in batch.Ticket);
-            }
-            catch (Exception)
-            {
-                cancelled = false;
-            }
-            if (!cancelled)
-            {
-                Quarantine(batch.LeaseIds);
-                m_Stopped = true;
-                batch.State = SrHostBatchState.Unknown;
-                outcome = Fault(batch.Frame.FrameId, batch.Ticket.BatchId, SrHandoff.Unknown,
-                    failure == SrApiResult.Ok ? SrApiResult.InvalidState : failure);
-                return false;
-            }
-            Retire(batch.LeaseIds);
-            batch.State = SrHostBatchState.Cancelled;
-            outcome = Reject(batch.Frame.FrameId, failure == SrApiResult.Ok ? SrApiResult.InvalidState : failure);
+            outcome = CancelUnhanded(batch)
+                ? Reject(batch.Frame.FrameId, failure)
+                : Fault(batch.Frame.FrameId, batch.Ticket.BatchId, SrHandoff.Unknown, failure);
             return false;
         }
 
@@ -397,10 +692,11 @@ namespace Glx.DLSSRR.Runtime
 
         void FaultStatement(SrHostPreparedBatch batch)
         {
+            m_Prepared.Remove(batch);
             ReleaseBuffer(batch);
             Quarantine(batch.LeaseIds);
             batch.State = SrHostBatchState.Unknown;
-            m_Stopped = true;
+            Stop();
         }
 
         void ReleaseBuffer(SrHostPreparedBatch batch)
@@ -424,19 +720,20 @@ namespace Glx.DLSSRR.Runtime
             }
         }
 
-        void Retire(ulong[] leaseIds)
-        {
-            foreach (var leaseId in leaseIds)
-                m_Leases.TryRetire(leaseId);
-        }
-
         void Quarantine(ulong[] leaseIds)
         {
             foreach (var leaseId in leaseIds)
                 m_Leases.TryQuarantine(leaseId);
         }
 
-        void Stop() => m_Stopped = true;
+        void Stop()
+        {
+            m_Stopped = true;
+            foreach (var ids in m_HandedLeases)
+                Quarantine(ids);
+            foreach (var batch in m_Prepared)
+                Quarantine(batch.LeaseIds);
+        }
 
         static SrOutcomeSnapshot Reject(ulong frameId, SrApiResult failure) =>
             new SrOutcomeSnapshot(true, frameId, 0, SrHandoff.NotHanded, SrOutcome.Rejected, SrDisposition.None,
@@ -446,6 +743,11 @@ namespace Glx.DLSSRR.Runtime
             new SrOutcomeSnapshot(true, frameId, batchId, handoff, SrOutcome.Faulted, SrDisposition.SuppressConsumption,
                 SrSdkObservation.NoCall, failure, 0);
 
-        public void Dispose() => m_Disposed = true;
+        public void Dispose()
+        {
+            m_Disposed = true;
+            if (!m_ReleaseAcked && (m_Retirement != null || m_Prepared.Count != 0 || m_HandedLeases.Count != 0))
+                Stop();
+        }
     }
 }

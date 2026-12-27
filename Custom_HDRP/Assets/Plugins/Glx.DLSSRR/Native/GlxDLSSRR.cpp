@@ -31,6 +31,10 @@
 #include "IUnityGraphics.h"
 #include "IUnityGraphicsD3D12.h"
 #include "IUnityLog.h"
+#ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
+void srWitnessDevice(IUnityGraphicsD3D12v8*, int, uint64_t) noexcept;
+static int srWitnessEventBase = -1;
+#endif
 #endif
 #if defined(GLX_RR_DEV_HOST) || defined(GLX_RR_N3_WARP_TESTS)
 #include <d3d12sdklayers.h>
@@ -308,6 +312,9 @@ void UNITY_INTERFACE_API unityHostEvent(UnityGfxDeviceEventType event) noexcept
 #ifdef GLX_RR_DEV_HOST
             stopEditorAllocationInfoQueue(retirementReport);
 #endif
+#ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
+            srWitnessDevice(nullptr, -1, 0);
+#endif
             h.stop();
             lifecycle = {GLX_RR_E_DEVICE, "Unity device generation stopped"};
         } else if (event == kUnityGfxDeviceEventInitialize || event == kUnityGfxDeviceEventAfterReset) {
@@ -340,6 +347,9 @@ void UNITY_INTERFACE_API unityHostEvent(UnityGfxDeviceEventType event) noexcept
 #endif
                     h.stopped = false;
                     ++h.generation;
+#ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
+                    srWitnessDevice(h.d3d, srWitnessEventBase, h.generation);
+#endif
                     h.accepted = h.rejected = 0;
                 }
             }
@@ -572,6 +582,9 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnit
 #else
         h.eventId = graphics->ReserveEventIDRange(1);
 #endif
+#ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
+        srWitnessEventBase = graphics->ReserveEventIDRange(4);
+#endif
     }
     graphics->RegisterDeviceEventCallback(unityHostEvent);
     unityHostEvent(kUnityGfxDeviceEventInitialize);
@@ -592,6 +605,9 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginUnload()
 #endif
 #ifdef GLX_RR_DEV_HOST
         stopEditorAllocationInfoQueue(retirementReport);
+#endif
+#ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
+        srWitnessDevice(nullptr, -1, 0);
 #endif
         h.stop();
         h.graphics = nullptr;

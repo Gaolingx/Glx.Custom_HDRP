@@ -40,6 +40,79 @@ namespace Glx.DLSSRR.Tests.EditMode
             }
         }
 
+        [Test]
+        public void DiagnosticPresetPersistsWithoutChangingSrRequestOrRegisteringAProvider()
+        {
+            const string key = DlssSRUserSettings.DiagnosticPresetKey;
+            bool hadPreset = PlayerPrefs.HasKey(key);
+            int previous = PlayerPrefs.GetInt(key);
+            bool requested = DlssSRUserSettings.Requested;
+            var provider = DlssSRServiceRegistry.Service;
+            try
+            {
+                PlayerPrefs.DeleteKey(key);
+                Assert.That(DlssSRUserSettings.RequestedDiagnosticPreset, Is.EqualTo(SrPreset.Default));
+                foreach (var preset in new[] { SrPreset.K, SrPreset.L, SrPreset.M, SrPreset.Default })
+                {
+                    Assert.IsTrue(DlssSRUserSettings.TrySetDiagnosticPreset(preset));
+                    Assert.That(DlssSRUserSettings.RequestedDiagnosticPreset, Is.EqualTo(preset));
+                }
+                Assert.IsFalse(DlssSRUserSettings.TrySetDiagnosticPreset(SrPreset.J));
+                Assert.IsFalse(DlssSRUserSettings.TrySetDiagnosticPreset((SrPreset)uint.MaxValue));
+                Assert.That(PlayerPrefs.GetInt(key), Is.Zero);
+                PlayerPrefs.SetInt(key, -1);
+                Assert.That(DlssSRUserSettings.RequestedDiagnosticPreset, Is.EqualTo(SrPreset.Default));
+                Assert.That(DlssSRUserSettings.Requested, Is.EqualTo(requested));
+                Assert.AreSame(provider, DlssSRServiceRegistry.Service);
+            }
+            finally
+            {
+                if (hadPreset)
+                    PlayerPrefs.SetInt(key, previous);
+                else
+                    PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [Test]
+        public void DiagnosticOptimalSettingsForwardPresetOnlyToDiagnosticBackend()
+        {
+            const string key = DlssSRUserSettings.DiagnosticPresetKey;
+            bool hadPreset = PlayerPrefs.HasKey(key);
+            int previous = PlayerPrefs.GetInt(key);
+            var backend = new SrServiceBackend();
+            Assert.IsTrue(DlssSRBackendRegistry.TryRegister(backend, out var service));
+            try
+            {
+                Assert.IsTrue(DlssSRUserSettings.TrySetDiagnosticPreset(SrPreset.M));
+                Assert.That(service.GetDiagnosticOptimalSettings(SrQuality.Performance, 1920, 1080, 7).Reason,
+                    Is.EqualTo(SrApiResult.Unsupported));
+                Assert.That(backend.Queries, Is.Zero);
+                backend.Capability = new SrCapabilitySnapshot(true, SrAvailability.Available, SrHostScope.IsolatedHDRP,
+                    1, 2, 2, 14, 16, SrApiResult.Ok);
+                foreach (var preset in new[] { SrPreset.K, SrPreset.L, SrPreset.M })
+                {
+                    Assert.IsTrue(DlssSRUserSettings.TrySetDiagnosticPreset(preset));
+                    var optimal = service.GetDiagnosticOptimalSettings(SrQuality.Performance, 1920, 1080, 7);
+                    Assert.That(optimal.Reason, Is.EqualTo(SrApiResult.Ok));
+                    Assert.That(optimal.OptionsRevision, Is.EqualTo(7ul));
+                    Assert.That(backend.LastSettings.Preset, Is.EqualTo(preset));
+                }
+                Assert.That(backend.Queries, Is.EqualTo(3));
+                Assert.IsFalse(service.LastOutcome.Active);
+            }
+            finally
+            {
+                service.Dispose();
+                if (hadPreset)
+                    PlayerPrefs.SetInt(key, previous);
+                else
+                    PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+
         static string RequestStatus(string request, string provider) =>
             $"Streamline DLSS-SR requested: {request}; provider: {provider}. This is not an active rendering status.";
 

@@ -35,7 +35,7 @@ namespace Glx.DLSSRR.Runtime
             internal SrResolvedResource Resource;
             internal SrResourceBinding Binding;
             internal uint ViewProofId;
-            internal bool Quarantined;
+            internal bool Quarantined, Pinned;
         }
 
         readonly struct ViewProofKey : IEquatable<ViewProofKey>
@@ -116,9 +116,25 @@ namespace Glx.DLSSRR.Runtime
 
         public bool TryRetire(ulong leaseId)
         {
-            if (leaseId == 0 || !m_Entries.TryGetValue(leaseId, out var entry) || entry.Quarantined)
+            if (!m_Entries.TryGetValue(leaseId, out var entry) || entry.Quarantined || entry.Pinned)
                 return false;
             return m_Entries.Remove(leaseId);
+        }
+
+        internal bool TryPin(ulong[] leaseIds)
+        {
+            foreach (var id in leaseIds)
+                if (!m_Entries.TryGetValue(id, out var entry) || entry.Quarantined || entry.Pinned)
+                    return false;
+            foreach (var id in leaseIds)
+                m_Entries[id].Pinned = true;
+            return true;
+        }
+
+        internal void RetirePinned(ulong[] leaseIds)
+        {
+            foreach (var id in leaseIds)
+                m_Entries.Remove(id);
         }
 
         bool TryRegisterViewProof(in ViewProofKey key, out uint viewProofId)

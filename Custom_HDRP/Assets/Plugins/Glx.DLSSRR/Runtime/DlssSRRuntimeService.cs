@@ -20,7 +20,17 @@ namespace Glx.DLSSRR.Runtime
             ? new SrCapabilitySnapshot(false, SrAvailability.Unavailable, default, 0, 0, 0, 0, 0, SrApiResult.Unavailable)
             : m_Backend.Capability;
 
-        public SrOptimalSize GetOptimalSettings(in SrRequestSnapshot request)
+        public SrOptimalSize GetOptimalSettings(in SrRequestSnapshot request) => GetOptimalSettings(in request, false);
+
+        public SrOptimalSize GetDiagnosticOptimalSettings(SrQuality quality, uint width, uint height, ulong revision)
+        {
+            var settings = new SrSettings(quality, DlssSRUserSettings.RequestedDiagnosticPreset, SrExposurePolicy.SdkAuto,
+                true, true, false, width, height, revision);
+            var request = new SrRequestSnapshot(true, true, true, revision, settings);
+            return GetOptimalSettings(in request, true);
+        }
+
+        SrOptimalSize GetOptimalSettings(in SrRequestSnapshot request, bool diagnosticOnly)
         {
             var settings = request.Settings;
             if (!request.Enabled || !request.AssetAllowed || !request.CameraAllowed)
@@ -33,7 +43,8 @@ namespace Glx.DLSSRR.Runtime
             var capability = Capability;
             if (!capability.BackendRegistered || capability.Availability != SrAvailability.Available)
                 return Rejected(settings.Revision, capability.Reason == SrApiResult.Ok ? SrApiResult.Unavailable : capability.Reason);
-            if (settings.Preset != SrPreset.Default && capability.Scope != SrHostScope.Synthetic && capability.Scope != SrHostScope.IsolatedHDRP)
+            if ((diagnosticOnly || settings.Preset != SrPreset.Default) &&
+                capability.Scope != SrHostScope.Synthetic && capability.Scope != SrHostScope.IsolatedHDRP)
                 return Rejected(settings.Revision, SrApiResult.Unsupported);
 
             var optimal = m_Backend.GetOptimalSettings(in settings);

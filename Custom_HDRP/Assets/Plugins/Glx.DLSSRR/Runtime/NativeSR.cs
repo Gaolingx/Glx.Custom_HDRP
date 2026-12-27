@@ -189,6 +189,42 @@ namespace Glx.DLSSRR.Runtime
         public ulong fenceObserved;
     }
 
+    internal interface ISrNativeRetirement
+    {
+        SrApiResult Begin(in SrKeyV1 key);
+        SrApiResult PrepareRelease(in SrKeyV1 key, out int ticket);
+        SrApiResult GetEvent(uint kind, out IntPtr callback, out int eventId);
+        SrApiResult PrepareClose(ulong session, ulong device, out int ticket);
+        SrApiResult GetClose(ulong session, ulong device, int ticket, ref SrCloseV1 result);
+        SrApiResult BeginHandoff(in SrDispatchV1 dispatch);
+        SrApiResult CompleteHandoff(in SrDispatchV1 dispatch, SrHandoff handoff);
+        SrApiResult GetReceipt(in SrKeyV1 key, int ticket, ref SrReceiptV1 receipt);
+        SrApiResult Acknowledge(in SrReceiptV1 receipt);
+    }
+
+    internal sealed class SrNativeRetirement : ISrNativeRetirement
+    {
+        internal const uint ReleaseEvent = 2;
+
+        public SrApiResult Begin(in SrKeyV1 key) => NativeSR.glx_sr_begin_retirement_v1(in key);
+        public SrApiResult PrepareRelease(in SrKeyV1 key, out int ticket) =>
+            NativeSR.glx_sr_prepare_release_v1(in key, out ticket);
+        internal const uint CloseEvent = 3;
+
+        public SrApiResult GetEvent(uint kind, out IntPtr callback, out int eventId) =>
+            NativeSR.glx_sr_get_render_event_v1(kind, out callback, out eventId);
+        public SrApiResult PrepareClose(ulong session, ulong device, out int ticket) =>
+            NativeSR.glx_sr_prepare_close_v1(session, device, out ticket);
+        public SrApiResult GetClose(ulong session, ulong device, int ticket, ref SrCloseV1 result) =>
+            NativeSR.glx_sr_get_close_result_v1(session, device, ticket, ref result);
+        public SrApiResult BeginHandoff(in SrDispatchV1 dispatch) => NativeSR.glx_sr_begin_handoff_v1(in dispatch);
+        public SrApiResult CompleteHandoff(in SrDispatchV1 dispatch, SrHandoff handoff) =>
+            NativeSR.glx_sr_complete_handoff_v1(in dispatch, handoff);
+        public SrApiResult GetReceipt(in SrKeyV1 key, int ticket, ref SrReceiptV1 receipt) =>
+            NativeSR.glx_sr_get_release_receipt_v1(in key, ticket, ref receipt);
+        public SrApiResult Acknowledge(in SrReceiptV1 receipt) => NativeSR.glx_sr_ack_host_retired_v1(in receipt);
+    }
+
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     internal delegate void SrRenderEvent(int eventId, IntPtr data);
 

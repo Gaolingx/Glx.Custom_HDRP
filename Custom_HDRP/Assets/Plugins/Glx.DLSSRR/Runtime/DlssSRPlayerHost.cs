@@ -1,7 +1,33 @@
+using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Glx.DLSSRR.Runtime
 {
+    internal sealed class SrOwnedRenderTexture
+    {
+        RTHandle m_Handle;
+        readonly RenderTexture m_Texture;
+
+        internal SrOwnedRenderTexture(RTHandle handle)
+        {
+            m_Handle = handle ?? throw new ArgumentNullException(nameof(handle));
+            m_Texture = handle.rt;
+            if (m_Texture == null)
+                throw new ArgumentException("An owned RenderTexture is required.", nameof(handle));
+        }
+
+        internal bool PollReleased()
+        {
+            if (m_Handle != null)
+            {
+                m_Handle.Release();
+                m_Handle = null;
+            }
+            return m_Texture == null;
+        }
+    }
+
     // Player-side Streamline SR host provider glue. Registration stays closed until both the
     // Player host admission record (SR-HOST-P) and the B2 evaluate/SR App ID gates are signed.
     internal static class DlssSRPlayerHost
