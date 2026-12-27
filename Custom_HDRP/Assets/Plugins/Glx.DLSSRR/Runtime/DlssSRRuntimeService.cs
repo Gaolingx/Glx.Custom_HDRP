@@ -1,5 +1,10 @@
 using System;
+using System.Runtime.CompilerServices;
 using Glx.DLSSRR.Contracts;
+using UnityEngine;
+
+[assembly: InternalsVisibleTo("Unity.RenderPipelines.HighDefinition.Runtime")]
+[assembly: InternalsVisibleTo("Assembly-CSharp-Editor-firstpass")]
 
 namespace Glx.DLSSRR.Runtime
 {
@@ -9,8 +14,18 @@ namespace Glx.DLSSRR.Runtime
         SrOptimalSize GetOptimalSettings(in SrSettings settings);
     }
 
+    internal interface ISrViewportBackend
+    {
+        // A returned generation must be writable for this graph, including any earlier SDK or Present use.
+        bool TryGetWritableViewport(int cameraId, uint viewId, ulong frameId, Vector2Int inputExtent,
+            in SrSettings settings, out DlssSRHostSubmission host);
+    }
+
     public sealed class DlssSRRuntimeService : ISrRuntimeService, IDisposable
     {
+        static readonly ConditionalWeakTable<Camera, DualFeatureCoordinator> s_GraphRoutes =
+            new ConditionalWeakTable<Camera, DualFeatureCoordinator>();
+
         readonly ISrBackend m_Backend;
         bool m_Disposed;
 
@@ -59,6 +74,69 @@ namespace Glx.DLSSRR.Runtime
         }
 
         internal static SrOptimalSize Rejected(ulong revision, SrApiResult reason) => new SrOptimalSize(0, 0, 0, 0, 0, 0, revision, reason);
+
+        internal bool HasGraphBackend => m_Backend is ISrViewportBackend && m_Backend is ISrResourceLeaseBackend &&
+            m_Backend is ISrExecutionBackend;
+
+        internal bool TryGetWritableViewport(int cameraId, uint viewId, ulong frameId, Vector2Int inputExtent,
+            in SrSettings settings, out DlssSRHostSubmission host)
+        {
+            host = null;
+            if (!(m_Backend is ISrViewportBackend viewport) || !HasGraphBackend || !TryGetGraphCapability(out var capability))
+                return false;
+            if (!viewport.TryGetWritableViewport(cameraId, viewId, frameId, inputExtent, in settings, out var candidate) ||
+                candidate == null || !candidate.CanStage(cameraId, viewId, in capability))
+                return false;
+            host = candidate;
+            return true;
+        }
+
+        internal static SrTransitionState PollGraphTransitionBeforeRrPin(Camera camera, bool rrRequested) =>
+            s_GraphRoutes.TryGetValue(camera, out var coordinator)
+                ? coordinator.PollBeforeRrPin(rrRequested, Time.frameCount) : SrTransitionState.Ready;
+
+        internal bool TryGetGraphWritableViewport(Camera camera, uint viewId, ulong frameId, Vector2Int inputExtent,
+            in SrSettings settings, out DlssSRHostSubmission host)
+        {
+            host = null;
+            if (RrHostRetirementFence.State != SrTransitionState.Ready ||
+                !s_GraphRoutes.TryGetValue(camera, out var coordinator) || !coordinator.CanBorrowSrHost(Time.frameCount) ||
+                !TryGetWritableViewport(camera.GetInstanceID(), viewId, frameId, inputExtent, in settings, out host))
+                return false;
+            coordinator.TrackSrHost(host);
+            return true;
+        }
+
+        internal static bool TryReserveGraphView(Camera camera, ulong frameId, uint viewId, in SrSettings settings)
+        {
+            int cameraId = camera.GetInstanceID();
+            var coordinator = s_GraphRoutes.GetValue(camera, _ => new DualFeatureCoordinator());
+            var request = new SrRequestSnapshot(true, true, true, settings.Revision, settings);
+            return coordinator.TryDecide(cameraId, frameId, in request, true, SrRrCandidate.None, SrTransitionState.Ready,
+                    out var route) && coordinator.TryReserveView(cameraId, frameId, viewId, route);
+        }
+
+        internal bool CanStageGraphView(DlssSRHostSubmission host, Camera camera, ulong frameId, uint viewId) =>
+            camera != null && RrHostRetirementFence.State == SrTransitionState.Ready &&
+            s_GraphRoutes.TryGetValue(camera, out var coordinator) && coordinator.CanBorrowSrHost(Time.frameCount) &&
+            coordinator.HasReservedView(camera.GetInstanceID(), frameId, viewId, SrFrameRoute.SuperResolution) &&
+            CanStage(host, camera.GetInstanceID(), viewId);
+
+        internal bool CanStage(DlssSRHostSubmission host, int cameraId, uint viewId) =>
+            TryGetGraphCapability(out var capability) && host.CanStage(cameraId, viewId, in capability);
+
+        internal bool TryGetGraphCapability(out SrCapabilitySnapshot capability)
+        {
+            capability = default;
+            if (m_Disposed || !ReferenceEquals(DlssSRServiceRegistry.Service, this))
+                return false;
+            var platform = Application.platform;
+            if (platform != RuntimePlatform.WindowsEditor && platform != RuntimePlatform.WindowsPlayer)
+                return false;
+            capability = Capability;
+            return capability.BackendRegistered && capability.Availability == SrAvailability.Available &&
+                capability.Scope == (platform == RuntimePlatform.WindowsEditor ? SrHostScope.AdmittedEditor : SrHostScope.AdmittedPlayer);
+        }
 
         public SrOutcomeSnapshot LastOutcome { get; private set; }
 

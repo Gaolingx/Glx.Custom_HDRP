@@ -675,17 +675,12 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 
             if (DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost)
+                source = DoDLSSPasses(renderGraph, hdCamera, DynamicResolutionHandler.UpsamplerScheduleType.AfterPost, source, depthBuffer, motionVectors);
+
+            if (UseClassicAfterPostUpsampling(hdCamera))
             {
-                if (hdCamera.StreamlineSRActiveRoute)
-                {
-                    source = DoDLSSPasses(renderGraph, hdCamera, DynamicResolutionHandler.UpsamplerScheduleType.AfterPost, source, depthBuffer, motionVectors);
-                }
-                else
-                {
-                    // AMD Fidelity FX passes
-                    source = ContrastAdaptiveSharpeningPass(renderGraph, hdCamera, source);
-                    source = EdgeAdaptiveSpatialUpsampling(renderGraph, hdCamera, source);
-                }
+                source = ContrastAdaptiveSharpeningPass(renderGraph, hdCamera, source);
+                source = EdgeAdaptiveSpatialUpsampling(renderGraph, hdCamera, source);
             }
 
             FinalPass(renderGraph, hdCamera, afterPostProcessBuffer, alphaTexture, dest, source, uiBuffer, m_BlueNoise, flipYInPostProcess, cubemapFace, postProcessIsFinalPass);
@@ -768,21 +763,42 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
         #region DLSS
+        bool UseClassicAfterPostUpsampling(HDCamera hdCamera) => !m_StreamlineSROutputGuaranteed &&
+            (DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost ||
+                hdCamera.StreamlineSRActiveRoute);
+
         TextureHandle DoDLSSPasses(RenderGraph renderGraph, HDCamera hdCamera, DynamicResolutionHandler.UpsamplerScheduleType upsamplerSchedule,
             TextureHandle source, TextureHandle depthBuffer, TextureHandle motionVectors)
         {
             if (hdCamera.StreamlineSRActiveRoute)
             {
-                if (!DLSSPass.ShouldDeclareStreamlineSRPass(hdCamera, upsamplerSchedule))
+                if (resGroup != ResolutionGroup.BeforeDynamicResUpscale ||
+                    !DLSSPass.ShouldDeclareStreamlineSRPass(hdCamera, upsamplerSchedule))
                     return source;
-                hdCamera.RequestGpuExposureValue(GetExposureTexture(hdCamera));
-                float streamPreExposure = Mathf.Clamp(hdCamera.GpuExposureValue(), 0.35f, 2.0f);
-                var streamOutput = GetPostprocessUpsampledOutputHandle(hdCamera, renderGraph, "Streamline SR destination");
-                var streamFormat = GetPostprocessTextureFormat(hdCamera);
-                bool streamColorHdr = streamFormat == GraphicsFormat.B10G11R11_UFloatPack32 ||
-                    streamFormat == GraphicsFormat.R16G16B16A16_SFloat;
-                if (!DLSSPass.TryDeclareStreamlineSRPass(renderGraph, hdCamera, upsamplerSchedule, source, streamOutput,
-                        depthBuffer, motionVectors, default, default, streamPreExposure, streamColorHdr, out var srOutput))
+                bool afterPost = upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost;
+                float streamPreExposure = 1.0f;
+                bool streamColorHdr = false;
+                if (afterPost)
+                {
+                    // The FSR path encodes gamma 2 in Uber; only the built-in linear SDR path is staged here.
+                    if (!m_PostProcessEnabled || !m_ColorGradingFS || !m_TonemappingFS ||
+                        (m_Tonemapping.mode.value != TonemappingMode.Neutral && m_Tonemapping.mode.value != TonemappingMode.ACES) ||
+                        HDROutputActiveForCameraType(hdCamera) || PostProcessEnableAlpha(hdCamera) ||
+                        hdCamera.DynResRequest.filter == DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres ||
+                        m_CurrentDebugDisplaySettings.data.fullScreenDebugMode == FullScreenDebugMode.ColorLog ||
+                        m_GlobalSettings.afterPostProcessCustomPostProcesses.Count != 0)
+                        return source;
+                }
+                else
+                {
+                    hdCamera.RequestGpuExposureValue(GetExposureTexture(hdCamera));
+                    streamPreExposure = Mathf.Clamp(hdCamera.GpuExposureValue(), 0.35f, 2.0f);
+                    var streamFormat = GetPostprocessTextureFormat(hdCamera);
+                    streamColorHdr = streamFormat == GraphicsFormat.B10G11R11_UFloatPack32 ||
+                        streamFormat == GraphicsFormat.R16G16B16A16_SFloat;
+                }
+                if (!DLSSPass.TryDeclareStreamlineSRPass(renderGraph, hdCamera, upsamplerSchedule, defaultResources.shaders.copyChannelCS,
+                        source, depthBuffer, motionVectors, streamPreExposure, streamColorHdr, out var srOutput))
                     return source;
                 m_StreamlineSROutputGuaranteed = true;
                 SetCurrentResolutionGroup(renderGraph, hdCamera, ResolutionGroup.AfterDynamicResUpscale);
@@ -4886,7 +4902,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     passData.uberPostCS.EnableKeyword("ENABLE_ALPHA");
                 }
 
-                if (hdCamera.DynResRequest.enabled && hdCamera.DynResRequest.filter == DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres && DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost && !m_StreamlineSROutputGuaranteed)
+                if (hdCamera.DynResRequest.enabled && hdCamera.DynResRequest.filter == DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres && UseClassicAfterPostUpsampling(hdCamera))
                 {
                     passData.uberPostCS.EnableKeyword("GAMMA2_OUTPUT");
                 }
@@ -5239,7 +5255,7 @@ namespace UnityEngine.Rendering.HighDefinition
             {
                 // General
                 passData.postProcessEnabled = m_PostProcessEnabled;
-                passData.performUpsampling = !m_StreamlineSROutputGuaranteed && DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost;
+                passData.performUpsampling = UseClassicAfterPostUpsampling(hdCamera);
                 passData.finalPassMaterial = m_FinalPassMaterial;
                 passData.hdCamera = hdCamera;
                 passData.blueNoise = blueNoise;

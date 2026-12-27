@@ -321,35 +321,22 @@ namespace Glx.DLSSRR.Tests.EditMode
             }
         }
 
-        static string QueryHdrpSrService(ISrBackend backend, RuntimePlatform platform, bool customQuality = false, uint quality = 2)
+        static string QueryHdrpSrService(ISrBackend backend, RuntimePlatform platform, uint quality = 2)
         {
             const string runtime = ", Unity.RenderPipelines.HighDefinition.Runtime";
             const System.Reflection.BindingFlags nonPublicStatic = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
             var pipeline = Type.GetType("UnityEngine.Rendering.HighDefinition.HDRenderPipeline" + runtime, true);
-            var dataType = Type.GetType("UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData" + runtime, true);
             var query = pipeline.GetMethod("QueryStreamlineSRService", nonPublicStatic);
-            var go = new GameObject("SR service query fixture");
             DlssSRRuntimeService service = null;
             try
             {
-                go.AddComponent<Camera>();
-                var data = go.AddComponent(dataType);
-                dataType.GetField("deepLearningSuperSamplingUseCustomQualitySettings").SetValue(data, customQuality);
-                dataType.GetField("deepLearningSuperSamplingQuality").SetValue(data, quality);
-                var settingsType = query.GetParameters()[1].ParameterType;
-                var settings = Activator.CreateInstance(settingsType);
-                settingsType.GetField("enableDLSS").SetValue(settings, true);
-                settingsType.GetField("enabled").SetValue(settings, true);
-                settingsType.GetField("DLSSPerfQualitySetting").SetValue(settings, quality);
+                var settings = new SrSettings((SrQuality)quality, SrPreset.Default, SrExposurePolicy.SdkAuto,
+                    true, true, false, 1920, 1080, 7);
                 if (backend != null)
                     Assert.IsTrue(DlssSRBackendRegistry.TryRegister(backend, out service));
-                return query.Invoke(null, new object[] { data, settings, new Vector2Int(1920, 1080), platform }).ToString();
+                return query.Invoke(null, new object[] { settings, platform, null }).ToString();
             }
-            finally
-            {
-                service?.Dispose();
-                UnityEngine.Object.DestroyImmediate(go);
-            }
+            finally { service?.Dispose(); }
         }
 
         [Test]
@@ -398,10 +385,10 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
-        public void HdrpSrServiceAdmittedProviderQueriesOptimalAndStopsAtUnwiredExecution()
+        public void HdrpSrServiceSettingsOnlyBackendCannotSubmitGraphFrames()
         {
             var backend = new SrServiceBackend();
-            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsEditor, customQuality: true, quality: (uint)SrQuality.Balanced),
+            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsEditor, quality: (uint)SrQuality.Balanced),
                 Is.EqualTo("ExecutionPathUnavailable"));
             Assert.That(backend.Queries, Is.EqualTo(1));
             Assert.That(backend.LastQuality, Is.EqualTo(SrQuality.Balanced));

@@ -106,6 +106,15 @@ namespace Glx.DLSSRR.Runtime
             return true;
         }
 
+        internal bool TryGetPinned(ulong leaseId, out SrLeaseView view)
+        {
+            view = default;
+            if (!m_Entries.TryGetValue(leaseId, out var entry) || !entry.Pinned || entry.Quarantined)
+                return false;
+            view = new SrLeaseView(in entry.Request, in entry.Resource, in entry.Binding, entry.ViewProofId, false);
+            return true;
+        }
+
         public bool TryQuarantine(ulong leaseId)
         {
             if (leaseId == 0 || !m_Entries.TryGetValue(leaseId, out var entry))

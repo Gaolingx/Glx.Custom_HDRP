@@ -320,7 +320,8 @@ ComPtr<ID3D12Resource> texture;
 ComPtr<ID3D12Device> device;
 ComPtr<ID3D12Fence> fence;
 ID3D12CommandQueue* boundQueue{};
-Event registration, releaseEvent, closeEvent;
+Event registration, frameEvent, releaseEvent, closeEvent;
+SrBatchV1 preparedFrame{};
 SrReceiptV1 published{};
 
 bool sameKey(const SrKeyV1& candidate) noexcept
@@ -348,8 +349,21 @@ uint32_t keyStatus(const SrKeyV1& requested) noexcept
     return result == GLX_SR_OK && !sameKey(requested) ? GLX_SR_STALE_IDENTITY : result;
 }
 
+bool currentFrame(const SrBatchV1& batch) noexcept
+{
+    return frameEvent.ticket && sameKey(batch.key) && batch.batchId == preparedFrame.batchId &&
+        batch.hostFrameId == preparedFrame.hostFrameId && batch.dispatchTicket == frameEvent.ticket &&
+        batch.opMask == preparedFrame.opMask;
+}
+
+uint64_t lastWorkTarget() noexcept
+{
+    return frameEvent.recorded ? frameEvent.target : registration.target;
+}
+
 Event* operation(uint32_t kind) noexcept
 {
+    if (kind == GLX_SR_EVENT_FRAME && (stage == Stage::active || stage == Stage::draining)) return &frameEvent;
     if (kind == GLX_SR_EVENT_RELEASE && stage == Stage::releasing) return &releaseEvent;
     if (kind == GLX_SR_EVENT_CLOSE && stage == Stage::closing) return &closeEvent;
     return nullptr;
@@ -397,7 +411,7 @@ void GLX_SR_CALL witnessEvent(int id, void* data) noexcept
         FAILED(recording.commandList->GetDevice(IID_PPV_ARGS(listOwner.GetAddressOf()))) ||
         identity.Get() != queueOwner.Get() || identity.Get() != fenceOwner.Get() || identity.Get() != listOwner.Get() ||
         (device && (device.Get() != currentDevice || fence.Get() != currentFence || boundQueue != queue)) ||
-        (kind != 0 && next <= (kind == GLX_SR_EVENT_CLOSE ? releaseEvent.target : registration.target))) {
+        (kind != 0 && next <= (kind == GLX_SR_EVENT_CLOSE ? releaseEvent.target : lastWorkTarget()))) {
         stage = Stage::fault;
         return;
     }
@@ -415,6 +429,9 @@ void GLX_SR_CALL witnessEvent(int id, void* data) noexcept
         fence = currentFence;
         boundQueue = queue;
         stage = Stage::active;
+    } else if (kind == GLX_SR_EVENT_FRAME) {
+        constexpr char label[] = "SR SDK-free frame dispatch";
+        recording.commandList->SetMarker(0, label, sizeof(label) - 1);
     }
     op->target = next;
     op->recorded = true;
@@ -432,7 +449,7 @@ void srWitnessDevice(IUnityGraphicsD3D12v8* api, int base, uint64_t generation) 
     eventBase = base;
     if (unity) {
         const UnityD3D12PluginEventConfig config{kUnityD3D12GraphicsQueueAccess_DontCare, 0, false};
-        for (int i : {0, GLX_SR_EVENT_RELEASE + 0, GLX_SR_EVENT_CLOSE + 0}) unity->ConfigureEvent(base + i, &config);
+        for (int i = 0; i <= GLX_SR_EVENT_CLOSE; ++i) unity->ConfigureEvent(base + i, &config);
     }
 }
 
@@ -446,7 +463,8 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_test_stage_retirement(UnityRen
     if (stage == Stage::closed && (!fence || fence->GetCompletedValue() == UINT64_MAX ||
         FAILED(device->GetDeviceRemovedReason()) || fence->GetCompletedValue() < closeEvent.target))
         return GLX_SR_UNAVAILABLE;
-    releaseEvent = closeEvent = {};
+    frameEvent = releaseEvent = closeEvent = {};
+    preparedFrame = {};
     published = {};
     device.Reset();
     fence.Reset();
@@ -500,7 +518,23 @@ uint32_t GLX_SR_CALL glx_sr_reserve_viewport_v1(const SrKeyV1* request, SrKeyV1*
 uint32_t GLX_SR_CALL glx_sr_prepare_frame_v1(const SrFrameV1* frame, SrBatchV1* batch)
 {
     const auto result = validatePrepareRequest(frame, batch);
-    return result == GLX_SR_OK ? GLX_SR_NOT_INITIALIZED : result;
+    if (result != GLX_SR_OK) return result;
+#ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
+    std::lock_guard<std::mutex> lock(witnessMutex);
+    const auto checked = keyStatus(frame->key);
+    if (checked != GLX_SR_OK) return checked;
+    if (stage != Stage::active) return GLX_SR_INVALID_STATE;
+    if (!frame->hostFrameId) return GLX_SR_INVALID_ARGUMENT;
+    if (reinterpret_cast<uintptr_t>(texture.Get()) != frame->resources[1].nativeResource) return GLX_SR_STALE_IDENTITY;
+    if (frameEvent.ticket) return GLX_SR_BUSY;
+    if (serial == INT32_MAX) return GLX_SR_UNAVAILABLE;
+    frameEvent.ticket = ++serial;
+    preparedFrame = {batch->header, key, frame->hostFrameId, static_cast<uint64_t>(serial), serial, firstFrameOps};
+    *batch = preparedFrame;
+    return GLX_SR_OK;
+#else
+    return GLX_SR_NOT_INITIALIZED;
+#endif
 }
 
 uint32_t GLX_SR_CALL glx_sr_get_render_event_v1(uint32_t eventKind, void** callback, int32_t* eventId)
@@ -540,13 +574,39 @@ uint32_t GLX_SR_CALL glx_sr_complete_handoff_v1(const SrDispatchV1* dispatch, ui
 uint32_t GLX_SR_CALL glx_sr_cancel_unhanded_batch_v1(const SrBatchV1* batch)
 {
     if (!validBatch(batch)) return GLX_SR_INVALID_ARGUMENT;
+#ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
+    std::lock_guard<std::mutex> lock(witnessMutex);
+    const auto checked = keyStatus(batch->key);
+    if (checked != GLX_SR_OK) return checked;
+    if (!currentFrame(*batch)) return GLX_SR_STALE_IDENTITY;
+    if (frameEvent.entered || frameEvent.recorded || frameEvent.handed) return GLX_SR_INVALID_STATE;
+    frameEvent = {};
+    preparedFrame = {};
+    return GLX_SR_OK;
+#else
     return GLX_SR_NOT_INITIALIZED;
+#endif
 }
 
 uint32_t GLX_SR_CALL glx_sr_get_frame_result_v1(const SrBatchV1* batch, SrResultV1* result)
 {
     if (!hasHeader(result) || !validBatch(batch)) return GLX_SR_INVALID_ARGUMENT;
+#ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
+    std::lock_guard<std::mutex> lock(witnessMutex);
+    const auto checked = keyStatus(batch->key);
+    if (checked != GLX_SR_OK) return checked;
+    if (!currentFrame(*batch)) return GLX_SR_STALE_IDENTITY;
+    if (!frameEvent.handed || !frameEvent.recorded) return GLX_SR_PENDING;
+    const auto done = fence->GetCompletedValue();
+    if (done == UINT64_MAX) { stage = Stage::fault; return GLX_SR_DEVICE_LOST; }
+    if (done < frameEvent.target) return GLX_SR_PENDING;
+    *result = {result->header, batch->batchId, batch->hostFrameId, batch->dispatchTicket,
+        GLX_SR_OUTCOME_FAULTED, GLX_SR_HANDOFF_HANDED, GLX_SR_DISPOSITION_SUPPRESS_CONSUMPTION,
+        0, GLX_SR_OBSERVATION_NO_CALL, GLX_SR_UNAVAILABLE, 0, frameEvent.target, done};
+    return GLX_SR_OK;
+#else
     return GLX_SR_NOT_INITIALIZED;
+#endif
 }
 
 uint32_t GLX_SR_CALL glx_sr_begin_retirement_v1(const SrKeyV1* key)
@@ -575,7 +635,8 @@ uint32_t GLX_SR_CALL glx_sr_prepare_release_v1(const SrKeyV1* key, int32_t* rele
     if (stage != Stage::draining) return GLX_SR_INVALID_STATE;
     const auto done = fence->GetCompletedValue();
     if (done == UINT64_MAX) { stage = Stage::fault; return GLX_SR_DEVICE_LOST; }
-    if (done < registration.target) return GLX_SR_PENDING;
+    if ((frameEvent.ticket && (!frameEvent.handed || !frameEvent.recorded)) || done < lastWorkTarget())
+        return GLX_SR_PENDING;
     if (serial == INT32_MAX) return GLX_SR_UNAVAILABLE;
     releaseEvent.ticket = *releaseTicket = ++serial;
     stage = Stage::releasing;
@@ -597,7 +658,7 @@ uint32_t GLX_SR_CALL glx_sr_get_release_receipt_v1(const SrKeyV1* key, int32_t r
         const auto done = fence->GetCompletedValue();
         if (done == UINT64_MAX) { stage = Stage::fault; return GLX_SR_DEVICE_LOST; }
         if (!releaseEvent.handed || !releaseEvent.recorded || done < releaseEvent.target) return GLX_SR_PENDING;
-        published = {receipt->header, *key, releaseTicket, 0, registration.target, releaseEvent.target, done};
+        published = {receipt->header, *key, releaseTicket, 0, lastWorkTarget(), releaseEvent.target, done};
         texture.Reset();
         stage = Stage::receipt;
     }

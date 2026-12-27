@@ -405,10 +405,28 @@ namespace UnityEngine.Rendering.HighDefinition
         internal bool streamlineSRRouteActive = false;
 
         [ExcludeCopy]
-        internal int streamlineSRResourceSignature;
+        internal Vector2Int streamlineSRPlannedInput;
 
         [ExcludeCopy]
-        internal ulong streamlineSRResourceGeneration;
+        internal ulong streamlineSRPlannedRevision;
+
+        [ExcludeCopy]
+        internal Vector2Int streamlineSROptionsOutputSize;
+
+        [ExcludeCopy]
+        internal uint streamlineSROptionsQuality;
+
+        [ExcludeCopy]
+        internal bool streamlineSROptionsColorHdr;
+
+        [ExcludeCopy]
+        internal DLSSPass.StreamlineSRInjectionPoint streamlineSRInjectionPoint;
+
+        [ExcludeCopy]
+        internal ulong streamlineSROptionsRevision;
+
+        [ExcludeCopy]
+        internal ulong streamlineSRSubmittedOptionsRevision;
 
         /// <summary>If set to true, AMD FidelityFX Super Resolution (FSR) will utilize the sharpness setting set on this camera instead of the one specified in the quality asset.</summary>
         [Tooltip("If set to true, AMD FidelityFX Super Resolution (FSR) will utilize the sharpness setting set on this camera instead of the one specified in the quality asset.")]

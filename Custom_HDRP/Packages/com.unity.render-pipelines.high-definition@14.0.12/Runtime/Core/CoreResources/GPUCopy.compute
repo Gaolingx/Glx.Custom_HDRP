@@ -12,6 +12,9 @@ TEXTURE2D_X(_Source4);
 
 #pragma kernel KSampleCopy4_1_x_8   KERNEL_NAME41=KSampleCopy4_1_x_8  KERNEL_SIZE=8
 #pragma kernel KSampleCopy4_1_x_1   KERNEL_NAME41=KSampleCopy4_1_x_1  KERNEL_SIZE=1
+#pragma kernel KStageStreamlineSRInputs STREAMLINE_SR_STAGE
+
+#if defined(KERNEL_SIZE)
 [numthreads(KERNEL_SIZE, KERNEL_SIZE, 1)]
 void KERNEL_NAME41(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
@@ -20,3 +23,28 @@ void KERNEL_NAME41(uint3 dispatchThreadId : SV_DispatchThreadID)
     uint2 positionSS = _RectOffset + dispatchThreadId.xy;
     _Result1[COORD_TEXTURE2D_X(positionSS)] = LOAD_TEXTURE2D_X(_Source4, positionSS).x;
 }
+#endif
+
+#if defined(STREAMLINE_SR_STAGE)
+Texture2DArray<float4> _SrStageColor;
+Texture2DArray<float> _SrStageDepth;
+Texture2DArray<float2> _SrStageMotion;
+RWTexture2D<float4> _SrStageColorOut;
+RWTexture2D<float> _SrStageDepthOut;
+RWTexture2D<float2> _SrStageMotionOut;
+uint2 _SrStageExtent;
+uint _SrStageNormalizeSdr;
+
+[numthreads(8, 8, 1)]
+void KStageStreamlineSRInputs(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= _SrStageExtent)) return;
+    int4 source = int4(id.xy, 0, 0);
+    float4 color = _SrStageColor.Load(source);
+    if (_SrStageNormalizeSdr != 0)
+        color.rgb = saturate(color.rgb);
+    _SrStageColorOut[id.xy] = color;
+    _SrStageDepthOut[id.xy] = _SrStageDepth.Load(source);
+    _SrStageMotionOut[id.xy] = _SrStageMotion.Load(source);
+}
+#endif

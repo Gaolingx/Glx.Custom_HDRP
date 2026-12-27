@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Glx.DLSSRR.Contracts;
 
@@ -6,6 +7,76 @@ namespace Glx.DLSSRR.Runtime
     internal enum SrFrameRoute { Classic, SuperResolution, RayReconstruction, RayReconstructionFallback, SuppressConsumption }
     internal enum SrRrCandidate { None, Pinned, PinnedFinalFailure }
     internal enum SrTransitionState { Ready, DrainingSafe, UnknownOrFaulted }
+
+    internal static class RrHostRetirementFence
+    {
+        static object s_Owner;
+        static bool s_Faulted;
+        static int? s_ReleaseFrame;
+
+#if UNITY_EDITOR
+        const string EditorSessionReservation = "Glx.DLSSRR.UnitySessionReserved";
+        static bool EditorSessionMayBeLive => UnityEditor.SessionState.GetBool(EditorSessionReservation, false);
+
+        internal static void QuarantineEditorSession()
+        {
+            UnityEditor.SessionState.SetBool(EditorSessionReservation, true);
+            s_Faulted = true;
+        }
+
+        internal static object ResumeEditorWarmSession() => Claim();
+#endif
+
+        internal static object Begin()
+        {
+#if UNITY_EDITOR
+            if (EditorSessionMayBeLive)
+                return null;
+#endif
+            return Claim();
+        }
+
+        static object Claim()
+        {
+            if (s_Owner != null || s_Faulted || NativeSR.BlocksRrHost)
+                return null;
+#if UNITY_EDITOR
+            UnityEditor.SessionState.SetBool(EditorSessionReservation, true);
+#endif
+            return s_Owner = new object();
+        }
+
+        internal static void Complete(object owner, bool verified)
+        {
+            if (owner == null || !ReferenceEquals(owner, s_Owner))
+                return;
+            if (!verified)
+            {
+                s_Faulted = true;
+                return;
+            }
+            s_Owner = null;
+            s_ReleaseFrame = UnityEngine.Time.frameCount;
+#if UNITY_EDITOR
+            UnityEditor.SessionState.EraseBool(EditorSessionReservation);
+#endif
+        }
+
+        internal static SrTransitionState State
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (s_Owner == null && EditorSessionMayBeLive)
+                    return SrTransitionState.UnknownOrFaulted;
+#endif
+                if (s_Faulted)
+                    return SrTransitionState.UnknownOrFaulted;
+                return s_Owner != null || s_ReleaseFrame == UnityEngine.Time.frameCount
+                    ? SrTransitionState.DrainingSafe : SrTransitionState.Ready;
+            }
+        }
+    }
 
     internal sealed class DualFeatureCoordinator
     {
@@ -17,6 +88,48 @@ namespace Glx.DLSSRR.Runtime
         }
 
         readonly Dictionary<int, CameraFrame> m_Frames = new Dictionary<int, CameraFrame>();
+        readonly List<DlssSRHostSubmission> m_SrHosts = new List<DlssSRHostSubmission>();
+        static readonly TimeSpan s_RetirementTimeout = TimeSpan.FromSeconds(10);
+        bool m_DrainingSr, m_SrFaulted;
+        int? m_ReleaseObservedFrame;
+
+        internal void TrackSrHost(DlssSRHostSubmission host)
+        {
+            if (!m_SrHosts.Contains(host))
+                m_SrHosts.Add(host);
+        }
+
+        internal bool CanBorrowSrHost(int unityFrame) => !m_DrainingSr && !m_SrFaulted && m_ReleaseObservedFrame != unityFrame;
+
+        internal SrTransitionState PollBeforeRrPin(bool rrRequested, int unityFrame)
+        {
+            if (m_SrFaulted || m_SrHosts.Exists(host => host.Quarantined))
+            {
+                m_SrFaulted = true;
+                return SrTransitionState.UnknownOrFaulted;
+            }
+            if (!m_DrainingSr && (!rrRequested || m_SrHosts.Count == 0))
+                return m_ReleaseObservedFrame == unityFrame ? SrTransitionState.DrainingSafe : SrTransitionState.Ready;
+
+            m_DrainingSr = true;
+            for (int i = m_SrHosts.Count - 1; i >= 0; --i)
+            {
+                var result = m_SrHosts[i].PollRetirement(s_RetirementTimeout);
+                if (result == SrApiResult.Ok)
+                    m_SrHosts.RemoveAt(i);
+                else if (result != SrApiResult.Pending)
+                {
+                    m_SrFaulted = true;
+                    return SrTransitionState.UnknownOrFaulted;
+                }
+            }
+            if (m_SrHosts.Count == 0)
+            {
+                m_DrainingSr = false;
+                m_ReleaseObservedFrame = unityFrame;
+            }
+            return SrTransitionState.DrainingSafe;
+        }
 
         internal bool TryDecide(int cameraId, ulong frameId, in SrRequestSnapshot request, bool srQualified,
             SrRrCandidate rrCandidate, SrTransitionState transition, out SrFrameRoute route)
@@ -44,6 +157,10 @@ namespace Glx.DLSSRR.Runtime
         internal bool TryReserveView(int cameraId, ulong frameId, uint viewId, SrFrameRoute route) =>
             (route == SrFrameRoute.SuperResolution || route == SrFrameRoute.RayReconstruction) &&
             m_Frames.TryGetValue(cameraId, out var frame) && frame.FrameId == frameId && frame.Route == route && frame.Views.Add(viewId);
+
+        internal bool HasReservedView(int cameraId, ulong frameId, uint viewId, SrFrameRoute route) =>
+            m_Frames.TryGetValue(cameraId, out var frame) && frame.FrameId == frameId &&
+            frame.Route == route && frame.Views.Contains(viewId);
 
         internal void RetireCamera(int cameraId) => m_Frames.Remove(cameraId);
 

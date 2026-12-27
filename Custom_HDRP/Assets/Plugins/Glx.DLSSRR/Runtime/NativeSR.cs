@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Glx.DLSSRR.Contracts;
 
@@ -225,19 +226,351 @@ namespace Glx.DLSSRR.Runtime
         public SrApiResult Acknowledge(in SrReceiptV1 receipt) => NativeSR.glx_sr_ack_host_retired_v1(in receipt);
     }
 
+    internal sealed class SrNativeFrameDispatch : ISrNativeDispatchAdapter
+    {
+        const uint FrameEvent = 1;
+        readonly SrKeyV1 m_Key;
+        readonly DlssSRResourceLeaseTable m_Leases;
+
+        internal SrNativeFrameDispatch(in SrKeyV1 key, DlssSRResourceLeaseTable leases)
+        {
+            m_Key = key;
+            m_Leases = leases;
+        }
+
+        public bool TryPrepare(in SrFrameSnapshot frame, out SrHostDispatchTicket dispatch, out SrApiResult failure)
+        {
+            dispatch = default;
+            failure = NativeSR.glx_sr_get_render_event_v1(FrameEvent, out var callback, out int eventId);
+            if (failure != SrApiResult.Ok)
+                return false;
+            if (callback == IntPtr.Zero || eventId <= 0)
+            {
+                failure = SrApiResult.InvalidState;
+                return false;
+            }
+            failure = NativeSR.PrepareFrame(in m_Key, in frame, m_Leases, out var batch);
+            if (failure != SrApiResult.Ok)
+                return false;
+
+            dispatch = new SrHostDispatchTicket(in batch, callback, eventId);
+            if (!Matches(in dispatch) || batch.hostFrameId != frame.FrameId)
+                throw new InvalidOperationException("Native prepared a batch without a matching SR identity.");
+            return true;
+        }
+
+        public bool TryBeginHandoff(in SrHostDispatchTicket dispatch) => Matches(in dispatch) &&
+            NativeSR.glx_sr_begin_handoff_v1(HandoffDescriptor(in dispatch)) == SrApiResult.Ok;
+
+        public bool TryCompleteHandoff(in SrHostDispatchTicket dispatch, SrHandoff handoff) => Matches(in dispatch) &&
+            NativeSR.glx_sr_complete_handoff_v1(HandoffDescriptor(in dispatch), handoff) == SrApiResult.Ok;
+
+        public bool TryCancelUnhanded(in SrHostDispatchTicket dispatch) => Matches(in dispatch) &&
+            NativeSR.glx_sr_cancel_unhanded_batch_v1(in dispatch.NativeBatch) == SrApiResult.Ok;
+
+        internal SrApiResult PollResult(in SrHostDispatchTicket dispatch, out SrOutcomeSnapshot outcome)
+        {
+            outcome = default;
+            if (!Matches(in dispatch))
+                return SrApiResult.StaleIdentity;
+            var result = new SrResultV1 { header = NativeSR.Header<SrResultV1>() };
+            var status = NativeSR.glx_sr_get_frame_result_v1(in dispatch.NativeBatch, ref result);
+            return status == SrApiResult.Ok ? DecodeCompletedResult(in dispatch.NativeBatch, in result, out outcome) : status;
+        }
+
+        internal static SrApiResult DecodeCompletedResult(in SrBatchV1 batch, in SrResultV1 result, out SrOutcomeSnapshot outcome)
+        {
+            outcome = default;
+            if (!NativeSR.SameHeader(result.header, NativeSR.Header<SrResultV1>()) || result.batchId != batch.batchId ||
+                result.hostFrameId != batch.hostFrameId || result.dispatchTicket != batch.dispatchTicket)
+                return SrApiResult.StaleIdentity;
+            if (result.fenceObserved == ulong.MaxValue)
+                return SrApiResult.DeviceLost;
+            if (result.reserved != 0 || result.handoff != (uint)SrHandoff.Handed || result.failureCode > (uint)SrApiResult.Internal)
+                return SrApiResult.InvalidState;
+
+            var kind = (SrOutcome)result.outcome;
+            var disposition = (SrDisposition)result.disposition;
+            var observation = (SrSdkObservation)result.sdkObservation;
+            var failure = (SrApiResult)result.failureCode;
+            if (kind == SrOutcome.Pending && disposition == SrDisposition.None && observation == SrSdkObservation.NoCall && failure == SrApiResult.Ok)
+                return SrApiResult.Pending;
+            if (kind == SrOutcome.Faulted && disposition == SrDisposition.SuppressConsumption && failure != SrApiResult.Ok && failure != SrApiResult.Pending)
+                return failure;
+            bool sr = kind == SrOutcome.Evaluated && disposition == SrDisposition.SrOutput &&
+                observation == SrSdkObservation.CorrelatedSuccess && failure == SrApiResult.Ok && result.sdkResult == 0;
+            bool spatial = kind == SrOutcome.SpatialFallback && disposition == SrDisposition.SpatialOutput &&
+                observation == SrSdkObservation.CorrelatedFailure && failure != SrApiResult.Ok && failure != SrApiResult.Pending;
+            if ((!sr && !spatial) || result.fenceTarget == 0 || result.fenceTarget == ulong.MaxValue)
+                return SrApiResult.InvalidState;
+            if (result.fenceObserved < result.fenceTarget)
+                return SrApiResult.Pending;
+
+            outcome = new SrOutcomeSnapshot(true, batch.hostFrameId, batch.batchId, SrHandoff.Handed, kind,
+                disposition, observation, failure, result.sdkResult);
+            return SrApiResult.Ok;
+        }
+
+        bool Matches(in SrHostDispatchTicket dispatch) => dispatch.Valid && dispatch.NativeBatch.hostFrameId != 0 &&
+            NativeSR.SameHeader(dispatch.NativeBatch.header, NativeSR.Header<SrBatchV1>()) &&
+            NativeSR.SameKey(in dispatch.NativeBatch.key, in m_Key);
+
+        static SrDispatchV1 HandoffDescriptor(in SrHostDispatchTicket dispatch) => new SrDispatchV1
+        {
+            header = NativeSR.Header<SrDispatchV1>(), sessionGeneration = dispatch.NativeBatch.key.sessionGeneration,
+            deviceGeneration = dispatch.NativeBatch.key.deviceGeneration, dispatchTicket = dispatch.DispatchTicket, eventKind = FrameEvent
+        };
+    }
+
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     internal delegate void SrRenderEvent(int eventId, IntPtr data);
+
+    internal sealed class SrUnitySessionOwnership
+    {
+        bool m_Reserved;
+        SrSessionStateV1 m_Session;
+        int? m_CloseObservedFrame;
+
+        internal bool BlocksRrHost(int unityFrame) => m_Reserved || m_CloseObservedFrame == unityFrame;
+
+        internal bool TryReserve(int unityFrame)
+        {
+            if (BlocksRrHost(unityFrame))
+                return false;
+            m_Reserved = true;
+            return true;
+        }
+
+        internal SrApiResult ObserveOpen(in SrSessionOpenV1 request, SrApiResult status, in SrSessionStateV1 state)
+        {
+            if (status == SrApiResult.Ok)
+            {
+                if (!NativeSR.SameHeader(state.header, NativeSR.Header<SrSessionStateV1>()) || state.sessionGeneration == 0 ||
+                    state.deviceGeneration != request.deviceGeneration || state.enabledMask != request.profileMask || state.hostScope != request.hostScope)
+                    return SrApiResult.InvalidState;
+                m_Session = state;
+            }
+            else if ((status == SrApiResult.InvalidArgument || status == SrApiResult.Unavailable) &&
+                state.sessionGeneration == 0 && state.deviceGeneration == 0 && state.enabledMask == 0 && state.hostScope == 0)
+            {
+                m_Reserved = false;
+            }
+            return status;
+        }
+
+        internal bool ObserveClose(in SrCloseV1 receipt, int unityFrame)
+        {
+            if (m_Session.sessionGeneration == 0 || receipt.sessionGeneration != m_Session.sessionGeneration ||
+                receipt.deviceGeneration != m_Session.deviceGeneration || receipt.closeTicket <= 0 ||
+                !NativeSR.SameHeader(receipt.header, NativeSR.Header<SrCloseV1>()) || receipt.stopStatus != (uint)SrApiResult.Ok ||
+                receipt.fenceTarget == 0 || receipt.fenceObserved < receipt.fenceTarget || receipt.fenceObserved == ulong.MaxValue)
+                return false;
+            m_Session = default;
+            m_Reserved = false;
+            m_CloseObservedFrame = unityFrame;
+            return true;
+        }
+    }
 
     internal static class NativeSR
     {
         const string Library = "GlxDLSSRR";
         const CallingConvention Call = CallingConvention.StdCall;
+        static readonly SrUnitySessionOwnership s_SessionOwnership = new SrUnitySessionOwnership();
+
+#if UNITY_EDITOR
+        const string EditorSessionReservation = "Glx.DLSSSR.UnitySessionReserved";
+#endif
+
+        internal static bool BlocksRrHost => s_SessionOwnership.BlocksRrHost(UnityEngine.Time.frameCount)
+#if UNITY_EDITOR
+            || UnityEditor.SessionState.GetBool(EditorSessionReservation, false)
+#endif
+            ;
+
+        static bool TryReserveUnitySession()
+        {
+            if (RrHostRetirementFence.State != SrTransitionState.Ready || BlocksRrHost ||
+                !s_SessionOwnership.TryReserve(UnityEngine.Time.frameCount))
+                return false;
+#if UNITY_EDITOR
+            UnityEditor.SessionState.SetBool(EditorSessionReservation, true);
+#endif
+            return true;
+        }
+
+        internal static void ObserveUnitySessionClose(in SrCloseV1 result)
+        {
+            if (s_SessionOwnership.ObserveClose(in result, UnityEngine.Time.frameCount))
+                ClearEditorSessionReservation();
+        }
+
+        static void ClearEditorSessionReservation()
+        {
+#if UNITY_EDITOR
+            UnityEditor.SessionState.EraseBool(EditorSessionReservation);
+#endif
+        }
 
         internal static SrHeaderV1 Header<T>() where T : unmanaged =>
             new SrHeaderV1 { structSize = (uint)Marshal.SizeOf<T>(), abiVersion = 1 };
 
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern SrApiResult glx_sr_session_open_v1(in SrSessionOpenV1 desc, ref SrSessionStateV1 state);
+        internal static bool SameHeader(SrHeaderV1 a, SrHeaderV1 b) => a.structSize == b.structSize && a.abiVersion == b.abiVersion;
+
+        internal static bool SameKey(in SrKeyV1 a, in SrKeyV1 b) => SameHeader(a.header, b.header) &&
+            a.sessionGeneration == b.sessionGeneration && a.deviceGeneration == b.deviceGeneration &&
+            a.resourceGeneration == b.resourceGeneration && a.cameraId == b.cameraId && a.viewId == b.viewId &&
+            a.viewportId == b.viewportId && a.featureKind == b.featureKind;
+
+        internal static SrApiResult PrepareFrame(in SrKeyV1 key, in SrFrameSnapshot frame,
+            DlssSRResourceLeaseTable leases, out SrBatchV1 batch)
+        {
+            batch = default;
+            var valid = MarshalFrame(in key, in frame, leases, out var descriptor);
+            if (valid != SrApiResult.Ok)
+                return valid;
+            var prepared = new SrBatchV1 { header = Header<SrBatchV1>() };
+            var status = glx_sr_prepare_frame_v1(in descriptor, ref prepared);
+            if (status == SrApiResult.Ok)
+                batch = prepared;
+            return status;
+        }
+
+        internal static SrApiResult MarshalFrame(in SrKeyV1 key, in SrFrameSnapshot frame,
+            DlssSRResourceLeaseTable leases, out SrFrameV1 result)
+        {
+            result = default;
+            var valid = SrFrameRules.Validate(in frame);
+            if (valid != SrApiResult.Ok)
+                return valid;
+            var header = Header<SrKeyV1>();
+            if (key.header.abiVersion != header.abiVersion || key.header.structSize != header.structSize ||
+                key.featureKind != 1 || key.sessionGeneration == 0 || key.deviceGeneration == 0 || key.viewportId == 0)
+                return SrApiResult.InvalidArgument;
+            if (key.cameraId != frame.CameraId || key.viewId != frame.ViewId || key.resourceGeneration != frame.ResourceGeneration)
+                return SrApiResult.StaleIdentity;
+            var settings = frame.Settings;
+            if (frame.PreExposure <= 0 || frame.ExposureScale <= 0 ||
+                (frame.Exposure.LeaseId != 0) != (settings.ExposurePolicy == SrExposurePolicy.ExternalTexture) ||
+                (settings.Quality == SrQuality.DLAA && (frame.InputColor.Width != settings.Width || frame.InputColor.Height != settings.Height)))
+                return SrApiResult.InvalidArgument;
+
+            if (!MarshalResource(SrResourceSlot.InputColor, frame.InputColor, in frame, leases, out var input) ||
+                !MarshalResource(SrResourceSlot.OutputColor, frame.OutputColor, in frame, leases, out var output) ||
+                !MarshalResource(SrResourceSlot.Depth, frame.Depth, in frame, leases, out var depth) ||
+                !MarshalResource(SrResourceSlot.MotionVectors, frame.MotionVectors, in frame, leases, out var motion) ||
+                !MarshalResource(SrResourceSlot.Exposure, frame.Exposure, in frame, leases, out var exposure) ||
+                !MarshalResource(SrResourceSlot.BiasHint, frame.BiasHint, in frame, leases, out var bias))
+                return SrApiResult.StaleIdentity;
+            if (output.nativeResource == input.nativeResource || output.nativeResource == depth.nativeResource ||
+                output.nativeResource == motion.nativeResource || output.nativeResource == exposure.nativeResource ||
+                output.nativeResource == bias.nativeResource)
+                return SrApiResult.InvalidArgument;
+
+            result = new SrFrameV1
+            {
+                header = Header<SrFrameV1>(), key = key, hostFrameId = frame.FrameId,
+                requestRevision = frame.RequestRevision, sdkFrameIndex = frame.SdkFrameIndex,
+                fallbackPolicy = 1,
+                options = new SrOptionsV1
+                {
+                    header = Header<SrOptionsV1>(), optionsRevision = settings.Revision, quality = (uint)settings.Quality,
+                    preset = (uint)settings.Preset, outputWidth = settings.Width, outputHeight = settings.Height,
+                    colorHdr = settings.ColorHdr ? 1u : 0u, alphaUpscaling = settings.AlphaUpscaling ? 1u : 0u,
+                    exposurePolicy = (uint)settings.ExposurePolicy
+                },
+                constants = MarshalConstants(frame.Constants), preExposure = frame.PreExposure, exposureScale = frame.ExposureScale,
+                inputColor = input, outputColor = output, depth = depth, motionVectors = motion, exposure = exposure, biasHint = bias
+            };
+            return SrApiResult.Ok;
+        }
+
+        static bool MarshalResource(SrResourceSlot slot, in SrResourceBinding binding, in SrFrameSnapshot frame,
+            DlssSRResourceLeaseTable leases, out SrResourceV1 result)
+        {
+            result = new SrResourceV1 { semantic = (uint)slot };
+            if (binding.LeaseId == 0)
+                return true;
+            if (!leases.TryGetPinned(binding.LeaseId, out var lease) || lease.Request.FrameId != frame.FrameId ||
+                lease.Request.ViewId != frame.ViewId || lease.Request.ResourceGeneration != frame.ResourceGeneration ||
+                lease.Request.Slot != slot || lease.Binding.X != binding.X || lease.Binding.Y != binding.Y ||
+                lease.Binding.Width != binding.Width || lease.Binding.Height != binding.Height ||
+                lease.Binding.LogicalDxgi != binding.LogicalDxgi)
+                return false;
+            var resource = lease.Resource;
+            result.present = 1;
+            result.nativeResource = unchecked((ulong)resource.NativeResource.ToInt64());
+            result.resourceGeneration = resource.ResourceGeneration;
+            result.allocationWidth = resource.AllocationWidth;
+            result.allocationHeight = resource.AllocationHeight;
+            result.x = resource.X;
+            result.y = resource.Y;
+            result.width = resource.Width;
+            result.height = resource.Height;
+            result.logicalDxgi = resource.LogicalDxgi;
+            result.backingDxgi = resource.BackingDxgi;
+            result.subresource = resource.Subresource;
+            result.entryState = resource.EntryState;
+            result.lifecycle = (uint)resource.Lifecycle;
+            result.viewProofId = lease.ViewProofId;
+            return true;
+        }
+
+        static unsafe SrConstantsV1 MarshalConstants(in SrCameraConstants source)
+        {
+            var result = new SrConstantsV1
+            {
+                cameraNear = source.Near, cameraFar = source.Far, cameraFov = source.Fov, cameraAspect = source.Aspect,
+                flags = source.Flags, motionVectorsInvalidValue = source.MotionVectorsInvalidValue
+            };
+            WriteMatrix(result.cameraViewToClip, source.CameraViewToClip);
+            WriteMatrix(result.clipToCameraView, source.ClipToCameraView);
+            WriteMatrix(result.clipToPrevClip, source.ClipToPrevClip);
+            WriteMatrix(result.prevClipToClip, source.PrevClipToClip);
+            WriteVector(result.jitterOffset, source.JitterOffset);
+            WriteVector(result.mvecScale, source.MvecScale);
+            WriteVector(result.cameraPinholeOffset, source.CameraPinholeOffset);
+            WriteVector(result.cameraPos, source.CameraPosition);
+            WriteVector(result.cameraUp, source.CameraUp);
+            WriteVector(result.cameraRight, source.CameraRight);
+            WriteVector(result.cameraForward, source.CameraForward);
+            return result;
+        }
+
+        static unsafe void WriteMatrix(float* target, in Matrix4x4 m)
+        {
+            target[0] = m.M11; target[1] = m.M12; target[2] = m.M13; target[3] = m.M14;
+            target[4] = m.M21; target[5] = m.M22; target[6] = m.M23; target[7] = m.M24;
+            target[8] = m.M31; target[9] = m.M32; target[10] = m.M33; target[11] = m.M34;
+            target[12] = m.M41; target[13] = m.M42; target[14] = m.M43; target[15] = m.M44;
+        }
+
+        static unsafe void WriteVector(float* target, in Vector2 v)
+        {
+            target[0] = v.X; target[1] = v.Y;
+        }
+
+        static unsafe void WriteVector(float* target, in Vector3 v)
+        {
+            target[0] = v.X; target[1] = v.Y; target[2] = v.Z;
+        }
+
+        internal static SrApiResult glx_sr_session_open_v1(in SrSessionOpenV1 desc, ref SrSessionStateV1 state)
+        {
+            if (!TryReserveUnitySession())
+                return SrApiResult.Busy;
+            SrApiResult result;
+            try { result = OpenSessionNative(in desc, ref state); }
+            catch (DllNotFoundException) { result = SrApiResult.Unavailable; }
+            catch (EntryPointNotFoundException) { result = SrApiResult.Unavailable; }
+            result = s_SessionOwnership.ObserveOpen(in desc, result, in state);
+            if (!s_SessionOwnership.BlocksRrHost(UnityEngine.Time.frameCount))
+                ClearEditorSessionReservation();
+            return result;
+        }
+
+        [DllImport(Library, EntryPoint = "glx_sr_session_open_v1", CallingConvention = Call, ExactSpelling = true)]
+        static extern SrApiResult OpenSessionNative(in SrSessionOpenV1 desc, ref SrSessionStateV1 state);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern SrApiResult glx_sr_query_support_v1(ulong sessionGeneration, uint featureKind, ref SrSupportV1 support);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]

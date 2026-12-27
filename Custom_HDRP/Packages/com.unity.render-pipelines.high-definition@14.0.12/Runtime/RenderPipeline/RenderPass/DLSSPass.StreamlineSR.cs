@@ -1,5 +1,6 @@
 using System;
 using Glx.DLSSRR.Contracts;
+using Glx.DLSSRR.Runtime;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Experimental.Rendering.RenderGraphModule;
@@ -105,6 +106,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 case GraphicsFormat.B10G11R11_UFloatPack32: dxgi = 26; return true;
                 case GraphicsFormat.R16G16B16A16_SFloat: dxgi = 10; return true;
                 case GraphicsFormat.D32_SFloat: dxgi = 40; return true;
+                case GraphicsFormat.R32_SFloat: dxgi = 41; return true;
                 case GraphicsFormat.R16G16_SFloat: dxgi = 34; return true;
                 case GraphicsFormat.R16_SFloat: dxgi = 54; return true;
                 case GraphicsFormat.R8G8B8A8_UNorm: dxgi = 28; return true;
@@ -192,8 +194,12 @@ namespace UnityEngine.Rendering.HighDefinition
         internal sealed class StreamlineSRPassData
         {
             internal StreamlineSRDeclaration declaration;
-            internal TextureHandle source, output, depth, motionVectors, exposure, biasHint;
+            internal TextureHandle source, classicSource, output, postOutput, depth, motionVectors, exposure, biasHint;
             internal Rect outputViewport;
+            internal HDAdditionalCameraData cameraData;
+            internal Camera camera;
+            internal DlssSRRuntimeService service;
+            internal DlssSRHostSubmission host;
         }
 
         internal readonly struct StreamlineSRSubmitInput
@@ -288,12 +294,107 @@ namespace UnityEngine.Rendering.HighDefinition
             return true;
         }
 
+        sealed class StreamlineSRStageData
+        {
+            internal ComputeShader shader;
+            internal int kernel;
+            internal Vector2Int extent;
+            internal bool normalizeSdr;
+            internal TextureHandle color, depth, motion, destColor, destDepth, destMotion;
+            internal DlssSRRuntimeService service;
+            internal DlssSRHostSubmission host;
+            internal Camera camera;
+            internal ulong frameId;
+        }
+
+        internal static bool TryStageStreamlineSRInputs(RenderGraph graph, ComputeShader shader, Vector2Int extent,
+            TextureHandle color, TextureHandle depth, TextureHandle motion, RTHandle destColor, RTHandle destDepth,
+            RTHandle destMotion, out TextureHandle stagedColor, out TextureHandle stagedDepth, out TextureHandle stagedMotion) =>
+            TryStageStreamlineSRInputsForGraph(graph, shader, extent, color, depth, motion, destColor, destDepth, destMotion,
+                null, null, null, 0, false, out stagedColor, out stagedDepth, out stagedMotion);
+
+        static bool TryStageStreamlineSRInputsForGraph(RenderGraph graph, ComputeShader shader, Vector2Int extent,
+            TextureHandle color, TextureHandle depth, TextureHandle motion, RTHandle destColor, RTHandle destDepth,
+            RTHandle destMotion, DlssSRRuntimeService service, DlssSRHostSubmission host, Camera camera, ulong frameId, bool normalizeSdr,
+            out TextureHandle stagedColor, out TextureHandle stagedDepth, out TextureHandle stagedMotion)
+        {
+            stagedColor = stagedDepth = stagedMotion = default;
+            const string kernelName = "KStageStreamlineSRInputs";
+            if (extent.x <= 0 || extent.y <= 0 || !color.IsValid() || !depth.IsValid() || !motion.IsValid() ||
+                shader == null || !shader.HasKernel(kernelName) ||
+                !IsStreamlineSRStagingTarget(destColor, extent, GraphicsFormat.R16G16B16A16_SFloat) ||
+                !IsStreamlineSRStagingTarget(destDepth, extent, GraphicsFormat.R32_SFloat) ||
+                !IsStreamlineSRStagingTarget(destMotion, extent, GraphicsFormat.R16G16_SFloat))
+                return false;
+
+            using (var builder = graph.AddRenderPass<StreamlineSRStageData>("Stage Streamline SR inputs", out var pass))
+            {
+                pass.shader = shader;
+                pass.kernel = shader.FindKernel(kernelName);
+                pass.extent = extent;
+                pass.normalizeSdr = normalizeSdr;
+                pass.service = service;
+                pass.host = host;
+                pass.camera = camera;
+                pass.frameId = frameId;
+                pass.color = builder.ReadTexture(color);
+                pass.depth = builder.ReadTexture(depth);
+                pass.motion = builder.ReadTexture(motion);
+                stagedColor = pass.destColor = builder.WriteTexture(graph.ImportTexture(destColor));
+                stagedDepth = pass.destDepth = builder.WriteTexture(graph.ImportTexture(destDepth));
+                stagedMotion = pass.destMotion = builder.WriteTexture(graph.ImportTexture(destMotion));
+                builder.SetRenderFunc((StreamlineSRStageData data, RenderGraphContext context) =>
+                {
+                    RTHandle srcColor = data.color, srcDepth = data.depth, srcMotion = data.motion;
+                    if ((data.host != null && !data.service.CanStageGraphView(data.host, data.camera, data.frameId, 0)) ||
+                        !IsStreamlineSRStagingSource(srcColor, data.extent) || !IsStreamlineSRStagingSource(srcDepth, data.extent) ||
+                        !IsStreamlineSRStagingSource(srcMotion, data.extent))
+                    {
+                        if (data.host == null)
+                            throw new InvalidOperationException("Streamline SR staging requires resolved HDRP texture arrays with a valid active extent.");
+                        context.StopExecution();
+                        return;
+                    }
+                    var cmd = context.cmd;
+                    cmd.SetComputeIntParams(data.shader, "_SrStageExtent", data.extent.x, data.extent.y);
+                    cmd.SetComputeIntParam(data.shader, "_SrStageNormalizeSdr", data.normalizeSdr ? 1 : 0);
+                    cmd.SetComputeTextureParam(data.shader, data.kernel, "_SrStageColor", srcColor);
+                    cmd.SetComputeTextureParam(data.shader, data.kernel, "_SrStageDepth", srcDepth, 0, RenderTextureSubElement.Depth);
+                    cmd.SetComputeTextureParam(data.shader, data.kernel, "_SrStageMotion", srcMotion);
+                    cmd.SetComputeTextureParam(data.shader, data.kernel, "_SrStageColorOut", (RTHandle)data.destColor);
+                    cmd.SetComputeTextureParam(data.shader, data.kernel, "_SrStageDepthOut", (RTHandle)data.destDepth);
+                    cmd.SetComputeTextureParam(data.shader, data.kernel, "_SrStageMotionOut", (RTHandle)data.destMotion);
+                    cmd.DispatchCompute(data.shader, data.kernel, (data.extent.x + 7) / 8, (data.extent.y + 7) / 8, 1);
+                });
+            }
+            return true;
+        }
+
+        internal static bool StreamlineSRInputInRange(Vector2Int size, in SrOptimalSize optimal) =>
+            size.x > 0 && size.y > 0 && (uint)size.x >= optimal.MinWidth && (uint)size.x <= optimal.MaxWidth &&
+            (uint)size.y >= optimal.MinHeight && (uint)size.y <= optimal.MaxHeight;
+
+        static bool IsStreamlineSRStagingTarget(RTHandle handle, Vector2Int extent, GraphicsFormat format)
+        {
+            var texture = handle?.rt;
+            return texture != null && texture.IsCreated() && !handle.useScaling && !texture.useDynamicScale &&
+                texture.dimension == TextureDimension.Tex2D && texture.antiAliasing == 1 && texture.enableRandomWrite &&
+                texture.graphicsFormat == format && texture.width >= extent.x && texture.height >= extent.y;
+        }
+
+        static bool IsStreamlineSRStagingSource(RTHandle handle, Vector2Int extent)
+        {
+            var texture = handle?.rt;
+            return texture != null && texture.dimension == TextureDimension.Tex2DArray && texture.antiAliasing == 1 &&
+                texture.width >= extent.x && texture.height >= extent.y;
+        }
+
         // Graph declaration gate: route, admission and host-independent shape checks only. No RTHandle is
         // resolved, no snapshot is frozen and no host or native call is made here.
         internal static bool ShouldDeclareStreamlineSRPass(HDCamera hdCamera,
             DynamicResolutionHandler.UpsamplerScheduleType schedule)
         {
-            if (!HDRenderPipeline.StreamlineSRGraphAdmitted || hdCamera == null || hdCamera.camera == null ||
+            if (hdCamera == null || hdCamera.camera == null ||
                 !hdCamera.StreamlineSRActiveRoute || !TryMapStreamlineSRInjectionPoint(schedule, out _))
                 return false;
             var asset = HDRenderPipeline.currentAsset;
@@ -307,76 +408,135 @@ namespace UnityEngine.Rendering.HighDefinition
                 return false;
             int inputWidth = hdCamera.actualWidth, inputHeight = hdCamera.actualHeight;
             int outputWidth = hdCamera.camera.pixelWidth, outputHeight = hdCamera.camera.pixelHeight;
-            return hdCamera.cameraFrameCount != 0 && inputWidth > 0 && inputHeight > 0 && outputWidth > 0 &&
+            return hdCamera.streamlineSRFrameId != 0 && inputWidth > 0 && inputHeight > 0 && outputWidth > 0 &&
                 outputHeight > 0 && inputWidth <= outputWidth && inputHeight <= outputHeight;
         }
 
         internal static bool TryDeclareStreamlineSRPass(RenderGraph renderGraph, HDCamera hdCamera,
-            DynamicResolutionHandler.UpsamplerScheduleType schedule, TextureHandle source, TextureHandle output,
-            TextureHandle depthBuffer, TextureHandle motionVectors, TextureHandle exposureTexture,
-            TextureHandle biasHintTexture, float preExposure, bool colorHdr, out TextureHandle result)
+            DynamicResolutionHandler.UpsamplerScheduleType schedule, ComputeShader copyShader, TextureHandle source,
+            TextureHandle depthBuffer, TextureHandle motionVectors, float preExposure, bool colorHdr, out TextureHandle result)
         {
             result = source;
-            if (!ShouldDeclareStreamlineSRPass(hdCamera, schedule) || !source.IsValid() || !output.IsValid() ||
-                !depthBuffer.IsValid() || !motionVectors.IsValid())
+            if (!TryMapStreamlineSRInjectionPoint(schedule, out var injectionPoint) ||
+                !ShouldDeclareStreamlineSRPass(hdCamera, schedule) || !renderGraph.CanStopExecution || hdCamera.xr.enabled ||
+                hdCamera.msaaEnabled || (SystemInfo.copyTextureSupport & CopyTextureSupport.DifferentTypes) == 0 ||
+                !(DlssSRServiceRegistry.Service is DlssSRRuntimeService service))
                 return false;
-            TryMapStreamlineSRInjectionPoint(schedule, out var injectionPoint);
+            var rrRetirement = RrHostRetirementFence.State;
+            if (rrRetirement == SrTransitionState.UnknownOrFaulted)
+            {
+                SuppressStreamlineSRGraph(renderGraph, "Suppress Streamline SR with unresolved RR retirement");
+                return false;
+            }
+            if (rrRetirement != SrTransitionState.Ready)
+                return false;
             var drs = HDRenderPipeline.currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings;
             var hdCam = hdCamera.additionalCameraData;
-            uint inputWidth = (uint)hdCamera.actualWidth, inputHeight = (uint)hdCamera.actualHeight;
-            uint outputWidth = (uint)hdCamera.camera.pixelWidth, outputHeight = (uint)hdCamera.camera.pixelHeight;
-            if (!TryCreateStreamlineSRConstants(hdCamera, hdCamera.resetPostProcessingHistory, out var constants))
-                return false;
+            var camera = hdCamera.camera;
+            int cameraId = camera.GetInstanceID();
+            ulong frameId = hdCamera.streamlineSRFrameId;
+            var inputSize = new Vector2Int(hdCamera.actualWidth, hdCamera.actualHeight);
+            var outputSize = new Vector2Int(hdCamera.camera.pixelWidth, hdCamera.camera.pixelHeight);
             uint quality = hdCam.deepLearningSuperSamplingUseCustomQualitySettings
                 ? hdCam.deepLearningSuperSamplingQuality : drs.DLSSPerfQualitySetting;
-            int signature = ComputeStreamlineSRResourceSignature(hdCamera.camera.GetInstanceID(), inputWidth, inputHeight,
-                outputWidth, outputHeight, quality, (int)injectionPoint);
-            ulong revision = AdvanceStreamlineSRResourceGeneration(hdCam, signature);
-            if (!TryCreateStreamlineSRSettings(quality, SrExposurePolicy.SdkAuto, colorHdr, false, outputWidth,
-                    outputHeight, revision, out var settings))
+            ulong revision = AdvanceStreamlineSROptionsRevision(hdCam, outputSize, quality, colorHdr, injectionPoint);
+            if (revision != hdCam.streamlineSRPlannedRevision || inputSize != hdCam.streamlineSRPlannedInput)
+                return false;
+            bool afterPost = injectionPoint == StreamlineSRInjectionPoint.AfterPost;
+            bool reset = hdCamera.resetPostProcessingHistory || hdCam.streamlineSRSubmittedOptionsRevision != revision ||
+                (afterPost && hdCamera.didResetPostProcessingHistoryInLastFrame);
+            if (!TryCreateStreamlineSRConstants(hdCamera, reset, out var constants) ||
+                !TryCreateStreamlineSRSettings(quality, SrExposurePolicy.SdkAuto, colorHdr, false,
+                    (uint)outputSize.x, (uint)outputSize.y, revision, out var settings))
+                return false;
+            if (!DlssSRRuntimeService.TryReserveGraphView(camera, frameId, 0, in settings))
+            {
+                SuppressStreamlineSRGraph(renderGraph, "Suppress repeated Streamline SR camera view");
+                return false;
+            }
+            if (!service.TryGetGraphWritableViewport(camera, 0, frameId, inputSize, in settings, out var host))
                 return false;
 
-            var declaration = new StreamlineSRDeclaration(hdCamera.camera.GetInstanceID(), 0u,
-                unchecked((uint)Time.frameCount), hdCamera.cameraFrameCount, revision, revision, settings, constants,
-                preExposure, 1f, injectionPoint, inputWidth, inputHeight, outputWidth, outputHeight,
-                exposureTexture.IsValid(), biasHintTexture.IsValid());
+            var owned = host.OwnedTextures;
+            var nativeOutput = owned.GetHandle(SrResourceSlot.OutputColor);
+            if (!IsStreamlineSRStagingTarget(nativeOutput, outputSize, GraphicsFormat.R16G16B16A16_SFloat) ||
+                nativeOutput.rt.width != outputSize.x || nativeOutput.rt.height != outputSize.y ||
+                !TryStageStreamlineSRInputsForGraph(renderGraph, copyShader, inputSize, source, depthBuffer, motionVectors,
+                    owned.GetHandle(SrResourceSlot.InputColor), owned.GetHandle(SrResourceSlot.Depth),
+                    owned.GetHandle(SrResourceSlot.MotionVectors), service, host, camera, frameId, afterPost,
+                    out var stagedColor, out var stagedDepth, out var stagedMotion))
+                return false;
+
+            var declaration = new StreamlineSRDeclaration(cameraId, 0, unchecked((uint)Time.frameCount), frameId,
+                host.ResourceGeneration, revision, settings, constants, preExposure, 1f, injectionPoint,
+                (uint)inputSize.x, (uint)inputSize.y, (uint)outputSize.x, (uint)outputSize.y, false, false);
+            var postOutput = renderGraph.CreateTexture(new TextureDesc(outputSize.x, outputSize.y, false, true)
+            {
+                name = "Streamline SR post input",
+                colorFormat = GraphicsFormat.R16G16B16A16_SFloat
+            });
             using (var builder = renderGraph.AddRenderPass<StreamlineSRPassData>("Streamline SR", out var passData,
                 ProfilingSampler.Get(HDProfileId.DeepLearningSuperSampling)))
             {
                 passData.declaration = declaration;
-                passData.source = builder.ReadTexture(source);
-                passData.output = builder.WriteTexture(output);
-                passData.depth = builder.ReadTexture(depthBuffer);
-                passData.motionVectors = builder.ReadTexture(motionVectors);
-                if (exposureTexture.IsValid())
-                    passData.exposure = builder.ReadTexture(exposureTexture);
-                if (biasHintTexture.IsValid())
-                    passData.biasHint = builder.ReadTexture(biasHintTexture);
-                passData.outputViewport = new Rect(0f, 0f, outputWidth, outputHeight);
+                passData.cameraData = hdCam;
+                passData.camera = camera;
+                passData.service = service;
+                passData.host = host;
+                passData.source = builder.ReadTexture(stagedColor);
+                passData.classicSource = builder.ReadTexture(source);
+                passData.output = builder.WriteTexture(renderGraph.ImportTexture(nativeOutput));
+                passData.postOutput = builder.WriteTexture(postOutput);
+                passData.depth = builder.ReadTexture(stagedDepth);
+                passData.motionVectors = builder.ReadTexture(stagedMotion);
+                passData.exposure = passData.biasHint = default;
+                passData.outputViewport = new Rect(0f, 0f, outputSize.x, outputSize.y);
                 builder.SetRenderFunc((StreamlineSRPassData data, RenderGraphContext ctx) => ExecuteStreamlineSRPass(data, ctx));
-                result = passData.output;
+                result = passData.postOutput;
             }
             return true;
         }
 
+        static void SuppressStreamlineSRGraph(RenderGraph renderGraph, string name)
+        {
+            using var builder = renderGraph.AddRenderPass<StreamlineSRPassData>(name, out _);
+            builder.AllowPassCulling(false);
+            builder.SetRenderFunc((StreamlineSRPassData _, RenderGraphContext ctx) => ctx.StopExecution());
+        }
+
         static void ExecuteStreamlineSRPass(StreamlineSRPassData data, in RenderGraphContext ctx)
         {
-            if (!TryResolveStreamlineSRPassResources(data, out var resources) ||
-                !TryExecuteStreamlineSRPassCore(in data.declaration, in resources, out _, out var outcome, out var action))
+            if (!data.service.CanStageGraphView(data.host, data.camera, data.declaration.frameId, data.declaration.viewId))
+            {
+                ctx.StopExecution();
+                return;
+            }
+            if (!TryResolveStreamlineSRPassResources(data, out var resources))
             {
                 WriteClassicStreamlineSROutput(ctx.cmd, data);
                 return;
             }
-            if (action == StreamlineSROutcomeAction.RejectClassic)
+            // The private native handoff must not get ahead of the graph's staging commands.
+            ctx.renderContext.ExecuteCommandBuffer(ctx.cmd);
+            ctx.cmd.Clear();
+            if (!TryExecuteStreamlineSRPassCore(in data.declaration, in resources, out _, out _, out var action) ||
+                action == StreamlineSROutcomeAction.RejectClassic)
                 WriteClassicStreamlineSROutput(ctx.cmd, data);
-            // ConsumeSrOutput/ConsumeSpatialFallback: the Native SR writer (or its single full-size
-            // fallback branch) owns the output; HDRP does not write again. SuppressConsumption writes
-            // nothing, so admission requires an executable downstream suppression gate.
+            else if (action == StreamlineSROutcomeAction.SuppressConsumption)
+                ctx.StopExecution();
+            else
+            {
+                ctx.cmd.CopyTexture(((RTHandle)data.output).nameID, 0, 0, 0, 0,
+                    (int)data.declaration.outputWidth, (int)data.declaration.outputHeight,
+                    ((RTHandle)data.postOutput).nameID, 0, 0, 0, 0);
+                if (action == StreamlineSROutcomeAction.ConsumeSrOutput)
+                    data.cameraData.streamlineSRSubmittedOptionsRevision = data.declaration.settings.Revision;
+            }
         }
 
         static void WriteClassicStreamlineSROutput(CommandBuffer cmd, StreamlineSRPassData data)
         {
-            HDUtils.BlitCameraTexture(cmd, data.source, data.output, data.outputViewport);
+            HDUtils.BlitCameraTexture(cmd, data.classicSource, data.postOutput, data.outputViewport);
         }
 
         static bool TryResolveStreamlineSRPassResources(StreamlineSRPassData data, out StreamlineSRPassResources resources)
@@ -533,31 +693,22 @@ namespace UnityEngine.Rendering.HighDefinition
         static bool SamePointer(in SrResolvedResource a, in SrResolvedResource b) =>
             a.NativeResource != IntPtr.Zero && a.NativeResource == b.NativeResource;
 
-        static ulong AdvanceStreamlineSRResourceGeneration(HDAdditionalCameraData hdCam, int signature)
+        internal static ulong AdvanceStreamlineSROptionsRevision(HDAdditionalCameraData hdCam, Vector2Int outputSize, uint quality,
+            bool colorHdr, StreamlineSRInjectionPoint injectionPoint)
         {
-            if (hdCam.streamlineSRResourceGeneration == 0 || hdCam.streamlineSRResourceSignature != signature)
+            if (hdCam.streamlineSROptionsRevision == 0 || hdCam.streamlineSROptionsOutputSize != outputSize ||
+                hdCam.streamlineSROptionsQuality != quality || hdCam.streamlineSROptionsColorHdr != colorHdr ||
+                hdCam.streamlineSRInjectionPoint != injectionPoint)
             {
-                hdCam.streamlineSRResourceGeneration++;
-                if (hdCam.streamlineSRResourceGeneration == 0)
-                    hdCam.streamlineSRResourceGeneration = 1;
-                hdCam.streamlineSRResourceSignature = signature;
+                if (hdCam.streamlineSROptionsRevision == ulong.MaxValue)
+                    return 0;
+                ++hdCam.streamlineSROptionsRevision;
+                hdCam.streamlineSROptionsOutputSize = outputSize;
+                hdCam.streamlineSROptionsQuality = quality;
+                hdCam.streamlineSROptionsColorHdr = colorHdr;
+                hdCam.streamlineSRInjectionPoint = injectionPoint;
             }
-            return hdCam.streamlineSRResourceGeneration;
-        }
-
-        static int ComputeStreamlineSRResourceSignature(int cameraId, uint inputWidth, uint inputHeight,
-            uint outputWidth, uint outputHeight, uint quality, int injectionPoint)
-        {
-            unchecked
-            {
-                int hash = cameraId;
-                hash = hash * 397 ^ (int)inputWidth;
-                hash = hash * 397 ^ (int)inputHeight;
-                hash = hash * 397 ^ (int)outputWidth;
-                hash = hash * 397 ^ (int)outputHeight;
-                hash = hash * 397 ^ (int)quality;
-                return hash * 397 ^ injectionPoint;
-            }
+            return hdCam.streamlineSROptionsRevision;
         }
 
         static bool TryCreateStreamlineSRConstants(HDCamera hdCamera, bool reset, out SrCameraConstants constants)

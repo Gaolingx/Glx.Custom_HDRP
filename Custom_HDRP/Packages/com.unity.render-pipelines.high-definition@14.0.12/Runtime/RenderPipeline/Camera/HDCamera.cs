@@ -295,6 +295,8 @@ namespace UnityEngine.Rendering.HighDefinition
         internal RTHandle[] volumetricHistoryBuffers; // Double-buffered; only used for reprojection
         // Currently the frame count is not increase every render, for ray tracing shadow filtering. We need to have a number that increases every render
         internal uint cameraFrameCount = 0;
+        static ulong s_StreamlineSRFrameId;
+        internal ulong streamlineSRFrameId { get; private set; }
         internal bool animateMaterials;
         internal float lastTime;
 
@@ -1333,6 +1335,7 @@ namespace UnityEngine.Rendering.HighDefinition
             UpdateAllViewConstants();
             isFirstFrame = false;
             cameraFrameCount++;
+            streamlineSRFrameId = s_StreamlineSRFrameId == ulong.MaxValue ? 0 : ++s_StreamlineSRFrameId;
 
             HDRenderPipeline.UpdateVolumetricBufferParams(this);
             HDRenderPipeline.ResizeVolumetricHistoryBuffers(this);

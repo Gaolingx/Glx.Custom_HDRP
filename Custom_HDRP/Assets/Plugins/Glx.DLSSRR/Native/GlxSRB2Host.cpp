@@ -481,8 +481,11 @@ struct SdkProbe {
         struct ModeCase { const char* name; Mode mode; Preset sl::DLSSOptions::*field; };
         constexpr ModeCase modes[] = {
             {"Quality", Mode::eMaxQuality, &sl::DLSSOptions::qualityPreset},
+            {"Balanced", Mode::eBalanced, &sl::DLSSOptions::balancedPreset},
             {"Performance", Mode::eMaxPerformance, &sl::DLSSOptions::performancePreset},
-            {"UltraPerformance", Mode::eUltraPerformance, &sl::DLSSOptions::ultraPerformancePreset}
+            {"UltraPerformance", Mode::eUltraPerformance, &sl::DLSSOptions::ultraPerformancePreset},
+            {"UltraQuality", Mode::eUltraQuality, &sl::DLSSOptions::ultraQualityPreset},
+            {"DLAA", Mode::eDLAA, &sl::DLSSOptions::dlaaPreset}
         };
         constexpr Preset presets[] = {Preset::ePresetK, Preset::ePresetL, Preset::ePresetM};
         bool allRangesValid = true;

@@ -408,10 +408,9 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
-        public void PlayerHostProviderStaysClosedUntilAdmitted()
+        public void PlayerHostWithoutExecutionProviderDoesNotRegister()
         {
             Assert.IsNull(DlssSRServiceRegistry.Service);
-            Assert.IsFalse(DlssSRPlayerHost.HostAdmissionSigned);
             Assert.IsFalse(DlssSRPlayerHost.TryProvide(out var backend, out var service, out var reason));
             Assert.IsNull(backend);
             Assert.IsNull(service);
@@ -420,11 +419,10 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
-        public void EditorHostProviderStaysClosedUntilAdmitted()
+        public void EditorHostWithoutExecutionProviderDoesNotRegister()
         {
             Assert.IsNull(DlssSRServiceRegistry.Service);
             var type = Type.GetType("Glx.DLSSRR.Editor.DlssSREditorHost, Assembly-CSharp-Editor-firstpass", true);
-            Assert.That((bool)type.GetField("HostAdmissionSigned", StaticAny).GetValue(null), Is.False);
             var tryProvide = type.GetMethod("TryProvide", StaticAny);
             Assert.IsNotNull(tryProvide);
             var args = new object[] { null, null, null };

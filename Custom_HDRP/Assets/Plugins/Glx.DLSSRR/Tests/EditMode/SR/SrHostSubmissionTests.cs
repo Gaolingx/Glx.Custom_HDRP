@@ -17,6 +17,122 @@ namespace Glx.DLSSRR.Tests.EditMode
         const string HdrpRuntime = ", Unity.RenderPipelines.HighDefinition.Runtime";
         const string CoreRuntime = ", Unity.RenderPipelines.Core.Runtime";
 
+        static int s_DomainReloadWitness;
+
+        [UnityEngine.TestTools.UnityTest, Explicit("Run in a fresh isolated Editor without loading Streamline")]
+        public System.Collections.IEnumerator UnresolvedStreamlineOwnershipSurvivesActualEditorDomainReload()
+        {
+            const string srKey = "Glx.DLSSSR.UnitySessionReserved";
+            const string rrKey = "Glx.DLSSRR.UnitySessionReserved";
+            Assert.IsFalse(UnityEditor.SessionState.GetBool(srKey, false));
+            Assert.IsFalse(UnityEditor.SessionState.GetBool(rrKey, false));
+            var srReservation = typeof(NativeSR).GetMethod("TryReserveUnitySession", AnyStatic);
+            Assert.IsTrue((bool)srReservation.Invoke(null, null));
+            Assert.IsTrue(UnityEditor.SessionState.GetBool(srKey, false));
+            s_DomainReloadWitness = 1;
+            UnityEditor.EditorUtility.RequestScriptReload();
+            yield return new UnityEngine.TestTools.WaitForDomainReload();
+
+            Assert.AreEqual(0, s_DomainReloadWitness);
+            Assert.IsTrue(NativeSR.BlocksRrHost);
+            Assert.IsNull(RrHostRetirementFence.Begin());
+            Assert.IsFalse((bool)typeof(NativeSR).GetMethod("TryReserveUnitySession", AnyStatic).Invoke(null, null));
+            UnityEngine.Debug.Log("[streamline-reload] SR reservation survived, both new opens rejected");
+            UnityEditor.SessionState.EraseBool(srKey);
+
+            Assert.IsNotNull(RrHostRetirementFence.Begin());
+            Assert.IsTrue(UnityEditor.SessionState.GetBool(rrKey, false));
+            s_DomainReloadWitness = 2;
+            UnityEditor.EditorUtility.RequestScriptReload();
+            yield return new UnityEngine.TestTools.WaitForDomainReload();
+
+            Assert.AreEqual(0, s_DomainReloadWitness);
+            Assert.AreEqual(SrTransitionState.UnknownOrFaulted, RrHostRetirementFence.State);
+            Assert.IsNull(RrHostRetirementFence.Begin());
+            Assert.IsFalse((bool)typeof(NativeSR).GetMethod("TryReserveUnitySession", AnyStatic).Invoke(null, null));
+            UnityEngine.Debug.Log("[streamline-reload] RR lost its owner but kept its reservation, both new opens rejected");
+            UnityEditor.SessionState.EraseBool(rrKey);
+            Assert.AreEqual(SrTransitionState.Ready, RrHostRetirementFence.State);
+        }
+
+        [Test]
+        public void StreamlineSessionRequiresMatchingNativeCloseBeforeAnotherHost()
+        {
+            var owner = new SrUnitySessionOwnership();
+            var scope = (uint)SrHostScope.AdmittedEditor;
+            var request = new SrSessionOpenV1 { deviceGeneration = 8, profileMask = 1, hostScope = scope };
+            var session = new SrSessionStateV1 { header = NativeSR.Header<SrSessionStateV1>(), sessionGeneration = 7,
+                deviceGeneration = 8, enabledMask = 1, hostScope = scope };
+            Assert.IsTrue(owner.TryReserve(20));
+            Assert.IsTrue(owner.BlocksRrHost(20));
+            Assert.IsFalse(owner.TryReserve(20));
+            Assert.AreEqual(SrApiResult.Ok, owner.ObserveOpen(in request, SrApiResult.Ok, in session));
+            var close = new SrCloseV1 { header = NativeSR.Header<SrCloseV1>(), sessionGeneration = 7,
+                deviceGeneration = 8, closeTicket = 13, fenceTarget = 90, fenceObserved = 90 };
+            var stale = close;
+            ++stale.sessionGeneration;
+            owner.ObserveClose(in stale, 21);
+            stale = close;
+            ++stale.deviceGeneration;
+            owner.ObserveClose(in stale, 21);
+            stale = close;
+            stale.closeTicket = 0;
+            owner.ObserveClose(in stale, 21);
+            stale = close;
+            stale.stopStatus = (uint)SrApiResult.SdkError;
+            owner.ObserveClose(in stale, 21);
+            stale = close;
+            stale.fenceObserved = ulong.MaxValue;
+            owner.ObserveClose(in stale, 21);
+            stale = close;
+            --stale.fenceObserved;
+            owner.ObserveClose(in stale, 21);
+            Assert.IsTrue(owner.BlocksRrHost(22));
+            owner.ObserveClose(in close, 22);
+            Assert.IsTrue(owner.BlocksRrHost(22));
+            Assert.IsFalse(owner.TryReserve(22));
+            Assert.IsFalse(owner.BlocksRrHost(23));
+            Assert.IsTrue(owner.TryReserve(23));
+            ++session.sessionGeneration;
+            Assert.AreEqual(SrApiResult.Ok, owner.ObserveOpen(in request, SrApiResult.Ok, in session));
+            owner.ObserveClose(in close, 24);
+            Assert.IsTrue(owner.BlocksRrHost(25));
+        }
+
+        [TestCase(SrApiResult.Unavailable, false)]
+        [TestCase(SrApiResult.InvalidArgument, false)]
+        [TestCase(SrApiResult.Pending, true)]
+        [TestCase(SrApiResult.Internal, true)]
+        [TestCase(SrApiResult.Ok, true)]
+        public void StreamlineSessionDoesNotReleaseAmbiguousOpen(SrApiResult result, bool blocked)
+        {
+            var owner = new SrUnitySessionOwnership();
+            Assert.IsTrue(owner.TryReserve(20));
+            SrSessionOpenV1 request = default;
+            SrSessionStateV1 state = default;
+            var actual = owner.ObserveOpen(in request, result, in state);
+            Assert.AreEqual(result == SrApiResult.Ok ? SrApiResult.InvalidState : result, actual);
+            Assert.AreEqual(blocked, owner.BlocksRrHost(21));
+        }
+
+        [Test]
+        public void NativeSrOpenAndSecondRrAcquireAreRejectedBeforeNativeWhileRrOwnsHost()
+        {
+            Assert.AreEqual(SrTransitionState.Ready, RrHostRetirementFence.State);
+            var owner = RrHostRetirementFence.Begin();
+            Assert.IsNotNull(owner);
+            try
+            {
+                Assert.IsNull(RrHostRetirementFence.Begin());
+                Assert.AreEqual(SrTransitionState.DrainingSafe, RrHostRetirementFence.State);
+                SrSessionOpenV1 desc = default;
+                SrSessionStateV1 state = default;
+                Assert.AreEqual(SrApiResult.Busy, NativeSR.glx_sr_session_open_v1(in desc, ref state));
+                Assert.AreEqual(0ul, state.sessionGeneration);
+            }
+            finally { RrHostRetirementFence.Complete(owner, true); }
+        }
+
         static readonly SrSettings DefaultSettings = new SrSettings(SrQuality.Quality, SrPreset.Default,
             SrExposurePolicy.SdkAuto, true, true, false, 1920, 1080, 7);
 
@@ -212,7 +328,7 @@ namespace Glx.DLSSRR.Tests.EditMode
             }
         }
 
-        sealed class HostBackend : ISrBackend, ISrExecutionBackend, ISrResourceLeaseBackend
+        sealed class HostBackend : ISrBackend, ISrExecutionBackend, ISrResourceLeaseBackend, ISrViewportBackend
         {
             public DlssSRHostSubmission Host;
             public SrCapabilitySnapshot Capability { get; set; } =
@@ -223,6 +339,12 @@ namespace Glx.DLSSRR.Tests.EditMode
             public bool TryBindResourceLease(in SrLeaseRequest request, in SrResolvedResource resource,
                 out SrResourceBinding binding) => Host.TryBindResourceLease(in request, in resource, out binding);
             public bool TryRetireResourceLease(ulong leaseId) => Host.TryRetireResourceLease(leaseId);
+            public bool TryGetWritableViewport(int cameraId, uint viewId, ulong frameId, UnityEngine.Vector2Int inputExtent,
+                in SrSettings settings, out DlssSRHostSubmission host)
+            {
+                host = Host;
+                return true;
+            }
         }
 
         sealed class CaptureBackend : ISrBackend, ISrExecutionBackend, ISrResourceLeaseBackend
@@ -570,6 +692,201 @@ namespace Glx.DLSSRR.Tests.EditMode
                 "release:Handed", "receipt", "receipt", "receipt", "host-release", "ack" }));
         }
 
+        [Test]
+        public unsafe void NativeFrameCarriesPinnedResourceFactsAndUnchangedMatrixOrder()
+        {
+            var leases = new DlssSRResourceLeaseTable();
+            var frame = BoundFrame(leases);
+            var matrix = new Matrix4x4(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
+            var constants = new SrCameraConstants(matrix, Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity,
+                new Vector2(.25f, -.5f), new Vector2(2f, -3f), new Vector2(.125f, .75f),
+                new Vector3(1, 2, 3), Vector3.UnitY, Vector3.UnitX, Vector3.UnitZ, .25f, 100f, 60f, 2f, 65000f, 13);
+            var request = new SrLeaseRequest(frame.FrameId, frame.ViewId, frame.ResourceGeneration, SrResourceSlot.InputColor);
+            var extent = new SrResolvedResource(new IntPtr(101), frame.ResourceGeneration, 1536, 800,
+                2, 3, 1280, 720, 10, 9, 0, 64, SrResourceLifecycle.UntilPresent);
+            Assert.IsTrue(leases.TryBind(in request, in extent, out var color));
+            frame = new SrFrameSnapshot(frame.CameraId, frame.ViewId, frame.FrameId, frame.SdkFrameIndex,
+                frame.ResourceGeneration, frame.RequestRevision, frame.Settings, constants, 2f, .5f,
+                color, frame.OutputColor, frame.Depth, frame.MotionVectors, default, default);
+            var key = RetirementKey();
+            Assert.That(NativeSR.MarshalFrame(in key, in frame, leases, out var abi), Is.EqualTo(SrApiResult.StaleIdentity));
+            Assert.That(abi.header.structSize, Is.Zero);
+            Assert.IsTrue(leases.TryPin(new[] { color.LeaseId, frame.OutputColor.LeaseId, frame.Depth.LeaseId, frame.MotionVectors.LeaseId }));
+            Assert.That(NativeSR.MarshalFrame(in key, in frame, leases, out abi), Is.EqualTo(SrApiResult.Ok));
+            Assert.That(abi.header.structSize, Is.EqualTo(920u));
+            Assert.That(abi.key.viewportId, Is.EqualTo(key.viewportId));
+            Assert.That(abi.hostFrameId, Is.EqualTo(frame.FrameId));
+            Assert.That(abi.requestRevision, Is.EqualTo(frame.RequestRevision));
+            Assert.That(abi.sdkFrameIndex, Is.EqualTo(frame.SdkFrameIndex));
+            Assert.That(abi.options.optionsRevision, Is.EqualTo(frame.Settings.Revision));
+            Assert.That(abi.options.outputWidth, Is.EqualTo(1920u));
+            Assert.That(abi.options.outputHeight, Is.EqualTo(1080u));
+            Assert.That(abi.preExposure, Is.EqualTo(2f));
+            Assert.That(abi.exposureScale, Is.EqualTo(.5f));
+            Assert.That(abi.inputColor.nativeResource, Is.EqualTo(101ul));
+            Assert.That(abi.inputColor.allocationWidth, Is.EqualTo(1536u));
+            Assert.That(abi.inputColor.width, Is.EqualTo(1280u));
+            Assert.That(abi.inputColor.x, Is.EqualTo(2u));
+            Assert.That(abi.inputColor.y, Is.EqualTo(3u));
+            Assert.That(abi.inputColor.backingDxgi, Is.EqualTo(9u));
+            Assert.That(abi.inputColor.viewProofId, Is.Not.Zero);
+            Assert.That(abi.exposure.semantic, Is.EqualTo((uint)SrResourceSlot.Exposure));
+            Assert.That(abi.exposure.present, Is.Zero);
+            Assert.That(abi.biasHint.semantic, Is.EqualTo((uint)SrResourceSlot.BiasHint));
+            Assert.That(abi.biasHint.nativeResource, Is.Zero);
+            for (int i = 0; i < 16; ++i)
+                Assert.That(abi.constants.cameraViewToClip[i], Is.EqualTo((float)i + 1));
+            Assert.That(abi.constants.mvecScale[1], Is.EqualTo(-3f));
+            Assert.That(abi.constants.cameraPinholeOffset[1], Is.EqualTo(.75f));
+            Assert.That(abi.constants.cameraPos[2], Is.EqualTo(3f));
+            Assert.That(abi.constants.flags, Is.EqualTo(13u));
+            ++key.resourceGeneration;
+            Assert.That(NativeSR.MarshalFrame(in key, in frame, leases, out abi), Is.EqualTo(SrApiResult.StaleIdentity));
+            --key.resourceGeneration;
+            Assert.IsTrue(leases.TryQuarantine(color.LeaseId));
+            Assert.That(NativeSR.MarshalFrame(in key, in frame, leases, out abi), Is.EqualTo(SrApiResult.StaleIdentity));
+            Assert.That(abi.inputColor.nativeResource, Is.Zero);
+        }
+
+        [TestCase("success", SrApiResult.Ok, SrDisposition.SrOutput)]
+        [TestCase("fallback", SrApiResult.Ok, SrDisposition.SpatialOutput)]
+        [TestCase("batch", SrApiResult.StaleIdentity, SrDisposition.None)]
+        [TestCase("frame", SrApiResult.StaleIdentity, SrDisposition.None)]
+        [TestCase("ticket", SrApiResult.StaleIdentity, SrDisposition.None)]
+        [TestCase("header", SrApiResult.StaleIdentity, SrDisposition.None)]
+        [TestCase("outer-only", SrApiResult.InvalidState, SrDisposition.None)]
+        [TestCase("outer-failure", SrApiResult.InvalidState, SrDisposition.None)]
+        [TestCase("unknown", SrApiResult.InvalidState, SrDisposition.None)]
+        [TestCase("no-target", SrApiResult.InvalidState, SrDisposition.None)]
+        [TestCase("short-fence", SrApiResult.Pending, SrDisposition.None)]
+        [TestCase("pending", SrApiResult.Pending, SrDisposition.None)]
+        [TestCase("removed-device", SrApiResult.DeviceLost, SrDisposition.None)]
+        [TestCase("fault", SrApiResult.SdkError, SrDisposition.None)]
+        public void NativeFrameResultRequiresSameTicketAndCompletedWriter(string variant, SrApiResult expected, SrDisposition disposition)
+        {
+            var batch = new SrBatchV1 { header = NativeSR.Header<SrBatchV1>(), key = RetirementKey(),
+                hostFrameId = 10, batchId = 41, dispatchTicket = 9, opMask = 7 };
+            var result = new SrResultV1 { header = NativeSR.Header<SrResultV1>(), hostFrameId = batch.hostFrameId,
+                batchId = batch.batchId, dispatchTicket = batch.dispatchTicket, handoff = (uint)SrHandoff.Handed,
+                outcome = (uint)SrOutcome.Evaluated, disposition = (uint)SrDisposition.SrOutput,
+                sdkObservation = (uint)SrSdkObservation.CorrelatedSuccess, fenceTarget = 17, fenceObserved = 17 };
+            switch (variant)
+            {
+                case "fallback":
+                    result.outcome = (uint)SrOutcome.SpatialFallback;
+                    result.disposition = (uint)SrDisposition.SpatialOutput;
+                    result.sdkObservation = (uint)SrSdkObservation.CorrelatedFailure;
+                    result.failureCode = (uint)SrApiResult.SdkError;
+                    break;
+                case "batch": ++result.batchId; break;
+                case "frame": ++result.hostFrameId; break;
+                case "ticket": ++result.dispatchTicket; break;
+                case "header": ++result.header.abiVersion; break;
+                case "outer-only": result.sdkObservation = (uint)SrSdkObservation.OuterResultOnly; break;
+                case "outer-failure": result.sdkResult = -1; break;
+                case "unknown": result.handoff = (uint)SrHandoff.Unknown; break;
+                case "no-target": result.fenceTarget = 0; break;
+                case "short-fence": --result.fenceObserved; break;
+                case "pending": result.outcome = 0; result.disposition = 0; result.sdkObservation = 0; break;
+                case "removed-device": result.fenceObserved = ulong.MaxValue; break;
+                case "fault":
+                    result.outcome = (uint)SrOutcome.Faulted;
+                    result.disposition = (uint)SrDisposition.SuppressConsumption;
+                    result.failureCode = (uint)SrApiResult.SdkError;
+                    break;
+            }
+            Assert.That(SrNativeFrameDispatch.DecodeCompletedResult(in batch, in result, out var outcome), Is.EqualTo(expected));
+            Assert.That(outcome.Disposition, Is.EqualTo(disposition));
+            Assert.That(outcome.Active, Is.EqualTo(expected == SrApiResult.Ok && disposition == SrDisposition.SrOutput));
+            Assert.That(outcome.BatchId, Is.EqualTo(expected == SrApiResult.Ok ? batch.batchId : 0ul));
+        }
+
+        [Test, Explicit("Run with the isolated SDK-free native bridge")]
+        public void MarshalledFrameReachesColdNativeWithoutIssuingATicket()
+        {
+            var leases = new DlssSRResourceLeaseTable();
+            var frame = BoundFrame(leases);
+            Assert.IsTrue(leases.TryPin(new[] { frame.InputColor.LeaseId, frame.OutputColor.LeaseId,
+                frame.Depth.LeaseId, frame.MotionVectors.LeaseId }));
+            Assert.That(NativeSR.PrepareFrame(RetirementKey(), in frame, leases, out var batch), Is.EqualTo(SrApiResult.NotInitialized));
+            Assert.That(batch.batchId, Is.Zero);
+            Assert.That(batch.dispatchTicket, Is.Zero);
+
+            var dispatchLeases = new DlssSRResourceLeaseTable();
+            var executor = new FakeExecutor();
+            using var host = new DlssSRHostSubmission(new SrNativeFrameDispatch(RetirementKey(), dispatchLeases),
+                dispatchLeases, () => new FakeBuffer(), executor);
+            var attempted = BoundFrame(dispatchLeases);
+            var outcome = host.SubmitFrame(in attempted);
+            Assert.That(outcome.Failure, Is.EqualTo(SrApiResult.Unavailable));
+            Assert.That(outcome.Handoff, Is.EqualTo(SrHandoff.NotHanded));
+            Assert.That(outcome.BatchId, Is.Zero);
+            Assert.That(executor.Executes, Is.Zero);
+            Assert.That(dispatchLeases.Count, Is.Zero);
+        }
+
+        [Test]
+        public void NativeFrameRejectsOutputAliasedByOptionalResource()
+        {
+            var leases = new DlssSRResourceLeaseTable();
+            var frame = BoundFrame(leases);
+            var bias = Bind(leases, frame.FrameId, frame.ViewId, frame.ResourceGeneration, SrResourceSlot.BiasHint, 22, 1280, 720, 28);
+            frame = new SrFrameSnapshot(frame.CameraId, frame.ViewId, frame.FrameId, frame.SdkFrameIndex,
+                frame.ResourceGeneration, frame.RequestRevision, frame.Settings, frame.Constants, frame.PreExposure, frame.ExposureScale,
+                frame.InputColor, frame.OutputColor, frame.Depth, frame.MotionVectors, default, bias);
+            Assert.IsTrue(leases.TryPin(new[] { frame.InputColor.LeaseId, frame.OutputColor.LeaseId,
+                frame.Depth.LeaseId, frame.MotionVectors.LeaseId, bias.LeaseId }));
+            Assert.That(NativeSR.MarshalFrame(RetirementKey(), in frame, leases, out var abi), Is.EqualTo(SrApiResult.InvalidArgument));
+            Assert.That(abi.header.structSize, Is.Zero);
+        }
+
+        [Test]
+        public void OwnedViewportRejectsForeignResourcesAndDestroysEveryTextureBeforeAck()
+        {
+            var handles = new UnityEngine.Rendering.RTHandle[4];
+            try
+            {
+                for (int i = 0; i < handles.Length; ++i)
+                    handles[i] = UnityEngine.Rendering.RTHandles.Alloc(16, 16, colorFormat: GraphicsFormat.R16G16B16A16_SFloat);
+                var textures = handles.Select(handle => handle.rt).ToArray();
+                Assert.Throws<ArgumentException>(() => new SrOwnedViewportTextures(handles[0], handles[0], handles[2], handles[3]));
+                var owned = new SrOwnedViewportTextures(handles[0], handles[1], handles[2], handles[3]);
+                var retirement = new FakeRetirement { Read = SrApiResult.Pending };
+                var native = new FakeNative();
+                using var host = new DlssSRHostSubmission(native, new DlssSRResourceLeaseTable(), () => new FakeBuffer(),
+                    new FakeExecutor(), retirement, RetirementKey(), owned);
+                Assert.IsTrue(textures[0].Create());
+                Assert.IsTrue(textures[1].Create());
+                var request = new SrLeaseRequest(10, 1, 5, SrResourceSlot.InputColor);
+                var foreign = Resolved(textures[1].GetNativeTexturePtr(), 5, 16, 16);
+                Assert.IsFalse(host.TryBindResourceLease(in request, in foreign, out _));
+                var input = Resolved(textures[0].GetNativeTexturePtr(), 5, 16, 16);
+                Assert.IsTrue(host.TryBindResourceLease(in request, in input, out var binding));
+                Assert.IsTrue(host.TryRetireResourceLease(binding.LeaseId));
+                var fabricated = BoundFrame(host.Leases);
+                Assert.IsFalse(host.TryPrepare(in fabricated, out _, out var rejected));
+                Assert.That(rejected.Failure, Is.EqualTo(SrApiResult.StaleIdentity));
+                Assert.That(native.Calls, Is.Empty);
+
+                var timeout = TimeSpan.FromSeconds(10);
+                Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.Pending));
+                Assert.IsTrue(textures.All(texture => texture != null));
+                Assert.That(retirement.Calls, Does.Not.Contain("ack"));
+                retirement.Read = SrApiResult.Ok;
+                Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.Ok));
+                Assert.IsTrue(textures.All(texture => texture == null));
+                Assert.IsTrue(handles.All(handle => handle.rt == null));
+                Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.Ok));
+                Assert.That(retirement.Calls.Count(call => call == "ack"), Is.EqualTo(1));
+            }
+            finally
+            {
+                foreach (var handle in handles)
+                    if (handle?.rt != null)
+                        handle.Release();
+            }
+        }
+
         [TestCase("session", SrApiResult.StaleIdentity)]
         [TestCase("device", SrApiResult.StaleIdentity)]
         [TestCase("generation", SrApiResult.StaleIdentity)]
@@ -669,6 +986,32 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
+        public void RrPinWaitsForEveryTrackedSrHostAndDefersTheAckFrame()
+        {
+            var first = new FakeRetirement { Read = SrApiResult.Pending };
+            var second = new FakeRetirement();
+            using var a = RetirementHost(new FakeNative(), first, new FakeExecutor(), () => first.Calls.Add("released"));
+            using var b = RetirementHost(new FakeNative(), second, new FakeExecutor(), () => second.Calls.Add("released"));
+            var coordinator = new DualFeatureCoordinator();
+            coordinator.TrackSrHost(a);
+            coordinator.TrackSrHost(b);
+            coordinator.TrackSrHost(b);
+            Assert.That(coordinator.PollBeforeRrPin(false, 10), Is.EqualTo(SrTransitionState.Ready));
+            Assert.That(coordinator.PollBeforeRrPin(true, 11), Is.EqualTo(SrTransitionState.DrainingSafe));
+            Assert.That(first.Calls, Does.Not.Contain("ack"));
+            Assert.That(second.Calls.Count(call => call == "ack"), Is.EqualTo(1));
+            Assert.IsFalse(coordinator.CanBorrowSrHost(11));
+            Assert.That(coordinator.PollBeforeRrPin(false, 12), Is.EqualTo(SrTransitionState.DrainingSafe));
+            first.Read = SrApiResult.Ok;
+            Assert.That(coordinator.PollBeforeRrPin(false, 13), Is.EqualTo(SrTransitionState.DrainingSafe));
+            Assert.That(first.Calls.Count(call => call == "ack"), Is.EqualTo(1));
+            Assert.That(coordinator.PollBeforeRrPin(true, 13), Is.EqualTo(SrTransitionState.DrainingSafe));
+            Assert.IsFalse(coordinator.CanBorrowSrHost(13));
+            Assert.That(coordinator.PollBeforeRrPin(true, 14), Is.EqualTo(SrTransitionState.Ready));
+            Assert.IsTrue(coordinator.CanBorrowSrHost(14));
+        }
+
+        [Test]
         public void UnboundOrMismatchedLeaseBindingsAreRejectedBeforePrepare()
         {
             var native = new FakeNative();
@@ -740,12 +1083,54 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
-        public void HdrpGraphAdmissionStaysClosed()
+        public void WritableViewportRequiresMatchingHostCameraViewAndDeviceGeneration()
         {
+            var handles = new UnityEngine.Rendering.RTHandle[4];
+            try
+            {
+                for (int i = 0; i < handles.Length; ++i)
+                    handles[i] = UnityEngine.Rendering.RTHandles.Alloc(16, 16, colorFormat: GraphicsFormat.R16G16B16A16_SFloat);
+                var owned = new SrOwnedViewportTextures(handles[0], handles[1], handles[2], handles[3]);
+                var key = RetirementKey();
+                using var host = new DlssSRHostSubmission(new FakeNative(), new DlssSRResourceLeaseTable(), () => new FakeBuffer(),
+                    new FakeExecutor(), new FakeRetirement { Read = SrApiResult.Pending }, in key, owned);
+                var extent = new UnityEngine.Vector2Int(16, 16);
+                var backend = new HostBackend { Host = host };
+                Assert.IsTrue(DlssSRBackendRegistry.TryRegister(backend, out var service));
+                using (service)
+                {
+                    Assert.IsFalse(service.TryGetWritableViewport(42, 1, 10, extent, in DefaultSettings, out _));
+                    backend.Capability = new SrCapabilitySnapshot(true, SrAvailability.Available, SrHostScope.IsolatedHDRP,
+                        key.sessionGeneration, key.deviceGeneration, 2, 14, 16, SrApiResult.Ok);
+                    Assert.IsFalse(service.TryGetWritableViewport(42, 1, 10, extent, in DefaultSettings, out _));
+                    backend.Capability = new SrCapabilitySnapshot(true, SrAvailability.Available, SrHostScope.AdmittedEditor,
+                        key.sessionGeneration, key.deviceGeneration, 2, 14, 16, SrApiResult.Ok);
+                    Assert.IsFalse(service.TryGetWritableViewport(43, 1, 10, extent, in DefaultSettings, out _));
+                    Assert.IsFalse(service.TryGetWritableViewport(42, 0, 10, extent, in DefaultSettings, out _));
+                    Assert.IsTrue(service.TryGetWritableViewport(42, 1, 10, extent, in DefaultSettings, out var selected));
+                    Assert.That(selected, Is.SameAs(host));
+                    Assert.That(selected.ResourceGeneration, Is.EqualTo(key.resourceGeneration));
+                    Assert.That(selected.OwnedTextures.GetHandle(SrResourceSlot.OutputColor), Is.SameAs(handles[1]));
+                    Assert.That(host.PollRetirement(TimeSpan.FromSeconds(10)), Is.EqualTo(SrApiResult.Pending));
+                    Assert.IsFalse(service.CanStage(selected, 42, 1));
+                    Assert.IsFalse(service.TryGetWritableViewport(42, 1, 11, extent, in DefaultSettings, out _));
+                }
+            }
+            finally
+            {
+                foreach (var handle in handles)
+                    handle?.Release();
+            }
+        }
+
+        [Test]
+        public void HdrpWithoutExecutionBackendDoesNotDeclareStreamlineSR()
+        {
+            Assert.IsNull(DlssSRServiceRegistry.Service);
             var pipeline = Type.GetType("UnityEngine.Rendering.HighDefinition.HDRenderPipeline" + HdrpRuntime, true);
-            var admitted = pipeline.GetField("StreamlineSRGraphAdmitted", AnyStatic);
-            Assert.IsNotNull(admitted);
-            Assert.IsFalse((bool)admitted.GetValue(null));
+            var backendReady = pipeline.GetProperty("StreamlineSRBackendReady", AnyStatic);
+            Assert.IsNotNull(backendReady);
+            Assert.IsFalse((bool)backendReady.GetValue(null));
 
             var shouldDeclare = HdrpPass().GetMethod("ShouldDeclareStreamlineSRPass", AnyStatic);
             Assert.IsNotNull(shouldDeclare);
@@ -759,7 +1144,7 @@ namespace Glx.DLSSRR.Tests.EditMode
                 go.AddComponent<UnityEngine.Camera>();
                 var data = go.AddComponent(dataType);
                 Assert.IsFalse((bool)dataType.GetField("streamlineSRRouteActive", AnyInstance).GetValue(data));
-                Assert.That((ulong)dataType.GetField("streamlineSRResourceGeneration", AnyInstance).GetValue(data), Is.Zero);
+                Assert.That((ulong)dataType.GetField("streamlineSROptionsRevision", AnyInstance).GetValue(data), Is.Zero);
             }
             finally
             {
@@ -810,7 +1195,8 @@ namespace Glx.DLSSRR.Tests.EditMode
             var dxgiCases = new (GraphicsFormat format, uint expected)[]
             {
                 (GraphicsFormat.B10G11R11_UFloatPack32, 26), (GraphicsFormat.R16G16B16A16_SFloat, 10),
-                (GraphicsFormat.D32_SFloat, 40), (GraphicsFormat.R16G16_SFloat, 34), (GraphicsFormat.R8G8B8A8_UNorm, 28)
+                (GraphicsFormat.D32_SFloat, 40), (GraphicsFormat.R32_SFloat, 41),
+                (GraphicsFormat.R16G16_SFloat, 34), (GraphicsFormat.R8G8B8A8_UNorm, 28)
             };
             foreach (var (format, expected) in dxgiCases)
             {

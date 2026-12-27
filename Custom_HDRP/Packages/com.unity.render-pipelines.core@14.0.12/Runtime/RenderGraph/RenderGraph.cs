@@ -37,6 +37,17 @@ namespace UnityEngine.Experimental.Rendering.RenderGraphModule
         public RenderGraphObjectPool renderGraphPool;
         ///<summary>Render Graph default resources.</summary>
         public RenderGraphDefaultResources defaultResources;
+
+        internal bool allowEarlyTermination;
+        internal bool executionStopped;
+        internal readonly Stack<ProfilingSampler> openProfilingScopes = new Stack<ProfilingSampler>();
+
+        internal void StopExecution()
+        {
+            if (!allowEarlyTermination)
+                throw new InvalidOperationException("This render graph execution does not allow early termination.");
+            executionStopped = true;
+        }
     }
 
     /// <summary>
@@ -54,6 +65,8 @@ namespace UnityEngine.Experimental.Rendering.RenderGraphModule
         public ScriptableRenderContext scriptableRenderContext;
         ///<summary>Command Buffer used to execute graphic commands.</summary>
         public CommandBuffer commandBuffer;
+
+        internal bool allowEarlyTermination;
     }
 
     /// <summary>
@@ -326,6 +339,12 @@ namespace UnityEngine.Experimental.Rendering.RenderGraphModule
         Dictionary<int, ProfilingSampler> m_DefaultProfilingSamplers = new Dictionary<int, ProfilingSampler>();
         bool m_ExecutionExceptionWasRaised;
         RenderGraphContext m_RenderGraphContext = new RenderGraphContext();
+        GraphicsFence m_LastStoppableAsyncFence;
+        bool m_HasStoppableAsyncWork;
+
+        internal bool CanStopExecution => m_RenderGraphContext.allowEarlyTermination;
+        internal bool WasExecutionStopped => m_RenderGraphContext.executionStopped;
+        internal bool IsImportedTexture(in TextureHandle handle) => handle.IsValid() && m_Resources.GetTextureResource(handle.handle).imported;
         CommandBuffer m_PreviousCommandBuffer;
         int m_CurrentImmediatePassIndex;
         List<int>[] m_ImmediateModeResourceList = new List<int>[(int)RenderGraphResourceType.Count];
@@ -670,6 +689,10 @@ namespace UnityEngine.Experimental.Rendering.RenderGraphModule
             m_RenderGraphContext.renderContext = parameters.scriptableRenderContext;
             m_RenderGraphContext.renderGraphPool = m_RenderGraphPool;
             m_RenderGraphContext.defaultResources = m_DefaultResources;
+            m_RenderGraphContext.allowEarlyTermination = parameters.allowEarlyTermination && !m_DebugParameters.immediateMode;
+            m_RenderGraphContext.executionStopped = false;
+            m_RenderGraphContext.openProfilingScopes.Clear();
+            m_HasStoppableAsyncWork = false;
 
             if (m_DebugParameters.immediateMode)
             {
@@ -762,6 +785,8 @@ namespace UnityEngine.Experimental.Rendering.RenderGraphModule
                 builder.SetRenderFunc((ProfilingScopePassData data, RenderGraphContext ctx) =>
                 {
                     data.sampler.Begin(ctx.cmd);
+                    if (ctx.allowEarlyTermination)
+                        ctx.openProfilingScopes.Push(data.sampler);
                 });
             }
         }
@@ -780,6 +805,8 @@ namespace UnityEngine.Experimental.Rendering.RenderGraphModule
                 builder.SetRenderFunc((ProfilingScopePassData data, RenderGraphContext ctx) =>
                 {
                     data.sampler.End(ctx.cmd);
+                    if (ctx.allowEarlyTermination && ctx.openProfilingScopes.Count != 0)
+                        ctx.openProfilingScopes.Pop();
                 });
             }
         }
@@ -794,7 +821,7 @@ namespace UnityEngine.Experimental.Rendering.RenderGraphModule
         internal void ClearCompiledGraph()
         {
             ClearRenderPasses();
-            m_Resources.Clear(m_ExecutionExceptionWasRaised);
+            m_Resources.Clear(m_ExecutionExceptionWasRaised || WasExecutionStopped);
             m_RendererLists.Clear();
             for (int i = 0; i < (int)RenderGraphResourceType.Count; ++i)
                 m_CompiledResourcesInfos[i].Clear();
@@ -1502,6 +1529,14 @@ namespace UnityEngine.Experimental.Rendering.RenderGraphModule
                 for (int passIndex = 0; passIndex < m_CompiledPassInfos.size; ++passIndex)
                 {
                     ExecuteCompiledPass(ref m_CompiledPassInfos[passIndex], passIndex);
+                    if (WasExecutionStopped)
+                    {
+                        while (m_RenderGraphContext.openProfilingScopes.Count != 0)
+                            m_RenderGraphContext.openProfilingScopes.Pop().End(m_RenderGraphContext.cmd);
+                        if (m_HasStoppableAsyncWork)
+                            m_RenderGraphContext.cmd.WaitOnAsyncGraphicsFence(m_LastStoppableAsyncFence);
+                        break;
+                    }
                 }
             }
         }
@@ -1605,6 +1640,11 @@ namespace UnityEngine.Experimental.Rendering.RenderGraphModule
 
             if (passInfo.enableAsyncCompute)
             {
+                if (rgContext.allowEarlyTermination)
+                {
+                    m_LastStoppableAsyncFence = passInfo.needGraphicsFence ? passInfo.fence : rgContext.cmd.CreateAsyncGraphicsFence();
+                    m_HasStoppableAsyncWork = true;
+                }
                 // The command buffer has been filled. We can kick the async task.
                 rgContext.renderContext.ExecuteCommandBufferAsync(rgContext.cmd, ComputeQueueType.Background);
                 CommandBufferPool.Release(rgContext.cmd);

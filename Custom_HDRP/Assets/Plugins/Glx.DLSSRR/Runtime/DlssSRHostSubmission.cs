@@ -12,6 +12,13 @@ namespace Glx.DLSSRR.Runtime
         public readonly uint OpMask;
         public readonly IntPtr Callback;
         public readonly int EventId;
+        internal readonly SrBatchV1 NativeBatch;
+
+        internal SrHostDispatchTicket(in SrBatchV1 batch, IntPtr callback, int eventId)
+            : this(batch.batchId, batch.dispatchTicket, batch.opMask, callback, eventId)
+        {
+            NativeBatch = batch;
+        }
 
         public SrHostDispatchTicket(ulong batchId, int dispatchTicket, uint opMask, IntPtr callback, int eventId)
         {
@@ -20,6 +27,7 @@ namespace Glx.DLSSRR.Runtime
             OpMask = opMask;
             Callback = callback;
             EventId = eventId;
+            NativeBatch = default;
         }
 
         internal bool Valid => BatchId != 0 && DispatchTicket > 0 && (OpMask == 4 || OpMask == 7) &&
@@ -83,6 +91,7 @@ namespace Glx.DLSSRR.Runtime
         readonly List<ulong[]> m_HandedLeases = new List<ulong[]>();
         readonly ISrNativeRetirement m_Retirement;
         readonly SrKeyV1 m_Key;
+        readonly SrOwnedViewportTextures m_OwnedTextures;
         readonly Func<bool> m_PollHostResourcesReleased;
         SrReceiptV1 m_Receipt;
         SrCloseV1 m_Close;
@@ -109,7 +118,7 @@ namespace Glx.DLSSRR.Runtime
             in SrKeyV1 key, Func<bool> pollHostResourcesReleased)
             : this(native, leases, createBuffer, executor)
         {
-            if (!SameHeader(key.header, NativeSR.Header<SrKeyV1>()) || key.sessionGeneration == 0 ||
+            if (!NativeSR.SameHeader(key.header, NativeSR.Header<SrKeyV1>()) || key.sessionGeneration == 0 ||
                 key.deviceGeneration == 0 || key.resourceGeneration == 0 ||
                 key.viewportId == 0 || key.featureKind != 1)
                 throw new ArgumentException("Expected a reserved SR viewport key.", nameof(key));
@@ -118,17 +127,42 @@ namespace Glx.DLSSRR.Runtime
             m_PollHostResourcesReleased = pollHostResourcesReleased ?? throw new ArgumentNullException(nameof(pollHostResourcesReleased));
         }
 
+        internal DlssSRHostSubmission(ISrNativeDispatchAdapter native, DlssSRResourceLeaseTable leases,
+            Func<ISrHostCommandBuffer> createBuffer, ISrHostHandoffExecutor executor, ISrNativeRetirement retirement,
+            in SrKeyV1 key, SrOwnedViewportTextures textures)
+            : this(native, leases, createBuffer, executor, retirement, in key,
+                (textures ?? throw new ArgumentNullException(nameof(textures))).PollReleased)
+        {
+            m_OwnedTextures = textures;
+        }
+
+        internal DlssSRHostSubmission(DlssSRResourceLeaseTable leases, Func<ISrHostCommandBuffer> createBuffer,
+            ISrHostHandoffExecutor executor, in SrKeyV1 key, SrOwnedViewportTextures textures)
+            : this(new SrNativeFrameDispatch(in key, leases), leases, createBuffer, executor, new SrNativeRetirement(), in key, textures)
+        {
+        }
+
         public DlssSRResourceLeaseTable Leases => m_Leases;
         public bool Accepting => !m_Disposed && !m_Stopped && m_RetirementClock == null;
         internal bool RetirementTimedOut { get; private set; }
         public bool Quarantined => m_Stopped;
+
+        internal bool CanStage(int cameraId, uint viewId, in SrCapabilitySnapshot capability) =>
+            Accepting && !m_FrameHandoff && m_Prepared.Count == 0 && m_OwnedTextures != null &&
+            cameraId == m_Key.cameraId && viewId == m_Key.viewId && m_Key.sessionGeneration == capability.SessionGeneration &&
+            m_Key.deviceGeneration == capability.DeviceGeneration;
+
+        internal ulong ResourceGeneration => m_Key.resourceGeneration;
+        internal SrOwnedViewportTextures OwnedTextures => m_OwnedTextures;
 
         public bool TryBindResourceLease(in SrLeaseRequest request, in SrResolvedResource resource,
             out SrResourceBinding binding)
         {
             binding = default;
             return Accepting && (m_Retirement == null || (request.ViewId == m_Key.viewId &&
-                request.ResourceGeneration == m_Key.resourceGeneration)) && m_Leases.TryBind(in request, in resource, out binding);
+                request.ResourceGeneration == m_Key.resourceGeneration)) &&
+                (m_OwnedTextures == null || m_OwnedTextures.Matches(request.Slot, in resource)) &&
+                m_Leases.TryBind(in request, in resource, out binding);
         }
 
         public bool TryRetireResourceLease(ulong leaseId) => !m_Disposed && m_Leases.TryRetire(leaseId);
@@ -471,7 +505,7 @@ namespace Glx.DLSSRR.Runtime
                 return SrApiResult.Pending;
             if (received != SrApiResult.Ok)
                 return FaultRetirement(received);
-            if (!SameHeader(receipt.header, NativeSR.Header<SrReceiptV1>()) || !SameKey(in receipt.key, in m_Key) ||
+            if (!NativeSR.SameHeader(receipt.header, NativeSR.Header<SrReceiptV1>()) || !NativeSR.SameKey(in receipt.key, in m_Key) ||
                 receipt.releaseTicket != m_ReleaseTicket || receipt.reserved != 0)
                 return FaultRetirement(SrApiResult.StaleIdentity);
             if (receipt.completed == ulong.MaxValue)
@@ -525,7 +559,7 @@ namespace Glx.DLSSRR.Runtime
                     return SrApiResult.Pending;
                 if (read != SrApiResult.Ok)
                     return FaultRetirement(read);
-                if (!SameHeader(closed.header, NativeSR.Header<SrCloseV1>()) || closed.sessionGeneration != m_Key.sessionGeneration ||
+                if (!NativeSR.SameHeader(closed.header, NativeSR.Header<SrCloseV1>()) || closed.sessionGeneration != m_Key.sessionGeneration ||
                     closed.deviceGeneration != m_Key.deviceGeneration || closed.closeTicket != m_CloseTicket)
                     return FaultRetirement(SrApiResult.StaleIdentity);
                 if (closed.fenceObserved == ulong.MaxValue)
@@ -536,6 +570,8 @@ namespace Glx.DLSSRR.Runtime
                 if (m_CloseClock.Elapsed >= m_CloseTimeout)
                     return FaultRetirement(SrApiResult.Busy);
                 result = m_Close = closed;
+                if (m_Retirement is SrNativeRetirement)
+                    NativeSR.ObserveUnitySessionClose(in closed);
                 return SrApiResult.Ok;
             }
             catch (Exception)
@@ -592,12 +628,30 @@ namespace Glx.DLSSRR.Runtime
             return m_RetirementResult = failure == SrApiResult.Pending ? SrApiResult.InvalidState : failure;
         }
 
-        static bool SameHeader(SrHeaderV1 a, SrHeaderV1 b) => a.structSize == b.structSize && a.abiVersion == b.abiVersion;
-
-        static bool SameKey(in SrKeyV1 a, in SrKeyV1 b) => SameHeader(a.header, b.header) &&
-            a.sessionGeneration == b.sessionGeneration && a.deviceGeneration == b.deviceGeneration &&
-            a.resourceGeneration == b.resourceGeneration && a.cameraId == b.cameraId && a.viewId == b.viewId &&
-            a.viewportId == b.viewportId && a.featureKind == b.featureKind;
+        internal SrApiResult PollFrameResult(SrHostPreparedBatch batch, out SrOutcomeSnapshot outcome)
+        {
+            outcome = default;
+            if (!Accepting || m_FrameHandoff || batch == null || batch.State != SrHostBatchState.Handed ||
+                !m_HandedLeases.Contains(batch.LeaseIds))
+                return SrApiResult.InvalidState;
+            if (!(m_Native is SrNativeFrameDispatch native))
+                return SrApiResult.Unavailable;
+            SrApiResult status;
+            try
+            {
+                status = native.PollResult(in batch.Ticket, out outcome);
+            }
+            catch (Exception)
+            {
+                status = SrApiResult.Internal;
+            }
+            if (status != SrApiResult.Ok && status != SrApiResult.Pending)
+            {
+                Stop();
+                outcome = Fault(batch.Frame.FrameId, batch.Ticket.BatchId, SrHandoff.Handed, status);
+            }
+            return status;
+        }
 
         public SrOutcomeSnapshot SubmitFrame(in SrFrameSnapshot frame)
         {
@@ -642,7 +696,8 @@ namespace Glx.DLSSRR.Runtime
                     view.Request.ViewId != frame.ViewId || view.Request.ResourceGeneration != frame.ResourceGeneration ||
                     view.Binding.LeaseId != binding.LeaseId || view.Binding.X != binding.X || view.Binding.Y != binding.Y ||
                     view.Binding.Width != binding.Width || view.Binding.Height != binding.Height ||
-                    view.Binding.LogicalDxgi != binding.LogicalDxgi)
+                    view.Binding.LogicalDxgi != binding.LogicalDxgi ||
+                    (m_OwnedTextures != null && !m_OwnedTextures.Matches(slot, view.Resource)))
                 {
                     failure = SrApiResult.StaleIdentity;
                     return false;

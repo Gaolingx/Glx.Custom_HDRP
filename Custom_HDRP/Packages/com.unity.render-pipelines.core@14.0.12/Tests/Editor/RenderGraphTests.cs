@@ -26,6 +26,49 @@ namespace UnityEngine.Rendering.Tests
             public ComputeBufferHandle[] buffers = new ComputeBufferHandle[8];
         }
 
+        [Test]
+        public void EarlyTerminationSkipsTheConsumerAndDoesNotLeakToTheNextExecution()
+        {
+            using var cmd = new CommandBuffer();
+            var parameters = new RenderGraphParameters { commandBuffer = cmd, allowEarlyTermination = true };
+            int produced = 0, consumed = 0;
+            var sampler = new ProfilingSampler("Early termination coverage");
+            using (m_RenderGraph.RecordAndExecute(parameters))
+            {
+                m_RenderGraph.BeginProfilingSampler(sampler);
+                var output = m_RenderGraph.ImportTexture(null);
+                Assert.That(m_RenderGraph.IsImportedTexture(in output), Is.True);
+                using (var producer = m_RenderGraph.AddRenderPass<RenderGraphTestPassData>("Producer", out _))
+                {
+                    producer.WriteTexture(output);
+                    producer.SetRenderFunc<RenderGraphTestPassData>((_, ctx) =>
+                    {
+                        produced++;
+                        ctx.StopExecution();
+                    });
+                }
+                using (var consumer = m_RenderGraph.AddRenderPass<RenderGraphTestPassData>("Consumer", out _))
+                {
+                    consumer.ReadTexture(output);
+                    consumer.AllowPassCulling(false);
+                    consumer.SetRenderFunc<RenderGraphTestPassData>((_, _) => consumed++);
+                }
+                m_RenderGraph.EndProfilingSampler(sampler);
+            }
+            Assert.That(m_RenderGraph.WasExecutionStopped, Is.True);
+            Assert.That(produced, Is.EqualTo(1));
+            Assert.That(consumed, Is.Zero);
+            cmd.Clear();
+            using (m_RenderGraph.RecordAndExecute(parameters))
+            {
+                using var consumer = m_RenderGraph.AddRenderPass<RenderGraphTestPassData>("Next execution", out _);
+                consumer.AllowPassCulling(false);
+                consumer.SetRenderFunc<RenderGraphTestPassData>((_, _) => consumed++);
+            }
+            Assert.That(m_RenderGraph.WasExecutionStopped, Is.False);
+            Assert.That(consumed, Is.EqualTo(1));
+        }
+
         // Final output (back buffer) of render graph needs to be explicitly imported in order to know that the chain of dependency should not be culled.
         [Test]
         public void WriteToBackBufferNotCulled()

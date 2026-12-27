@@ -496,6 +496,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 executionName = renderRequest.hdCamera.name,
                 currentFrameIndex = m_FrameCount,
                 rendererListCulling = m_GlobalSettings.rendererListCulling,
+                allowEarlyTermination = renderRequest.hdCamera.StreamlineSRActiveRoute,
                 scriptableRenderContext = renderContext,
                 commandBuffer = commandBuffer
             }))
@@ -505,6 +506,11 @@ namespace UnityEngine.Rendering.HighDefinition
                     aovCustomPassBuffers, renderContext, commandBuffer);
             }
 
+            if (m_RenderGraph.WasExecutionStopped)
+            {
+                renderRequest.hdCamera.resetPostProcessingHistory = true;
+                return;
+            }
 
             if (aovRequest.isValid)
             {

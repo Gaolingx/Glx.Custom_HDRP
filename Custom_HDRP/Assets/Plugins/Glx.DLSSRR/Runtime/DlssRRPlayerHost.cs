@@ -175,6 +175,8 @@ namespace Glx.DLSSRR.Runtime
         ulong generation;
         int sdkStartId = -1;
         bool observationIssued, executionArmed, registered;
+        bool nativeHostTouched, sdkRetirementVerified, nativeRetirementVerified;
+        object srRetirementFence;
         bool quitRequested, quitDrained, finished;
         string state = "Starting";
         string stopReason;
@@ -245,6 +247,13 @@ namespace Glx.DLSSRR.Runtime
                 Debug.LogWarning("[Glx.DLSSRR] Player RR host: runtime service unavailable.");
                 yield break;
             }
+            srRetirementFence = RrHostRetirementFence.Begin();
+            if (srRetirementFence == null)
+            {
+                Debug.LogWarning("[Glx.DLSSRR] Player RR host not started: the previous Streamline session has not retired.");
+                Complete();
+                yield break;
+            }
             Exception failure = null;
             var work = Run();
             while (true)
@@ -265,7 +274,18 @@ namespace Glx.DLSSRR.Runtime
                 if (stopReason == null) stopReason = "failure";
                 Debug.LogError("[Glx.DLSSRR] Player RR host failed: " + failure);
             }
-            yield return Cleanup();
+            bool cleanupFinished = false;
+            try
+            {
+                var cleanup = Cleanup();
+                while (cleanup.MoveNext()) yield return cleanup.Current;
+                cleanupFinished = true;
+            }
+            finally
+            {
+                RrHostRetirementFence.Complete(srRetirementFence, cleanupFinished && (!nativeHostTouched || nativeRetirementVerified));
+                srRetirementFence = null;
+            }
             if (!failed && stopReason == null)
                 Debug.Log($"[Glx.DLSSRR] Player RR host stopped after {successfulFrames} successful RR frame(s).");
             else
@@ -307,6 +327,7 @@ namespace Glx.DLSSRR.Runtime
             Directory.CreateDirectory(logDirectory);
             Debug.Log($"[Glx.DLSSRR] Player RR host log directory: {logDirectory}");
 
+            nativeHostTouched = true;
             try
             {
                 NativeRREditorHost.glx_rr_editor_host_present_stop();
@@ -507,6 +528,7 @@ namespace Glx.DLSSRR.Runtime
         IEnumerator Cleanup()
         {
             state = "Stopping";
+            bool leaseRetirementVerified = true;
             if (backend != null)
             {
                 backend.StopExecutionAdmission();
@@ -574,6 +596,7 @@ namespace Glx.DLSSRR.Runtime
                         }
                         yield return null;
                     }
+                    leaseRetirementVerified = retired;
                     if (!retired) Debug.LogWarning("[Glx.DLSSRR] Player RR retirement did not complete; native session stays pinned.");
                 }
                 else if (backend.HasActiveRegistration)
@@ -593,6 +616,7 @@ namespace Glx.DLSSRR.Runtime
                         yield return null;
                     }
                 }
+                leaseRetirementVerified &= !backend.HasActiveRegistration && !backend.ExecutionAwaitingReceipt;
             }
             if (observationIssued && generation == 0)
             {
@@ -614,6 +638,7 @@ namespace Glx.DLSSRR.Runtime
                 var stop = ShutdownSdk(generation, sdkStartId);
                 while (stop.MoveNext()) yield return null;
                 RestoreHost();
+                nativeRetirementVerified = sdkRetirementVerified && leaseRetirementVerified;
             }
             else if (generation != 0 || sdkStartId >= 0)
             {
@@ -699,7 +724,8 @@ namespace Glx.DLSSRR.Runtime
             while ((status = NativeRREditorHost.glx_rr_editor_host_sdk_unload_result(deviceGeneration, stopId)) == RRResult.Pending &&
                    Time.realtimeSinceStartup < deadline)
                 yield return null;
-            if (status != RRResult.Ok)
+            sdkRetirementVerified = status == RRResult.Ok;
+            if (!sdkRetirementVerified)
                 Debug.LogWarning($"[Glx.DLSSRR] Player RR SDK unload result: {(int)status} {LastNativeError()}");
         }
 
@@ -716,6 +742,7 @@ namespace Glx.DLSSRR.Runtime
 
         void OnDestroy()
         {
+            RrHostRetirementFence.Complete(srRetirementFence, false);
             Application.wantsToQuit -= OnWantsToQuit;
         }
 

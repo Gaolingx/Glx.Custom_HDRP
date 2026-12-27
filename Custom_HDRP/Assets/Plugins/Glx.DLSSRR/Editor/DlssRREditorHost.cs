@@ -135,6 +135,9 @@ namespace Glx.DLSSRR.Editor
         const string WarmSessionKey = "Glx.DLSSRR.WarmEditorHost";
         const string LeavingPlay = "leaving Play Mode";
         const string NativeSessionQuarantinedKey = "Glx.DLSSRR.NativeSessionQuarantined";
+        const string SrRetirementUnverifiedKey = "Glx.DLSSRR.SrRetirementUnverified";
+        static object s_SrRetirementFence;
+        static bool s_SrFenceSdkIssued;
 
         [StructLayout(LayoutKind.Sequential, Pack = 8)]
         struct InitDesc
@@ -293,6 +296,15 @@ namespace Glx.DLSSRR.Editor
         [InitializeOnLoadMethod]
         static void Initialize()
         {
+            bool retirementUnverified = SessionState.GetBool(NativeSessionQuarantinedKey, false) ||
+                SessionState.GetBool(SrRetirementUnverifiedKey, false);
+            if (retirementUnverified)
+                RrHostRetirementFence.QuarantineEditorSession();
+            else if (HasWarmSession)
+            {
+                s_SrRetirementFence = RrHostRetirementFence.ResumeEditorWarmSession();
+                s_SrFenceSdkIssued = true;
+            }
             DlssRRBackendRegistry.RegisterProvider(ProvideBackend);
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
             CompilationPipeline.compilationStarted += _ =>
@@ -568,6 +580,12 @@ namespace Glx.DLSSRR.Editor
                     requirements.MaxWidth, requirements.MaxHeight, 0xF, requirements.ModeMask));
             AppliedQuality = service.RequestedQuality;
             AppliedPreset = service.RequestedPreset;
+            s_SrRetirementFence ??= RrHostRetirementFence.Begin();
+            if (s_SrRetirementFence == null || RrHostRetirementFence.State == SrTransitionState.UnknownOrFaulted)
+            {
+                Debug.LogWarning("[Glx.DLSSRR] Editor RR host not started: the previous Streamline session has not retired.");
+                return;
+            }
             ApplyNativeInfoQueueLogging(true);
             try
             {
@@ -575,6 +593,8 @@ namespace Glx.DLSSRR.Editor
             }
             catch (Exception cleanup)
             {
+                RrHostRetirementFence.Complete(s_SrRetirementFence, false);
+                SessionState.SetBool(SrRetirementUnverifiedKey, true);
                 Debug.LogWarning("[Glx.DLSSRR] Resetting stale native Editor RR host state failed: " + cleanup.Message);
                 return;
             }
@@ -585,6 +605,9 @@ namespace Glx.DLSSRR.Editor
 
         static void StartRun(IEnumerator run)
         {
+            if (s_SrRetirementFence == null)
+                return;
+            s_SrFenceSdkIssued |= HasWarmSession;
             EditorApplication.LockReloadAssemblies();
             s_ReloadLocked = true;
             s_Run = run;
@@ -655,8 +678,19 @@ namespace Glx.DLSSRR.Editor
                 try { disposable.Dispose(); }
                 catch (Exception cleanup) { CleanupError = (CleanupError ?? string.Empty) + " Run cleanup: " + cleanup.Message; }
             }
-            if (!HasWarmSession && (HostResetStatus != 0 || PresentRestoreStatus != 0))
-                SessionState.SetBool(NativeSessionQuarantinedKey, true);
+            if (!HasWarmSession)
+            {
+                bool hostRestored = HostResetStatus == 0 && PresentRestoreStatus == 0;
+                bool retired = hostRestored &&
+                    (!s_SrFenceSdkIssued || (SdkStopStatus == 0 && SdkUnloadStatus == 0 && SdkStopFenceTarget != 0));
+                RrHostRetirementFence.Complete(s_SrRetirementFence, retired);
+                if (!hostRestored)
+                    SessionState.SetBool(NativeSessionQuarantinedKey, true);
+                if (!retired)
+                    SessionState.SetBool(SrRetirementUnverifiedKey, true);
+                s_SrRetirementFence = null;
+                s_SrFenceSdkIssued = false;
+            }
             if (error != null) Error = error.ToString();
             if (string.IsNullOrEmpty(Error) && !string.IsNullOrEmpty(CleanupError)) Error = CleanupError;
             Completed = true;
@@ -1195,6 +1229,7 @@ namespace Glx.DLSSRR.Editor
                         Marshal.FreeCoTaskMem(config.app);
                         Marshal.FreeCoTaskMem(config.engine);
                     }
+                    s_SrFenceSdkIssued = true;
                     Issue(startCallback, sdkStartId, generation);
                     ulong startTarget, startCompleted;
                     while ((status = glx_rr_editor_host_sdk_result(generation, sdkStartId, out startTarget, out startCompleted)) == PendingStatus)

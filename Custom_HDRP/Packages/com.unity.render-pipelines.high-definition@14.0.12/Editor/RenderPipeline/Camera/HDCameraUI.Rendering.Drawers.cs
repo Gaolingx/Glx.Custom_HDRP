@@ -104,11 +104,15 @@ namespace UnityEditor.Rendering.HighDefinition
                         HDRenderPipeline.StreamlineSRRejection.InvalidOutputExtent => "The output extent is empty.",
                         HDRenderPipeline.StreamlineSRRejection.InvalidQuality => "The selected SR quality is not recognized.",
                         HDRenderPipeline.StreamlineSRRejection.InvalidInjectionPoint => "The selected SR injection point is not recognized.",
-                        HDRenderPipeline.StreamlineSRRejection.NoAdmittedBackend => "No production Streamline SR backend is admitted.",
+                        HDRenderPipeline.StreamlineSRRejection.NoAdmittedBackend => "No Streamline SR execution backend is registered for this host.",
                         HDRenderPipeline.StreamlineSRRejection.MotionVectorsDisabled => "Motion vectors are disabled in this camera's effective Frame Settings.",
                         HDRenderPipeline.StreamlineSRRejection.BackendUnavailable => "The registered Streamline SR provider is unavailable on this host.",
                         HDRenderPipeline.StreamlineSRRejection.OptimalSettingsRejected => "The Streamline SR provider rejected the optimal settings query.",
-                        HDRenderPipeline.StreamlineSRRejection.ExecutionPathUnavailable => "The Streamline SR host is available, but HDRP has not admitted its output for rendering.",
+                        HDRenderPipeline.StreamlineSRRejection.ExecutionPathUnavailable => "The registered Streamline SR backend does not support frame submission to HDRP.",
+                        HDRenderPipeline.StreamlineSRRejection.AOVNotAdmitted => "This camera requests AOV outputs, which are not supported by the SR route.",
+                        HDRenderPipeline.StreamlineSRRejection.IncompatibleCamera => "This camera uses an unsupported projection, custom render, or MSAA setting.",
+                        HDRenderPipeline.StreamlineSRRejection.InputExtentOutOfRange => "The resolved input size is outside the Streamline SR backend's supported range.",
+                        HDRenderPipeline.StreamlineSRRejection.RetirementPending => "Switching requires the previous Streamline session or viewport to retire.",
                         _ => null
                     };
                     if (reason != null)
