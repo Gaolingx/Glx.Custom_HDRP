@@ -191,6 +191,10 @@ uint32_t ReadAppId(const std::wstring& path)
         id = id * 10 + (bytes[i] - '0');
     }
     SecureZeroMemory(bytes, sizeof(bytes));
+#ifdef GLX_SR_B2_DEV_APPID_ZERO
+    // Development-phase deviation approved by the project owner: exactly "0" is accepted.
+    if (size == 1 && id == 0) return 0;
+#endif
     // Reject the pinned SDK's internal temporary/fallback ID (sl.api/internal.h).
     constexpr uint32_t kDisallowedTemporaryId = 100721531;
     if (!id || id > INT32_MAX || id == kDisallowedTemporaryId) Fail(invalid);

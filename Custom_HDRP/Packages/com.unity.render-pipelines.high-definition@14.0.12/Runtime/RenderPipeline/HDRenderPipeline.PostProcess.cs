@@ -176,6 +176,7 @@ namespace UnityEngine.Rendering.HighDefinition
         System.Random m_Random;
 
         bool m_DLSSPassEnabled = false;
+        bool m_StreamlineSROutputGuaranteed = false;
         Material m_DLSSBiasColorMaskMaterial;
         DLSSPass m_DLSSPass = null;
         void InitializePostProcess()
@@ -424,6 +425,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
             // Sanity check, cant run dlss unless the pass is not null
             m_DLSSPassEnabled = m_DLSSPass != null && camera.IsDLSSEnabled();
+            m_StreamlineSROutputGuaranteed = false;
 
             m_DebugExposureCompensation = m_CurrentDebugDisplaySettings.data.lightingDebugSettings.debugExposure;
 
@@ -685,7 +687,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
             if (DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost)
             {
-                if (hdCamera.IsDLSSEnabled())
+                if (hdCamera.IsDLSSEnabled() || hdCamera.StreamlineSRActiveRoute)
                 {
                     source = DoDLSSPasses(renderGraph, hdCamera, DynamicResolutionHandler.UpsamplerScheduleType.AfterPost, source, depthBuffer, motionVectors);
                 }
@@ -828,6 +830,23 @@ namespace UnityEngine.Rendering.HighDefinition
         TextureHandle DoDLSSPasses(RenderGraph renderGraph, HDCamera hdCamera, DynamicResolutionHandler.UpsamplerScheduleType upsamplerSchedule,
             TextureHandle source, TextureHandle depthBuffer, TextureHandle motionVectors)
         {
+            if (hdCamera.StreamlineSRActiveRoute)
+            {
+                if (!DLSSPass.ShouldDeclareStreamlineSRPass(hdCamera, upsamplerSchedule))
+                    return source;
+                hdCamera.RequestGpuExposureValue(GetExposureTexture(hdCamera));
+                float streamPreExposure = Mathf.Clamp(hdCamera.GpuExposureValue(), 0.35f, 2.0f);
+                var streamOutput = GetPostprocessUpsampledOutputHandle(hdCamera, renderGraph, "Streamline SR destination");
+                var streamFormat = GetPostprocessTextureFormat(hdCamera);
+                bool streamColorHdr = streamFormat == GraphicsFormat.B10G11R11_UFloatPack32 ||
+                    streamFormat == GraphicsFormat.R16G16B16A16_SFloat;
+                if (!DLSSPass.TryDeclareStreamlineSRPass(renderGraph, hdCamera, upsamplerSchedule, source, streamOutput,
+                        depthBuffer, motionVectors, default, default, streamPreExposure, streamColorHdr, out var srOutput))
+                    return source;
+                m_StreamlineSROutputGuaranteed = true;
+                SetCurrentResolutionGroup(renderGraph, hdCamera, ResolutionGroup.AfterDynamicResUpscale);
+                return srOutput;
+            }
             if (!m_DLSSPassEnabled || upsamplerSchedule != currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSInjectionPoint)
                 return source;
 
@@ -3180,8 +3199,8 @@ namespace UnityEngine.Rendering.HighDefinition
             bool stabilizeCoC = m_AntialiasingFS && hdCamera.antialiasing == HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
             bool isOrtho = hdCamera.camera.orthographic;
 
-            // If DLSS is enabled, we need to stabilize the CoC buffer (because the upsampled depth is jittered)
-            if (m_DLSSPassEnabled && currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSInjectionPoint == DynamicResolutionHandler.UpsamplerScheduleType.BeforePost)
+            // If DLSS is enabled (legacy baseline or Streamline SR), stabilize the CoC buffer.
+            if ((m_DLSSPassEnabled || hdCamera.StreamlineSRActiveRoute) && currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSInjectionPoint == DynamicResolutionHandler.UpsamplerScheduleType.BeforePost)
                 stabilizeCoC = true;
 
             // If Path tracing is enabled, then DoF is computed in the path tracer by sampling the lens aperure (when using the physical camera mode)
@@ -5325,7 +5344,7 @@ namespace UnityEngine.Rendering.HighDefinition
             {
                 // General
                 passData.postProcessEnabled = m_PostProcessEnabled;
-                passData.performUpsampling = !hdCamera.IsDLSSEnabled() && DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost;
+                passData.performUpsampling = !hdCamera.IsDLSSEnabled() && !m_StreamlineSROutputGuaranteed && DynamicResolutionHandler.instance.upsamplerSchedule == DynamicResolutionHandler.UpsamplerScheduleType.AfterPost;
                 passData.finalPassMaterial = m_FinalPassMaterial;
                 passData.hdCamera = hdCamera;
                 passData.blueNoise = blueNoise;

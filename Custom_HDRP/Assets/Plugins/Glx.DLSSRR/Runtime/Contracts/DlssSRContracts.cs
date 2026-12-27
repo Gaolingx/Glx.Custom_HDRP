@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 
 namespace Glx.DLSSRR.Contracts
@@ -6,6 +7,8 @@ namespace Glx.DLSSRR.Contracts
     public enum SrQuality : uint { Performance, Balanced, Quality, UltraPerformance, DLAA }
     public enum SrPreset : uint { Default, J, K, L, M }
     public enum SrExposurePolicy : uint { SdkAuto, ExternalTexture }
+    public enum SrResourceSlot : uint { InputColor = 1, OutputColor = 2, Depth = 3, MotionVectors = 4, Exposure = 5, BiasHint = 6 }
+    public enum SrResourceLifecycle : uint { OnlyNow, UntilEvaluate, UntilPresent }
     public enum SrHostScope : uint { Synthetic = 1, IsolatedHDRP, AdmittedEditor, AdmittedPlayer }
     public enum SrAvailability : uint { Unknown, Available, Unsupported, Unavailable }
     public enum SrHandoff : uint { NotHanded, Handed, Unknown }
@@ -146,6 +149,50 @@ namespace Glx.DLSSRR.Contracts
         }
     }
 
+    public readonly struct SrLeaseRequest
+    {
+        public readonly ulong FrameId, ResourceGeneration;
+        public readonly uint ViewId;
+        public readonly SrResourceSlot Slot;
+
+        public SrLeaseRequest(ulong frameId, uint viewId, ulong resourceGeneration, SrResourceSlot slot)
+        {
+            FrameId = frameId;
+            ViewId = viewId;
+            ResourceGeneration = resourceGeneration;
+            Slot = slot;
+        }
+    }
+
+    // Resolved HDRP resource facts handed to the host lease owner at the execution callback.
+    public readonly struct SrResolvedResource
+    {
+        public readonly IntPtr NativeResource;
+        public readonly ulong ResourceGeneration;
+        public readonly uint AllocationWidth, AllocationHeight, X, Y, Width, Height;
+        public readonly uint LogicalDxgi, BackingDxgi, Subresource, EntryState;
+        public readonly SrResourceLifecycle Lifecycle;
+
+        public SrResolvedResource(IntPtr nativeResource, ulong resourceGeneration, uint allocationWidth, uint allocationHeight,
+            uint x, uint y, uint width, uint height, uint logicalDxgi, uint backingDxgi, uint subresource,
+            uint entryState, SrResourceLifecycle lifecycle)
+        {
+            NativeResource = nativeResource;
+            ResourceGeneration = resourceGeneration;
+            AllocationWidth = allocationWidth;
+            AllocationHeight = allocationHeight;
+            X = x;
+            Y = y;
+            Width = width;
+            Height = height;
+            LogicalDxgi = logicalDxgi;
+            BackingDxgi = backingDxgi;
+            Subresource = subresource;
+            EntryState = entryState;
+            Lifecycle = lifecycle;
+        }
+    }
+
     public readonly struct SrFrameSnapshot
     {
         public readonly int CameraId;
@@ -212,6 +259,13 @@ namespace Glx.DLSSRR.Contracts
     {
         SrCapabilitySnapshot Capability { get; }
         SrOptimalSize GetOptimalSettings(in SrRequestSnapshot request);
+        // Last outcome published by Runtime; rejected, faulted or pending submissions are never active.
+        SrOutcomeSnapshot LastOutcome { get; }
+        // Execution facade: HDRP hands over a frozen frame snapshot; the host owns handoff and tickets.
+        SrOutcomeSnapshot SubmitFrame(in SrFrameSnapshot frame);
+        // Host-owned resource leases: bind resolved HDRP resources before freezing a frame snapshot.
+        bool TryBindResourceLease(in SrLeaseRequest request, in SrResolvedResource resource, out SrResourceBinding binding);
+        bool TryRetireResourceLease(ulong leaseId);
     }
 
     public static class DlssSRServiceRegistry

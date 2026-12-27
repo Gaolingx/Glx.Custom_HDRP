@@ -20,6 +20,26 @@ namespace Glx.DLSSRR.Tests.EditMode
             public SrOptimalSize GetOptimalSettings(in SrSettings settings) => throw new InvalidOperationException();
         }
 
+        sealed class SrServiceBackend : ISrBackend
+        {
+            public SrCapabilitySnapshot Capability { get; set; } =
+                new SrCapabilitySnapshot(true, SrAvailability.Available, SrHostScope.AdmittedEditor, 1, 2, 2, 14, 16, SrApiResult.Ok);
+            public SrApiResult OptimalReason = SrApiResult.Ok;
+            public int Queries;
+            public SrQuality LastQuality;
+            public SrSettings LastSettings;
+
+            public SrOptimalSize GetOptimalSettings(in SrSettings settings)
+            {
+                ++Queries;
+                LastQuality = settings.Quality;
+                LastSettings = settings;
+                return OptimalReason == SrApiResult.Ok
+                    ? new SrOptimalSize(1280, 720, 960, 540, 1600, 900, settings.Revision, SrApiResult.Ok)
+                    : new SrOptimalSize(0, 0, 0, 0, 0, 0, settings.Revision, OptimalReason);
+            }
+        }
+
         static string RequestStatus(string request, string provider) =>
             $"Streamline DLSS-SR requested: {request}; provider: {provider}. This is not an active rendering status.";
 
@@ -190,6 +210,153 @@ namespace Glx.DLSSRR.Tests.EditMode
             {
                 UnityEngine.Object.DestroyImmediate(go);
             }
+        }
+
+        [TestCase(true, false, "NoAdmittedBackend", "MotionVectorsDisabled")]
+        [TestCase(false, true, "NoAdmittedBackend", "MotionVectorsDisabled")]
+        [TestCase(true, true, "NoAdmittedBackend", "NoAdmittedBackend")]
+        [TestCase(true, false, "CameraPermissionOff", "CameraPermissionOff")]
+        [TestCase(true, false, "None", "None")]
+        public void HdrpRefinesOnlyOtherwiseEligibleSrRejectionUsingEffectiveMotionVectors(
+            bool cameraMotionVectors, bool assetMotionVectors, string preflight, string expected)
+        {
+            const string hdrp = "UnityEngine.Rendering.HighDefinition.";
+            const string runtime = ", Unity.RenderPipelines.HighDefinition.Runtime";
+            const System.Reflection.BindingFlags nonPublicStatic = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+            var pipeline = Type.GetType(hdrp + "HDRenderPipeline" + runtime, true);
+            var frameSettingsType = Type.GetType(hdrp + "FrameSettings" + runtime, true);
+            var pipelineSettingsType = Type.GetType(hdrp + "RenderPipelineSettings" + runtime, true);
+            var motionVectors = Enum.Parse(Type.GetType(hdrp + "FrameSettingsField" + runtime, true), "MotionVectors");
+            var pipelineSettings = pipelineSettingsType.GetMethod("NewDefault", nonPublicStatic).Invoke(null, null);
+            pipelineSettingsType.GetField("supportMotionVectors").SetValue(pipelineSettings, assetMotionVectors);
+            var frameSettings = Activator.CreateInstance(frameSettingsType);
+            frameSettingsType.GetMethod("SetEnabled").Invoke(frameSettings, new[] { motionVectors, (object)cameraMotionVectors });
+
+            var go = new GameObject("SR motion vectors fixture");
+            try
+            {
+                var sanitizeArgs = new[] { frameSettings, go.AddComponent<Camera>(), pipelineSettings };
+                frameSettingsType.GetMethod("Sanitize", nonPublicStatic).Invoke(null, sanitizeArgs);
+                var refine = pipeline.GetMethod("RefineStreamlineSRRejection", nonPublicStatic);
+                var reason = Enum.Parse(refine.ReturnType, preflight);
+                Assert.That(refine.Invoke(null, new[] { reason, sanitizeArgs[0] }).ToString(), Is.EqualTo(expected));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        static string QueryHdrpSrService(ISrBackend backend, RuntimePlatform platform, bool customQuality = false, uint quality = 2)
+        {
+            const string runtime = ", Unity.RenderPipelines.HighDefinition.Runtime";
+            const System.Reflection.BindingFlags nonPublicStatic = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+            var pipeline = Type.GetType("UnityEngine.Rendering.HighDefinition.HDRenderPipeline" + runtime, true);
+            var dataType = Type.GetType("UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData" + runtime, true);
+            var query = pipeline.GetMethod("QueryStreamlineSRService", nonPublicStatic);
+            var go = new GameObject("SR service query fixture");
+            DlssSRRuntimeService service = null;
+            try
+            {
+                go.AddComponent<Camera>();
+                var data = go.AddComponent(dataType);
+                dataType.GetField("deepLearningSuperSamplingUseCustomQualitySettings").SetValue(data, customQuality);
+                dataType.GetField("deepLearningSuperSamplingQuality").SetValue(data, quality);
+                var settingsType = query.GetParameters()[1].ParameterType;
+                var settings = Activator.CreateInstance(settingsType);
+                settingsType.GetField("enableDLSS").SetValue(settings, true);
+                settingsType.GetField("enabled").SetValue(settings, true);
+                settingsType.GetField("DLSSPerfQualitySetting").SetValue(settings, quality);
+                if (backend != null)
+                    Assert.IsTrue(DlssSRBackendRegistry.TryRegister(backend, out service));
+                return query.Invoke(null, new object[] { data, settings, new Vector2Int(1920, 1080), platform }).ToString();
+            }
+            finally
+            {
+                service?.Dispose();
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void HdrpSrServiceQueryWithoutProviderKeepsNoAdmittedBackend()
+        {
+            Assert.That(QueryHdrpSrService(null, RuntimePlatform.WindowsEditor), Is.EqualTo("NoAdmittedBackend"));
+        }
+
+        [Test]
+        public void HdrpSrServiceUnregisteredCapabilityKeepsNoAdmittedBackend()
+        {
+            var backend = new SrServiceBackend
+            {
+                Capability = new SrCapabilitySnapshot(false, SrAvailability.Available, SrHostScope.AdmittedEditor,
+                    1, 2, 2, 14, 16, SrApiResult.Unavailable)
+            };
+            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsEditor), Is.EqualTo("NoAdmittedBackend"));
+            Assert.That(backend.Queries, Is.Zero);
+        }
+
+        [TestCase(SrAvailability.Unknown)]
+        [TestCase(SrAvailability.Unsupported)]
+        [TestCase(SrAvailability.Unavailable)]
+        public void HdrpSrServiceUnavailableCapabilityReportsBackendUnavailable(SrAvailability availability)
+        {
+            var backend = new SrServiceBackend
+            {
+                Capability = new SrCapabilitySnapshot(true, availability, SrHostScope.AdmittedEditor,
+                    1, 2, 2, 14, 16, SrApiResult.Unavailable)
+            };
+            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsEditor), Is.EqualTo("BackendUnavailable"));
+            Assert.That(backend.Queries, Is.Zero);
+        }
+
+        [TestCase(SrHostScope.Synthetic)]
+        [TestCase(SrHostScope.IsolatedHDRP)]
+        [TestCase(SrHostScope.AdmittedPlayer)]
+        public void HdrpSrServiceRequiresHostMatchedAdmittedScope(SrHostScope scope)
+        {
+            var backend = new SrServiceBackend
+            {
+                Capability = new SrCapabilitySnapshot(true, SrAvailability.Available, scope, 1, 2, 2, 14, 16, SrApiResult.Ok)
+            };
+            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsEditor), Is.EqualTo("NoAdmittedBackend"));
+            Assert.That(backend.Queries, Is.Zero);
+        }
+
+        [Test]
+        public void HdrpSrServiceAdmittedProviderQueriesOptimalAndStopsAtUnwiredExecution()
+        {
+            var backend = new SrServiceBackend();
+            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsEditor, customQuality: true, quality: (uint)SrQuality.Balanced),
+                Is.EqualTo("ExecutionPathUnavailable"));
+            Assert.That(backend.Queries, Is.EqualTo(1));
+            Assert.That(backend.LastQuality, Is.EqualTo(SrQuality.Balanced));
+            Assert.That(backend.LastSettings.Width, Is.EqualTo(1920u));
+            Assert.That(backend.LastSettings.Height, Is.EqualTo(1080u));
+        }
+
+        [Test]
+        public void HdrpSrServicePlayerRequiresAdmittedPlayerScope()
+        {
+            var backend = new SrServiceBackend();
+            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsPlayer), Is.EqualTo("NoAdmittedBackend"));
+            Assert.That(backend.Queries, Is.Zero);
+
+            var playerBackend = new SrServiceBackend
+            {
+                Capability = new SrCapabilitySnapshot(true, SrAvailability.Available, SrHostScope.AdmittedPlayer,
+                    1, 2, 2, 14, 16, SrApiResult.Ok)
+            };
+            Assert.That(QueryHdrpSrService(playerBackend, RuntimePlatform.WindowsPlayer), Is.EqualTo("ExecutionPathUnavailable"));
+            Assert.That(playerBackend.Queries, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void HdrpSrServiceRejectedOptimalQueryReportsOptimalSettingsRejected()
+        {
+            var backend = new SrServiceBackend { OptimalReason = SrApiResult.SdkError };
+            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsEditor), Is.EqualTo("OptimalSettingsRejected"));
+            Assert.That(backend.Queries, Is.EqualTo(1));
         }
 
         [Test]

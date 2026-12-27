@@ -104,6 +104,10 @@ namespace UnityEditor.Rendering.HighDefinition
                         HDRenderPipeline.StreamlineSRRejection.InvalidQuality => "The selected SR quality is not recognized.",
                         HDRenderPipeline.StreamlineSRRejection.InvalidInjectionPoint => "The selected SR injection point is not recognized.",
                         HDRenderPipeline.StreamlineSRRejection.NoAdmittedBackend => "No production Streamline SR backend is admitted.",
+                        HDRenderPipeline.StreamlineSRRejection.MotionVectorsDisabled => "Motion vectors are disabled in this camera's effective Frame Settings.",
+                        HDRenderPipeline.StreamlineSRRejection.BackendUnavailable => "The registered Streamline SR provider is unavailable on this host.",
+                        HDRenderPipeline.StreamlineSRRejection.OptimalSettingsRejected => "The Streamline SR provider rejected the optimal settings query.",
+                        HDRenderPipeline.StreamlineSRRejection.ExecutionPathUnavailable => "Streamline SR is ready, but the HDRP SR execution path is not wired yet.",
                         _ => null
                     };
                     if (reason != null)

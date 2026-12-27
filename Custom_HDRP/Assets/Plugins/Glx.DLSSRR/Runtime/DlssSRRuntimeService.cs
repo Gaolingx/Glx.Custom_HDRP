@@ -49,6 +49,110 @@ namespace Glx.DLSSRR.Runtime
 
         internal static SrOptimalSize Rejected(ulong revision, SrApiResult reason) => new SrOptimalSize(0, 0, 0, 0, 0, 0, revision, reason);
 
+        public SrOutcomeSnapshot LastOutcome { get; private set; }
+
+        public SrOutcomeSnapshot SubmitFrame(in SrFrameSnapshot frame)
+        {
+            if (m_Disposed)
+                return Publish(Reject(frame.FrameId, SrApiResult.Unavailable));
+            var invalid = SrFrameRules.Validate(in frame);
+            if (invalid != SrApiResult.Ok)
+                return Publish(Reject(frame.FrameId, invalid));
+
+            SrCapabilitySnapshot capability;
+            try
+            {
+                capability = Capability;
+            }
+            catch (Exception)
+            {
+                return Publish(Fault(frame.FrameId, 0, SrApiResult.Internal, 0));
+            }
+            if (!capability.BackendRegistered)
+                return Publish(Reject(frame.FrameId, SrApiResult.Unavailable));
+            if (capability.Availability != SrAvailability.Available)
+                return Publish(Reject(frame.FrameId, capability.Reason == SrApiResult.Ok ? SrApiResult.Unavailable : capability.Reason));
+            if (capability.Scope < SrHostScope.Synthetic || capability.Scope > SrHostScope.AdmittedPlayer)
+                return Publish(Reject(frame.FrameId, SrApiResult.InvalidState));
+            if (frame.Settings.Preset != SrPreset.Default && capability.Scope != SrHostScope.Synthetic && capability.Scope != SrHostScope.IsolatedHDRP)
+                return Publish(Reject(frame.FrameId, SrApiResult.Unsupported));
+            if (!(m_Backend is ISrExecutionBackend execution))
+                return Publish(Reject(frame.FrameId, SrApiResult.Unavailable));
+
+            SrOutcomeSnapshot outcome;
+            try
+            {
+                outcome = execution.SubmitFrame(in frame);
+            }
+            catch (Exception)
+            {
+                return Publish(Fault(frame.FrameId, 0, SrApiResult.Internal, 0));
+            }
+            if (outcome.FrameId != frame.FrameId || !SrFrameRules.Consistent(in outcome))
+                return Publish(Fault(frame.FrameId, outcome.BatchId, SrApiResult.InvalidState, outcome.SdkResult));
+            return Publish(new SrOutcomeSnapshot(true, frame.FrameId, outcome.BatchId, outcome.Handoff, outcome.Outcome,
+                outcome.Disposition, outcome.Observation, outcome.Failure, outcome.SdkResult));
+        }
+
+        SrOutcomeSnapshot Publish(SrOutcomeSnapshot outcome)
+        {
+            LastOutcome = outcome;
+            return outcome;
+        }
+
+        public bool TryBindResourceLease(in SrLeaseRequest request, in SrResolvedResource resource, out SrResourceBinding binding)
+        {
+            binding = default;
+            if (m_Disposed || request.FrameId == 0 || request.ResourceGeneration == 0 ||
+                (uint)request.Slot < (uint)SrResourceSlot.InputColor || (uint)request.Slot > (uint)SrResourceSlot.BiasHint)
+                return false;
+            SrCapabilitySnapshot capability;
+            try
+            {
+                capability = Capability;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            if (!capability.BackendRegistered || capability.Availability != SrAvailability.Available ||
+                capability.Scope < SrHostScope.Synthetic || capability.Scope > SrHostScope.AdmittedPlayer)
+                return false;
+            if (!(m_Backend is ISrResourceLeaseBackend leases))
+                return false;
+            try
+            {
+                return leases.TryBindResourceLease(in request, in resource, out binding) && binding.LeaseId != 0;
+            }
+            catch (Exception)
+            {
+                binding = default;
+                return false;
+            }
+        }
+
+        public bool TryRetireResourceLease(ulong leaseId)
+        {
+            if (m_Disposed || leaseId == 0 || !(m_Backend is ISrResourceLeaseBackend leases))
+                return false;
+            try
+            {
+                return leases.TryRetireResourceLease(leaseId);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        static SrOutcomeSnapshot Reject(ulong frameId, SrApiResult failure) =>
+            new SrOutcomeSnapshot(true, frameId, 0, SrHandoff.NotHanded, SrOutcome.Rejected, SrDisposition.None,
+                SrSdkObservation.NoCall, failure, 0);
+
+        static SrOutcomeSnapshot Fault(ulong frameId, ulong batchId, SrApiResult failure, int sdkResult) =>
+            new SrOutcomeSnapshot(true, frameId, batchId, SrHandoff.Unknown, SrOutcome.Faulted, SrDisposition.SuppressConsumption,
+                SrSdkObservation.NoCall, failure, sdkResult);
+
         public void Dispose()
         {
             m_Disposed = true;
@@ -73,5 +177,10 @@ namespace Glx.DLSSRR.Runtime
         public static SrOptimalSize GetOptimalSettings(in SrRequestSnapshot request) =>
             DlssSRServiceRegistry.Service?.GetOptimalSettings(in request)
                 ?? DlssSRRuntimeService.Rejected(request.Settings.Revision, SrApiResult.Unavailable);
+
+        public static SrOutcomeSnapshot SubmitFrame(in SrFrameSnapshot frame) =>
+            DlssSRServiceRegistry.Service?.SubmitFrame(in frame)
+                ?? new SrOutcomeSnapshot(true, frame.FrameId, 0, SrHandoff.NotHanded, SrOutcome.Rejected,
+                    SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Unavailable, 0);
     }
 }

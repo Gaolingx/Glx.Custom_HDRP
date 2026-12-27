@@ -1296,6 +1296,10 @@ namespace UnityEngine.Rendering.HighDefinition
             return default;
         }
 
+        // Graph execution admission requires signed B2 evaluate results, per-host admission and
+        // executable downstream suppression gating for unknown handoff. Closed during wiring.
+        internal const bool StreamlineSRGraphAdmitted = false;
+
         internal enum StreamlineSRRejection
         {
             None,
@@ -1307,7 +1311,11 @@ namespace UnityEngine.Rendering.HighDefinition
             InvalidOutputExtent,
             InvalidQuality,
             InvalidInjectionPoint,
-            NoAdmittedBackend
+            NoAdmittedBackend,
+            MotionVectorsDisabled,
+            BackendUnavailable,
+            OptimalSettingsRejected,
+            ExecutionPathUnavailable
         }
 
         static StreamlineSRRejection GetStreamlineSRRejection(HDAdditionalCameraData hdCam, GlobalDynamicResolutionSettings settings,
@@ -1340,6 +1348,42 @@ namespace UnityEngine.Rendering.HighDefinition
             }
         }
 
+        static StreamlineSRRejection RefineStreamlineSRRejection(StreamlineSRRejection rejection, in FrameSettings frameSettings)
+        {
+            return rejection == StreamlineSRRejection.NoAdmittedBackend && !frameSettings.IsEnabled(FrameSettingsField.MotionVectors)
+                ? StreamlineSRRejection.MotionVectorsDisabled
+                : rejection;
+        }
+
+        static StreamlineSRRejection QueryStreamlineSRService(HDAdditionalCameraData hdCam, GlobalDynamicResolutionSettings settings,
+            Vector2Int output, RuntimePlatform platform)
+        {
+            var service = DlssSRServiceRegistry.Service;
+            if (service == null)
+                return StreamlineSRRejection.NoAdmittedBackend;
+            var capability = service.Capability;
+            if (!capability.BackendRegistered)
+                return StreamlineSRRejection.NoAdmittedBackend;
+            if (capability.Availability != SrAvailability.Available)
+                return StreamlineSRRejection.BackendUnavailable;
+            // A diagnostic or isolated provider is not a production admission for this host.
+            SrHostScope admittedScope = platform == RuntimePlatform.WindowsEditor ? SrHostScope.AdmittedEditor
+                : platform == RuntimePlatform.WindowsPlayer ? SrHostScope.AdmittedPlayer : (SrHostScope)0;
+            if (capability.Scope != admittedScope)
+                return StreamlineSRRejection.NoAdmittedBackend;
+
+            uint quality = hdCam.deepLearningSuperSamplingUseCustomQualitySettings
+                ? hdCam.deepLearningSuperSamplingQuality : settings.DLSSPerfQualitySetting;
+            var srSettings = new SrSettings((SrQuality)quality, SrPreset.Default, SrExposurePolicy.SdkAuto,
+                true, true, false, (uint)output.x, (uint)output.y, 1);
+            var request = new SrRequestSnapshot(true, true, true, 1, srSettings);
+            var optimal = service.GetOptimalSettings(in request);
+            if (optimal.Reason != SrApiResult.Ok)
+                return StreamlineSRRejection.OptimalSettingsRejected;
+            // HDRP has no Streamline SR execution path (pass, handoff, fallback) wired yet.
+            return StreamlineSRRejection.ExecutionPathUnavailable;
+        }
+
         static bool TrySelectClassicForStreamlineSR(HDAdditionalCameraData hdCam, Camera camera,
             GlobalDynamicResolutionSettings settings, bool cameraRequestedDynamicRes, bool xrEnabled)
         {
@@ -1349,6 +1393,7 @@ namespace UnityEngine.Rendering.HighDefinition
             hdCam.streamlineSRRejection = GetStreamlineSRRejection(hdCam, settings, cameraRequestedDynamicRes, xrEnabled,
                 Application.platform, SystemInfo.graphicsDeviceType, new Vector2Int(camera.pixelWidth, camera.pixelHeight));
             // A registered diagnostic provider is not a production admission.
+            hdCam.streamlineSRRouteActive = false;
             hdCam.cameraCanRenderDLSS = false;
             return true;
         }
@@ -2215,6 +2260,7 @@ namespace UnityEngine.Rendering.HighDefinition
 
                     var rrTarget = hdCam != null ? SetupRRCandidate(camera, xrPass, ref drsSettings) : default;
                     bool rrPinned = rrTarget != Vector2Int.zero;
+                    bool streamlineClassic = false;
                     if (rrPinned)
                     {
                         cameraRequestedDynamicRes = true;
@@ -2223,7 +2269,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     }
                     else
                     {
-                        bool streamlineClassic = TrySelectClassicForStreamlineSR(hdCam, camera, drsSettings, cameraRequestedDynamicRes, xrPass.enabled);
+                        streamlineClassic = TrySelectClassicForStreamlineSR(hdCam, camera, drsSettings, cameraRequestedDynamicRes, xrPass.enabled);
                         if (!streamlineClassic)
                             SetupDLSSForCameraDataAndDynamicResHandler(hdCam, camera, xrPass, cameraRequestedDynamicRes, ref drsSettings);
                         // On unpin, do not reapply last frame's cached forced fraction before the user/SR scaler.
@@ -2257,6 +2303,13 @@ namespace UnityEngine.Rendering.HighDefinition
                     // Start culling for all main cameras, setup RenderRequests for them and determine the list of visible realtime probes.
                     if (PrepareAndCullCamera(camera, xrPass, cameraRequestedDynamicRes, renderRequests, renderContext, out var request, rrTarget: rrTarget))
                     {
+                        if (streamlineClassic)
+                        {
+                            hdCam.streamlineSRRejection = RefineStreamlineSRRejection(hdCam.streamlineSRRejection, request.hdCamera.frameSettings);
+                            if (hdCam.streamlineSRRejection == StreamlineSRRejection.NoAdmittedBackend)
+                                hdCam.streamlineSRRejection = QueryStreamlineSRService(hdCam, drsSettings,
+                                    new Vector2Int(camera.pixelWidth, camera.pixelHeight), Application.platform);
+                        }
                         DetermineVisibleProbesForRequest(request, renderRequestIndicesWhereTheProbeIsVisible);
                     }
                 }
