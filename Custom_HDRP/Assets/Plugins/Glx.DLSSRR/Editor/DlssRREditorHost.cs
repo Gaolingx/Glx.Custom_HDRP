@@ -124,6 +124,7 @@ namespace Glx.DLSSRR.Editor
         const string PreviewTitleValue = "GLX DLSS-RR Editor Preview";
         const string EnableOptionPath = "Tools/DLSS-RR/Ray Reconstruction/Enable User Option";
         const string DisableOptionPath = "Tools/DLSS-RR/Ray Reconstruction/Disable User Option";
+        const string FollowPipelinePath = "Tools/DLSS-RR/Ray Reconstruction/Follow Pipeline Asset";
         const string InfoQueueLoggingPath = "Tools/DLSS-RR/Ray Reconstruction/Log D3D12 InfoQueue";
         static readonly string[] InfoQueueLoggingForceFlags =
             { "-glxRRReleaseInfoQueueProbe", "-glxRRLocalEditorHost" };
@@ -307,6 +308,7 @@ namespace Glx.DLSSRR.Editor
             }
             DlssRRBackendRegistry.RegisterProvider(ProvideBackend);
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
+            EditorApplication.update += WatchPipeline;
             CompilationPipeline.compilationStarted += _ =>
             {
                 s_CompilationFailed = false;
@@ -327,33 +329,49 @@ namespace Glx.DLSSRR.Editor
         static HDRenderPipelineAsset ActivePipeline() =>
             (QualitySettings.renderPipeline ?? GraphicsSettings.currentRenderPipeline) as HDRenderPipelineAsset;
 
+        static bool PipelineAllowsRR()
+        {
+            var pipeline = ActivePipeline();
+            return pipeline && pipeline.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction;
+        }
+
         static bool ProvideBackend(DlssRRConfiguration configuration, out IDlssRRBackend backend, out string reason)
         {
             backend = null;
             reason = string.Empty;
-            if (!DlssRRUserSettings.RayReconstructionEnabled)
-            {
-                reason = "RR user option is off.";
-                return false;
-            }
             if (Application.platform != RuntimePlatform.WindowsEditor || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12)
             {
                 reason = "RR Editor host requires Windows D3D12.";
                 return false;
             }
-            var pipeline = ActivePipeline();
-            if (!pipeline || !pipeline.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction)
+            if (!PipelineAllowsRR())
             {
                 reason = "Active HDRP pipeline asset does not allow DLSS Ray Reconstruction.";
+                return false;
+            }
+            if (!DlssRRUserSettings.ResolveRayReconstructionRequested(true))
+            {
+                reason = "RR local override is disabled.";
                 return false;
             }
             backend = new DeferredBackend();
             return true;
         }
 
+        static bool s_LastPipelineAllowsRR;
+
+        static void WatchPipeline()
+        {
+            var allows = PipelineAllowsRR();
+            if (Application.isPlaying && EditorApplication.isPlayingOrWillChangePlaymode &&
+                allows && !s_LastPipelineAllowsRR && !Active && s_StopReason == null)
+                StartIfAllowed();
+            s_LastPipelineAllowsRR = allows;
+        }
+
         static void OnPlayModeChanged(PlayModeStateChange state)
         {
-            if (state == PlayModeStateChange.EnteredPlayMode && DlssRRUserSettings.RayReconstructionEnabled)
+            if (state == PlayModeStateChange.EnteredPlayMode && PipelineAllowsRR())
                 StartIfAllowed();
             else if (state == PlayModeStateChange.ExitingPlayMode)
             {
@@ -373,13 +391,13 @@ namespace Glx.DLSSRR.Editor
         {
             SessionState.SetBool(ResumeAfterReloadKey, s_ReloadRequested && !s_QuitRequested && !s_ExitPlayRequested &&
                 !Active && HostResetStatus == 0 && PresentRestoreStatus == 0 && Application.isPlaying &&
-                EditorApplication.isPlayingOrWillChangePlaymode && DlssRRUserSettings.RayReconstructionEnabled);
+                EditorApplication.isPlayingOrWillChangePlaymode && PipelineAllowsRR());
         }
 
         static void ResumeAfterReload()
         {
             SessionState.EraseBool(ResumeAfterReloadKey);
-            if (!Application.isPlaying || !DlssRRUserSettings.RayReconstructionEnabled) return;
+            if (!Application.isPlaying || !PipelineAllowsRR()) return;
             StartIfAllowed();
         }
 
@@ -397,7 +415,8 @@ namespace Glx.DLSSRR.Editor
         {
             if (DlssRRServiceRegistry.Service is IDlssRRRuntimeService service)
                 return service.RequestedMode == DlssRRRequestedMode.RayReconstruction;
-            return DlssRRUserSettings.RayReconstructionEnabled;
+            return DlssRRUserSettings.HasSavedRayReconstructionChoice
+                ? DlssRRUserSettings.RayReconstructionEnabled : PipelineAllowsRR();
         }
 
         [MenuItem(EnableOptionPath, true)]
@@ -424,7 +443,7 @@ namespace Glx.DLSSRR.Editor
             if (!DlssRRUserSettings.SetRayReconstructionEnabled(true))
                 Debug.LogWarning("[Glx.DLSSRR] User option saved, but the active runtime mode is locked by command-line configuration.");
             if (EditorApplication.isPlaying) StartIfAllowed();
-            else Debug.Log("[Glx.DLSSRR] User option enabled. Enter Play Mode with an RR-enabled HDRP pipeline asset to run the Editor host.");
+            else Debug.Log("[Glx.DLSSRR] Local RR override enabled. RR runs when the active HDRP pipeline asset allows DLSS Ray Reconstruction.");
         }
 
         [MenuItem(DisableOptionPath)]
@@ -433,6 +452,25 @@ namespace Glx.DLSSRR.Editor
             DlssRRUserSettings.SetRayReconstructionEnabled(false);
             if (Active) RequestStop();
             else CloseWarmSession();
+        }
+
+        [MenuItem(FollowPipelinePath, true)]
+        static bool ValidateMenuFollowPipeline()
+        {
+            var saved = DlssRRUserSettings.HasSavedRayReconstructionChoice;
+            Menu.SetChecked(FollowPipelinePath, !saved);
+            return saved;
+        }
+
+        [MenuItem(FollowPipelinePath)]
+        static void MenuFollowPipeline()
+        {
+            DlssRRUserSettings.ClearSavedChoice();
+            if (DlssRRServiceRegistry.Service is DLSSRRRuntimeService service &&
+                !service.TryClearUserOverride(out var reason))
+                Debug.LogWarning($"[Glx.DLSSRR] Local override cleared, but runtime mode stayed unchanged: {reason}");
+            if (EditorApplication.isPlaying) StartIfAllowed();
+            else Debug.Log("[Glx.DLSSRR] Local RR override cleared; RR follows the active HDRP pipeline asset.");
         }
 
         static bool InfoQueueLoggingForcedByCommandLine =>
@@ -527,20 +565,14 @@ namespace Glx.DLSSRR.Editor
                 if (s_StopReason != null) s_StartAfterStop = true;
                 return;
             }
-            if (!DlssRRUserSettings.RayReconstructionEnabled)
-            {
-                Debug.Log("[Glx.DLSSRR] Editor RR host not started: explicit user option is off.");
-                return;
-            }
             if (SessionState.GetBool(NativeSessionQuarantinedKey, false))
             {
                 Debug.LogWarning("[Glx.DLSSRR] Restart the Editor before using RR again: the previous native session did not retire safely.");
                 return;
             }
-            if (Application.isBatchMode || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12 ||
-                !Environment.GetCommandLineArgs().Contains("-force-d3d12-debug", StringComparer.OrdinalIgnoreCase))
+            if (Application.isBatchMode || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Editor RR requires a graphical Windows D3D12 session started with -force-d3d12-debug; falling back to Classic.");
+                Debug.LogWarning("[Glx.DLSSRR] Editor RR requires a graphical Windows D3D12 session (set Windows Graphics API to D3D12 or launch the Editor with -force-d3d12); falling back to Classic.");
                 return;
             }
             var plugins = Path.Combine(Application.dataPath, "Plugins/Glx.DLSSRR/x86_64");
@@ -568,9 +600,10 @@ namespace Glx.DLSSRR.Editor
                 Debug.LogWarning("[Glx.DLSSRR] Runtime RR service is unavailable; falling back to Classic.");
                 return;
             }
+            service.SetPipelineAllowsRayReconstruction(true);
             if (service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
             {
-                Debug.LogWarning("[Glx.DLSSRR] RR user option is on but the runtime service did not switch to RayReconstruction; falling back to Classic.");
+                Debug.LogWarning("[Glx.DLSSRR] Editor RR host not started: RR is not requested (a disabled local override or CLI mode may block it; use Tools > DLSS-RR > Ray Reconstruction > Follow Pipeline Asset to clear the local override).");
                 return;
             }
             DlssRREditorHostSettings.ApplyTo(service);
@@ -1019,7 +1052,7 @@ namespace Glx.DLSSRR.Editor
             {
                 if (s_StopReason != null) return s_StopReason;
                 if (!Application.isPlaying) return "Play Mode ended";
-                if (!DlssRRUserSettings.RayReconstructionEnabled || service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
+                if (service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
                     return "RR is no longer requested";
                 if (!ReferenceEquals(DlssRRServiceRegistry.Service, service) || service.RequestedQuality != requestedQuality ||
                     service.RequestedPreset != requestedPreset || service.RequestedInputWidth != requestedInputWidth ||
@@ -1284,9 +1317,8 @@ namespace Glx.DLSSRR.Editor
                 Require(binding.CertifyContent(Array.Empty<ulong>()), "Could not certify the signed Sponza Camera_1 content.");
                 Require(service.QuerySupport(out var supportCode, out var supportReason),
                     $"RR SDK support query failed: {supportCode} {supportReason}");
-                Require(service.RequestedMode == DlssRRRequestedMode.RayReconstruction &&
-                    DlssRRUserSettings.RayReconstructionEnabled,
-                    "The explicit RR user option was disabled before registration.");
+                Require(service.RequestedMode == DlssRRRequestedMode.RayReconstruction,
+                    "RR is no longer requested before registration.");
                 var outputSize = new Vector2Int(TargetWidth, TargetHeight);
                 Require(service.TryGetInputSizeRange((uint)outputSize.x, (uint)outputSize.y, service.RequestedQuality,
                         out var optimalW, out var optimalH, out var minW, out var minH, out var maxW, out var maxH,
@@ -1540,7 +1572,7 @@ namespace Glx.DLSSRR.Editor
                     Require(observed == generation, "Unity changed its D3D12 device generation during observation.");
                 }
                 if (gameView && s_StopReason == LeavingPlay && !s_QuitRequested && !s_ReloadRequested &&
-                    SdkStartTarget != 0 && s_Window && IsWindow(hwnd) && DlssRRUserSettings.RayReconstructionEnabled &&
+                    SdkStartTarget != 0 && s_Window && IsWindow(hwnd) && PipelineAllowsRR() &&
                     glx_rr_editor_host_present_candidate(generation) == 0)
                 {
                     if (backend != null) CheckNative(glx_rr_editor_host_end_user_execution(generation), "retire Play admission");

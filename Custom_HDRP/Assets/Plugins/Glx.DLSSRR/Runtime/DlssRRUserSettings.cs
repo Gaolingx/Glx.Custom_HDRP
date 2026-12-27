@@ -3,7 +3,8 @@ using UnityEngine;
 
 namespace Glx.DLSSRR.Runtime
 {
-    // Explicit runtime opt-in shared by Editor and Player. Capability never turns this on.
+    // Local runtime override shared by Editor and Player. Without a saved override, RR follows
+    // the active HDRP pipeline asset's Allow DLSS Ray Reconstruction setting.
     public static class DlssRRUserSettings
     {
         public const string RayReconstructionPreferenceKey = "Glx.DLSSRR.UserOption.RayReconstruction";
@@ -13,6 +14,9 @@ namespace Glx.DLSSRR.Runtime
 
         public static bool RayReconstructionEnabled =>
             PlayerPrefs.GetInt(RayReconstructionPreferenceKey, 0) != 0;
+
+        public static bool ResolveRayReconstructionRequested(bool pipelineAllowsRayReconstruction) =>
+            HasSavedRayReconstructionChoice ? RayReconstructionEnabled : pipelineAllowsRayReconstruction;
 
         public static bool SetRayReconstructionEnabled(bool enabled)
         {

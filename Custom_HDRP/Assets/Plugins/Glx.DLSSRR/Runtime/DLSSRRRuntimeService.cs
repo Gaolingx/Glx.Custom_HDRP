@@ -65,6 +65,7 @@ namespace Glx.DLSSRR.Runtime
         DlssRRPreset preset;
         uint requestedInputWidth, requestedInputHeight;
         bool checkedSupport, initialized, disposed, deviceInvalidated;
+        bool pipelinePermissionKnown, pipelineAllowsRayReconstruction, userModeOverride;
         uint revision;
         public DlssRRSupport Support { get; private set; }
         public uint Revision => revision;
@@ -86,7 +87,14 @@ namespace Glx.DLSSRR.Runtime
         public DlssRRRequestedMode RequestedMode
         {
             get => requested;
-            set { if (!lockMode && requested != value && value >= 0 && value <= DlssRRRequestedMode.RayReconstruction) { requested = value; Changed(); } }
+            set
+            {
+                if (lockMode || value < 0 || value > DlssRRRequestedMode.RayReconstruction) return;
+                userModeOverride = true;
+                if (requested == value) return;
+                requested = value;
+                Changed();
+            }
         }
 
         public bool TrySetUserMode(DlssRRRequestedMode mode, out string reason)
@@ -101,6 +109,34 @@ namespace Glx.DLSSRR.Runtime
             reason = string.Empty;
             RequestedMode = mode;
             return true;
+        }
+
+        public void SetPipelineAllowsRayReconstruction(bool allowed)
+        {
+            if (disposed) return;
+            pipelinePermissionKnown = true;
+            pipelineAllowsRayReconstruction = allowed;
+            ApplyPipelinePermission();
+        }
+
+        public bool TryClearUserOverride(out string reason)
+        {
+            if (disposed) { reason = "Service stopped"; return false; }
+            if (lockMode) { reason = "Mode is locked by command-line configuration"; return false; }
+            userModeOverride = false;
+            ApplyPipelinePermission();
+            reason = string.Empty;
+            return true;
+        }
+
+        void ApplyPipelinePermission()
+        {
+            if (lockMode || userModeOverride || !pipelinePermissionKnown) return;
+            var target = pipelineAllowsRayReconstruction
+                ? DlssRRRequestedMode.RayReconstruction : DlssRRRequestedMode.Off;
+            if (requested == target) return;
+            requested = target;
+            Changed();
         }
 
         public bool TryInstallBackend(IDlssRRBackend replacement, out string reason)

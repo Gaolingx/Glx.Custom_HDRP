@@ -3033,7 +3033,7 @@ void UNITY_INTERFACE_API registerEditorRenderBuffers(int id, void* data) noexcep
         r.buffers[GLX_RR_SEMANTIC_SSS] != nullptr, r.slots, trusted, r.storage);
 }
 
-Status recordEditorFallback(ID3D12GraphicsCommandList& list, ID3D12DebugCommandList& debug, const n4::FrameWork& work)
+Status recordEditorFallback(ID3D12GraphicsCommandList& list, ID3D12DebugCommandList* debug, const n4::FrameWork& work)
 {
     const EditorBarrierPhase phase("fallback_copy");
     auto& graphics = *unityHost.d3d;
@@ -3046,8 +3046,8 @@ Status recordEditorFallback(ID3D12GraphicsCommandList& list, ID3D12DebugCommandL
         return {GLX_RR_E_INVALID_ARG, "Editor fallback backing formats are not copy-compatible"};
     graphics.RequestResourceState(src, D3D12_RESOURCE_STATE_COPY_SOURCE);
     graphics.RequestResourceState(dst, D3D12_RESOURCE_STATE_COPY_DEST);
-    if (!debug.AssertResourceState(src, 0, D3D12_RESOURCE_STATE_COPY_SOURCE) ||
-        !debug.AssertResourceState(dst, 0, D3D12_RESOURCE_STATE_COPY_DEST))
+    if (debug && (!debug->AssertResourceState(src, 0, D3D12_RESOURCE_STATE_COPY_SOURCE) ||
+        !debug->AssertResourceState(dst, 0, D3D12_RESOURCE_STATE_COPY_DEST)))
         return {GLX_RR_E_DEVICE, "Editor fallback copy states not established"};
     list.CopyResource(dst, src);
     graphics.NotifyResourceState(src, D3D12_RESOURCE_STATE_COPY_SOURCE, false);
@@ -3055,7 +3055,7 @@ Status recordEditorFallback(ID3D12GraphicsCommandList& list, ID3D12DebugCommandL
     return ok;
 }
 
-Status editorTagStates(ID3D12DebugCommandList& debug, const n4::FrameWork& work, bool enter)
+Status editorTagStates(ID3D12DebugCommandList* debug, const n4::FrameWork& work, bool enter)
 {
     const EditorBarrierPhase phase(enter ? "tag_state_request" : "tag_state_notify");
     auto& graphics = *unityHost.d3d;
@@ -3063,16 +3063,17 @@ Status editorTagStates(ID3D12DebugCommandList& debug, const n4::FrameWork& work,
         auto* texture = work.textures.slots[semantic].Get();
         const auto state = static_cast<D3D12_RESOURCE_STATES>(work.frame.slots[semantic].resourceState);
         if (enter) graphics.RequestResourceState(texture, state);
-        if (!debug.AssertResourceState(texture, 0, state))
+        if (debug && !debug->AssertResourceState(texture, 0, state))
             return {GLX_RR_E_DEVICE, enter ? "Editor tag entry state not established" : "SDK did not restore Editor tag state"};
         if (!enter) graphics.NotifyResourceState(texture, state, semantic == n3::output);
     }
     return ok;
 }
 
-Status recordEditorTagStateRoundTrip(ID3D12GraphicsCommandList& list, ID3D12DebugCommandList& debug,
+Status recordEditorTagStateRoundTrip(ID3D12GraphicsCommandList& list, ID3D12DebugCommandList* debug,
     const n4::FrameWork& work, uint32_t& observedSlots)
 {
+    if (!debug) return {GLX_RR_E_UNAVAILABLE, "Editor tag-state round-trip proof requires the D3D12 debug layer"};
     auto entry = editorTagStates(debug, work, true);
     if (entry.code != GLX_RR_OK) return entry;
     D3D12_RESOURCE_BARRIER barriers[n3::fallback - 1]{};
@@ -3092,7 +3093,7 @@ Status recordEditorTagStateRoundTrip(ID3D12GraphicsCommandList& list, ID3D12Debu
         list.ResourceBarrier(count, barriers);
         for (UINT i = 0; i < count; ++i) {
             auto& tr = barriers[i].Transition;
-            readStates &= debug.AssertResourceState(tr.pResource, 0, tr.StateAfter) != FALSE;
+            readStates &= debug->AssertResourceState(tr.pResource, 0, tr.StateAfter) != FALSE;
             std::swap(tr.StateBefore, tr.StateAfter);
         }
         list.ResourceBarrier(count, barriers);
@@ -3122,11 +3123,12 @@ Status allocateEditorFrame(ID3D12GraphicsCommandList& list, const n4::BootstrapW
     auto& graphics = *unityHost.d3d;
     const auto& work = batch.firstFrame;
     const auto& frame = work.frame;
-    n4::ComPtr<ID3D12DebugCommandList> debug;
-    if (FAILED(list.QueryInterface(IID_PPV_ARGS(debug.GetAddressOf()))))
-        return {GLX_RR_E_UNAVAILABLE, "allocation control requires D3D12 resource state assertions"};
+    n4::ComPtr<ID3D12DebugCommandList> debugHolder;
+    ID3D12DebugCommandList* debug = nullptr;
+    if (SUCCEEDED(list.QueryInterface(IID_PPV_ARGS(debugHolder.GetAddressOf()))))
+        debug = debugHolder.Get();
     if (!editorRegistration.liveExecution()) {
-        const auto fallback = recordEditorFallback(list, *debug.Get(), work);
+        const auto fallback = recordEditorFallback(list, debug, work);
         if (fallback.code != GLX_RR_OK) return fallback;
     }
     safe = true;
@@ -3161,7 +3163,8 @@ Status allocateEditorFrame(ID3D12GraphicsCommandList& list, const n4::BootstrapW
         auto* texture = work.textures.slots[semantic].Get();
         const auto state = static_cast<D3D12_RESOURCE_STATES>(frame.slots[semantic].resourceState);
         graphics.RequestResourceState(texture, state);
-        if (!debug->AssertResourceState(texture, 0, state)) return {GLX_RR_E_DEVICE, "allocation tag state not established"};
+        if (debug && !debug->AssertResourceState(texture, 0, state))
+            return {GLX_RR_E_DEVICE, "allocation tag state not established"};
         auto& resource = resources[semantic - 1];
         resource.native = texture;
         resource.state = state;
@@ -3188,7 +3191,8 @@ Status allocateEditorFrame(ID3D12GraphicsCommandList& list, const n4::BootstrapW
     for (unsigned semantic = 1; semantic <= frame.tagCount; ++semantic) {
         auto* texture = work.textures.slots[semantic].Get();
         const auto state = static_cast<D3D12_RESOURCE_STATES>(frame.slots[semantic].resourceState);
-        if (!debug->AssertResourceState(texture, 0, state)) return {GLX_RR_E_DEVICE, "allocation did not restore tag resource state"};
+        if (debug && !debug->AssertResourceState(texture, 0, state))
+            return {GLX_RR_E_DEVICE, "allocation did not restore tag resource state"};
         graphics.NotifyResourceState(texture, state, semantic == n3::output);
     }
     if (cleared.code != GLX_RR_OK) return cleared;
@@ -3202,8 +3206,10 @@ bool recordEditorFrame(ID3D12GraphicsCommandList& list, const n4::FencePoint& po
     const auto& r = editorRegistration;
     const auto generation = r.key.deviceGeneration;
     auto& host = *editorGenerations;
-    n4::ComPtr<ID3D12DebugCommandList> debug;
-    if (FAILED(list.QueryInterface(IID_PPV_ARGS(debug.GetAddressOf())))) return false;
+    n4::ComPtr<ID3D12DebugCommandList> debugHolder;
+    ID3D12DebugCommandList* debug = nullptr;
+    if (SUCCEEDED(list.QueryInterface(IID_PPV_ARGS(debugHolder.GetAddressOf()))))
+        debug = debugHolder.Get();
     const auto api = r.liveExecution() && editorExecutionBudget.permitsFrame(a.ordinal, a.frameIndex, r.key.viewportId) ?
         editorEvaluationApi() : n4::EditorEvaluationApi{};
     const bool beforeEvaluate = r.liveExecution() && editorExecutionBudget.beforeEvaluateOnly();
@@ -3223,14 +3229,14 @@ bool recordEditorFrame(ID3D12GraphicsCommandList& list, const n4::FencePoint& po
     if (!frame || frame->frame.index != a.frameIndex) return false;
     if (r.liveExecution()) a.sdkReset = frame->frame.constants.reset == sl::Boolean::eTrue;
     if (roundTrip) {
-        const auto stages = recordEditorTagStateRoundTrip(list, *debug.Get(), *frame, a.stateRoundTripSlots);
+        const auto stages = recordEditorTagStateRoundTrip(list, debug, *frame, a.stateRoundTripSlots);
         if (stages.code != GLX_RR_OK) { record(stages); return false; }
     }
     const EditorBarrierPhase phase("record_evaluation");
     auto result = n4::recordEditorEvaluation(*frame, &list, r.liveExecution() && a.sdk.code == GLX_RR_OK,
         api, r.liveExecution() && !beforeEvaluate ? &editorExecutionBudget : nullptr, a.ordinal, a.evaluate,
-        [&](bool enter) { return editorTagStates(*debug.Get(), *frame, enter); },
-        [&] { return recordEditorFallback(list, *debug.Get(), *frame); });
+        [&](bool enter) { return editorTagStates(debug, *frame, enter); },
+        [&] { return recordEditorFallback(list, debug, *frame); });
     if (r.liveExecution() && a.tickets.allocate && a.sdk.code != GLX_RR_OK && result.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK)
         result.status = a.sdk;
     record(result.status);

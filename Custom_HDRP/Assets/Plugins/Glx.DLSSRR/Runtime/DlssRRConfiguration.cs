@@ -62,6 +62,7 @@ namespace Glx.DLSSRR.Runtime
             var q = defaults ? defaults.quality : DlssRRQualityMode.Quality;
             var p = defaults ? defaults.preset : DlssRRPreset.Default;
             lockMode = lockQuality = lockPreset = false;
+            userModeOverride = pipelinePermissionKnown = pipelineAllowsRayReconstruction = false;
             bool valid = true;
             if (arguments != null)
             {

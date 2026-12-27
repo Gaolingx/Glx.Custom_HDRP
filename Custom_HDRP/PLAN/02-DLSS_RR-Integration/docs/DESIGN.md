@@ -993,7 +993,8 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
   - `EstimatedVramBytes`（`slDLSSDGetState`/`glx_rr_get_state`，经 `IDlssRRBackend.TryGetVram`/`IDlssRRRuntimeService.TryGetVram` 与 `DlssRRServiceSnapshot.estimatedVramBytes` 暴露）与最近帧 stats（可选）；UI 只读 snapshot/service 方法；
   - 初始化失败/切换/回退日志前缀 `[Glx.DLSSRR]`。
 - **降级/回退**：状态语义与每类失败的帧内行为以 C-STATE-01/C-FAIL-01 为准；`mode=eOff` 只关闭 evaluate 不释放资源，释放走 C-LIFE-01；不因回退修改用户 Volume/质量资产，所有 bypass 属于 C-MODE-01。
-- 外部状态源：优先级 CLI/测试 override > 运行时 UI > 默认配置；配置资产仅保存请求模式/质量/preset/调试开关，不保存 native handle。MVP 可先实现配置 + 服务 API，UI 由可选调试面板提供。
+- 外部状态源：优先级 CLI/测试 override > 显式本机 override（Tools 菜单/PlayerPrefs 或运行时直接设置 RequestedMode）> HDRP pipeline asset 的 Allow DLSS Ray Reconstruction 开关（默认跟随）> 默认配置；配置资产仅保存请求模式/质量/preset/调试开关，不保存 native handle。MVP 可先实现配置 + 服务 API，UI 由可选调试面板提供。
+- 平台与 debug layer：RR 需要 Windows D3D12。Editor/Player 开发宿主不要求以 D3D12 debug layer 启动；`ID3D12DebugCommandList::AssertResourceState` 断言仅在 debug layer 可用时执行，缺少时跳过断言并依赖 Unity 的 RequestResourceState/NotifyResourceState 交接。`-force-d3d12-debug` 仅用于需要状态断言证据的调试/取证轮次。
 
 #### 9.1.1 失败分类、回退与可观测契约（C-FAIL-01）
 

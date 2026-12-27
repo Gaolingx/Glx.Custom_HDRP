@@ -118,11 +118,12 @@ namespace Glx.DLSSRR.Runtime
                 reason = "RR Player host is off.";
                 return false;
             }
-            bool requested = DlssRRUserSettings.RayReconstructionEnabled || HasArgument("-glxRRMode=RayReconstruction") ||
-                (configuration != null && configuration.mode == DlssRRRequestedMode.RayReconstruction);
+            bool requested = HasArgument("-glxRRMode=RayReconstruction") ||
+                (configuration != null && configuration.mode == DlssRRRequestedMode.RayReconstruction) ||
+                DlssRRUserSettings.ResolveRayReconstructionRequested(ActivePipelineAllowsRR());
             if (!requested)
             {
-                reason = "RR user option is off.";
+                reason = "RR is not requested by the HDRP pipeline asset or local override.";
                 return false;
             }
             if (!PluginsPresent(out var missing))
@@ -140,8 +141,14 @@ namespace Glx.DLSSRR.Runtime
         {
             if (!s_Requested) return;
             s_Requested = false;
-            if (!(DlssRRServiceRegistry.Service is DLSSRRRuntimeService service) ||
-                service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
+            if (!(DlssRRServiceRegistry.Service is DLSSRRRuntimeService service))
+            {
+                Debug.LogWarning("[Glx.DLSSRR] Player RR host not started: the runtime service is unavailable.");
+                return;
+            }
+            var pipelineAllows = ActivePipelineAllowsRR();
+            service.SetPipelineAllowsRayReconstruction(pipelineAllows);
+            if (service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
             {
                 Debug.LogWarning("[Glx.DLSSRR] Player RR host not started: the runtime service did not request RayReconstruction.");
                 return;
@@ -296,8 +303,6 @@ namespace Glx.DLSSRR.Runtime
         IEnumerator Run()
         {
             Debug.Log("[Glx.DLSSRR] Player RR host starting with explicit local development opt-in.");
-            if (!HasArgument("-force-d3d12-debug"))
-                Debug.LogWarning("[Glx.DLSSRR] Player RR host requires -force-d3d12-debug for D3D12 resource-state assertions.");
             state = "WaitingForCamera";
             float cameraDeadline = Time.realtimeSinceStartup + 15f;
             while ((camera = Camera.main) == null || !camera.isActiveAndEnabled)

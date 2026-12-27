@@ -94,6 +94,114 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
         }
 
         [Test]
+        public void PipelinePermissionDrivesRequestedModeWithoutUserOption()
+        {
+            var backend = new FakeDlssRRBackend();
+            var config = NewConfiguration();
+            try
+            {
+                DlssRRBackendProvider provider = (DlssRRConfiguration _, out IDlssRRBackend created, out string detail) =>
+                {
+                    created = backend;
+                    detail = string.Empty;
+                    return true;
+                };
+                using var service = Boot(config, provider, out _);
+                Assert.IsFalse(DlssRRUserSettings.HasSavedRayReconstructionChoice);
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+                service.SetPipelineAllowsRayReconstruction(true);
+                Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
+                service.SetPipelineAllowsRayReconstruction(false);
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(config); }
+        }
+
+        [Test]
+        public void ExplicitOverrideWinsOverPipelinePermissionUntilCleared()
+        {
+            var backend = new FakeDlssRRBackend();
+            var config = NewConfiguration();
+            try
+            {
+                DlssRRBackendProvider provider = (DlssRRConfiguration _, out IDlssRRBackend created, out string detail) =>
+                {
+                    created = backend;
+                    detail = string.Empty;
+                    return true;
+                };
+                using var service = Boot(config, provider, out _);
+                service.SetPipelineAllowsRayReconstruction(true);
+                Assert.IsTrue(service.TrySetUserMode(DlssRRRequestedMode.Off, out _));
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+                service.SetPipelineAllowsRayReconstruction(true);
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+                Assert.IsTrue(service.TryClearUserOverride(out _));
+                Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
+                service.SetPipelineAllowsRayReconstruction(false);
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(config); }
+        }
+
+        [Test]
+        public void SavedOverrideSuppressesPipelineDrivenMode()
+        {
+            var backend = new FakeDlssRRBackend();
+            var config = NewConfiguration();
+            try
+            {
+                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(false));
+                DlssRRBackendProvider provider = (DlssRRConfiguration _, out IDlssRRBackend created, out string detail) =>
+                {
+                    created = backend;
+                    detail = string.Empty;
+                    return true;
+                };
+                using var service = Boot(config, provider, out _);
+                service.SetPipelineAllowsRayReconstruction(true);
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+                Assert.IsTrue(service.TryClearUserOverride(out _));
+                Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(config); }
+        }
+
+        [Test]
+        public void CommandLineOverrideStaysAuthoritativeOverPipelinePermission()
+        {
+            var backend = new FakeDlssRRBackend();
+            var config = NewConfiguration();
+            try
+            {
+                DlssRRBackendProvider provider = (DlssRRConfiguration _, out IDlssRRBackend created, out string detail) =>
+                {
+                    created = backend;
+                    detail = string.Empty;
+                    return true;
+                };
+                using var service = Boot(config, provider, out _, new[] { "-glxRRMode=Off" });
+                service.SetPipelineAllowsRayReconstruction(true);
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+                Assert.IsFalse(service.TryClearUserOverride(out var reason));
+                StringAssert.Contains("locked", reason);
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(config); }
+        }
+
+        [Test]
+        public void PipelineDefaultIsOverriddenOnlyBySavedChoice()
+        {
+            Assert.IsTrue(DlssRRUserSettings.ResolveRayReconstructionRequested(true));
+            Assert.IsFalse(DlssRRUserSettings.ResolveRayReconstructionRequested(false));
+            Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(false));
+            Assert.IsFalse(DlssRRUserSettings.ResolveRayReconstructionRequested(true));
+            Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(true));
+            Assert.IsTrue(DlssRRUserSettings.ResolveRayReconstructionRequested(false));
+        }
+
+        [Test]
         public void ExplicitUserOptionEnablesRRAndUsesRegisteredBackend()
         {
             var backend = new FakeDlssRRBackend { RenderWidth = 640, RenderHeight = 360 };

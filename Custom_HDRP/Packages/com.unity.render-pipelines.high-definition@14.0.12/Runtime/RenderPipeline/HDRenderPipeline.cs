@@ -1227,10 +1227,12 @@ namespace UnityEngine.Rendering.HighDefinition
 
         Vector2Int SetupRRCandidate(Camera camera, XRPass xrPass, ref GlobalDynamicResolutionSettings settings)
         {
+            var service = DlssRRServiceRegistry.Service;
+            if (service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService runtimeRR)
+                runtimeRR.SetPipelineAllowsRayReconstruction(m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction);
             if (!m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction)
                 return default;
 
-            var service = DlssRRServiceRegistry.Service;
             if (service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
                 return default;
 
@@ -2285,6 +2287,8 @@ namespace UnityEngine.Rendering.HighDefinition
                     var transition = SrTransitionState.Ready;
                     if (hdCam != null && camera.cameraType == CameraType.Game)
                     {
+                        if (DlssRRServiceRegistry.Service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService runtimeRR)
+                            runtimeRR.SetPipelineAllowsRayReconstruction(m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction);
                         bool rrRequested = m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction &&
                             DlssRRServiceRegistry.Service?.RequestedMode == DlssRRRequestedMode.RayReconstruction;
                         transition = DlssSRRuntimeService.PollGraphTransitionBeforeRrPin(camera, rrRequested);

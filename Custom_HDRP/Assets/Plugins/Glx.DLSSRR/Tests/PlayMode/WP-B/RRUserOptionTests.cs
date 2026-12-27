@@ -30,7 +30,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
         }
 
         [UnityTest, Category("W2UserOption")]
-        public IEnumerator UserOptionDrivesRRCandidateAndRestoresClassic()
+        public IEnumerator AssetDrivesRRCandidateAndLocalOverrideRestoresClassic()
         {
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var oldQualityAsset = QualitySettings.renderPipeline;
@@ -72,9 +72,12 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 if (oldService != null) DlssRRServiceRegistry.Unregister(oldService);
                 service.Register();
                 Assert.AreSame(camera, Camera.main);
-                QualitySettings.renderPipeline = enabled;
+                Assert.IsFalse(DlssRRUserSettings.HasSavedRayReconstructionChoice);
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
+                QualitySettings.renderPipeline = disabled;
                 camera.Render();
                 camera.Render();
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
 
                 void Render(string phase, HDRenderPipelineAsset asset, bool expectedCandidate, int expectedWidth, int expectedHeight)
                 {
@@ -95,17 +98,20 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                     Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts, phase);
                 }
 
-                Render("user-off-classic", enabled, false, 1440, 810);
-                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(true));
+                Render("asset-enabled-drives-request", enabled, true, 1280, 720);
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
-                Render("user-on-asset-disabled", disabled, false, 1440, 810);
-                Render("asset-enabled-candidate", enabled, true, 1280, 720);
-                Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.GetCameraSnapshot(camera.GetInstanceID()).RequestedMode);
                 Render("preflight-missing-profile-falls-back-classic", enabled, false, 1440, 810);
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.GetCameraSnapshot(camera.GetInstanceID()).RequestedMode);
                 Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(false));
                 Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
-                Render("user-off-restored-classic", enabled, false, 1440, 810);
+                Render("local-override-off-restores-classic", enabled, false, 1440, 810);
+                DlssRRUserSettings.ClearSavedChoice();
+                Assert.IsTrue(service.TryClearUserOverride(out var clearReason), clearReason);
+                Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
+                Render("follow-pipeline-asset-restores-candidate", enabled, true, 1280, 720);
+                Render("follow-pipeline-preflight-falls-back-classic", enabled, false, 1440, 810);
+                Render("asset-disabled-drives-off", disabled, false, 1440, 810);
+                Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
             }
             finally
             {
