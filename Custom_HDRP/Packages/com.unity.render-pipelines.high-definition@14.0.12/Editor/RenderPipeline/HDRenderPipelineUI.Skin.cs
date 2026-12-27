@@ -234,11 +234,19 @@ namespace UnityEditor.Rendering.HighDefinition
             public static readonly GUIContent areaFilteringQuality = EditorGUIUtility.TrTextContent("Area Shadow Filtering Quality", "Specifies the quality of area shadows. See the documentation for details on the algorithm HDRP uses for each preset.");
 
             public static readonly GUIContent enabled = EditorGUIUtility.TrTextContent("Enable", "When enabled, HDRP dynamically lowers the resolution of render targets to reduce the workload on the GPU.");
-            public static readonly GUIContent enableDLSS = EditorGUIUtility.TrTextContent("Enable DLSS", "Enables NVIDIA Deep Learning Super Sampling (DLSS).");
-            public static readonly GUIContent DLSSQualitySettingContent = EditorGUIUtility.TrTextContent("Mode", "Selects a performance quality setting for NVIDIA Deep Learning Super Sampling (DLSS).");
+            public static readonly GUIContent enableDLSS = EditorGUIUtility.TrTextContent("Allow DLSS Super Resolution", "Permits DLSS Super Resolution on this asset. Streamline SR still requires an explicit user request and an admitted runtime backend. This setting does not enable Ray Reconstruction.");
+            public static readonly GUIContent DLSSQualitySettingContent = EditorGUIUtility.TrTextContent("Mode", "Selects the DLSS Super Resolution quality mode. This does not activate a runtime backend.");
+            public static readonly GUIContent[] DLSSQualityNames =
+            {
+                EditorGUIUtility.TrTextContent("Performance"),
+                EditorGUIUtility.TrTextContent("Balanced"),
+                EditorGUIUtility.TrTextContent("Quality"),
+                EditorGUIUtility.TrTextContent("Ultra Performance")
+            };
+            public static readonly int[] DLSSQualityValues = { 0, 1, 2, 3 };
             public static readonly GUIContent DLSSInjectionPoint = EditorGUIUtility.TrTextContent("Injection Point", "The injection point at which to apply DLSS upscaling.");
-            public static readonly GUIContent DLSSUseOptimalSettingsContent = EditorGUIUtility.TrTextContent("Use Optimal Settings", "Sets the sharpness and scale automatically for NVIDIA Deep Learning Super Sampling, depending on the values of quality settings. When DLSS Optimal Settings is on, the percentage settings for Dynamic Resolution Scaling are ignored.");
-            public static readonly GUIContent DLSSSharpnessContent = EditorGUIUtility.TrTextContent("Sharpness", "NVIDIA Deep Learning Super Sampling pixel sharpness of upsampler. Controls how the DLSS upsampler will render edges on the image. More sharpness usually means more contrast and clearer image but can increase flickering and fireflies. This setting is ignored if use optimal settings is used");
+            public static readonly GUIContent DLSSUseOptimalSettingsContent = EditorGUIUtility.TrTextContent("Use Optimal Settings", "Uses the dimensions recommended by the active DLSS Super Resolution backend instead of choosing a scale from the HDRP percentage settings.");
+            public static readonly GUIContent DLSSSharpnessContent = EditorGUIUtility.TrTextContent("Legacy DLSS Sharpness", "Applies only to the legacy Unity NVIDIA backend when Use Optimal Settings is off. Streamline does not use this setting.");
 
             public static readonly GUIContent[] DLSSInjectionPointNames =
             {
@@ -253,12 +261,12 @@ namespace UnityEditor.Rendering.HighDefinition
                 (int)DynamicResolutionHandler.UpsamplerScheduleType.AfterPost
             };
 
-            public const string DLSSPackageLabel = "NVIDIA Deep Learning Super Sampling (DLSS) is not active in this project. To activate it, install the NVIDIA package.";
+            public const string DLSSPackageLabel = "Install the NVIDIA package only if you need the legacy Unity DLSS backend. Streamline configuration does not require it.";
 
-            public const string DLSSFeatureDetectedMsg = "Unity detected NVIDIA Deep Learning Super Sampling and will ignore the Fallback Upscale Filter.";
-            public const string DLSSFeatureNotDetectedMsg = "Unity cannot detect NVIDIA Deep Learning Super Sampling (DLSS) and will use the Fallback Upscale Filter instead.";
-            public const string DLSSIgnorePercentages = "Unity detected that NVIDIA Deep Learning Super Sampling (DLSS) is using Optimal Settings. When DLSS Optimal Settings is on, the percentage settings for Dynamic Resolution Scaling are ignored.";
-            public const string DLSSWinTargetWarning = "HDRP does not support DLSS for the current build target. To enable DLSS, set your build target to Windows x86_64.";
+            public const string DLSSFeatureDetectedMsg = "The legacy Unity NVIDIA backend is detected. This does not indicate that Streamline is active.";
+            public const string DLSSFeatureNotDetectedMsg = "The legacy Unity NVIDIA backend was not detected. This does not indicate Streamline status.";
+            public const string DLSSIgnorePercentages = "When the legacy Unity NVIDIA backend is active and using Optimal Settings, it overrides the HDRP percentage settings.";
+            public const string DLSSWinTargetWarning = "The legacy Unity NVIDIA backend requires a Windows x86_64 build target.";
             public const string DLSSSwitchTarget64Button = "Fix";
 
             public static readonly GUIContent fsrOverrideSharpness = EditorGUIUtility.TrTextContent("Override FSR Sharpness", "Overrides the FSR sharpness value for the render pipeline asset.");

@@ -518,31 +518,24 @@ namespace UnityEditor.Rendering.HighDefinition
 
             using (new EditorGUI.DisabledScope(!serialized.renderPipelineSettings.dynamicResolutionSettings.enabled.boolValue))
             {
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-                bool dlssDetected = HDDynamicResolutionPlatformCapabilities.DLSSDetected;
-                EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.enableDLSS, Styles.enableDLSS);
-
-                if (serialized.renderPipelineSettings.dynamicResolutionSettings.enableDLSS.boolValue)
+                var drs = serialized.renderPipelineSettings.dynamicResolutionSettings;
+                EditorGUILayout.PropertyField(drs.enableDLSS, Styles.enableDLSS);
+                if (drs.enableDLSS.boolValue && !drs.enableDLSS.hasMultipleDifferentValues)
                 {
-                    ++EditorGUI.indentLevel;
-                    var v = EditorGUILayout.EnumPopup(
-                        Styles.DLSSQualitySettingContent,
-                        (UnityEngine.NVIDIA.DLSSQuality)
-                        serialized.renderPipelineSettings.dynamicResolutionSettings.DLSSPerfQualitySetting.intValue);
-
-                    serialized.renderPipelineSettings.dynamicResolutionSettings.DLSSPerfQualitySetting.intValue = (int)(object)v;
-
-                    int injectionPointVal = EditorGUILayout.IntPopup(Styles.DLSSInjectionPoint, serialized.renderPipelineSettings.dynamicResolutionSettings.DLSSInjectionPoint.intValue, Styles.DLSSInjectionPointNames, Styles.DLSSInjectionPointValues);
-                    serialized.renderPipelineSettings.dynamicResolutionSettings.DLSSInjectionPoint.intValue = injectionPointVal;
-                    EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.DLSSUseOptimalSettings, Styles.DLSSUseOptimalSettingsContent);
-
-                    using (new EditorGUI.DisabledScope(serialized.renderPipelineSettings.dynamicResolutionSettings.DLSSUseOptimalSettings.boolValue))
+                    using (new EditorGUI.IndentLevelScope())
                     {
-                        EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.DLSSSharpness, Styles.DLSSSharpnessContent);
+                        EditorGUILayout.IntPopup(drs.DLSSPerfQualitySetting, Styles.DLSSQualityNames, Styles.DLSSQualityValues, Styles.DLSSQualitySettingContent);
+                        EditorGUILayout.IntPopup(drs.DLSSInjectionPoint, Styles.DLSSInjectionPointNames, Styles.DLSSInjectionPointValues, Styles.DLSSInjectionPoint);
+                        EditorGUILayout.PropertyField(drs.DLSSUseOptimalSettings, Styles.DLSSUseOptimalSettingsContent);
+#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
+                        using (new EditorGUI.DisabledScope(drs.DLSSUseOptimalSettings.boolValue))
+                            EditorGUILayout.PropertyField(drs.DLSSSharpness, Styles.DLSSSharpnessContent);
+#endif
                     }
-                    --EditorGUI.indentLevel;
                 }
 
+#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
+                bool dlssDetected = HDDynamicResolutionPlatformCapabilities.DLSSDetected;
                 showUpsampleFilterAsFallback = serialized.renderPipelineSettings.dynamicResolutionSettings.enableDLSS.boolValue;
                 if (serialized.renderPipelineSettings.dynamicResolutionSettings.enableDLSS.boolValue)
                 {

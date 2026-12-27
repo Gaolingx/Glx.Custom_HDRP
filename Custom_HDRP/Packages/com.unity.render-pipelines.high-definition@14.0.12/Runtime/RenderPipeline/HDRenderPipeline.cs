@@ -1,4 +1,5 @@
 using Glx.DLSSRR.Contracts;
+using Glx.DLSSRR.Runtime;
 using System.Collections.Generic;
 using UnityEngine.VFX;
 using System;
@@ -1295,6 +1296,63 @@ namespace UnityEngine.Rendering.HighDefinition
             return default;
         }
 
+        internal enum StreamlineSRRejection
+        {
+            None,
+            AssetPermissionOff,
+            CameraPermissionOff,
+            DynamicResolutionUnavailable,
+            XRNotAdmitted,
+            UnsupportedGraphicsHost,
+            InvalidOutputExtent,
+            InvalidQuality,
+            InvalidInjectionPoint,
+            NoAdmittedBackend
+        }
+
+        static StreamlineSRRejection GetStreamlineSRRejection(HDAdditionalCameraData hdCam, GlobalDynamicResolutionSettings settings,
+            bool cameraRequestedDynamicRes, bool xrEnabled, RuntimePlatform platform, GraphicsDeviceType device, Vector2Int output)
+        {
+            if (!settings.enableDLSS)
+                return StreamlineSRRejection.AssetPermissionOff;
+            if (!hdCam.allowDeepLearningSuperSampling)
+                return StreamlineSRRejection.CameraPermissionOff;
+            if (!settings.enabled || !cameraRequestedDynamicRes)
+                return StreamlineSRRejection.DynamicResolutionUnavailable;
+            if (xrEnabled)
+                return StreamlineSRRejection.XRNotAdmitted;
+            if ((platform != RuntimePlatform.WindowsEditor && platform != RuntimePlatform.WindowsPlayer) || device != GraphicsDeviceType.Direct3D12)
+                return StreamlineSRRejection.UnsupportedGraphicsHost;
+            if (output.x <= 0 || output.y <= 0)
+                return StreamlineSRRejection.InvalidOutputExtent;
+            uint quality = hdCam.deepLearningSuperSamplingUseCustomQualitySettings
+                ? hdCam.deepLearningSuperSamplingQuality : settings.DLSSPerfQualitySetting;
+            if (quality > (uint)SrQuality.DLAA)
+                return StreamlineSRRejection.InvalidQuality;
+            switch (settings.DLSSInjectionPoint)
+            {
+                case DynamicResolutionHandler.UpsamplerScheduleType.BeforePost:
+                case DynamicResolutionHandler.UpsamplerScheduleType.AfterDepthOfField:
+                case DynamicResolutionHandler.UpsamplerScheduleType.AfterPost:
+                    return StreamlineSRRejection.NoAdmittedBackend;
+                default:
+                    return StreamlineSRRejection.InvalidInjectionPoint;
+            }
+        }
+
+        static bool TrySelectClassicForStreamlineSR(HDAdditionalCameraData hdCam, Camera camera,
+            GlobalDynamicResolutionSettings settings, bool cameraRequestedDynamicRes, bool xrEnabled)
+        {
+            if (hdCam == null || camera.cameraType != CameraType.Game || !DlssSRUserSettings.Requested)
+                return false;
+
+            hdCam.streamlineSRRejection = GetStreamlineSRRejection(hdCam, settings, cameraRequestedDynamicRes, xrEnabled,
+                Application.platform, SystemInfo.graphicsDeviceType, new Vector2Int(camera.pixelWidth, camera.pixelHeight));
+            // A registered diagnostic provider is not a production admission.
+            hdCam.cameraCanRenderDLSS = false;
+            return true;
+        }
+
         void SetupDLSSForCameraDataAndDynamicResHandler(
             in HDAdditionalCameraData hdCam,
             Camera camera,
@@ -2148,6 +2206,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     DynamicResolutionHandler.SetActiveDynamicScalerSlot(DynamicResScalerSlot.User);
                     if (camera.TryGetComponent<HDAdditionalCameraData>(out hdCam))
                     {
+                        hdCam.streamlineSRRejection = StreamlineSRRejection.None;
                         cameraRequestedDynamicRes = hdCam.allowDynamicResolution && camera.cameraType == CameraType.Game;
 
                         // DRS should be disabled in case this camera will be path tracing.
@@ -2164,9 +2223,11 @@ namespace UnityEngine.Rendering.HighDefinition
                     }
                     else
                     {
-                        SetupDLSSForCameraDataAndDynamicResHandler(hdCam, camera, xrPass, cameraRequestedDynamicRes, ref drsSettings);
+                        bool streamlineClassic = TrySelectClassicForStreamlineSR(hdCam, camera, drsSettings, cameraRequestedDynamicRes, xrPass.enabled);
+                        if (!streamlineClassic)
+                            SetupDLSSForCameraDataAndDynamicResHandler(hdCam, camera, xrPass, cameraRequestedDynamicRes, ref drsSettings);
                         // On unpin, do not reapply last frame's cached forced fraction before the user/SR scaler.
-                        if (hdCam != null && HDCamera.GetOrCreate(camera, xrPass.multipassId).RRRequestedCandidate)
+                        if (streamlineClassic || (hdCam != null && HDCamera.GetOrCreate(camera, xrPass.multipassId).RRRequestedCandidate))
                             DynamicResolutionHandler.UpdateAndUseCamera(camera, drsSettings);
                         else
                             DynamicResolutionHandler.UpdateAndUseCamera(camera);

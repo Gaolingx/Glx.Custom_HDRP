@@ -402,6 +402,9 @@ namespace UnityEngine.Rendering.HighDefinition
         [ExcludeCopy]
         internal bool cameraCanRenderDLSS = false;
 
+        [ExcludeCopy]
+        internal HDRenderPipeline.StreamlineSRRejection streamlineSRRejection;
+
         /// <summary>If set to true, AMD FidelityFX Super Resolution (FSR) will utilize the sharpness setting set on this camera instead of the one specified in the quality asset.</summary>
         [Tooltip("If set to true, AMD FidelityFX Super Resolution (FSR) will utilize the sharpness setting set on this camera instead of the one specified in the quality asset.")]
         public bool fsrOverrideSharpness = false;

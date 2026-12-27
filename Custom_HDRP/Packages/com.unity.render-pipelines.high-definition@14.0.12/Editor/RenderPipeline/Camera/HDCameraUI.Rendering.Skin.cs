@@ -30,10 +30,10 @@ namespace UnityEditor.Rendering.HighDefinition
                 public static readonly GUIContent allowDynamicResolution = EditorGUIUtility.TrTextContent("Allow Dynamic Resolution", "Whether to support dynamic resolution.");
                 public const string taauInfoBox = "When TAA Upsample is enabled, TAA is run as antialiasing algorithm and uses High Quality as base, to select other anti-aliasing methods please change upscale filter for dynamic resolution.";
 
-                public const string DLSSFeatureDetectedMsg = "Unity detected NVIDIA Deep Learning Super Sampling and will ignore the Fallback Anti Aliasing Method.";
-                public const string DLSSFeatureNotDetectedMsg = "Unity cannot detect NVIDIA Deep Learning Super Sampling and will use the Fallback Anti Aliasing Method instead.";
-                public const string DLSSNotEnabledInQualityAsset = "The quality asset in this project does not have NVIDIA Deep Learning Super Sampling (DLSS) enabled. DLSS will not be running on this camera.";
-                public static readonly GUIContent DLSSAllow = EditorGUIUtility.TrTextContent("Allow DLSS", "Allows DLSS for this camera. For the effect to be enabled, it must be set in the quality asset of this project.");
+                public const string DLSSFeatureDetectedMsg = "The legacy Unity NVIDIA backend is detected. This does not indicate that Streamline is active on this camera.";
+                public const string DLSSFeatureNotDetectedMsg = "The legacy Unity NVIDIA backend was not detected. This does not indicate Streamline status.";
+                public const string DLSSNotEnabledInQualityAsset = "The active HDRP asset does not allow DLSS Super Resolution.";
+                public static readonly GUIContent DLSSAllow = EditorGUIUtility.TrTextContent("Allow DLSS Super Resolution", "Permits DLSS Super Resolution on this camera. The HDRP asset must also allow it. Streamline requires an explicit user request and an admitted backend.");
                 public static readonly GUIContent DLSSCustomQualitySettings = EditorGUIUtility.TrTextContent("Use Custom Quality", "");
                 public static readonly GUIContent DLSSUseCustomAttributes = EditorGUIUtility.TrTextContent("Use Custom Attributes", "");
                 public static readonly GUIContent fsrOverrideSharpness = EditorGUIUtility.TrTextContent("Override FSR Sharpness", "Overrides the FSR sharpness value for this camera.");

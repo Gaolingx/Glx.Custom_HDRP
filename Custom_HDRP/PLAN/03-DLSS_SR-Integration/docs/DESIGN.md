@@ -1,8 +1,10 @@
 # 03 · DLSS-SR Streamline 迁移最终设计文档
 
 **迁移基线：`f3e1531a45be39b58d48aee0eae16d368190e2f8`（2026-12-24）**  
-**复核时 HEAD：`cf19a6dcd001dae6b62a72c6abe2cae725e15d60`。二者之间仅 `PLAN/02-DLSS_RR-Integration/validation/B2/RunSummary.md` 增加 12 行隔离展示记录；RR 仍为 B2 NOT PASSED。`PLAN/02` 相对 HEAD 无本地改动。**  
-**状态：设计冻结候选（SR-B0 未签收；本文修订需经 owner review 后才可签收）。仅新增本目录文档，不修改 `PLAN/02-DLSS_RR-Integration` 的冻结契约、代码证据或验证证据。**  
+**本轮复核 HEAD：`73209a2557d4c45729f4bc74e1cb23f9a4508249`。迁移基线与复核 HEAD 用途不同；RR 当前状态、出处及宿主作用域见 `research.md`、`HANDOFF.md`，不以过时源码推断。**
+
+**状态：SR-B0 契约已签收（2026-12-27，见 `HANDOFF.md`）。修改冻结契约须重审；本次签收不授权 evaluate 或生产宿主。`PLAN/02-DLSS_RR-Integration` 的冻结内容和验证证据不变。**
+
 **范围：在保留 NVUnityPlugin 作为对照 baseline 的前提下，将 HDRP 的 DLSS-SR 逐步迁移到 Streamline SDK，复用 RR 已有的 native/runtime/资源生命周期基础设施；最终退役 NVUnityPlugin，并完成 SR/RR 联合调试与回归。**
 
 本文是本任务唯一的 SR 迁移契约定义处。`research.md` 只记录外部出处和源码事实；`todolist.md` 只拆分任务、owner、依赖和 barrier；`HANDOFF.md` 只记录状态和后续操作。四份文档冲突时以本文为准。
@@ -51,7 +53,7 @@ SR 只新增自己的 feature、options、frame descriptor、SR resource tags �
 - `PLAN/02-DLSS_RR-Integration/docs/**`；
 - `PLAN/02-DLSS_RR-Integration/validation/**`；
 - 已有 RR 验证 evidence 和 raw evidence；
-- 用户当前未提交的 `ProjectSettings/ProjectSettings.asset`、`ProjectSettings/QualitySettings.asset`，除非后续明确授权且另有独立变更说明。
+- 用户当前工作树的所有既有修改（不限 ProjectSettings；具体状态见 HANDOFF），除非后续明确授权且另有独立变更说明。
 
 `PLAN/03-DLSS_SR-Integration/docs/**` 是本任务新增的规划文档目录，不得把运行期 XML、截图、DLL 或 SDK 二进制放入该目录。
 
@@ -113,7 +115,7 @@ NVUnityPlugin baseline 需要固定以下对照输入：
 
 baseline 只能作为对照路径，不能和 Streamline 在同一进程同时初始化或同时持有同一 GPU feature context。
 
-当前仓库 `Packages/manifest.json` 未声明 NVIDIA 模块，NVUnityPlugin 是条件编译下的源码依赖；现有 `B1SR`/`W2SRFallback` 证据来自旧配置。**SR-B0 必须在修改任何 SR 接线前，先封存一个可复跑的隔离 baseline（独立副本或独立配置）并验证启动**；若暂时无法复跑，必须在 B0 记录缺口，不得把未复跑的旧证据或旧 `SRFallback` 结果当作 Streamline SR 对照通过。
+当前仓库 `Packages/manifest.json` 未声明 NVIDIA 模块，NVUnityPlugin 是条件编译下的源码依赖；现有 `B1SR`/`W2SRFallback` 证据来自旧配置。SR-B0 封存和缺口处置见 §11.5。旧证据或旧 `SRFallback` 不能当作 Streamline SR 对照通过。
 
 ---
 
@@ -160,7 +162,7 @@ Glx.DLSSRR.Native
 7. HDRP 只存在一个 mode coordinator；唯一裁决者为 Runtime 的 `DualFeatureCoordinator`，HDRP `DLSSPass` 只是 facade，不自行决定 feature 优先级。任何 feature backend 不能自行把 `RequestedMode` 改成另一个 feature。
 8. 旧 NVUnityPlugin baseline 只能作为显式测试 backend；不能在 production Streamline session 中通过 fallback 再调用 `NVIDIA.GraphicsDevice`。
 
-**现状边界（勘误）：** 当前 HDRP RR 仍是 preflight-only：`DLSSPass.Create` 固定 RR=false，`DLSSPass.RR.cs` 的适配器上报 `NotSubmitted`，RR 候选限制在 Windows D3D12 Editor 的主 Game 相机，公开业务 callback/submit 尚未接通，RR B2 NOT PASSED。下图 RR active 分支是目标契约，不是当前可依赖的实现；SR 迁移不得把 RR active 当作已有能力。
+**现状边界：** RR 本机 Editor/Development Player 证据及正式缺口见 `research.md`/`HANDOFF.md`。下图描述目标路由，不构成 RR 生产放行或 SR 的依赖承诺。请求来源与可能同时存在的两个意图以 §11.2 为准。
 
 ### 2.3 双模式流程
 
@@ -256,12 +258,15 @@ SR 不传 RR 的 albedo、specular albedo、normal roughness、specular hit dist
 
 #### 3.3.1 feature load
 
-Streamline 初始化必须在一次 session 内加载 SR/RR feature 集合。迁移期间采用两阶段策略：
+每次 Streamline session 初始化只接受一个显式、不可变的 feature profile，由唯一 SharedSession owner 在受信配置与授权核对后一次加载；用户开关不选择 profile，也不隐式重启 session。
 
-1. **兼容阶段**：保留现有 `glx_rr_*` API 的 RR-only 诊断入口，确保原有 RR tests 和 N0/N3/N4 证据不受影响。
-2. **联合生产阶段**：新增版本化 shared-session 初始化入口，由双模式 coordinator 一次声明 `{kFeatureDLSS, kFeatureDLSS_RR}`，再分别查询和创建 feature runtime。
+| Profile | feature set | 用途与边界 |
+|---|---|---|
+| Existing RR-only | `{kFeatureDLSS_RR}` | 保留现有 `glx_rr_*` 入口、所有权和测试覆盖，SR 不修改其 ABI 或行为。 |
+| SR-only | `{kFeatureDLSS}` | B2 合成和 B3 隔离对照使用独立进程，不加载 RR 或 NVUnityPlugin；不同对照 lane 分进程。按各自宿主、二进制、App ID 与许可单独准入后，才可用于主工程的显式 SR 路径；不依赖 RR 授权，不作为联合路径的替代。 |
+| Joint | `{kFeatureDLSS, kFeatureDLSS_RR}` | B4 必验；由版本化 shared-session 入口一次声明两 feature 并分别建 backend；不合并 options、history 或 fallback。 |
 
-联合 session 启动失败时，不能偷偷只启用 SR 或只启用 RR；必须返回明确的 feature/session failure。若需要单 feature diagnostic，必须在独立进程或独立 session 中执行。
+联合初始化失败必须保留联合失败状态，不自动降为单 feature；现有 session 占用时不得另起第二个 session 或抢占已运行 RR。若要切换 profile，须先按 §3.4 退役并关闭旧 session，再在对应已授权的独立运行中初始化。
 
 #### 3.3.2 二进制集合
 
@@ -351,7 +356,7 @@ stop accepting new SR tickets
 - Editor 与 Player 分开验证；Editor `GetSwapChain()` 返回空、Player getter 不等于 `presentCommon`，不得用其一替代另一。
 - 必须有受支持的 Present/common 帧簿记证据：每渲染帧恰好一次 `presentCommon`（含 resize 前后）、resize、资源退役/关闭和有序 shutdown；或锁版 SDK 明确支持的无 swap-chain 会话契约及相应证明。
 - SR 的 `slEvaluateFeature(kFeatureDLSS)` 通过不等于 host/Present 生命周期已通过；`Submit`、fence 完成、插件事件和隔离合成结果均不等同于 Present。
-- 宿主准入门未关闭的宿主只能保留 diagnostic/isolated scope；不得作为 production SR/RR active path。B4 联合矩阵必须记录每个宿主的门状态；门未关闭时对应平台的生产 active 保持关闭，而不是由 B4 整体推断通过。
+- 宿主准入门未关闭的宿主只能保留 diagnostic/isolated scope；不得作为 production SR active path，RR 独立遵循 PLAN/02。B4 联合矩阵必须记录每个宿主的门状态；门未关闭时对应平台的生产 active 保持关闭，而不是由 B4 整体推断通过。
 
 ---
 
@@ -364,8 +369,8 @@ stop accepting new SR tickets
 | noisy/source color | `ScalingInputColor` | 当前 SR input/render resolution | HDRP `DoDLSSPass` source | 必需 |
 | DLSS output | `ScalingOutputColor` | camera/output resolution | `GetPostprocessUpsampledOutputHandle` | 必需 |
 | depth | `Depth` | input resolution | HDRP resolved depth | 必需 |
-| motion vectors | `MotionVectors` | input resolution | HDRP resolved MV | 必需 |
-| exposure（如接入） | `kBufferTypeExposure` | input/source 语义 | HDRP 曝光纹理 | 可选；是否绑定必须显式验证，缺失时 SDK 自动曝光语义见 §4.2 |
+| motion vectors | `kBufferTypeMotionVectors` | input resolution | HDRP resolved MV | 必需 |
+| exposure（如接入） | `kBufferTypeExposure` | 独立 1×1 extent | HDRP 曝光纹理 | 可选；是否绑定必须显式验证，缺失时 SDK 自动曝光语义见 §4.2 |
 | bias/color hint | `kBufferTypeBiasCurrentColorHint`（SDK 语义，非旧插件 `BiasColorMask` 契约） | 与 SR input 语义一致 | `DoDLSSColorMaskPass` 的旧 mask 若保留需重新映射 | 可选；极性/范围/是否等价需实测确认，不得默认沿用旧 mask 含义 |
 
 要求：
@@ -374,7 +379,7 @@ stop accepting new SR tickets
 2. 输出资源不能与 input/depth/MV alias，除非 Streamline SDK 和本任务契约明确允许且有验证证据；默认拒绝 alias。
 3. input resources 为 input resolution；output 为 output resolution；不能使用 RR 的“所有 guide 同输入尺寸”假设替代 SR 的输出尺寸规则。
 4. 逻辑 typed view、底层 typeless storage 和命令录制状态要分开记录；不得把纹理对象的逻辑格式直接当作底层 DXGI resource format。
-5. 具体颜色格式以 HDRP 运行期 `GetColorBufferFormat()` 和已签收的 camera-format evidence 为准；不能靠 NVUnityPlugin 能接受来推断 Streamline tag 一定可接受。
+5. 具体颜色格式以每个注入点实际的 source 与按 `GetPostprocessTextureFormat(camera)` 创建的 output（包含底层 resource）及已签收证据为准；不能靠 NVUnityPlugin 能接受来推断 Streamline tag 一定可接受。
 6. resource lifetime 至少覆盖从 tag 到 evaluate/fallback/fence 所需的区间；不能在 RenderGraph pass 返回后立即释放仍被 native ticket 引用的 RTHandle。
 7. SR fallback 必须拥有可读 source 和可写 output；evaluate 失败且设备/命令状态安全时，由 native/host 记录一次全输出尺寸 fallback（空间上采样/独立 pass），不允许输出哨兵或未写缓冲；仅把低分辨率 source 直接 copy 到 output 不能作为全尺寸 fallback。
 8. 资源 state 归属：锁定 SDK `ProgrammingGuideDLSS` 声明 Streamline 管理资源状态；该声明不能替代本项目对录制状态和恢复的验证。默认保留显式 state 记录，并在同一 command list 上建立/恢复；是否可省略显式转换必须由受控实测证据决定，不能只凭指南措辞。
@@ -391,7 +396,7 @@ SR options 的字段映射由 `sl_dlss.h` 的锁定 SDK 版本决定，至少包
 - sharpness 或 SDK 对应 sharpen option。锁定 SDK 2.14.16 的 `sl_dlss.h` 将 `sharpness` 标为 deprecated（`SR_DEPRECATED_SHARPENING`）；旧 UI 的 sharpness 参数不能承诺与 Streamline 等效，需在 SR-CONST-01 实测中记录映射或限制；
 - `useAutoExposure`、preExposure/exposureScale：锁定 SDK 中若未绑定 `kBufferTypeExposure`，即使 `useAutoExposure=false` 也会进入自动曝光模式；因此 exposure buffer 的绑定/省略必须显式验证并留证；
 - alpha upscaling policy；
-- preset：锁定 SDK 的默认 preset 为 J/K/L/M，E/F 为 deprecated；项目 UI 暴露的 preset 必须显式映射，不得把旧插件默认值直接当作 Streamline 默认值；
+- preset：项目可暴露范围、默认与映射见 §11.2；SDK 静态事实见 `research.md`；
 - reset/history policy只能由 frame constants/feature contract 单一来源写入，不能 options 和 constants 各自重置。
 
 SR 不复用 RR 的 `DLSSDOptions`；RR 仍由现有 RR path 设置自己的 options。
@@ -486,7 +491,7 @@ SR 与 RR 的分辨率政策故意不同：
 | AfterDepthOfField | DoF 之后，post-DoF source color 与同帧 depth/MV 就绪 | AfterDoF DLSS 执行回调经 facade 录制，由宿主唯一交接 | 按同一保证交给后续 post | 保留既有注入点的分辨率组语义，以输出保证为切换条件 |
 | AfterPost | 后处理末段的 source color 就绪，尚未进入 FinalPass/UI 合成 | AfterPost DLSS 执行回调经 facade 录制，由宿主唯一交接 | 按同一保证交给 FinalPass；不覆盖 UI/HUD | 有全尺寸输出保证才跳过 FinalPass 的额外上采样 |
 
-具体 callsite 顺序在 B3 首个切片以源码复核冻结；任何注入点的顺序变化都属于 `SR-HDRP-01` 契约变更。
+基线源码顺序见 §11.3 与 `research.md`，B3 验证 Streamline 接线仍符合该顺序；顺序变动须重审 `SR-HDRP-01`。
 
 ### 5.2 bypass 隔离（`SR-BYPASS-01`）
 
@@ -524,10 +529,10 @@ DLSSPass
   │    ├─ SR DRS/optimal settings
   │    └─ SR submit/fallback
   └─ DLSSRRViewBackend
-       ├─ 现有 RR preflight/camera binding（当前 HDRP 仅 preflight，`DLSSPass.Create` 固定 RR=false，适配器上报 `NotSubmitted`）
+       ├─ 现有 RR preflight/camera binding
        ├─ RR guides/coverage
-       ├─ RR viewport/options/constants（后续实现）
-       └─ 现有 RR submit/fallback（当前公开 callback/submit 尚未接通；SR 任务不改其行为）
+       ├─ RR viewport/options/constants
+       └─ 现有 RR submit/fallback（SR 不改变其行为）
 ```
 
 **唯一模式裁决与提交粒度（勘误）：**
@@ -535,7 +540,7 @@ DLSSPass
 - 唯一裁决者为 Runtime 的 `DualFeatureCoordinator`；HDRP `DLSSPass` 只是 facade。HDRP 现有 RR candidate/final preflight 仍是 RR 资格的唯一事实来源，裁决者只根据请求和候选事实选择路由，不复制或绕过 RR preflight。
 - 路由互斥键为 `(cameraId, frameId)`，`frameId` 由宿主统一标识相机帧，不使用 feature 自己的帧号。裁决者在首个批次交接前只确定一次 Classic、SR 或 RR 路由；同一相机帧的全部视图服从该路由，不因视图、资源世代变化或失败而另选 feature。
 - 以 `(cameraId, frameId, viewId)` 防止同一视图的帧批次重复承诺；首帧 CREATE/ALLOCATE/EVALUATE 是同一批次的成员，不是多个批次。feature 与设备/资源世代用于票据身份校验，不参与路由分键或绕过防重。不同相机可各自裁决，且不改变 RR 既有适用范围。
-- 切换顺序：停收旧 feature → 排空并完成旧 feature 资源退役（含匹配 receipt/ack）→ 新 feature preflight/setup → 新 feature reset；不复用旧 history/viewport/fallback descriptor。
+- 切换顺序：新用户意图可先记录为 pending；`DualFeatureCoordinator` 在旧 feature 停收、排空及匹配退役 receipt/ack 完成前，不向新 feature 递交有效请求（尤其不得让新 RR 进入 early candidate/pin）。退役完成后的下一可用相机帧，才准入新 preflight/setup/reset；期间设备干净且无输出承诺走 Classic，未知或不安全按 §7。此门位于共享请求交接，不改 RR 自身的候选条件、pin 判据或已 pin 的回退。若不能保证在 pin 前门控，联合路径不得准入；不以同帧 SR 改写已经成立的 RR 决策。
 - 裁决器不允许 SR service 自行激活 RR，或 RR service 自行激活 SR。
 
 共享的只是：
@@ -626,12 +631,12 @@ Backend = Auto (production: Streamline only)
 ### 7.2 fallback 不变量
 
 1. 输出可消费性按三态定义，不能互相替代：
-   - **录制前拒绝**：设备/命令状态干净，走 Classic 原路径，不提交 SR ticket；
-   - **状态仍安全时失败**：evaluate/viewport 等失败且 command state 可恢复，交付预先生成的**全输出尺寸**空间上采样 fallback；不能仅把低分辨率 source copy 到 output 当作 fallback；
+   - **明确未交接且状态干净**：录制前拒绝或录制后明确未交接并取消整批；由 HDRP Classic 产出，若图已承诺全尺寸则按 §11.3 写同一目标；
+   - **状态仍安全时失败**：evaluate/viewport 等失败且 command state 可恢复，由该批次受控分支交付**全输出尺寸**空间上采样 fallback；不能仅把低分辨率 source copy 到 output 当作 fallback；
    - **交接未知或状态不可恢复**：command state 恢复失败、queue 结果未知、设备丢失、`UINT64_MAX`、超时或永久无回执，停止消费输出、隔离 lease/世代，等待 host 收口；**不承诺该帧写出**，也不得假报成功或释放。超时、退出通知和 `UINT64_MAX` 均不算完成。
 2. SR evaluate failure 与 RR evaluate failure 的 output/fallback 资源分别记录；不能共用同一个 mutable fallback descriptor。
 3. fallback copy 的成功只说明 output 可用，不说明 Streamline evaluate 成功。
-4. SR success 判定必须至少同时具备：SDK result success、实际 fence 达标、output 不是 fallback/哨兵/非有限值；具体 SR 证据矩阵见 `SR-VAL-01`。
+4. SR success 判定必须至少同时具备：SDK result success、实际 fence 达标、output 不是 fallback/哨兵/非有限值；具体 SR 证据矩阵见 `SR-VAL-01`。`slEvaluateFeature(eOk)` 只记录外层返回，不单独生成 `SR active` 或输出可消费保证。B2 用经授权的签名 SDK 证明底层失败可与当前批次关联，且在下游读取前完成安全全尺寸 fallback 或隔离停消费；要覆盖外层报错以及可能被外层掩盖的 NGX 失败。注入 adapter 返回错误只能验证已知错误分支，不能替代后一项。若无法通过受支持接口证明该保证，则 B2 对应项 `Blocked`，禁止将该路径接为生产 SR；不得靠解析异步日志、逐帧 CPU 等待读回或修改第三方 DLL 假定同帧可用。
 5. RequestedMode 与 ActiveMode 分开记录；请求 SR 不代表 SR active，请求 RR 不代表 RR active。
 6. mode switch 先停止旧 feature，完成旧 feature 的资源退役，再创建新 feature viewport；不复用旧 history。
 7. 仅明确未交接的完整批次可取消；已交接但结果未知时停收、不取消、不重发。
@@ -661,14 +666,14 @@ Backend = Auto (production: Streamline only)
 
 ### 8.2 联合 SR/RR 矩阵
 
-- SR requested + RR off：SR active 或 Classic fallback；RR ticket 数为零。
+- SR requested + RR off：SR active 或 §7 规定的失败处置；RR ticket 数为零。
 - RR requested + SR capability ready：RR 未成为候选时保留原 SR 路由条件；RR 一旦被 pin，该相机帧的 SR ticket 数必须为零。
 - RR 已 pin 后终检失败：按 RR 既有契约 fallback，该相机帧不得出现 SR evaluate。
-- SR evaluate fail：Classic fallback；不得自动发 RR evaluate。
+- SR evaluate fail：按 §7 分类，只有仍安全且可恢复时才承诺全尺寸 fallback；不得自动发 RR evaluate。
 - SR→RR：旧 SR drain/release/reset 后再 RR candidate。
 - RR→SR：RR guide/viewport retire 后恢复 SR DRS/viewport/reset。
 - `RequestedMode=Off`：两种 Streamline feature 都无 active ticket，HDRP Classic 恢复。
-- native session failure：两 feature 都报告不可用；不得分别启动两套 session 绕过故障。
+- Joint profile 初始化失败：两 feature 都报告不可用；不得分别启动两套 session 绕过故障。SR-only 与既有 RR-only 的范围见 §3.3.1。
 
 ### 8.3 证据最低要求
 
@@ -701,8 +706,10 @@ Backend = Auto (production: Streamline only)
 
 ### SR-B0：设计/环境门
 
-输入：迁移基线 `f3e1531`、复核时 HEAD `cf19a6d`（RR 仍 B2 NOT PASSED）、RR `PLAN/02` 契约、Unity/HDRP/Streamline 版本、签名/许可/App ID 状态。  
-输出：本文四份文档及本轮勘误、SR 资源/常量契约、文件 owner 与唯一写入权矩阵、baseline 对照矩阵、baseline 隔离副本可复跑封存记录（或缺口说明）、平台/XR 处置表、宿主准入门计划（Editor/Player 分开）、验证阈值/证据留存/清理规则。  
+输入：迁移基线 `f3e1531`、本轮复核 HEAD（文首）、RR `PLAN/02` 契约、Unity/HDRP/Streamline 版本、签名/许可/App ID 状态。
+
+输出：本文四份文档及本轮勘误、SR 资源/常量契约、文件 owner 与唯一写入权矩阵、baseline 对照矩阵、baseline 隔离副本可复跑封存记录（缺口须记录且保持待签）、平台/XR 处置表、宿主准入门计划（Editor/Player 分开）、验证阈值/证据留存/清理规则。
+
 停止条件：发现要修改 RR 冻结契约、现有 evidence 或 Present policy；必须先停在 B0，不可由实现者自行解释。B0 签收前所有文档状态必须保持“设计冻结候选”。
 
 ### SR-B1：Native SR API/Runtime contract（no-evaluate）
@@ -714,20 +721,22 @@ Backend = Auto (production: Streamline only)
 - `SR-V`: C ABI layout、resource descriptor、failure/fallback contract tests；
 - `SR-U`: UI/config mapping 研究，不接 native。
 
-准入：已有 RR native tests/ABI tests 不回归；任何共享 native/session 改动先跑 RR 快速回归。  
+准入：B0 签收且 ABI/DTO 审查定稿；已有 RR native tests/ABI tests 不回归；任何共享 native/session 改动先跑 RR 快速回归。
+
 通过：SR API 可在 no-evaluate/mock 下完成 capability、viewport、optimal settings、ticket 和错误映射；**B1 不包含真实 render event/evaluate、真实 SDK 资源分配/退役执行**，这些属于 B2 授权范围。
 
 ### SR-B2：Native synthetic SR evaluate
 
 范围：经 owner 授权的隔离环境；合成 input/output/depth/MV/exposure/bias hint，不接生产 HDRP guide；隔离实跑按 §3.5，不作为生产宿主准入证据。
-通过：同一帧 SDK result + 实际 fence + 读回三项证据；失败三态（录制前拒绝/状态安全 fallback/未知或不可恢复停消费）分类正确；全输出尺寸 fallback 完整一致；command state restore 通过；资源按匹配 receipt → Native 放引用 → Unity 退役 → host ack 顺序关联留证（允许跨帧），独立负例覆盖错配/超时/永久无回执/设备丢失。  
+通过：同一帧 SDK result + 实际 fence + 读回三项证据；失败三态（明确未交接且状态干净/已交接且安全 fallback/未知或不可恢复停消费）分类正确；全输出尺寸 fallback 完整一致；command state restore 通过；资源按匹配 receipt → Native 放引用 → Unity 退役 → host ack 顺序关联留证（允许跨帧），独立负例覆盖错配/超时/永久无回执/设备丢失。
+
 禁止：把 RR synthetic evaluate 证据复用为 SR evidence；把 WARP 证据作为 RTX production 证据；把 B2 隔离结果写成生产 HDRP SR 或宿主门通过。
 
 ### SR-B3：HDRP SR integration / baseline parity
 
 范围（经 owner 授权的隔离 HDRP 对照）：
 
-- `DLSSPass.SR.cs` Streamline backend；
+- SR 独立 Streamline backend 与 HDRP facade 的接线（文件归属见 §11.4）；
 - SR DRS/optimal settings；
 - SR injection points 与各注入点资源/输出归属；
 - non-XR camera、SceneView（验证不误激活/不串历史）、多相机；
@@ -750,7 +759,7 @@ Backend = Auto (production: Streamline only)
 - performance/VRAM/稳定性；
 - RR 完整 regression 矩阵。
 
-通过：联合矩阵、通过宿主准入后的 Player 生产 smoke、长期 resize/mode switch、故障/设备移除/退出路径均有证据。fake 可验路由、互斥和状态转换，不替代真实联合项；缺上游 RR 真实路径或授权、或缺必验宿主的准入时，对应必验项与 SR-B4 均记 `Blocked`，不得以跳过或诊断结果放行退役。**SR-B4 不包含 NVUnityPlugin 退役实施**；B4 通过只是进入 §10 退役候选的前提之一。
+通过：联合矩阵、分别通过宿主准入后的 Editor 与 Player 生产 smoke、长期 resize/mode switch、故障/设备移除/退出路径均有证据。fake 可验路由、互斥和状态转换，不替代真实联合项；缺上游 RR 真实路径或授权、或缺必验宿主的准入时，对应必验项与 SR-B4 均记 `Blocked`，不得以跳过或诊断结果放行退役。**SR-B4 不包含 NVUnityPlugin 退役实施**；B4 通过只是进入 §10 退役候选的前提之一。
 
 ### 9.1 并行 subagent 规则
 
@@ -793,7 +802,7 @@ Backend = Auto (production: Streamline only)
 ```text
 Streamline SR parity (B3，可在授权隔离范围完成)
 → 对应宿主准入（Editor/Player 分别，先于各自生产运行）
-→ SR/RR joint acceptance (B4，含准入后的 Player 生产 smoke)
+→ SR/RR joint acceptance (B4，含分别准入后的 Editor 与 Player 生产 smoke)
 → owner approves retirement candidate
 → retirement candidate: remove production refs, keep baseline in isolated comparison fixture
 → candidate audit: source/compile/package/runtime/rollback
@@ -801,3 +810,178 @@ Streamline SR parity (B3，可在授权隔离范围完成)
 ```
 
 不得先删 NVUnityPlugin 再用“Streamline 尚未接通所以暂时关闭 SR”作为迁移完成状态。
+
+## 11. SR-B0 契约附表
+
+### 11.1 ABI 字段、版本与调用边界（`SR-ABI-01`）
+
+以下冻结字段组、所有权和版本策略；符号拼写、字节偏移、最终 DTO 和 C/C# 对照在 B0 签收后、B1 前单独定稿。项目 ABI `v1` 与 SDK `DLSSOptions` v3 不同：新结构以 `uint32 structSize, abiVersion` 开头，Windows x64 C ABI，`Pack=8`、固定宽度数值、32 位枚举/布尔，资源指针只在 Native 边界，保留位写零。v1 未知版本、错误尺寸、非法枚举、错误 feature/世代一律拒绝并且不得改变状态；布局变化须新版本与明示兼容，不透传 SDK struct，不动任何 `glx_rr_*` 导出、布局或语义。
+
+| v1 描述／调用族 | 字段组 | 唯一语义写入者 → 调用者/读取者 |
+|---|---|---|
+| Shared session init/support/status | host scope、feature set、device/LUID、device/session generation、binary-set/authorization ref；result、per-feature availability/version | Unity host 提供 host/device 事实，SharedSession 唯一写 session 状态；Runtime 只通过新版共享入口查询，RR 旧入口按既有契约 |
+| SR options/optimal settings | project quality、preset、output W/H、HDR、alpha、exposure policy；返回 optimal/min/max W/H（SDK sharpness 仅诊断） | SR Runtime 写 options revision，Native 适配 SDK 并写返回值；HDRP 经 Contracts query 读取/应用 DRS，不直调 Native |
+| SR viewport/config / create、allocate、prepare release | SR feature、camera/view 身份、viewport handle、session/device/resource generations、output dimensions、options revision | SR Runtime 写逻辑 camera/view 绑定；Native 写原生 viewport/世代、release 状态；由 Runtime marshaler 与 host 生命周期入口调用 |
+| SR frame/constants / submit | route keys、request/options revision、viewport/世代、frame token 关联、当前/历史矩阵及 camera basis/clip/FOV/aspect、jitter/MV scale/flags、depth flags、reset、preExposure/exposureScale、资源集合与 fallback source/output refs | HDRP 提供同帧相机和资源事实；SR Runtime 唯一冻结 SR payload/reset；host 唯一交接整批；Native 回调只消费已冻结数据 |
+| 每个 resource/extent | semantic、present flag、native ref、generation、allocation W/H、有效 x/y/w/h、logical view format、backing format、subresource/state/lifetime | HDRP 注册/交出逻辑句柄和 subrect；Native 唯一写底层观测和 tag/state；必需四项与可选两项按 §4.1 |
+| result / receipt / ack | feature + session/device/viewport/resource generations + ticket/batch identity、handoff state、SDK result、outcome/output disposition、fence target/observed、release receipt identity、retired handle | host 写交接与实际退役 ack；Native 写执行结果、fence 与匹配 receipt；Runtime/诊断只读，不把录制当执行 |
+
+### 11.2 显式开启、模式真值表与唯一写入者（`SR-UI-01` / `SR-PASS-01`）
+
+HDRP Pipeline Asset 现有 `enableDLSS` 字段仅作为 SR 许可门；Camera 的 `allowDeepLearningSuperSampling`、Game camera、有效 DRS 与平台约束继续作为资格门。新增独立、默认 Off 的用户 SR 开关（Editor 用户菜单/PlayMode 与 Player 产品设置 API 使用同一持久化 schema）；Asset 配置、capability、后端注册、诊断 CLI 都不能代替生产用户选项。Editor/Player 入口在各自启动阶段加载用户选项，由对应宿主注册 SR provider；注册只表示可查询，不代表 active，卸载/丢失时停止接受新批次。`Requested` 与 `Active` 独立；拒绝报告准确原因且恢复 Classic 的 DRS/AA/上采样。不要改 RR 用户选项或其裁决入口。
+
+| SR 意图（用户显式） | RR 意图／事实（只读 RR 合同） | SR 资格／旧代退役 | 相机帧裁决 |
+|---|---|---|---|
+| Off | 无请求或未成为候选 | 任意 | Classic；无 SR ticket |
+| On | 无请求或未成为候选 | 未满足 | Classic，保留 SR 请求及拒绝原因；不新增 RR fallback |
+| On | 无请求或未成为候选 | 满足 | SR；SR 后续失败按 §7，禁止转 RR |
+| 任意 | 已 pin 且通过 RR 终检 | 任意 | RR 既有路径；不发 SR ticket |
+| 任意 | 已 pin 但 RR 终检失败 | 任意 | RR 既有回退；不发 SR ticket，不重新裁决 |
+| 任意 | 新意图为 pending，旧 feature 仍待退役 | 不得递交新请求 | 按 §5.3，在新 feature preflight（含 RR early pin）前门控；未交接且状态干净才走 Classic，未知/故障按 §7 隔离 |
+
+当两偏好同时启用，只有 RR 实际取得候选资格才优先；RR 独占请求失败不能凭 SR capability 自动生成 SR 意图。`DualFeatureCoordinator` 唯一写 `(cameraId, frameId)` 路由，宿主提供统一 `frameId` 并唯一承诺 `(cameraId, frameId, viewId)` 的完整批次；generation/feature 只用于票据校验；RR candidate/final preflight 仍由既有 RR 实现唯一写入，本文只消费事实。用户设置唯一写用户意图；编辑 Inspector 只写序列化许可、质量等字段；SR provider 注册表唯一记录后端提供者；HDRP graph 唯一确定 SR 资源边/下游消费；Native 唯一上报执行与输出事实。
+
+旧质量保留 Asset `DLSSPerfQualitySetting`、Camera `deepLearningSuperSamplingQuality` 的 `uint` 名称和已有值；Camera 仅在对应 override 打开时优先。项目枚举值独立于 SDK 数值，只有 adapter 做显式转译；默认 `0` 仍是 Performance，绝不是 Off。
+
+| Serialized `uint` | 旧 Unity enum | 项目质量 → SDK mode |
+|---|---|---|
+| 0 | MaximumPerformance | Performance → `eMaxPerformance` |
+| 1 | Balanced | Balanced → `eBalanced` |
+| 2 | MaximumQuality | Quality → `eMaxQuality` |
+| 3 | UltraPerformance | UltraPerformance → `eUltraPerformance` |
+| 4（新增，无旧对应） | — | DLAA → `eDLAA`；须 native 1:1，不套旧倍率 |
+| 其他 | 无定义 | 不重写资产，SR preflight 拒绝，Classic；不默认为任一 mode |
+
+`eOff` 不是质量值；`eUltraQuality` 不对用户开放。首版 preset 使用 `eDefault`（非固定模型的承诺）；J/K/L/M 只在显式批准的诊断枚举中精确映射，A–I、N/O 不开放。保留旧 sharpness 序列化用于 baseline，不把已废弃字段映射为产品锐化承诺。Exposure tag 若使用，是独立有效 1×1 输入；缺 tag 或 `useAutoExposure=true` 均走 SDK 自动曝光，不等同 HDRP 固定曝光。未经 B3 取证不声明曝光或 bias 等效；旧 mask 默认不绑定，依赖该语义的数据未证明时拒绝 SR 或由 owner 签收明确不适用范围。
+
+### 11.3 三注入点及输出责任（`SR-HDRP-01` / `SR-FAIL-01`）
+
+```text
+BeforePost:   scene → StopNaNs / DynamicExposure → [SR] → BeforeTAA custom → 后续 post → Final/UI
+AfterDoF:     scene → BeforePost/TAA/custom → DoF（可能含 post-DoF TAA）→ [SR] → MotionBlur → Uber → Final/UI
+AfterPost:    scene → DoF / MotionBlur / Uber / after-post custom / FXAA → [SR] → Final/UI
+共用 [SR]:   该点 color + resolved depth + 同帧有效 MV [+ 独立 exposure/hint]
+             → graph 声明 read/write → 执行解析/冻结 → host 唯一提交
+             → Native SR 成功或安全全尺寸 fallback → graph 按 GPU 依赖消费
+```
+
+关闭 post/AA 时前两处是透传源上的调度点，不宣称存在曝光或 DoF pass；MV frame setting 关闭时基线的 black placeholder 不是已验证的 SR MV，拒绝投入生产 SR。AfterPost 的颜色域单独验证，不以 BeforePost 的 HDR 结论替代。FinalPass 只在已有全输出尺寸的可消费图上跳过额外上采样，UI 由 FinalPass 另行合成。
+
+构图时若不能建立完整输出保证，直接保留 Classic 图，不切换分辨率组。已构建全尺寸消费者后，录制前拒绝或录制后明确未交接且整批取消，均必须由**构图时登记的条件 Classic 生产者**完整写同一全尺寸目标后才能继续；不得在执行回调临时返回低分辨率句柄。已交接且可恢复的执行失败，由 Native SR 执行器的 fallback 分支**一次**完整写同一目标；HDRP 不再补写。三分支互斥：已知未交接 → 选 Classic writer，已交接 → 仅 Native writer，未知/不可恢复 → 无 writer 承诺并禁止下游读取。后者要求可执行的下游提交门控或等效隔离证明，只有 GPU 依赖顺序、标志或日志不够；若宿主/注入点不能保证，不准入。CPU fence 是读取/销毁证据，不是同帧等待条件。
+
+| 交接状态 | host 动作 |
+|---|---|
+| 明确未交接 | 只允许取消整批；已计划全尺寸下游时选预先登记的 Classic writer，保证同一目标写入 |
+| 明确已交接 | 只消费原批次；不得取消/重发，按 §3.4 等待结果及退役 |
+| 未知 | 停收、不中途取消、不重发、隔离 lease；等待原回执或故障收口，不承诺输出 |
+
+### 11.4 保留／新增／退役路径（唯一写入权）
+
+| 处置 | 路径或范围 | 唯一写入者 |
+|---|---|---|
+| 保留、只读 | `PLAN/02/**`、RR ABI/producer/preflight/宿主既有 feature 分支及原始证据；用户工作树原改动 | SR 无写入权；只引用 |
+| 保留、SR 接线 | HDRP `DLSSPass.cs`、`HDRenderPipeline*.cs`、`HDCamera.cs`、Core `GlobalDynamicResolutionSettings.cs`、HDRP `HDAdditionalCameraData.cs`、共享 Asset/Camera Inspector、共享 Contracts/session/host、`DualFeatureCoordinator` | `SR-I` 串行写；对应 owner 评审 |
+| 保留至独立候选；届时隔离 | `DLSSPass.SR.cs` 的旧 Unity 调用、`NVIDIADebugView.cs`、`DebugDisplay.cs` NVIDIA 注册、GlobalSettings 旧 Project ID UI、`RenderPipelineSettingsUtilities.cs` 旧 keyword 分支、Core/HDRP Runtime/Editor asmdef 的 NVIDIA module defines | `SR-I` 独立退役候选写；baseline 夹具及旧测试由 `SR-V` 保存，不删现有对照 |
+| 新增 | `Native/GlxDLSSSR.*`（SR ABI/adapter），SR-only build/test/staging 清单 | `SR-N`；共享 build/session 文件仍 `SR-I` |
+| 新增 | `Runtime/Contracts` 中 SR 独立 DTO/接口，`Runtime/DlssSR*.cs` 中 SR service/PInvoke/registry/bootstrap，独立 Player 宿主入口 | `SR-C`；共享主接口/宿主底座仍 `SR-I` |
+| 新增 | HDRP `DLSSPass.StreamlineSR.cs` 和 SR-only 资源/DRS helper | `SR-H` |
+| 新增 | `Editor/DlssSREditorHost.cs` 独立 SR 宿主胶水（`SR-C`）；`Editor/DlssSR*UI.cs` 与 SR 用户偏好/Inspector（`SR-U`） | 各列名文件各自唯一写入，不碰对应 RR 文件 |
+| 新增 | `Tests/EditMode/SR/`、`Tests/PlayMode/SR/`、独立 runner 与外置原件 | `SR-V`；`SR-I` 只写仓库交接摘要，不改运行原件 |
+
+### 11.5 准入、开放项、必跑与留存（`SR-BARRIER-01` / `SR-VAL-01`）
+
+`B0 各 owner 评审/项目 owner 签收 → Native+Runtime 审 ABI/DTO，SR-I 合并定稿 → B1 no-evaluate → B2 授权合成 → B3 隔离对照与对应宿主独立准入 → B4 联合 → 独立退役候选与发布审计`。主工程“可显式开启”交付需 Editor 与 Player 分别可用；仅在任一宿主启动、显示开关或走 Classic 不能代替该宿主的 active 链路。B1 由 Native/Runtime/Validation 签收，B2 由 Native/Validation 加项目 owner 的运行授权，B3 由 HDRP/UI/Validation 签收对照，B4 由 HDRP/RR/Validation 和项目 owner 签收；各门由 `SR-I` 核对并记录提交、证据、范围、日期和审批人，不能自代项目 owner 授权。退役候选准入批准和发布批准分别记录。
+
+| 环境/授权 | 待签收项 | 签收人 |
+|---|---|---|
+| 本机 Editor | Win x64 D3D12/RTX、真实 Game view 的 device/LUID 与 presentation 所有权、每帧恰一次 common、resize/domain reload/退出/复原、无重复、签名/哈希与 SR 专项 App ID/许可和使用范围；无正式支持只能 diagnostic | Native host、Validation、项目 owner |
+| StandaloneWindows64 Player | 独立 Win x64 D3D12/RTX 启动和证据；Unity 真 swapchain 的 Present/common、resize/退出/复原、无重复；Development 与 Release 分开；实际包、签名/哈希、SR App ID/许可及再分发授权 | Native host、Validation、项目 owner；发布还需许可/发布 owner |
+| B2/B3 隔离 | 逐次授权宿主/命令/帧数/二进制/App ID；适用手动 hook 规则；若走诊断偏离须另记范围、原因和后果 | 项目 owner；不得继承 RR 授权 |
+
+| 未验证项 | Owner | 最晚关闭门及最小证据 |
+|---|---|---|
+| MV/jitter 符号/单位 | HDRP + Validation | B3：静态、相机与刚体运动的同帧原值/SDK 值、overlay/读回 |
+| 曝光、旧 mask 等效性 | HDRP + Native + Validation | B3：三注入点的同帧颜色域、固定/继承/自动、tag 有无、mask 极性/范围 A/B；或签收不接入的明确限制 |
+| 实际 typed/typeless、状态 | Native + HDRP | B2 合成先证；B3 每个上架组合的实际资源/逻辑 view、底层 DXGI、state/restore 和读回清单；未测组合拒绝 |
+| DRS 范围内复用 | HDRP + Native | B3：合法范围内 extent 序列及 viewport/历史对照；若未通过，保守重建路径也须签收 |
+| 生产 Editor / Player | 各自 Native host + Validation | 对应宿主门、各自首次生产运行前；上表完整证据和授权，两者不能替代 |
+| XR / 其他平台 | HDRP + Validation + 项目 owner | 非 XR B3 后；B4 批准矩阵范围，进入退役候选前签收 per-view 支持或保留替代/批准停止支持 |
+
+B0 封存来源必须是 `f3e1531`，使用外置源快照、Unity 版本/模块/签名哈希、隔离的 overlay、场景与画质/相机/曝光/DRS/质量设置、启动命令、log 与复跑步骤。首轮不启动任何可能触发旧 SR 的 PlayMode/Player。隔离目录可执行无图形导入/编译，或在 SR 资产关闭的 D3D12 EditMode 只调用既有插件初始化和支持查询；不得创建 feature context、主动渲染或 evaluate。B0 的复跑环境证据为来源快照、通过离线校验的隔离配置及明确运行清单，外加隔离导入/编译与 D3D12 初始化支持查询；是否满足验收由 Validation 和项目 owner 签收。真实画面对照属于 B3 的必验项，B0 不执行，也不把这些环境证据视为画面对照通过。B0 环境有缺口或未签收时，不得进入 ABI/DTO 定稿。
+
+测试落点：B1 `Tests/EditMode/SR`（ABI/DTO、fake/路由、版型及保护快回归）与 Native offline CTest；B2 授权 Native synthetic；B3 `Tests/PlayMode/SR` 三档注入点与 Classic/旧 SR/新 SR/fallback，旧 `B1SR` 和 `W2SRFallback` 只在 baseline 隔离运行；B4 Editor/Player 分开、当前已批准的 RR 回归入口和联合产品 smoke/soak。必验不满足依赖标 `Blocked`，不可写 `Skip`；仅已由 owner 批准的范围外项可以 `Skip`，保留理由与替代/排除证据。差异签收和硬失败以 §8.4 为准。
+
+证据原件 `E:/DLSSSR-Evidence/<Gate>/<RunId>/`，仓库 `PLAN/03-DLSS_SR-Integration/validation/<Gate>/<RunId>/` 仅脱敏摘要/索引/小型 XML；`docs/` 无运行产物。manifest 包含 commit、版本与 DLL/签名、宿主/授权、命令、退出码、样本计数、故障及每件 SHA-256；通过、失败、中断或被拒绝各用独立 RunId。清理前校验 manifest、XML 和日志可读、确认停机/退役；只清本次登记的 staging、临时 DLL、构建、临时场景和恢复目录，不删封存基线、签收引用、失败原件、RR 原件、用户修改或未知文件；清理后复核 Git/加载集/索引并记录差异。
+
+## 12. `SR-ABI-01` v1 字节布局与调用裁决
+
+本节落实已签收的 §3.2/§11.1，不更改 B0 契约。ABI/DTO 的审查状态见 HANDOFF；未审查前不能开始 B1 接线。
+
+### 12.1 通用布局和枚举
+
+Windows x64 little-endian，`extern "C"`、`__stdcall`，C/C++ `#pragma pack(push,8)`，C# `[StructLayout(LayoutKind.Sequential, Pack = 8)]`，P/Invoke `StdCall` + `ExactSpelling=true`。`u8/u32/i32/u64/f32/p64` 分别为 `byte/uint/int/ulong/float/IntPtr`；`p64` 是本进程借用指针，不序列化。原生只暴露固定宽度标量、内联数组及结构体入参/出参指针。所有 API 顶层结构首字段为 `SrHeaderV1` (`structSize=本结构精确大小, abiVersion=1`)，嵌入的独立 DTO 仍验证其 header；`SrConstantsV1`、`SrResourceV1` 只能内联。调用方先将完整输出清零并设置首部，再按 `ref` 传递；不是 `out`。若首部/枚举/世代不符，不继续读取或排队，不写输出。函数名 `_v1` 固定布局，不支持尾部猜测；不兼容变更加新符号/version。禁止借用 RR 的导出、结构体和票据。
+
+C# 固定标量数组用 `unsafe fixed`；`SrFrameV1` 六个资源槽展开为六个连续 `SrResourceV1` 字段，而不是 managed array。颜色格式为 DXGI 枚举整数，状态为 D3D12 bitmask（`0` 可是 COMMON；`UINT32_MAX` 非法）；现有 HDRP format 只是输入事实，实际兼容矩阵仍由 B2/B3 验证。内联矩阵按逻辑行展开，适配器逐字段转换至 SDK，不能 `memcpy` 整个 SDK struct；通道/符号不能从布局测试推断。
+
+| 字段类型 | v1 值 |
+|---|---|
+| `SrApiResult`（API 返回 `u32`） | `0 Ok, 1 Unavailable, 2 NotInitialized, 3 Unsupported, 4 InvalidArgument, 5 StaleIdentity, 6 Busy, 7 Pending, 8 DeviceLost, 9 SdkError, 10 InvalidState, 11 Internal`；`Ok` 只表示此次 API 操作完成。 |
+| `profileMask` / `featureKind` | `profileMask=1 SR-only, 3 Joint`；featureKind `1 SR, 2 RR`，SR 专用调用仅 `1`；现有 RR-only 不经过该 ABI。均不等于 SDK ID。 |
+| `hostScope` / `availability` | scope `1 Synthetic, 2 IsolatedHDRP, 3 AdmittedEditor, 4 AdmittedPlayer`；availability `0 Unknown, 1 Available, 2 Unsupported, 3 Unavailable`；外部值不能作为授权凭据。 |
+| `quality` / `preset` / `exposurePolicy` | quality `0 Performance, 1 Balanced, 2 Quality, 3 UltraPerformance, 4 DLAA`（Off 独立）；preset `0 Default, 1 J, 2 K, 3 L, 4 M`（非 Default 仅批准诊断）；exposure `0 SdkAuto, 1 ExternalTexture`。External 需 1×1 tag，Auto 不绑定旧曝光纹理；非 baseline 值须 B2/B3 实测。 |
+| `semantic` / `lifecycle` | slot `1 InputColor, 2 OutputColor, 3 Depth, 4 MotionVectors, 5 Exposure, 6 BiasHint`；lifetime `0 OnlyNow, 1 UntilEvaluate, 2 UntilPresent`，显式映射，不直 cast SDK enum。 |
+| `eventKind` / `opMask` | kind `1 Frame, 2 Release, 3 Close`；frame mask bit0 Create、bit1 Allocate、bit2 Evaluate，v1 只允许 `7` 首帧或 `4` 已建帧。释放与关闭各独立一个事件。 |
+| `handoff` / `outcome` / `disposition` | handoff `0 NotHanded, 1 Handed, 2 Unknown`；outcome `0 Pending, 1 Evaluated, 2 SpatialFallback, 3 Rejected, 4 Faulted`；disposition `0 None, 1 SrOutput, 2 SpatialOutput, 3 SuppressConsumption`。 |
+| `sdkObservation` / `fallbackPolicy` | observation `0 NoCall, 1 OuterResultOnly, 2 CorrelatedSuccess, 3 CorrelatedFailure`；fallback 只允许 `1 FullOutputSpatialIfSafe`，source 为 slot 1 的 retained lease，目标为 slot 2，不另暴露裸指针。 |
+
+### 12.2 POD 字段顺序与偏移
+
+表内 `类型:字段@偏移`，偏移/大小为字节。帧资源列为 C 数组的六个连续槽（C# 展开名 `inputColor/outputColor/depth/motionVectors/exposure/biasHint`）；矩阵/float 数组为固定内联。保留字段写零；`bool` 用 `u32` 0 或 1。
+
+| 结构 | Size | 字段（顺序与偏移） |
+|---|---:|---|
+| SrHeaderV1 | 8 | `u32:structSize@0 u32:abiVersion@4` |
+| SrSessionOpenV1 | 96 | `SrHeaderV1:header@0 u32:profileMask@8 u32:hostScope@12 u64:adapterLuid@16 u64:deviceGeneration@24 p64:runtimeRoot@32 u32:runtimeRootBytes@40 u32:authorizationRefBytes@44 p64:authorizationRef@48 u8[32]:runtimeSetDigest@56 u32:appId@88 u32:reserved@92` |
+| SrSessionStateV1 | 32 | `SrHeaderV1:header@0 u64:sessionGeneration@8 u64:deviceGeneration@16 u32:enabledMask@24 u32:hostScope@28` |
+| SrSupportV1 | 40 | `SrHeaderV1:header@0 u64:sessionGeneration@8 u32:featureKind@16 u32:availability@20 u32:reasonCode@24 u32:sdkMajor@28 u32:sdkMinor@32 u32:sdkPatch@36` |
+| SrOptionsV1 | 48 | `SrHeaderV1:header@0 u64:optionsRevision@8 u32:quality@16 u32:preset@20 u32:outputWidth@24 u32:outputHeight@28 u32:colorHdr@32 u32:alphaUpscaling@36 u32:exposurePolicy@40 u32:reserved@44` |
+| SrOptimalV1 | 32 | `SrHeaderV1:header@0 u32:optimalWidth@8 u32:optimalHeight@12 u32:minWidth@16 u32:minHeight@20 u32:maxWidth@24 u32:maxHeight@28` |
+| SrKeyV1 | 48 | `SrHeaderV1:header@0 u64:sessionGeneration@8 u64:deviceGeneration@16 u64:resourceGeneration@24 i32:cameraId@32 u32:viewId@36 u32:viewportId@40 u32:featureKind@44` |
+| SrConstantsV1 | 352 | `f32[16]:cameraViewToClip@0 f32[16]:clipToCameraView@64 f32[16]:clipToPrevClip@128 f32[16]:prevClipToClip@192 f32[2]:jitterOffset@256 f32[2]:mvecScale@264 f32[3]:cameraPos@272 f32[3]:cameraUp@284 f32[3]:cameraRight@296 f32[3]:cameraForward@308 f32:cameraNear@320 f32:cameraFar@324 f32:cameraFov@328 f32:cameraAspect@332 f32[2]:cameraPinholeOffset@336 u32:flags@344 f32:motionVectorsInvalidValue@348` |
+| SrResourceV1 | 72 | `u64:nativeResource@0 u64:resourceGeneration@8 u32:semantic@16 u32:present@20 u32:allocationWidth@24 u32:allocationHeight@28 u32:x@32 u32:y@36 u32:width@40 u32:height@44 u32:logicalDxgi@48 u32:backingDxgi@52 u32:subresource@56 u32:entryState@60 u32:lifecycle@64 u32:viewProofId@68` |
+| SrFrameV1 | 920 | `SrHeaderV1:header@0 SrKeyV1:key@8 u64:hostFrameId@56 u64:requestRevision@64 u32:sdkFrameIndex@72 u32:fallbackPolicy@76 SrOptionsV1:options@80 SrConstantsV1:constants@128 f32:preExposure@480 f32:exposureScale@484 SrResourceV1[6]:resources@488` |
+| SrBatchV1 | 80 | `SrHeaderV1:header@0 SrKeyV1:key@8 u64:hostFrameId@56 u64:batchId@64 i32:dispatchTicket@72 u32:opMask@76` |
+| SrDispatchV1 | 32 | `SrHeaderV1:header@0 u64:sessionGeneration@8 u64:deviceGeneration@16 i32:dispatchTicket@24 u32:eventKind@28` |
+| SrResultV1 | 72 | `SrHeaderV1:header@0 u64:batchId@8 u64:hostFrameId@16 i32:dispatchTicket@24 u32:outcome@28 u32:handoff@32 u32:disposition@36 i32:sdkResult@40 u32:sdkObservation@44 u32:failureCode@48 u32:reserved@52 u64:fenceTarget@56 u64:fenceObserved@64` |
+| SrReceiptV1 | 88 | `SrHeaderV1:header@0 SrKeyV1:key@8 i32:releaseTicket@56 u32:reserved@60 u64:lastWorkTarget@64 u64:releaseTarget@72 u64:completed@80` |
+| SrCloseV1 | 48 | `SrHeaderV1:header@0 u64:sessionGeneration@8 u64:deviceGeneration@16 i32:closeTicket@24 u32:stopStatus@28 u64:fenceTarget@32 u64:fenceObserved@40` |
+
+`SrSessionOpenV1` 的 UTF‑8 含长度、不含 NUL，禁止内嵌 NUL；只借用到调用返回。Native 从 Unity host binding 验证 device/LUID/generation，从受信加载配置解析授权与 runtime-set digest，路径和 `appId` 不具有授权权。`deviceGeneration`、`sessionGeneration` 和 `resourceGeneration` 不为 0；Native 分配 viewport ID，0 只用于预留请求，成功时给回独立具名 key，绝不能代替已登记世代。`hostFrameId` 为宿主相机帧路由键；`sdkFrameIndex` 是宿主提供的 presentation frame 关联号，由 Native 获取 token，同一呈现帧的多个相机可同号，不能在同代回绕或当成视图防重键。`requestRevision`/`optionsRevision` 均为不可变快照编号，后续用户选项不改已排入数据。
+
+constants flags：bit0 depthInverted，bit1 motionVectorsJittered，bit2 reset，bit3 cameraMotionIncluded，bit4 orthographicProjection，bit5 motionVectors3D；bit6–31 保留。资源 1–4 必需，5–6 缺席时 `present=0`、semantic 保持、其余清零；已绑定时 native ref 非零，匹配 key 世代，`width/height` 大于零且 extent 在 allocation 内（用不溢出比较）；SDK `left=x,top=y`。`logicalDxgi` 由 host 在实际绑定处采集，`viewProofId` 非零且引用对应宿主已登记的格式/视图验证组合（合成与 HDRP 证据范围不可混用）；Native 使用实际 `GetDesc()` 验证 backing DXGI、subresource、采样数及目标 UAV flags，不能从 `ID3D12Resource*` 推断 SRV/DSV/UAV 类型。`entryState` 是要求在执行前建立的状态，不是从指针读取的状态。Native 回调校验 Unity `CommandRecordingState`，通过现有 Unity Native Rendering Plugin API `RequestResourceState` 建立 entry state，再以实际状态填 tag；恢复并按实际写入 `NotifyResourceState`。能否用这些接口可靠建立/恢复状态须 B2/B3 证明；未验组合、缺少所需权限/接口或录制态未知均不得 evaluate。v1 初始只准入已验证的 non-XR 单视图组合。
+
+### 12.3 导出、调用方和交接
+
+以下所有函数名加 `glx_sr_` 前缀与 `_v1` 后缀，返回 `SrApiResult`。`in T` 是 `const T*` / 托管 `in`；`io T` 是 `T*` / 带 header 的 `ref`。标量 `out` 只在 `Ok` 写入，cookie 为正 `i32`，绝不是结构地址。Render callback 为 `void __stdcall(int32_t eventId, void* data)`，由 host 录制 `IssuePluginEventAndData`；`data` 是 `uintptr_t(dispatchTicket)`，验证范围与事件种类，禁止解引用。
+
+| 精确符号主体与签名 | 调用方 → 责任 |
+|---|---|
+| `session_open(in SrSessionOpenV1, io SrSessionStateV1)`；`query_support(u64 sessionGeneration,u32 featureKind,io SrSupportV1)` | 对应 Unity host 开会话，Runtime 查询读状态；单 session 与 profile 门见 §3.3.1。查询既不产生 viewport，也不激活 feature。 |
+| `get_optimal_settings(u64 sessionGeneration,in SrOptionsV1,io SrOptimalV1)` | `NativeSR` 串行调用 SDK，HDRP 仅经 DTO 消费；拒绝无效/不自洽范围，不改变 DRS。 |
+| `reserve_viewport(in SrKeyV1,io SrKeyV1)`；`prepare_frame(in SrFrameV1,io SrBatchV1)` | Runtime marshaler 预留逻辑 ID，不动 SDK；宿主执行期冻结并登记实际资源，Native 在返回前验证深拷贝并持有 lease。首帧用**一个** dispatch event 走 CREATE→ALLOCATE→EVALUATE，不会中途交接；其他帧只 Evaluate。 |
+| `get_render_event(u32 eventKind,out p64 callback,out i32 eventId)`；`begin_handoff(in SrDispatchV1)`；`complete_handoff(in SrDispatchV1,u32 handoff)`；`cancel_unhanded_batch(in SrBatchV1)` | Host 对 Frame/Release/Close 统一交接：由 prepared 才能转进入交接中的 `Unknown`，再调用唯一 Unity 交接点；回调可在交接返回前消费已登记票据。正 ticket 在该 native 模块生命期不复用，绑定 session/device/事件种类；耗尽时拒绝，不回绕。Host 只用权威结论及回调事实结案，不能以异常等于未交接。明确未交接、未见任何原执行时，Frame 可取消整批；Release/Close 可重新准备交接**同一** ticket，不再发第二张票。Handed/Unknown 不取消、不重发，状态相矛盾则隔离。输出责任见 §11.3。 |
+| `get_frame_result(in SrBatchV1,io SrResultV1)` | Runtime 轮询 Native 只读结果，须匹配整个 batch/key。未完成可返回 `Pending`；只有 B2 确立的同票据证据才能将 `sdkObservation` 升级，外层 `eOk` 不生成 `SrOutput`。 |
+| `begin_retirement(in SrKeyV1)`；`prepare_release(in SrKeyV1,out i32 releaseTicket)`；`get_release_receipt(in SrKeyV1,i32 releaseTicket,io SrReceiptV1)`；`ack_host_retired(in SrReceiptV1)` | Host 主动停收并轮询 drain；Native 仅在真实 fence 达标后准备一次 RELEASE。有效 receipt 证明该 key/ticket 的 release，随后 Native 放引用，Unity 实际退役再回传相同 receipt 作 ACK；无回执、未知、错票、`UINT64_MAX` 不作为成功。 |
+| `prepare_close(u64 sessionGeneration,u64 deviceGeneration,out i32 closeTicket)`；`get_close_result(u64 sessionGeneration,u64 deviceGeneration,i32 closeTicket,io SrCloseV1)` | 仅 SharedSession owner；各 feature lease 按各自契约退役完毕才允许关闭；Close 事件同样由 host 唯一提交，记录实际 fence 与 `stopStatus`（值域 `SrApiResult`）。`get_close_result=Pending` 时无结案；轮询 `Ok` 只表示取得记录。仅在匹配 Close 已交接、`stopStatus=Ok`（SDK 关闭和宿主状态恢复成功）、fence 目标非零且观察值达到目标并非 `UINT64_MAX` 时，才确认可结束旧会话并允许开启新代；失败/未知保全，禁止再开启。 |
+
+托管边界：Contracts 仅值对象，不追随 POD 打包：
+
+| DTO | 冻结字段及读写者 |
+|---|---|
+| `SrRequestSnapshot` | 用户显式开关、请求版本、质量/preset、每相机有效设置；SR Runtime 唯一发布，HDRP 只读。 |
+| `SrCapabilitySnapshot` | backend 注册/可用性、host scope、session/device 世代、feature version、拒绝原因；Runtime 从 Native 快照更新，只读 UI 不触发查询副作用。 |
+| `SrOptimalSize` | 六个 optimal/min/max 尺寸、options revision 与拒绝原因；Runtime 返回，HDRP 的 DRS 唯一消费，不写回 options。 |
+| `SrFrameSnapshot` | 相机/帧/视图 ID、世代、请求/选项版本、输出尺寸、设置、相机常量、每槽绑定租约 ID 及 extent/format 事实；RenderGraph 执行期由 Runtime 冻结，Host 接收一次，禁止持有可变 UI/相机对象。 |
+| `SrOutcomeSnapshot` | 请求/生效分离、frame/batch 标识、交接、状态与输出处置、错误/SDK 观察；Runtime 只按匹配 Native 票据发布，HDRP diagnostic/UI 只读。 |
+
+HDRP 通过注册服务读取用户意图、能力及 optimal；执行回调只把已解析的资源租约标识与冻结帧参数交给 host。`NativeSR` 一处负责托管到上表 POD、pin/copy 和 P/Invoke；Contracts、HDRP、用户设置不持有 Native 函数指针或 SDK struct。Native adapter 是设备/格式/命令态和票据结果权威，host 是交接与 Unity 退役权威。布局核验只覆盖 size/offset；B1 应覆盖参数/拒绝/模拟互斥及原 RR ABI 回归，不调用真实 viewport 分配、render event、release 或 evaluate；真实执行仍必须等待 B2 授权。

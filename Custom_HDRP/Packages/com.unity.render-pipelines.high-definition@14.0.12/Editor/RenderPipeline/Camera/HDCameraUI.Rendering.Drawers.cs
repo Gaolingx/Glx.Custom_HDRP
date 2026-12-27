@@ -90,13 +90,30 @@ namespace UnityEditor.Rendering.HighDefinition
                     p.antialiasing.intValue = (int)HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
                 }
 
+                if (Application.isPlaying && !p.serializedAdditionalDataObject.isEditingMultipleObjects &&
+                    p.serializedAdditionalDataObject.targetObject is HDAdditionalCameraData cameraData)
+                {
+                    var reason = cameraData.streamlineSRRejection switch
+                    {
+                        HDRenderPipeline.StreamlineSRRejection.AssetPermissionOff => "The active HDRP asset does not allow DLSS Super Resolution.",
+                        HDRenderPipeline.StreamlineSRRejection.CameraPermissionOff => "This camera does not allow DLSS Super Resolution.",
+                        HDRenderPipeline.StreamlineSRRejection.DynamicResolutionUnavailable => "Dynamic resolution is unavailable for this camera.",
+                        HDRenderPipeline.StreamlineSRRejection.XRNotAdmitted => "XR has not been admitted.",
+                        HDRenderPipeline.StreamlineSRRejection.UnsupportedGraphicsHost => "Streamline SR requires a Windows D3D12 host.",
+                        HDRenderPipeline.StreamlineSRRejection.InvalidOutputExtent => "The output extent is empty.",
+                        HDRenderPipeline.StreamlineSRRejection.InvalidQuality => "The selected SR quality is not recognized.",
+                        HDRenderPipeline.StreamlineSRRejection.InvalidInjectionPoint => "The selected SR injection point is not recognized.",
+                        HDRenderPipeline.StreamlineSRRejection.NoAdmittedBackend => "No production Streamline SR backend is admitted.",
+                        _ => null
+                    };
+                    if (reason != null)
+                        EditorGUILayout.HelpBox(L10n.Tr("Last camera setup: Streamline SR rejected before submission; HDRP selected Classic.") + " " + L10n.Tr(reason), MessageType.Info);
+                }
+
                 if (p.allowDynamicResolution.boolValue)
                 {
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-                    EditorGUI.indentLevel++;
-                    Drawer_Draw_DLSS_Section(p, owner);
-                    EditorGUI.indentLevel--;
-#endif
+                    using (new EditorGUI.IndentLevelScope())
+                        Drawer_Draw_DLSS_Section(p);
 
                     using (new EditorGUI.IndentLevelScope())
                     {
@@ -105,57 +122,51 @@ namespace UnityEditor.Rendering.HighDefinition
                 }
             }
 
-#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
-            static void Drawer_Draw_DLSS_Section(SerializedHDCamera p, Editor owner)
+            static void Drawer_Draw_DLSS_Section(SerializedHDCamera p)
             {
                 bool isDLSSEnabledInQualityAsset = HDRenderPipeline.currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enableDLSS;
 
                 EditorGUILayout.PropertyField(p.allowDeepLearningSuperSampling, Styles.DLSSAllow);
-                if (!isDLSSEnabledInQualityAsset && p.allowDeepLearningSuperSampling.boolValue)
-                {
-                    EditorGUILayout.HelpBox(Styles.DLSSNotEnabledInQualityAsset, MessageType.Info);
-                }
+                if (!p.allowDeepLearningSuperSampling.boolValue || p.allowDeepLearningSuperSampling.hasMultipleDifferentValues)
+                    return;
 
-                if (p.allowDeepLearningSuperSampling.boolValue)
+                if (!isDLSSEnabledInQualityAsset)
+                    EditorGUILayout.HelpBox(Styles.DLSSNotEnabledInQualityAsset, MessageType.Info);
+
+                using (new EditorGUI.IndentLevelScope())
                 {
-                    EditorGUI.indentLevel++;
                     EditorGUILayout.PropertyField(p.deepLearningSuperSamplingUseCustomQualitySettings, Styles.DLSSCustomQualitySettings);
-                    if (p.deepLearningSuperSamplingUseCustomQualitySettings.boolValue)
+                    if (p.deepLearningSuperSamplingUseCustomQualitySettings.boolValue && !p.deepLearningSuperSamplingUseCustomQualitySettings.hasMultipleDifferentValues)
                     {
-                        EditorGUI.indentLevel++;
-                        var v = EditorGUILayout.EnumPopup(
-                            HDRenderPipelineUI.Styles.DLSSQualitySettingContent,
-                            (UnityEngine.NVIDIA.DLSSQuality)p.deepLearningSuperSamplingQuality.intValue);
-                        p.deepLearningSuperSamplingQuality.intValue = (int)(object)v;
-                        EditorGUI.indentLevel--;
+                        using (new EditorGUI.IndentLevelScope())
+                            EditorGUILayout.IntPopup(p.deepLearningSuperSamplingQuality, HDRenderPipelineUI.Styles.DLSSQualityNames,
+                                HDRenderPipelineUI.Styles.DLSSQualityValues, HDRenderPipelineUI.Styles.DLSSQualitySettingContent);
                     }
 
                     EditorGUILayout.PropertyField(p.deepLearningSuperSamplingUseCustomAttributes, Styles.DLSSUseCustomAttributes);
-                    if (p.deepLearningSuperSamplingUseCustomAttributes.boolValue)
+                    if (p.deepLearningSuperSamplingUseCustomAttributes.boolValue && !p.deepLearningSuperSamplingUseCustomAttributes.hasMultipleDifferentValues)
                     {
-                        EditorGUI.indentLevel++;
-                        EditorGUILayout.PropertyField(p.deepLearningSuperSamplingUseOptimalSettings, HDRenderPipelineUI.Styles.DLSSUseOptimalSettingsContent);
-                        using (new EditorGUI.DisabledScope(p.deepLearningSuperSamplingUseOptimalSettings.boolValue))
+                        using (new EditorGUI.IndentLevelScope())
                         {
-                            EditorGUILayout.PropertyField(p.deepLearningSuperSamplingSharpening, HDRenderPipelineUI.Styles.DLSSSharpnessContent);
+                            EditorGUILayout.PropertyField(p.deepLearningSuperSamplingUseOptimalSettings, HDRenderPipelineUI.Styles.DLSSUseOptimalSettingsContent);
+#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
+                            using (new EditorGUI.DisabledScope(p.deepLearningSuperSamplingUseOptimalSettings.boolValue))
+                                EditorGUILayout.PropertyField(p.deepLearningSuperSamplingSharpening, HDRenderPipelineUI.Styles.DLSSSharpnessContent);
+#endif
                         }
-                        EditorGUI.indentLevel--;
                     }
-                    EditorGUI.indentLevel--;
                 }
 
-                bool isDLSSEnabled = isDLSSEnabledInQualityAsset && p.allowDeepLearningSuperSampling.boolValue;
-                if (isDLSSEnabled)
+#if ENABLE_NVIDIA && ENABLE_NVIDIA_MODULE
+                if (isDLSSEnabledInQualityAsset)
                 {
                     bool featureDetected = HDDynamicResolutionPlatformCapabilities.DLSSDetected;
-
-                    //write here support string for dlss upscaler
                     EditorGUILayout.HelpBox(
                         featureDetected ? Styles.DLSSFeatureDetectedMsg : Styles.DLSSFeatureNotDetectedMsg,
                         featureDetected ? MessageType.Info : MessageType.Warning);
                 }
-            }
 #endif
+            }
             static void Drawer_Draw_FSR_Section(SerializedHDCamera p, Editor owner)
             {
                 var dynamicResSettings = HDRenderPipeline.currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings;
