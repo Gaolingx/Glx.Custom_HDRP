@@ -78,6 +78,8 @@ bool validOptionsFields(const SrOptionsV1& options) noexcept
     mapped.outputWidth = src.outputWidth;
     mapped.outputHeight = src.outputHeight;
     mapped.colorBuffersHDR = src.colorHdr ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+    // HDRP presents this output with Y inverted relative to NGX's indicator coordinates.
+    mapped.indicatorInvertAxisY = sl::Boolean::eTrue;
     mapped.alphaUpscalingEnabled = src.alphaUpscaling ? sl::Boolean::eTrue : sl::Boolean::eFalse;
     mapped.useAutoExposure = src.exposurePolicy == GLX_SR_EXPOSURE_SDK_AUTO ? sl::Boolean::eTrue : sl::Boolean::eFalse;
     dst = mapped;
