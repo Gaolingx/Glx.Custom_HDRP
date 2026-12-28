@@ -34,6 +34,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
             settings.dynamicResolutionSettings = drs;
             legacy.currentPlatformRenderPipelineSettings = settings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
             optedIn.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend { RenderWidth = 320, RenderHeight = 240 };

@@ -35,6 +35,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -143,6 +146,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -258,6 +264,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -376,6 +385,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -490,7 +502,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         {
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
-            const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -502,6 +513,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -560,10 +574,10 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 Assert.AreEqual(missingProducers, Render("certified").FailureReason);
 
                 service.InvalidateContent(cameraId);
-                Assert.IsFalse(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
-                var revoked = Render("invalidated before mutation");
-                Assert.AreEqual(3, revoked.FailureCode);
-                Assert.AreEqual(uncertified, revoked.FailureReason);
+                Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
+                var invalidated = Render("invalidated before mutation");
+                Assert.AreEqual(-1, invalidated.FailureCode);
+                Assert.AreEqual(missingProducers, invalidated.FailureReason);
 
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 Assert.AreEqual(missingProducers, Render("recertified").FailureReason);
@@ -600,6 +614,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -694,8 +711,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         {
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
-            const string uncertified = "RR camera content inventory missing or stale; owner certification required";
-            const string driftRejection = "Uncertified or changed RR profile; rebind after certification";
+            const string driftRejection = "Invalid RR profile identity";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -707,6 +723,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -776,7 +795,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
                     DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
                 service.BindProfile(cameraId, profile);
-                Render("rebound before certification", 3, uncertified);
+                Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
+                Render("rebound", -1, missingProducers);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 Render("recertified", -1, missingProducers);
             }
@@ -801,7 +821,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         {
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
-            const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             const string dynamicRejected = "Dynamic renderer/material unregistered, unsupported or missing guides";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
@@ -814,6 +833,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -886,13 +908,13 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
 
                 Assert.IsTrue(service.RegisterDynamic(cameraId, 1UL, renderer, 0, DlssRRRenderableClass.DeferredLit, true));
                 Assert.IsFalse(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
-                Render("dynamic slot, static-only certification refused", 3, uncertified);
+                Render("dynamic slot, static-only certification refused", -1, missingProducers);
 
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, new[] { 1UL }));
                 Render("keyed recertification", -1, missingProducers);
 
                 service.RemoveDynamic(cameraId, 1UL);
-                Render("dynamic removed, uncertified", 3, uncertified);
+                Render("dynamic removed", -1, missingProducers);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 Render("re-certified static-only", -1, missingProducers);
 
@@ -938,6 +960,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -1049,9 +1074,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string changedBinding = "Missing or changed RR camera binding";
-            const string changedProfile = "Uncertified or changed RR profile; rebind after certification";
-            const string uncertified = "RR camera content inventory missing or stale; owner certification required";
-            const string missingProfile = "Missing RR content profile";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -1063,6 +1085,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -1131,18 +1156,19 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 Assert.IsFalse(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
 
                 binding.profile = profile;
-                Render("component profile restored without rebind", 3, changedProfile);
+                Render("component profile restored without rebind", -1, missingProducers);
 
                 binding.Rebind();
-                Render("component rebound before certification", 3, uncertified);
+                Render("component rebound", -1, missingProducers);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 Render("component rebound and certified", -1, missingProducers);
 
                 binding.enabled = false;
-                Render("component disabled", 3, missingProfile);
+                Render("component disabled", -1,
+                    "RR coverage rejected: Missing RR producers: HitDistance visible=F3 unsupported=0 unknown=0 materials=0 required=DF ready=DB");
 
                 binding.enabled = true;
-                Render("component re-enabled before certification", 3, uncertified);
+                Render("component re-enabled", -1, missingProducers);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 Render("component re-enabled and certified", -1, missingProducers);
             }
@@ -1180,6 +1206,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -1297,7 +1326,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         {
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
-            const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -1309,6 +1337,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -1371,8 +1402,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
 
                 probeScene = SceneManager.CreateScene("SignedProfileSceneLifecycleProbe");
                 SceneManager.SetActiveScene(probeScene);
-                Assert.IsFalse(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
-                Render("active scene switched", 3, uncertified);
+                Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
+                Render("active scene switched", -1, missingProducers);
 
                 SceneManager.SetActiveScene(scene);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
@@ -1382,8 +1413,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 Assert.NotNull(unloadProbe);
                 yield return unloadProbe;
                 Assert.IsFalse(probeScene.isLoaded);
-                Assert.IsFalse(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
-                Render("probe scene unloaded", 3, uncertified);
+                Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
+                Render("probe scene unloaded", -1, missingProducers);
 
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 Render("recertified after unload", -1, missingProducers);
@@ -1423,6 +1454,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -1545,7 +1579,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             const string assetPath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset";
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
-            const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var profile = AssetDatabase.LoadAssetAtPath<DlssRRContentProfile>(assetPath);
             Assert.IsNotNull(profile);
@@ -1560,6 +1593,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -1614,7 +1650,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 Render("asset through camera component", -1, missingProducers);
 
                 binding.InvalidateContent();
-                Render("asset invalidated", 3, uncertified);
+                Render("asset invalidated", -1, missingProducers);
 
                 Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
                 Render("asset recertified", -1, missingProducers);
@@ -1719,7 +1755,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             const string assetPath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset";
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
-            const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var profile = AssetDatabase.LoadAssetAtPath<DlssRRContentProfile>(assetPath);
             Assert.IsNotNull(profile);
@@ -1733,6 +1768,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate(production);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -1770,9 +1808,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 Debug.Log("[C-COV-01 persistent binding] phase=scene loaded without explicit certification");
 
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
-                Assert.IsFalse(service.TryGetCoverageProfile(cameraId, out _, out int beforeCode, out var beforeReason));
-                Assert.AreEqual(3, beforeCode);
-                Assert.AreEqual(uncertified, beforeReason);
+                Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var initial, out int beforeCode, out _));
+                Assert.AreEqual(0, beforeCode);
+                Assert.AreEqual(0xB1UL, (ulong)initial.SupportedClasses);
 
                 DlssRRServiceSnapshot Render(string phase, int expectCode, string expectReason)
                 {
@@ -1788,7 +1826,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                     return snapshot;
                 }
 
-                Render("persisted binding before explicit certification", 3, uncertified);
+                Render("persisted binding before explicit certification", -1, missingProducers);
 
                 Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
                 Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int code, out _));
@@ -1797,7 +1835,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 Render("persisted binding explicitly certified", -1, missingProducers);
 
                 binding.InvalidateContent();
-                Render("persisted binding invalidated", 3, uncertified);
+                Render("persisted binding invalidated", -1, missingProducers);
 
                 Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
                 Render("persisted binding recertified", -1, missingProducers);
@@ -1828,7 +1866,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             const string decalRejection =
                 "RR coverage rejected: Unsupported RR renderable classes: Decal visible=2B1 unsupported=200 unknown=4294967295 materials=4294967295 required=5F ready=5B";
-            const string uncertified = "RR camera content inventory missing or stale; owner certification required";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -1840,6 +1877,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var asset = UnityEngine.Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -1913,7 +1953,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 projector.drawDistance = 100f;
                 projector.fadeFactor = 1f;
                 Assert.IsTrue(projector.isActiveAndEnabled);
-                Render("invalidated before adding decal", 3, uncertified);
+                Render("invalidated before adding decal", -1, decalRejection);
 
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 Render("recertified with decal present", -1, decalRejection);

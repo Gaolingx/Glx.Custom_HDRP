@@ -2,6 +2,7 @@
     "name": "Unity.RenderPipelines.HighDefinition.Editor",
     "references": [
         "Unity.RenderPipelines.HighDefinition.Runtime",
+        "Glx.DLSSRR.Contracts",
         "Unity.ShaderGraph.Editor",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Core.Editor",

@@ -61,6 +61,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             var asset = UnityEngine.Object.Instantiate(production);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             settings.supportedLitShaderMode = RenderPipelineSettings.SupportedLitShaderMode.ForwardOnly;
             asset.currentPlatformRenderPipelineSettings = settings;
 
@@ -211,8 +214,13 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 yield return null;
                 Render();
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
-                StringAssert.Contains("owner certification required", Render().FailureReason);
-                Assert.IsNull(capture);
+                Assert.AreEqual("RR fallback copy/state restore not validated.", Render().FailureReason);
+                AsyncGPUReadback.WaitAllRequests();
+                yield return null;
+                raw.Clear();
+                error = null;
+                mask = null;
+                capture = null;
                 var keys = new[] { 1UL };
                 bool Register() => service.RegisterDynamic(id, keys[0], renderer, 0, profile.supportedClasses, true);
                 if (cutout)
@@ -365,8 +373,12 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
 
                     binding.InvalidateContent();
                     material.SetShaderPassEnabled("RRForwardGuide", false);
+                    Assert.IsTrue(Register());
+                    Assert.IsFalse(binding.CertifyContent(keys));
                     capture = null;
-                    StringAssert.Contains("owner certification required", Render().FailureReason);
+                    var rejected = Render();
+                    Assert.AreEqual(3, rejected.FailureCode);
+                    StringAssert.Contains("lacks a supported", rejected.FailureReason);
                     Assert.IsNull(capture);
                 }
             }
@@ -474,6 +486,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             var asset = UnityEngine.Object.Instantiate(production);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             if (wholeNoisyWitness)
             {
                 settings.colorBufferFormat = RenderPipelineSettings.ColorBufferFormat.R16G16B16A16;
@@ -745,7 +760,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             {
                 const ulong signedClasses = 0xB1UL;
                 const uint signedProducers = 0x5Fu;
-                const string uncertified = "RR camera content inventory missing or stale; owner certification required";
                 int id = camera.GetInstanceID();
                 int reportCalls = 0, captureCalls = 0;
                 DlssRRGuideCoverageReport report = default;
@@ -811,26 +825,27 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     $"ready={acceptedReport.ReadyProducerMask:X} scheduled={(uint)observed.scheduled:X} readbacks={raw.Count}/{masks.Count} " +
                     $"{accepted.ActiveMode}/{accepted.LastExecutionOutcome} evaluate=0");
 
-                // Revoke only the fixture's owner attestation; the signed asset and scene stay intact.
+                // Invalidation clears tracked dynamic state but no longer gates a static profile.
                 yield return null;
                 binding.InvalidateContent();
                 raw.Clear();
                 masks.Clear();
-                var rejected = Render(uncertified);
-                Assert.AreNotEqual(acceptedReport.FrameIndex, report.FrameIndex);
-                Assert.AreEqual(uncertified, report.FailureReason);
-                Assert.AreNotEqual(0, report.FailureCode);
-                Assert.AreEqual(report.FailureCode, rejected.FailureCode);
-                Assert.AreEqual(uint.MaxValue, report.UnknownRendererCount);
-                Assert.AreEqual(uint.MaxValue, report.UnsupportedMaterialCount);
-                Assert.Zero(report.ReadyProducerMask);
-                Assert.Zero(captureCalls);
+                error = null;
+                var reaccepted = Render("RR fallback copy/state restore not validated.");
+                var reacceptedReport = report;
+                Assert.AreNotEqual(acceptedReport.FrameIndex, reacceptedReport.FrameIndex);
+                Assert.AreEqual(signedProfile.ProfileId, reacceptedReport.ProfileId);
+                Assert.AreEqual(signedClasses, reacceptedReport.VisibleClasses);
+                Assert.Zero(reacceptedReport.FailureCode, reacceptedReport.FailureReason);
+                Assert.AreEqual(signedProducers, reacceptedReport.ReadyProducerMask & signedProducers);
+                Assert.AreEqual(1, captureCalls);
+                Assert.NotNull(observed);
                 AsyncGPUReadback.WaitAllRequests();
                 Assert.IsNull(error);
-                Assert.IsEmpty(raw);
-                Assert.IsEmpty(masks);
-                Debug.Log($"[C5 signed coverage] camera={id} frame={report.FrameIndex} revoked: {report.FailureReason}; " +
-                    $"no guide capture; {rejected.ActiveMode}/{rejected.LastExecutionOutcome} evaluate=0");
+                CollectionAssert.AreEquivalent(guideSlots, raw.Keys);
+                CollectionAssert.AreEquivalent(maskSlots, masks.Keys);
+                Debug.Log($"[C5 signed coverage] camera={id} frame={reacceptedReport.FrameIndex} invalidated: coverage still accepted; " +
+                    $"readbacks={raw.Count}/{masks.Count} {reaccepted.ActiveMode}/{reaccepted.LastExecutionOutcome} evaluate=0");
 
                 DlssRRServiceSnapshot Render(string expectedReason)
                 {
@@ -1365,6 +1380,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
 #if UNITY_EDITOR_WIN
                 if (HDCamera.RRExposureFenceWitness.enabled)
                 {
+                    Assert.AreEqual(RRResult.Ok, NativeRREditorHost.glx_rr_editor_host_reset(),
+                        "Reset the native device observation before the exposure witness.");
                     using (var commands = new CommandBuffer { name = "C5 Native device observation" })
                     {
                         Assert.IsTrue(HDCamera.RRExposureFenceWitness.RecordDeviceObservation(commands));

@@ -1,4 +1,5 @@
 using System;
+using Glx.DLSSRR.Contracts;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Serialization;
 
@@ -137,6 +138,10 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 supportRayTracing = false,
                 supportedRayTracingMode = SupportedRayTracingMode.Both,
+                allowDLSSRayReconstruction = false,
+                allowDLSSRRPresent = true,
+                dlssRRRenderScale = 0.5f,
+                dlssRRPreset = DlssRRPreset.Default,
                 lodBias = new FloatScalableSetting(new[] { 1.0f, 1, 1 }, ScalableSettingSchemaId.With3Levels),
                 maximumLODLevel = new IntScalableSetting(new[] { 0, 0, 0 }, ScalableSettingSchemaId.With3Levels),
                 lightProbeSystem = LightProbeSystem.LegacyLightProbes,
@@ -407,6 +412,13 @@ namespace UnityEngine.Rendering.HighDefinition
         public GlobalDynamicResolutionSettings dynamicResolutionSettings;
         /// <summary>Allows HDRP to consider a Ray Reconstruction request. Does not enable DLSS-SR or install an RR backend.</summary>
         public bool allowDLSSRayReconstruction;
+        /// <summary>Allows DLSS-RR to integrate with the active host Present. RR writes its result through Streamline's Present hooks; turning this off falls back to Classic.</summary>
+        public bool allowDLSSRRPresent;
+        /// <summary>DLSS-RR input render scale relative to the output resolution. 0 keeps the SDK optimal size.</summary>
+        [Range(0f, 1f)]
+        public float dlssRRRenderScale;
+        /// <summary>DLSS-RR SDK preset.</summary>
+        public DlssRRPreset dlssRRPreset;
         /// <summary>Global low resolution transparency settings.</summary>
         public GlobalLowResolutionTransparencySettings lowresTransparentSettings;
         /// <summary>Global XR settings.</summary>

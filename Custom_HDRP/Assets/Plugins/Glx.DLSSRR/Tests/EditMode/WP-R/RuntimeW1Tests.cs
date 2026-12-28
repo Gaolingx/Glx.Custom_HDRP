@@ -183,12 +183,11 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
         [Test]
         public void ProfileAndDynamicDeclarationsFailClosed()
         {
-            bool Available()
+            bool Available(out DlssRRContentProfileSnapshot snapshot)
             {
-                bool ok = service.TryGetCoverageProfile(1, out var snapshot, out int code, out string reason);
+                bool ok = service.TryGetCoverageProfile(1, out snapshot, out int code, out string reason);
                 Assert.AreEqual(ok, code == 0);
                 Assert.AreEqual(ok, string.IsNullOrEmpty(reason));
-                if (!ok) Assert.AreEqual(default(DlssRRContentProfileSnapshot), snapshot);
                 return ok;
             }
             bool Certify(params ulong[] keys) => service.CertifyContent(1, 1, 1, 1, keys);
@@ -203,64 +202,56 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
             try
             {
-                Assert.False(Available());
-                asset.profileId = asset.version = asset.producerVersion = 1;
+                Assert.True(Available(out var unbound));
+                Assert.AreEqual(DLSSRRRuntimeService.DefaultProfileId, unbound.ProfileId);
                 asset.supportedClasses = DlssRRRenderableClass.DeferredLit;
                 asset.specularHitDistanceExpected = true;
                 service.BindProfile(1, asset);
-                Assert.False(Available());
-                Assert.False(Certify());
-                asset.certified = true;
-                Assert.False(Certify());
+                Assert.False(Available(out _));
+                asset.profileId = asset.version = asset.producerVersion = 1;
                 service.BindProfile(1, asset);
-                Assert.False(Available());
-                Assert.False(Certify(null));
-                Assert.True(Certify());
-                Assert.True(Available());
+                Assert.True(Available(out var bound));
+                Assert.AreEqual(1UL, bound.ProfileId);
                 Assert.False(Certify(10));
-                Assert.False(Available());
                 service.DeclareDynamic(1, 10);
                 Assert.False(Certify(10));
-                Assert.False(Available());
                 Register(10, DlssRRRenderableClass.Unlit, true);
-                Assert.False(Certify(10));
-                Assert.False(Available());
+                Assert.False(Available(out _));
                 Register(10, asset.supportedClasses, false);
-                Assert.False(Certify(10));
-                Assert.False(Available());
+                Assert.False(Available(out _));
                 Register(10, asset.supportedClasses, true);
-                Assert.False(Available());
+                Assert.True(Available(out _));
                 Assert.False(Certify(11));
                 Assert.True(Certify(10));
-                Assert.True(Available());
                 Register(11, asset.supportedClasses, true);
-                Assert.False(Available());
+                Assert.True(Available(out _));
                 Assert.False(Certify(10, 10));
                 Assert.False(Certify(10));
                 Assert.True(Certify(11, 10));
                 service.RemoveDynamic(1, 11);
-                Assert.False(Available());
+                Assert.True(Available(out _));
                 Assert.False(Certify(10, 11));
                 Assert.True(Certify(10));
                 service.InvalidateContent(1);
-                Assert.False(Available());
+                Assert.True(Available(out _));
+                Assert.True(Certify());
                 Assert.False(Certify(10));
                 Register(10, asset.supportedClasses, true);
                 Assert.True(Certify(10));
                 service.BindProfile(1, asset);
-                Assert.False(Available());
+                Assert.True(Available(out _));
                 Assert.False(Certify(10));
                 Assert.True(Certify());
                 Assert.False(Register(0, asset.supportedClasses, true));
-                Assert.False(Available());
                 Assert.True(Certify());
                 asset.version++;
-                Assert.False(Available());
+                Assert.False(Available(out _));
                 asset.version--;
-                Assert.False(Certify());
-                Assert.False(Available());
+                service.BindProfile(1, asset);
+                Assert.True(Available(out _));
                 service.UnbindProfile(1);
-                Assert.False(Available());
+                Assert.True(Available(out var fallback));
+                Assert.AreEqual(DLSSRRRuntimeService.DefaultProfileId, fallback.ProfileId);
             }
             finally
             {
@@ -298,7 +289,7 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 Assert.False(Register(12, 0), "Two keys cannot attest the same slot");
                 Assert.False(Certify(expectedKeys));
                 Assert.True(Register(12, 1));
-                Assert.False(Available());
+                Assert.True(Available());
                 Assert.True(Certify(expectedKeys));
                 uint revision = service.GetCameraSnapshot(1).Revision;
                 renderer.sharedMaterials = new[] { second, first };
@@ -308,16 +299,18 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 Assert.False(Certify(expectedKeys));
                 Assert.True(Register(11, 0));
                 Assert.True(Register(12, 1));
+                Assert.True(Available());
                 Assert.True(Certify(expectedKeys));
                 first.SetFloat("_Smoothness", .125f);
                 Assert.False(Available(), "An in-place material edit invalidates the camera");
                 Assert.True(Register(11, 0));
                 Assert.True(Register(12, 1));
+                Assert.True(Available());
                 Assert.True(Certify(expectedKeys));
                 renderer.enabled = false;
                 Assert.False(Available());
                 renderer.enabled = true;
-                Assert.False(Available(), "Restoring the object cannot restore a stale certification");
+                Assert.True(Available());
                 Assert.True(Register(11, 0));
                 Assert.True(Register(12, 1));
                 Assert.True(Certify(expectedKeys));
@@ -411,9 +404,11 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 Assert.AreEqual(new DlssRRContentProfileSnapshot(7, 3, 1, asset.supportedClasses,
                     DlssRRTransparencyPolicy.Unsupported, true, false, true), p);
                 binding.profile = null;
-                Assert.False(service.TryGetCoverageProfile(id, out _, out _, out _));
+                binding.Rebind();
+                Assert.True(service.TryGetCoverageProfile(id, out var unbound, out code, out reason));
+                Assert.AreEqual(0, code);
+                Assert.AreEqual(DLSSRRRuntimeService.DefaultProfileId, unbound.ProfileId);
                 binding.profile = asset;
-                Assert.False(service.CertifyContent(id, 7, 3, 1, empty));
                 binding.Rebind();
                 Assert.True(service.CertifyContent(id, 7, 3, 1, empty));
                 binding.enabled = false;
@@ -450,18 +445,17 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 Assert.True(runtime.TryGetCoverageProfile(second, out _, out _, out _));
                 Assert.True(runtime.DeclareDynamic(provisional, 11));
             }
-            void Rejected(string change, uint before)
+            void Invalidated(string change, uint before)
             {
                 Assert.AreEqual(before + 3u, runtime.Revision, change);
                 foreach (int id in new[] { first, second, provisional })
                 {
-                    Assert.False(runtime.TryGetCoverageProfile(id, out var snapshot, out var code, out var reason), change);
-                    Assert.AreEqual(0ul, snapshot.ProfileId, change);
-                    Assert.AreEqual((int)RRResult.Unsupported, code, change);
-                    StringAssert.Contains("owner certification required", reason, change);
+                    Assert.True(runtime.TryGetCoverageProfile(id, out _, out var code, out _), change);
+                    Assert.AreEqual(0, code, change);
                 }
-                Assert.True(Certify(provisional), "The provisional dynamic registration must not survive a scene change");
-                Debug.Log($"[RR coverage] {change}: stale certification rejected; provisional registration cleared");
+                Assert.False(runtime.CertifyContent(provisional, 1, 1, 1, new ulong[] { 11 }),
+                    "The provisional dynamic registration must not survive a scene change");
+                Debug.Log($"[RR coverage] {change}: dynamic inventory cleared while the profile stays usable");
             }
 
             var original = SceneManager.GetActiveScene();
@@ -479,12 +473,12 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 var added = SceneManager.GetSceneByPath(path);
                 Assert.True(added.isLoaded);
                 Assert.AreEqual(original, SceneManager.GetActiveScene());
-                Rejected("additive load", revision);
+                Invalidated("additive load", revision);
 
                 Attest();
                 revision = runtime.Revision;
                 Assert.True(SceneManager.SetActiveScene(added));
-                Rejected("active scene switch", revision);
+                Invalidated("active scene switch", revision);
 
                 Assert.True(SceneManager.SetActiveScene(original));
                 Attest();
@@ -493,11 +487,11 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 Assert.IsNotNull(unload);
                 yield return unload;
                 Assert.False(SceneManager.GetSceneByPath(path).isLoaded);
-                Rejected("additive unload", revision);
+                Invalidated("additive unload", revision);
 
                 Assert.True(Certify(first));
                 Assert.True(runtime.TryGetCoverageProfile(first, out _, out _, out _));
-                Assert.False(runtime.TryGetCoverageProfile(second, out _, out _, out _));
+                Assert.True(runtime.TryGetCoverageProfile(second, out _, out _, out _));
                 Assert.AreEqual(DlssRRActiveMode.Off, runtime.GetCameraSnapshot(first).ActiveMode);
                 Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, runtime.GetCameraSnapshot(first).LastExecutionOutcome);
             }

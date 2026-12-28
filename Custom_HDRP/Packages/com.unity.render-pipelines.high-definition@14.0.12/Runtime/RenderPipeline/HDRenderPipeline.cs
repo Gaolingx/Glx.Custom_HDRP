@@ -1225,12 +1225,23 @@ namespace UnityEngine.Rendering.HighDefinition
             (platform == RuntimePlatform.WindowsEditor || platform == RuntimePlatform.WindowsPlayer) &&
             device == GraphicsDeviceType.Direct3D12;
 
+        static void ApplyPipelineRRSettings(Glx.DLSSRR.Runtime.DLSSRRRuntimeService runtimeRR,
+            in RenderPipelineSettings pipeline)
+        {
+            runtimeRR.SetPipelineRRSettings(pipeline.allowDLSSRayReconstruction, pipeline.allowDLSSRRPresent,
+                pipeline.dlssRRRenderScale > 0f
+                    ? Glx.DLSSRR.Runtime.DlssRRScale.QualityForScale(pipeline.dlssRRRenderScale)
+                    : runtimeRR.RequestedQuality,
+                pipeline.dlssRRPreset);
+        }
+
         Vector2Int SetupRRCandidate(Camera camera, XRPass xrPass, ref GlobalDynamicResolutionSettings settings)
         {
             var service = DlssRRServiceRegistry.Service;
+            var pipeline = m_Asset.currentPlatformRenderPipelineSettings;
             if (service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService runtimeRR)
-                runtimeRR.SetPipelineAllowsRayReconstruction(m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction);
-            if (!m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction)
+                ApplyPipelineRRSettings(runtimeRR, pipeline);
+            if (!pipeline.allowDLSSRayReconstruction || !pipeline.allowDLSSRRPresent)
                 return default;
 
             if (service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
@@ -1256,6 +1267,22 @@ namespace UnityEngine.Rendering.HighDefinition
             // The service observes resolution revisions in TryGetOptimalSettings. Check the
             // camera latch afterwards so a changed output can recover from a rejected pin.
             var output = new Vector2Int(camera.pixelWidth, camera.pixelHeight);
+            if (service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService scaledRR)
+            {
+                if (pipeline.dlssRRRenderScale > 0f)
+                {
+                    if (!Glx.DLSSRR.Runtime.DlssRRScale.TryGetInputSize(output.x, output.y, pipeline.dlssRRRenderScale,
+                            out uint inputWidth, out uint inputHeight))
+                    {
+                        service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Unsupported,
+                            DlssRRExecutionOutcome.NotSubmitted, -1, "RR render scale cannot be represented at the current output size.");
+                        return default;
+                    }
+                    scaledRR.SetRequestedInputSize(inputWidth, inputHeight);
+                }
+                else
+                    scaledRR.SetRequestedInputSize(0, 0);
+            }
             if (output.x <= 0 || output.y <= 0 || !service.QuerySupport(out _, out _) ||
                 !service.TryGetOptimalSettings((uint)output.x, (uint)output.y, service.RequestedQuality,
                     out var width, out var height, out _, out _) ||
@@ -2288,8 +2315,9 @@ namespace UnityEngine.Rendering.HighDefinition
                     if (hdCam != null && camera.cameraType == CameraType.Game)
                     {
                         if (DlssRRServiceRegistry.Service is Glx.DLSSRR.Runtime.DLSSRRRuntimeService runtimeRR)
-                            runtimeRR.SetPipelineAllowsRayReconstruction(m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction);
+                            ApplyPipelineRRSettings(runtimeRR, m_Asset.currentPlatformRenderPipelineSettings);
                         bool rrRequested = m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction &&
+                            m_Asset.currentPlatformRenderPipelineSettings.allowDLSSRRPresent &&
                             DlssRRServiceRegistry.Service?.RequestedMode == DlssRRRequestedMode.RayReconstruction;
                         transition = DlssSRRuntimeService.PollGraphTransitionBeforeRrPin(camera, rrRequested);
                         if (transition == SrTransitionState.UnknownOrFaulted)

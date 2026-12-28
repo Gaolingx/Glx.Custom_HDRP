@@ -63,6 +63,7 @@ namespace Glx.DLSSRR.Runtime
             var p = defaults ? defaults.preset : DlssRRPreset.Default;
             lockMode = lockQuality = lockPreset = false;
             userModeOverride = pipelinePermissionKnown = pipelineAllowsRayReconstruction = false;
+            pipelineAllowsRRPresent = true;
             bool valid = true;
             if (arguments != null)
             {

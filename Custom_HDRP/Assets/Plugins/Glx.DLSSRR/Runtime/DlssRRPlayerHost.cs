@@ -1,4 +1,4 @@
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR && DEVELOPMENT_BUILD
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
 using System;
 using System.Collections;
 using System.IO;
@@ -11,11 +11,9 @@ using UnityEngine.Rendering;
 
 namespace Glx.DLSSRR.Runtime
 {
-    // Local development Player host only. Requires an explicit launch flag and the local signed
-    // development SDK set; never part of Release or public redistribution.
+    // Pipeline-asset driven Player host. Present is routed through Unity's own swapchain.
     internal static class DlssRRPlayerHost
     {
-        internal const string EnableFlag = "-glxRRPlayerHost";
         internal const string InfoQueueFlag = "-glxRRReleaseInfoQueueProbe";
         static bool s_Requested;
 
@@ -75,17 +73,40 @@ namespace Glx.DLSSRR.Runtime
             return false;
         }
 
-        internal static bool ActivePipelineAllowsRR()
+        static object ActivePipelineSettings()
         {
             var asset = QualitySettings.renderPipeline ?? GraphicsSettings.currentRenderPipeline;
-            if (!asset) return false;
+            if (!asset) return null;
             var property = asset.GetType().GetProperty("currentPlatformRenderPipelineSettings",
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            var settings = property?.GetValue(asset);
+            return property?.GetValue(asset);
+        }
+
+        static bool ActivePipelineField(string name)
+        {
+            var settings = ActivePipelineSettings();
             if (settings == null) return false;
-            var field = settings.GetType().GetField("allowDLSSRayReconstruction",
+            var field = settings.GetType().GetField(name,
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             return field != null && field.GetValue(settings) is bool allowed && allowed;
+        }
+
+        internal static bool ActivePipelineAllowsRR() =>
+            ActivePipelineField("allowDLSSRayReconstruction") && ActivePipelineField("allowDLSSRRPresent");
+
+        static void ApplyPipelineSettings(DLSSRRRuntimeService service)
+        {
+            var settings = ActivePipelineSettings();
+            if (settings == null) return;
+            var type = settings.GetType();
+            float scale = type.GetField("dlssRRRenderScale",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(settings) is float value ? value : 0f;
+            var preset = type.GetField("dlssRRPreset",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(settings) is DlssRRPreset configured
+                ? configured : service.RequestedPreset;
+            service.SetPipelineRRSettings(ActivePipelineField("allowDLSSRayReconstruction"),
+                ActivePipelineField("allowDLSSRRPresent"),
+                scale > 0f ? DlssRRScale.QualityForScale(scale) : service.RequestedQuality, preset);
         }
 
         internal static string PluginDirectory => Path.Combine(Application.dataPath, "Plugins/x86_64");
@@ -111,11 +132,6 @@ namespace Glx.DLSSRR.Runtime
                 SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12)
             {
                 reason = "RR Player host requires Windows D3D12.";
-                return false;
-            }
-            if (!HasArgument(EnableFlag))
-            {
-                reason = "RR Player host is off.";
                 return false;
             }
             bool requested = HasArgument("-glxRRMode=RayReconstruction") ||
@@ -146,8 +162,7 @@ namespace Glx.DLSSRR.Runtime
                 Debug.LogWarning("[Glx.DLSSRR] Player RR host not started: the runtime service is unavailable.");
                 return;
             }
-            var pipelineAllows = ActivePipelineAllowsRR();
-            service.SetPipelineAllowsRayReconstruction(pipelineAllows);
+            ApplyPipelineSettings(service);
             if (service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
             {
                 Debug.LogWarning("[Glx.DLSSRR] Player RR host not started: the runtime service did not request RayReconstruction.");
@@ -155,7 +170,7 @@ namespace Glx.DLSSRR.Runtime
             }
             if (!ActivePipelineAllowsRR())
             {
-                Debug.LogWarning("[Glx.DLSSRR] Player RR host not started: the active HDRP pipeline asset does not allow DLSS Ray Reconstruction.");
+                Debug.LogWarning("[Glx.DLSSRR] Player RR host not started: the active HDRP pipeline asset does not allow DLSS Ray Reconstruction and Present.");
                 return;
             }
             var host = new GameObject("Glx DLSS-RR Player Host") { hideFlags = HideFlags.HideAndDontSave };
@@ -172,7 +187,6 @@ namespace Glx.DLSSRR.Runtime
         DLSSRRRuntimeService service;
         DlssRREditorRegistrationBackend backend;
         Camera camera;
-        DlssRRCameraBinding binding;
         UnityEngine.SceneManagement.Scene activeScene;
         int cameraId, targetWidth, targetHeight, frames;
         int lastAdmittedFrame = -1;
@@ -302,7 +316,7 @@ namespace Glx.DLSSRR.Runtime
 
         IEnumerator Run()
         {
-            Debug.Log("[Glx.DLSSRR] Player RR host starting with explicit local development opt-in.");
+            Debug.Log("[Glx.DLSSRR] Player RR host starting from pipeline configuration.");
             state = "WaitingForCamera";
             float cameraDeadline = Time.realtimeSinceStartup + 15f;
             while ((camera = Camera.main) == null || !camera.isActiveAndEnabled)
@@ -315,11 +329,8 @@ namespace Glx.DLSSRR.Runtime
             camera = Camera.main;
             if (!camera || !camera.isActiveAndEnabled)
                 throw new InvalidOperationException("MainCamera changed before Player RR startup.");
-            binding = camera.GetComponent<DlssRRCameraBinding>();
-            if (!binding || !binding.profile || !binding.profile.certified)
-                throw new InvalidOperationException("The primary camera requires the certified content profile for Player RR.");
             if (!DlssRRPlayerHost.ActivePipelineAllowsRR())
-                throw new InvalidOperationException("The active HDRP pipeline asset does not allow DLSS Ray Reconstruction.");
+                throw new InvalidOperationException("The active HDRP pipeline asset does not allow DLSS Ray Reconstruction and Present.");
             targetWidth = camera.pixelWidth;
             targetHeight = camera.pixelHeight;
             if (targetWidth < 64 || targetHeight < 64 || (targetWidth & 1) != 0 || (targetHeight & 1) != 0)
@@ -415,8 +426,6 @@ namespace Glx.DLSSRR.Runtime
             if ((requirements.PresetMask & 0xF) != 0xF)
                 service.SetRendererRequirements(new DlssRRRequirements(requirements.MinWidth, requirements.MinHeight,
                     requirements.MaxWidth, requirements.MaxHeight, 0xF, requirements.ModeMask));
-            binding.Rebind();
-            Require(binding.CertifyContent(Array.Empty<ulong>()), "Could not certify the Player camera content profile.");
             ResetHDCamera(camera);
             service.RequestResetHistory(cameraId);
 

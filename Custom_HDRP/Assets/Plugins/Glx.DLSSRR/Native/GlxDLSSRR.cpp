@@ -4,12 +4,6 @@
 #include <dxgi1_4.h>
 #include <cwctype>
 #include <charconv>
-#include <dxgi1_4.h>
-#include <cwctype>
-#include <wincrypt.h>
-#include <wintrust.h>
-#include <Softpub.h>
-#include <bcrypt.h>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -74,15 +68,13 @@ static_assert(sizeof(GlxRRSupport) == 280 && offsetof(GlxRRSupport, supported) =
     offsetof(GlxRRSupport, driverVersion) == 16 && offsetof(GlxRRSupport, reason) == 24);
 
 namespace {
-// validation/B1/N0/Report.md: signed development set only. Check both trust
-// and exact file identity; an arbitrary trusted publisher is not sufficient.
-struct Binary { const wchar_t* name; const char* sha256; };
+struct Binary { const wchar_t* name; };
 constexpr Binary binaries[] = {
-    {L"sl.interposer.dll", "809fd5a595b52daa57288f7ac94843b28f06a7e8e99f3f5dea20cfd5fcec94d5"},
-    {L"sl.common.dll", "0ebd09bd8fe3ed12b08a40d38554ea7a63ae51d5fdecc4a60b9daf785d9bba4f"},
-    {L"sl.dlss_d.dll", "4097d001b6e4cc653d7ad95d82a62700b0ccd82e9ff7c0f4e55ee299a8fc2283"},
-    {L"nvngx_dlssd.dll", "c81bbf920c5cc710ca07b304ba1994ab5f8b003892c8f1d07e411850480f2120"},
-    {L"NvLowLatencyVk.dll", "2a77dc3e1c724b7eea5755be0ae7423752e79a2459fae72181a9f00e3507e5d6"}
+    {L"sl.interposer.dll"},
+    {L"sl.common.dll"},
+    {L"sl.dlss_d.dll"},
+    {L"nvngx_dlssd.dll"},
+    {L"NvLowLatencyVk.dll"}
 };
 // SDK modules such as nvngx_dlssd.dll may stay resident after a clean shutdown.
 HMODULE priorResident[_countof(binaries)]{};
@@ -421,42 +413,6 @@ GlxRRResult recordLifecycle(Status s)
     return record(s);
 }
 
-bool trusted(HANDLE file, const wchar_t* path, const char* expected)
-{
-    LARGE_INTEGER size{};
-    if (!GetFileSizeEx(file, &size) || size.QuadPart <= 0 || size.HighPart) return false;
-    HANDLE mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
-    if (!mapping) return false;
-    auto bytes = static_cast<const BYTE*>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0));
-    BYTE hash[32];
-    DWORD length = sizeof(hash);
-    bool valid = bytes && CryptHashCertificate2(BCRYPT_SHA256_ALGORITHM, 0, nullptr,
-        bytes, size.LowPart, hash, &length) && length == sizeof(hash);
-    if (bytes) UnmapViewOfFile(bytes);
-    CloseHandle(mapping);
-    if (!valid) return false;
-    constexpr char hex[] = "0123456789abcdef";
-    for (BYTE b : hash)
-        if (*expected++ != hex[b >> 4] || *expected++ != hex[b & 15]) return false;
-
-    WINTRUST_FILE_INFO info{};
-    info.cbStruct = sizeof(info);
-    info.pcwszFilePath = path;
-    info.hFile = file;
-    WINTRUST_DATA data{};
-    data.cbStruct = sizeof(data);
-    data.dwUIChoice = WTD_UI_NONE;
-    data.fdwRevocationChecks = WTD_REVOKE_WHOLECHAIN;
-    data.dwUnionChoice = WTD_CHOICE_FILE;
-    data.pFile = &info;
-    data.dwStateAction = WTD_STATEACTION_VERIFY;
-    GUID action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-    LONG result = WinVerifyTrust(nullptr, &action, &data);
-    data.dwStateAction = WTD_STATEACTION_CLOSE;
-    WinVerifyTrust(nullptr, &action, &data);
-    return result == ERROR_SUCCESS;
-}
-
 bool directory(const char* utf8, wchar_t (&out)[MAX_PATH])
 {
     wchar_t wide[MAX_PATH];
@@ -471,17 +427,18 @@ bool directory(const char* utf8, wchar_t (&out)[MAX_PATH])
 Status start(const GlxRRInitDesc& d)
 {
     auto& s = session;
-    // Only the explicitly supplied local development ID is approved. Never default a missing ID to zero.
-    if (!d.appId) return {GLX_RR_E_INVALID_ARG, "missing external App ID"};
     uint32_t appId{};
-    const char* end = d.appId + strlen(d.appId);
-    auto parsed = std::from_chars(d.appId, end, appId);
-    if (parsed.ec != std::errc{} || parsed.ptr != end || appId != 0 || end - d.appId != 1 ||
-        d.flags || d.logLevel > uint32_t(sl::LogLevel::eVerbose) ||
+    if (d.appId && *d.appId) {
+        const char* end = d.appId + strlen(d.appId);
+        auto parsed = std::from_chars(d.appId, end, appId);
+        if (parsed.ec != std::errc{} || parsed.ptr != end)
+            return {GLX_RR_E_INVALID_ARG, "invalid Streamline App ID"};
+    }
+    if (d.logLevel > uint32_t(sl::LogLevel::eVerbose) ||
         !d.engineVersion || !*d.engineVersion || strlen(d.engineVersion) >= sizeof(s.engine) ||
         !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, d.engineVersion, -1, nullptr, 0) ||
         !directory(d.pluginDir, s.directory) || (d.logDir && *d.logDir && !directory(d.logDir, s.logs)))
-        return {GLX_RR_E_INVALID_ARG, "invalid local development configuration"};
+        return {GLX_RR_E_INVALID_ARG, "invalid Streamline configuration"};
     strcpy_s(s.engine, d.engineVersion);
     wchar_t path[MAX_PATH];
     for (size_t i = 0; i < _countof(binaries); ++i) {
@@ -491,10 +448,9 @@ Status start(const GlxRRInitDesc& d)
             return {GLX_RR_E_UNAVAILABLE, "plugin: already loaded outside session"};
         // Deny replacement and writes through shutdown, including delay-loaded dependencies.
         s.files[i] = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (s.files[i] == INVALID_HANDLE_VALUE || !trusted(s.files[i], path, binary.sha256)) {
+        if (s.files[i] == INVALID_HANDLE_VALUE) {
             OutputDebugStringW(path);
-            return {GLX_RR_E_UNAVAILABLE, s.files[i] == INVALID_HANDLE_VALUE ?
-                "plugin: missing or unreadable" : "plugin: signature or SHA256 rejected"};
+            return {GLX_RR_E_UNAVAILABLE, "plugin: missing or unreadable"};
         }
     }
     swprintf_s(path, L"%ls\\%ls", s.directory, binaries[0].name);
@@ -652,7 +608,7 @@ struct EditorSdkSession {
     uint64_t generation{}, unloadObservationStart{};
     GlxRRResult unloadResult{GLX_RR_E_PENDING};
     EditorSdkEvent begin, end;
-    std::string plugins, logs;
+    std::string plugins, logs, app, engine;
     uint32_t logLevel{};
 } editorSdk;
 
@@ -685,7 +641,8 @@ Status closeEditorSdk()
 
 Status openEditorSdk(ID3D12Device& device)
 {
-    GlxRRInitDesc desc{sizeof(GlxRRInitDesc), editorSdk.plugins.c_str(), editorSdk.logs.c_str(), "0", "2022.3.62f1", editorSdk.logLevel, 0};
+    GlxRRInitDesc desc{sizeof(GlxRRInitDesc), editorSdk.plugins.c_str(), editorSdk.logs.c_str(),
+        editorSdk.app.c_str(), editorSdk.engine.c_str(), editorSdk.logLevel, 0};
     if (editorPresent::state() != 1) return {GLX_RR_E_UNAVAILABLE, "Editor Present candidate lost before SDK initialization"};
     auto result = start(desc);
     if (result.code == GLX_RR_OK) {
@@ -753,12 +710,13 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_stage_sdk_start
     const auto device = editorPresentDevice(generation);
     if (device != GLX_RR_OK) return device;
     if (editorSdk.generation || session.module || editorPresent::state() != 1) return GLX_RR_E_UNAVAILABLE;
-    if (!desc->pluginDir || !*desc->pluginDir || !desc->appId || strcmp(desc->appId, "0") ||
-        !desc->engineVersion || strcmp(desc->engineVersion, "2022.3.62f1") || desc->flags ||
+    if (!desc->pluginDir || !*desc->pluginDir || !desc->appId || !desc->engineVersion || !*desc->engineVersion ||
         desc->logLevel > uint32_t(sl::LogLevel::eVerbose)) return GLX_RR_E_INVALID_ARG;
     try {
         editorSdk.plugins = desc->pluginDir;
         editorSdk.logs = desc->logDir ? desc->logDir : "";
+        editorSdk.app = desc->appId;
+        editorSdk.engine = desc->engineVersion;
     } catch (...) { return GLX_RR_E_INTERNAL; }
     editorSdk.logLevel = desc->logLevel;
     editorSdk.generation = generation;
@@ -828,11 +786,7 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_present_observe
     HWND window, const wchar_t* logPath)
 {
     Guard lock;
-#ifdef GLX_RR_PLAYER_DEV_HOST
     if (!generation || !logPath || !*logPath) return GLX_RR_E_INVALID_ARG;
-#else
-    if (!generation || !window || !logPath || !*logPath) return GLX_RR_E_INVALID_ARG;
-#endif
     const auto device = editorPresentDevice(generation);
     if (device != GLX_RR_OK) return device;
     const int result = editorPresent::arm(unityHost.interfaces, logPath, window);

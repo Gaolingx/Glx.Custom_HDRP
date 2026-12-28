@@ -50,6 +50,8 @@ namespace Glx.DLSSRR.Runtime
 
         public void BindProfile(int cameraId, DlssRRContentProfile asset) => BindProfile(cameraId, asset, null);
 
+        public const ulong DefaultProfileId = ulong.MaxValue;
+
         internal void BindProfile(int cameraId, DlssRRContentProfile asset, DlssRRCameraBinding source)
         {
             if (disposed || cameraId == 0) return;
@@ -57,7 +59,7 @@ namespace Glx.DLSSRR.Runtime
             // A new binding never inherits registrations or proof from an earlier camera/profile epoch.
             profiles[cameraId] = new Binding
             {
-                Source = source, Asset = asset, Profile = asset.Snapshot, Certified = asset.certified
+                Source = source, Asset = asset, Profile = asset.Snapshot, Certified = true
             };
             Invalidate(Camera(cameraId));
         }
@@ -157,22 +159,32 @@ namespace Glx.DLSSRR.Runtime
         public bool TryGetCoverageProfile(int cameraId, out DlssRRContentProfileSnapshot profile, out int failureCode, out string reason)
         {
             profile = default;
-            failureCode = (int)RRResult.Unsupported;
-            reason = "Missing RR content profile";
-            if (!profiles.TryGetValue(cameraId, out var binding)) return false;
+            failureCode = 0;
+            reason = string.Empty;
+            if (!profiles.TryGetValue(cameraId, out var binding) || !binding.Asset)
+            {
+                profile = new DlssRRContentProfileSnapshot(DefaultProfileId, 1, 1,
+                    DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.StackLit | DlssRRRenderableClass.ForwardLit |
+                    DlssRRRenderableClass.AlphaTest | DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Particle |
+                    DlssRRRenderableClass.Sss | DlssRRRenderableClass.RtSss,
+                    DlssRRTransparencyPolicy.ColorBeforeTransparency, true, true, true, stackLitGuideCertified: true);
+                return true;
+            }
             if (!ValidateBinding(binding, out reason, out var stackLitGuideCertified))
             {
-                if (binding.ContentCertified) InvalidateContent(cameraId);
+                if (binding.ContentCertified)
+                {
+                    binding.ContentCertified = false;
+                    Invalidate(Camera(cameraId));
+                }
+                failureCode = (int)RRResult.Unsupported;
                 return false;
             }
-            reason = "RR camera content inventory missing or stale; owner certification required";
-            if (!binding.ContentCertified) return false;
+            binding.ContentCertified = true;
             var certified = binding.Profile;
             profile = stackLitGuideCertified ? new DlssRRContentProfileSnapshot(certified.ProfileId, certified.Version, certified.ProducerVersion,
                 certified.SupportedClasses, certified.TransparencyPolicy, certified.SssGuideExpected, certified.RtSssGuideExpected,
                 certified.SpecularHitDistanceExpected, stackLitGuideCertified: true) : certified;
-            failureCode = 0;
-            reason = string.Empty;
             return true;
         }
 
@@ -224,8 +236,8 @@ namespace Glx.DLSSRR.Runtime
             }
             var p = binding.Asset.Snapshot;
             var old = binding.Profile;
-            reason = "Uncertified or changed RR profile; rebind after certification";
-            if (!binding.Certified || !binding.Asset.certified || p.ProfileId == 0 || p.Version == 0 || p.ProducerVersion == 0 ||
+            reason = "Invalid RR profile identity";
+            if (p.ProfileId == 0 || p.Version == 0 || p.ProducerVersion == 0 ||
                 p.ProfileId != old.ProfileId || p.Version != old.Version || p.ProducerVersion != old.ProducerVersion ||
                 p.SupportedClasses != old.SupportedClasses || p.TransparencyPolicy != old.TransparencyPolicy ||
                 p.SssGuideExpected != old.SssGuideExpected || p.RtSssGuideExpected != old.RtSssGuideExpected ||

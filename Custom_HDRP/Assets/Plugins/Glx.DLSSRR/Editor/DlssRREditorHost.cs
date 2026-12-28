@@ -58,73 +58,20 @@ namespace Glx.DLSSRR.Editor
             set => EditorPrefs.SetInt(Prefix + "OutputHeight", Mathf.Clamp(value, MinOutput, MaxOutput));
         }
 
-        public static bool HasQuality => EditorPrefs.HasKey(Prefix + "Quality");
-        public static DlssRRQualityMode Quality
-        {
-            get
-            {
-                var value = (DlssRRQualityMode)EditorPrefs.GetInt(Prefix + "Quality", (int)DlssRRQualityMode.Quality);
-                return value >= DlssRRQualityMode.Quality && value <= DlssRRQualityMode.DLAA ? value : DlssRRQualityMode.Quality;
-            }
-            set => EditorPrefs.SetInt(Prefix + "Quality", (int)value);
-        }
-
-        public static bool HasPreset => EditorPrefs.HasKey(Prefix + "Preset");
-        public static DlssRRPreset Preset
-        {
-            get
-            {
-                var value = (DlssRRPreset)EditorPrefs.GetInt(Prefix + "Preset", (int)DlssRRPreset.Default);
-                return value >= DlssRRPreset.Default && value <= DlssRRPreset.F ? value : DlssRRPreset.Default;
-            }
-            set => EditorPrefs.SetInt(Prefix + "Preset", (int)value);
-        }
-
-        public static int InputWidth
-        {
-            get => Mathf.Max(0, EditorPrefs.GetInt(Prefix + "InputWidth", 0));
-            set => EditorPrefs.SetInt(Prefix + "InputWidth", Mathf.Max(0, value));
-        }
-
-        public static int InputHeight
-        {
-            get => Mathf.Max(0, EditorPrefs.GetInt(Prefix + "InputHeight", 0));
-            set => EditorPrefs.SetInt(Prefix + "InputHeight", Mathf.Max(0, value));
-        }
-
         public static bool InfoQueueLogging
         {
             get => EditorPrefs.GetBool(Prefix + "InfoQueueLogging", false);
             set => EditorPrefs.SetBool(Prefix + "InfoQueueLogging", value);
-        }
-
-        public static void Save(int outputWidth, int outputHeight, DlssRRQualityMode quality, DlssRRPreset preset,
-            int inputWidth, int inputHeight, DlssRRHostDisplayMode display = DlssRRHostDisplayMode.GameView)
-        {
-            Display = display;
-            OutputWidth = outputWidth;
-            OutputHeight = outputHeight;
-            Quality = quality;
-            Preset = preset;
-            InputWidth = inputWidth;
-            InputHeight = inputHeight;
-        }
-
-        public static void ApplyTo(DLSSRRRuntimeService service)
-        {
-            if (HasQuality) service.RequestedQuality = Quality;
-            if (HasPreset) service.RequestedPreset = Preset;
-            service.SetRequestedInputSize((uint)InputWidth, (uint)InputHeight);
         }
     }
 
     internal static class DlssRREditorHostRuntime
     {
         const string Dll = "GlxDLSSRREditorHost";
-        const string PreviewTitleValue = "GLX DLSS-RR Editor Preview";
         const string EnableOptionPath = "Tools/DLSS-RR/Ray Reconstruction/Enable User Option";
         const string DisableOptionPath = "Tools/DLSS-RR/Ray Reconstruction/Disable User Option";
         const string FollowPipelinePath = "Tools/DLSS-RR/Ray Reconstruction/Follow Pipeline Asset";
+        const string DebugWindowPath = "Tools/DLSS-RR/Ray Reconstruction/Debug Window";
         const string InfoQueueLoggingPath = "Tools/DLSS-RR/Ray Reconstruction/Log D3D12 InfoQueue";
         static readonly string[] InfoQueueLoggingForceFlags =
             { "-glxRRReleaseInfoQueueProbe", "-glxRRLocalEditorHost" };
@@ -153,6 +100,9 @@ namespace Glx.DLSSRR.Editor
         [DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visit, IntPtr data);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int capacity);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int capacity);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll", EntryPoint = "GetWindow")] static extern IntPtr GetWindowOwner(IntPtr window, uint command);
         [DllImport(Dll)] static extern IntPtr glx_rr_editor_host_observation_event(out int id, out ulong generation);
         [DllImport(Dll)] static extern int glx_rr_get_host_device_generation(out ulong generation);
         [DllImport(Dll)] static extern int glx_rr_editor_host_present_observe(ulong generation, IntPtr window,
@@ -213,7 +163,7 @@ namespace Glx.DLSSRR.Editor
         }
 
         static IEnumerator s_Run;
-        static EditorWindow s_Window;
+        static DlssRRDebugWindow s_DebugWindow;
         static RenderTexture s_Target;
         static DlssRREditorRegistrationBackend s_Backend;
         static FieldInfo s_FreshInputField;
@@ -229,7 +179,7 @@ namespace Glx.DLSSRR.Editor
 
         public static bool Active => s_Run != null;
         internal static bool FrameInFlight => s_Backend?.ExecutionAwaitingReceipt == true;
-        internal static bool HasWarmSession => SessionState.GetString(WarmSessionKey, string.Empty).Length != 0;
+        internal static bool HasWarmSession => false;
         internal static event Action SessionStopped;
         public static bool Completed { get; private set; }
         public static string State { get; private set; } = "Idle";
@@ -329,10 +279,14 @@ namespace Glx.DLSSRR.Editor
         static HDRenderPipelineAsset ActivePipeline() =>
             (QualitySettings.renderPipeline ?? GraphicsSettings.currentRenderPipeline) as HDRenderPipelineAsset;
 
+        internal static HDRenderPipelineAsset ActivePipelineAsset => ActivePipeline();
+
         static bool PipelineAllowsRR()
         {
             var pipeline = ActivePipeline();
-            return pipeline && pipeline.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction;
+            if (!pipeline) return false;
+            var settings = pipeline.currentPlatformRenderPipelineSettings;
+            return settings.allowDLSSRayReconstruction && settings.allowDLSSRRPresent;
         }
 
         static bool ProvideBackend(DlssRRConfiguration configuration, out IDlssRRBackend backend, out string reason)
@@ -346,7 +300,7 @@ namespace Glx.DLSSRR.Editor
             }
             if (!PipelineAllowsRR())
             {
-                reason = "Active HDRP pipeline asset does not allow DLSS Ray Reconstruction.";
+                reason = "Active HDRP pipeline asset does not allow DLSS Ray Reconstruction Present.";
                 return false;
             }
             if (!DlssRRUserSettings.ResolveRayReconstructionRequested(true))
@@ -506,13 +460,34 @@ namespace Glx.DLSSRR.Editor
             }
         }
 
-        [MenuItem("Tools/DLSS-RR/Ray Reconstruction/Editor Host Settings...")]
-        static void MenuHostSettings()
+        [MenuItem(DebugWindowPath)]
+        static void MenuDebugWindow()
         {
-            var window = ScriptableObject.CreateInstance<DlssRREditorPreviewWindow>();
-            window.titleContent = new GUIContent("GLX DLSS-RR Host Settings");
-            window.ShowUtility();
-            window.position = new Rect(70, 100, 1100, 320);
+            var window = EditorWindow.GetWindow<DlssRRDebugWindow>(false, "GLX DLSS-RR Debug", true);
+            window.Show();
+        }
+
+        internal static void AttachDebugWindow(DlssRRDebugWindow window)
+        {
+            s_DebugWindow = window;
+            window.Repaint();
+        }
+
+        internal static void DetachDebugWindow(DlssRRDebugWindow window)
+        {
+            if (ReferenceEquals(s_DebugWindow, window)) s_DebugWindow = null;
+        }
+
+        internal static void RunFromDebugWindow()
+        {
+            if (Active) return;
+            if (!Application.isPlaying && !EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                if (!PipelineAllowsRR()) return;
+                EditorApplication.EnterPlaymode();
+                return;
+            }
+            StartIfAllowed();
         }
 
         [MenuItem("Tools/DLSS-RR/Ray Reconstruction/Stop RR and Exit Play Mode")]
@@ -537,11 +512,23 @@ namespace Glx.DLSSRR.Editor
         public static void ApplySettings(int outputWidth, int outputHeight, DlssRRQualityMode quality,
             DlssRRPreset preset, int inputWidth, int inputHeight, DlssRRHostDisplayMode display)
         {
-            DlssRREditorHostSettings.Save(outputWidth, outputHeight, quality, preset, inputWidth, inputHeight, display);
+            ApplyDisplaySettings(outputWidth, outputHeight, display);
+        }
+
+        internal static void ApplyDisplaySettings(int outputWidth, int outputHeight, DlssRRHostDisplayMode display)
+        {
+            DlssRREditorHostSettings.Display = display;
+            DlssRREditorHostSettings.OutputWidth = outputWidth;
+            DlssRREditorHostSettings.OutputHeight = outputHeight;
+            RestartForSettings();
+        }
+
+        static void RestartForSettings()
+        {
             if (Active)
             {
                 s_StartAfterStop = true;
-                RequestStop("Editor RR host settings changed");
+                RequestStop("Editor RR host display settings changed");
             }
             else if (Application.isPlaying)
             {
@@ -583,9 +570,10 @@ namespace Glx.DLSSRR.Editor
                 return;
             }
             var pipeline = ActivePipeline();
-            if (!pipeline || !pipeline.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction)
+            if (!pipeline || !pipeline.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction ||
+                !pipeline.currentPlatformRenderPipelineSettings.allowDLSSRRPresent)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Active HDRP pipeline asset does not allow DLSS Ray Reconstruction; falling back to Classic.");
+                Debug.LogWarning("[Glx.DLSSRR] Active HDRP pipeline asset does not allow DLSS Ray Reconstruction and Present; falling back to Classic.");
                 return;
             }
             if (UnityEngine.FrameDebugger.enabled)
@@ -600,13 +588,17 @@ namespace Glx.DLSSRR.Editor
                 Debug.LogWarning("[Glx.DLSSRR] Runtime RR service is unavailable; falling back to Classic.");
                 return;
             }
-            service.SetPipelineAllowsRayReconstruction(true);
+            var pipelineSettings = pipeline.currentPlatformRenderPipelineSettings;
+            service.SetPipelineRRSettings(true, true,
+                pipelineSettings.dlssRRRenderScale > 0f
+                    ? DlssRRScale.QualityForScale(pipelineSettings.dlssRRRenderScale)
+                    : service.RequestedQuality,
+                pipelineSettings.dlssRRPreset);
             if (service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
             {
                 Debug.LogWarning("[Glx.DLSSRR] Editor RR host not started: RR is not requested (a disabled local override or CLI mode may block it; use Tools > DLSS-RR > Ray Reconstruction > Follow Pipeline Asset to clear the local override).");
                 return;
             }
-            DlssRREditorHostSettings.ApplyTo(service);
             var requirements = service.Support.Requirements;
             if ((requirements.PresetMask & 0xF) != 0xF)
                 service.SetRendererRequirements(new DlssRRRequirements(requirements.MinWidth, requirements.MinHeight,
@@ -691,7 +683,7 @@ namespace Glx.DLSSRR.Editor
             try
             {
                 if (EditorApplication.isCompiling) OnCompilationStarted();
-                if (s_Window) s_Window.Repaint();
+                if (s_DebugWindow) s_DebugWindow.Repaint();
                 if (s_Run.MoveNext()) return;
                 FinishRun(null);
             }
@@ -799,21 +791,23 @@ namespace Glx.DLSSRR.Editor
             if (!condition) throw new InvalidOperationException(message);
         }
 
-        static IntPtr FindPreviewWindow()
+        static IntPtr FindUnityMainWindow()
         {
             using var process = System.Diagnostics.Process.GetCurrentProcess();
+            var main = process.MainWindowHandle;
+            if (main != IntPtr.Zero && IsWindow(main)) return main;
             var hwnd = IntPtr.Zero;
-            var count = 0;
             EnumWindows((window, _) =>
             {
                 GetWindowThreadProcessId(window, out var owner);
-                if (owner != (uint)process.Id) return true;
-                var title = new StringBuilder(160);
-                GetWindowText(window, title, title.Capacity);
-                if (title.ToString() == PreviewTitleValue) { hwnd = window; ++count; }
-                return true;
+                if (owner != (uint)process.Id || !IsWindowVisible(window)) return true;
+                var className = new StringBuilder(64);
+                GetClassName(window, className, className.Capacity);
+                if (className.ToString() != "UnityWndClass" || GetWindowOwner(window, 4) != IntPtr.Zero) return true;
+                hwnd = window;
+                return false;
             }, IntPtr.Zero);
-            Require(count == 1, $"Expected one RR preview window, found {count}.");
+            Require(hwnd != IntPtr.Zero, "Could not locate the Unity Editor main window.");
             return hwnd;
         }
 
@@ -931,24 +925,12 @@ namespace Glx.DLSSRR.Editor
         }
 
         static (ulong generation, int startId, IntPtr hwnd, string logs) TakeWarmSession()
-        {
-            var saved = SessionState.GetString(WarmSessionKey, string.Empty);
-            if (saved.Length == 0) return (0, -1, IntPtr.Zero, null);
-            SessionState.EraseString(WarmSessionKey);
-            var parts = saved.Split(new[] { '|' }, 5);
-            s_Window = EditorUtility.InstanceIDToObject(int.Parse(parts[3])) as DlssRREditorPreviewWindow;
-            return (ulong.Parse(parts[0]), int.Parse(parts[1]), new IntPtr(long.Parse(parts[2])), parts[4]);
-        }
-
-        static void ClosePreviewWindow()
-        {
-            if (s_Window) s_Window.Close();
-            s_Window = null;
-        }
+            => (0, -1, IntPtr.Zero, null);
 
         static void CloseWarmSession()
         {
             if (!HasWarmSession) return;
+            SessionState.EraseString(WarmSessionKey);
             ResetReport();
             s_StopReason = "closing idle SDK session";
             StartRun(Close());
@@ -968,7 +950,7 @@ namespace Glx.DLSSRR.Editor
                     }
                     RestoreHost();
                 }
-                finally { ClosePreviewWindow(); }
+                finally { }
             }
         }
 
@@ -1020,16 +1002,14 @@ namespace Glx.DLSSRR.Editor
             ulong generation = warm.generation;
             int sdkStartId = warm.startId;
             bool observationIssued = false;
-            bool keepSession = false;
             int frames = 0;
             int lastAdmittedFrame = -1;
             Camera camera = null;
-            DlssRRCameraBinding binding = null;
             HDAdditionalCameraData hd = null;
             RenderPipeline renderedPipeline = null;
             IntPtr hwnd = warm.hwnd;
             int cameraId = 0;
-            bool contentCertified = false;
+            bool cameraSettingsTracked = false;
             Rect cameraRect = default;
             bool expectedCustomRenderingSettings = false;
             FrameSettings expectedCameraSettings = default;
@@ -1039,10 +1019,6 @@ namespace Glx.DLSSRR.Editor
             var initialSettings = pipeline.currentPlatformRenderPipelineSettings;
             int qualityLevel = QualitySettings.GetQualityLevel();
             var qualityAsset = QualitySettings.renderPipeline;
-            var requestedQuality = service.RequestedQuality;
-            var requestedPreset = service.RequestedPreset;
-            var requestedInputWidth = service.RequestedInputWidth;
-            var requestedInputHeight = service.RequestedInputHeight;
             var displayMode = DlssRREditorHostSettings.Display;
             bool gameView = displayMode == DlssRRHostDisplayMode.GameView;
             GameViewOutput = gameView;
@@ -1054,35 +1030,35 @@ namespace Glx.DLSSRR.Editor
                 if (!Application.isPlaying) return "Play Mode ended";
                 if (service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
                     return "RR is no longer requested";
-                if (!ReferenceEquals(DlssRRServiceRegistry.Service, service) || service.RequestedQuality != requestedQuality ||
-                    service.RequestedPreset != requestedPreset || service.RequestedInputWidth != requestedInputWidth ||
-                    service.RequestedInputHeight != requestedInputHeight) return "RR runtime configuration changed";
+                if (!ReferenceEquals(DlssRRServiceRegistry.Service, service)) return "RR runtime service changed";
                 if (UnityEngine.FrameDebugger.enabled) return "Frame Debugger was enabled";
                 if (ActivePipeline() != pipeline || QualitySettings.GetQualityLevel() != qualityLevel ||
                     QualitySettings.renderPipeline != qualityAsset ||
                     (renderedPipeline != null && !ReferenceEquals(renderedPipeline, RenderPipelineManager.currentPipeline)))
                     return "render pipeline or Quality changed";
                 var settings = pipeline.currentPlatformRenderPipelineSettings;
-                if (!settings.allowDLSSRayReconstruction || !settings.supportRayTracing || !settings.supportSSR || !settings.supportSSGI ||
+                if (!settings.allowDLSSRayReconstruction || !settings.allowDLSSRRPresent || !settings.supportRayTracing || !settings.supportSSR || !settings.supportSSGI ||
                     settings.colorBufferFormat != initialSettings.colorBufferFormat ||
-                    settings.postProcessSettings.bufferFormat != initialSettings.postProcessSettings.bufferFormat)
+                    settings.postProcessSettings.bufferFormat != initialSettings.postProcessSettings.bufferFormat ||
+                    settings.dlssRRRenderScale != initialSettings.dlssRRRenderScale || settings.dlssRRPreset != initialSettings.dlssRRPreset)
+                {
+                    if (settings.allowDLSSRayReconstruction && settings.allowDLSSRRPresent) s_StartAfterStop = true;
                     return "HDRP RR settings changed";
+                }
                 if (UnityEngine.SceneManagement.SceneManager.GetActiveScene() != activeScene) return "active scene changed";
                 var expectedTarget = gameView ? null : s_Target;
-                if (binding && (!camera || !binding.isActiveAndEnabled || !hd || !hd.isActiveAndEnabled ||
+                if (camera && (!hd || !hd.isActiveAndEnabled ||
                     !camera.gameObject.activeInHierarchy || !camera.CompareTag("MainCamera") || camera.targetTexture != expectedTarget ||
                     camera.enabled != gameView || Camera.main != (gameView ? camera : null) || camera.rect != cameraRect ||
                     (!gameView && (!hd.hasPersistentHistory || !s_Target || !s_Target.IsCreated()))))
                     return "RR camera or target changed";
-                if (contentCertified && (hd.customRenderingSettings != expectedCustomRenderingSettings ||
+                if (cameraSettingsTracked && (hd.customRenderingSettings != expectedCustomRenderingSettings ||
                     !hd.renderingPathCustomFrameSettings.Equals(expectedCameraSettings) ||
                     !hd.renderingPathCustomFrameSettingsOverrideMask.mask.Equals(expectedCameraMask.mask)))
                     return "HDRP camera frame settings changed";
-                if (renderedPipeline != null && (!s_Window || (hwnd != IntPtr.Zero && !IsWindow(hwnd))))
-                    return "RR preview window closed";
-                if (contentCertified && !service.TryGetCoverageProfile(cameraId, out _, out _, out var reason))
-                    return "content certification lost: " + reason;
-                if (contentCertified)
+                if (renderedPipeline != null && (hwnd == IntPtr.Zero || !IsWindow(hwnd)))
+                    return "Unity Editor main window unavailable";
+                if (cameraSettingsTracked)
                 {
                     var snapshot = service.GetCameraSnapshot(cameraId);
                     if (snapshot.Availability == DlssRRAvailability.Faulted)
@@ -1123,9 +1099,6 @@ namespace Glx.DLSSRR.Editor
                 camera = Camera.main;
                 Require(camera && Camera.allCameras.Count(candidate => candidate.CompareTag("MainCamera")) == 1,
                     "The RR Editor host requires exactly one enabled MainCamera.");
-                binding = camera.GetComponent<DlssRRCameraBinding>();
-                Require(binding && binding.profile && binding.profile.certified,
-                    "The primary camera requires the certified Sponza Camera_1 content profile.");
                 hd = camera.GetComponent<HDAdditionalCameraData>();
                 Require(hd != null, "The primary camera requires HDAdditionalCameraData.");
                 cameraRect = camera.rect;
@@ -1172,12 +1145,11 @@ namespace Glx.DLSSRR.Editor
                     camera.targetTexture = s_Target;
                 }
 
-                if (sdkStartId >= 0 && (!gameView || !s_Window || !IsWindow(hwnd)))
+                if (sdkStartId >= 0 && !gameView)
                 {
                     using var stop = ShutdownSdk(generation, sdkStartId);
                     while (stop.MoveNext()) yield return null;
                     RestoreHost();
-                    ClosePreviewWindow();
                     generation = 0;
                     hwnd = IntPtr.Zero;
                     sdkStartId = -1;
@@ -1188,11 +1160,6 @@ namespace Glx.DLSSRR.Editor
                     s_HostLogDirectory = Path.Combine(Application.temporaryCachePath, "GlxDLSSRR",
                         $"EditorHost-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}");
                     Directory.CreateDirectory(s_HostLogDirectory);
-
-                    s_Window = ScriptableObject.CreateInstance<DlssRREditorPreviewWindow>();
-                    s_Window.titleContent = new GUIContent(PreviewTitleValue);
-                    s_Window.ShowUtility();
-                    s_Window.position = gameView ? new Rect(48, 96, 500, 146) : new Rect(70, 100, 900, 640);
                 }
                 else s_HostLogDirectory = warm.logs;
                 if (gameView)
@@ -1234,7 +1201,7 @@ namespace Glx.DLSSRR.Editor
                     Require(observed == generation, "Unity changed its D3D12 device generation.");
                     DeviceGeneration = generation;
 
-                    hwnd = FindPreviewWindow();
+                    hwnd = FindUnityMainWindow();
                     CheckNative(glx_rr_editor_host_present_observe(generation, hwnd,
                         Path.Combine(s_HostLogDirectory, "Dxgi.csv")), "arm Present observation");
                     while ((status = glx_rr_editor_host_present_candidate(generation)) == PendingStatus)
@@ -1277,15 +1244,14 @@ namespace Glx.DLSSRR.Editor
                     if (!gameView)
                     {
                         for (int i = 0; i < 8; ++i) { RenderRaw(camera); yield return null; }
-                        s_Window.position = new Rect(70, 100, 1100, 740);
                         for (int i = 0; i < 12; ++i) { RenderRaw(camera); yield return null; }
                     }
-                    CheckNative(glx_rr_editor_host_present_candidate(generation), "preview Present candidate after resize");
-                    Require(FindPreviewWindow() == hwnd, "Preview window changed after resize.");
+                    CheckNative(glx_rr_editor_host_present_candidate(generation), "Present candidate after resize");
+                    Require(FindUnityMainWindow() == hwnd, "Unity Editor main window changed.");
                 }
                 else
                 {
-                    Require(FindPreviewWindow() == hwnd, "The warm RR Present window changed.");
+                    Require(FindUnityMainWindow() == hwnd, "The warm RR Present window changed.");
                     CheckNative(glx_rr_editor_host_present_candidate(generation), "warm Present candidate");
                     CheckNative(glx_rr_editor_host_sdk_result(generation, sdkStartId, out var target, out var completed), "warm SDK fence");
                     Require(target != 0 && completed >= target && completed != ulong.MaxValue, "Invalid warm SDK fence receipt.");
@@ -1313,8 +1279,6 @@ namespace Glx.DLSSRR.Editor
                     s_FreshInputField.SetValue(null, (Func<bool>)(() => true));
                 }
 
-                binding.Rebind();
-                Require(binding.CertifyContent(Array.Empty<ulong>()), "Could not certify the signed Sponza Camera_1 content.");
                 Require(service.QuerySupport(out var supportCode, out var supportReason),
                     $"RR SDK support query failed: {supportCode} {supportReason}");
                 Require(service.RequestedMode == DlssRRRequestedMode.RayReconstruction,
@@ -1345,7 +1309,7 @@ namespace Glx.DLSSRR.Editor
                 expectedCustomRenderingSettings = hd.customRenderingSettings;
                 expectedCameraSettings = hd.renderingPathCustomFrameSettings;
                 expectedCameraMask = hd.renderingPathCustomFrameSettingsOverrideMask;
-                contentCertified = true;
+                cameraSettingsTracked = true;
                 HDCamera.GetOrCreate(camera).Reset();
                 service.RequestResetHistory(cameraId);
 
@@ -1571,15 +1535,6 @@ namespace Glx.DLSSRR.Editor
                     CheckNative(status, "drain device observation");
                     Require(observed == generation, "Unity changed its D3D12 device generation during observation.");
                 }
-                if (gameView && s_StopReason == LeavingPlay && !s_QuitRequested && !s_ReloadRequested &&
-                    SdkStartTarget != 0 && s_Window && IsWindow(hwnd) && PipelineAllowsRR() &&
-                    glx_rr_editor_host_present_candidate(generation) == 0)
-                {
-                    if (backend != null) CheckNative(glx_rr_editor_host_end_user_execution(generation), "retire Play admission");
-                    SessionState.SetString(WarmSessionKey, $"{generation}|{sdkStartId}|{hwnd.ToInt64()}|{s_Window.GetInstanceID()}|{s_HostLogDirectory}");
-                    keepSession = true;
-                    yield break;
-                }
                 using var stop = ShutdownSdk(generation, sdkStartId);
                 while (stop.MoveNext()) yield return null;
                 RestoreHost();
@@ -1635,83 +1590,62 @@ namespace Glx.DLSSRR.Editor
                 s_Backend = null;
                 s_ReadbackFrame = 0;
                 s_Reads.Clear();
-                if (!keepSession) ClosePreviewWindow();
                 restoreCamera?.Invoke();
                 DestroyHostObject(s_Target);
                 s_Target = null;
-                if (keepSession || HostResetStatus == 0)
+                if (HostResetStatus == 0)
                     service.TryInstallBackend(new DeferredBackend(), out _);
             }
         }
     }
 
-    internal sealed class DlssRREditorPreviewWindow : EditorWindow
+    internal sealed class DlssRRDebugWindow : EditorWindow
     {
-        const float ToolbarHeight = 112f;
-        int m_OutputWidth, m_OutputHeight, m_InputWidth, m_InputHeight;
-        DlssRRQualityMode m_Quality;
-        DlssRRPreset m_Preset;
+        const float ToolbarHeight = 148f;
+        int m_OutputWidth, m_OutputHeight;
         DlssRRHostDisplayMode m_Display;
         string m_Notice;
         bool m_Loaded;
 
         void OnEnable()
         {
-            minSize = new Vector2(440f, 130f);
+            DlssRREditorHostRuntime.AttachDebugWindow(this);
+            minSize = new Vector2(480f, 280f);
             LoadFields();
         }
+
+        void OnDisable() => DlssRREditorHostRuntime.DetachDebugWindow(this);
 
         void LoadFields()
         {
             m_Display = DlssRREditorHostSettings.Display;
             m_OutputWidth = DlssRREditorHostSettings.OutputWidth;
             m_OutputHeight = DlssRREditorHostSettings.OutputHeight;
-            m_Quality = DlssRREditorHostSettings.HasQuality
-                ? DlssRREditorHostSettings.Quality
-                : DlssRREditorHostRuntime.AppliedQuality;
-            m_Preset = DlssRREditorHostSettings.HasPreset
-                ? DlssRREditorHostSettings.Preset
-                : DlssRREditorHostRuntime.AppliedPreset;
-            m_InputWidth = DlssRREditorHostSettings.InputWidth;
-            m_InputHeight = DlssRREditorHostSettings.InputHeight;
             m_Loaded = true;
         }
 
         bool ValidateInputs(out string problem)
         {
             problem = null;
+            if (m_Display == DlssRRHostDisplayMode.GameView) return true;
             const int min = DlssRREditorHostSettings.MinOutput;
             const int max = DlssRREditorHostSettings.MaxOutput;
-            bool gameView = m_Display == DlssRRHostDisplayMode.GameView;
-            if (!gameView && (m_OutputWidth < min || m_OutputWidth > max || m_OutputHeight < min || m_OutputHeight > max))
+            if (m_OutputWidth < min || m_OutputWidth > max || m_OutputHeight < min || m_OutputHeight > max)
                 problem = $"Output size must be in {min}..{max}.";
-            else if (!gameView && ((m_OutputWidth & 1) != 0 || (m_OutputHeight & 1) != 0))
+            else if ((m_OutputWidth & 1) != 0 || (m_OutputHeight & 1) != 0)
                 problem = "Output width and height must be even.";
-            else if ((m_InputWidth == 0) != (m_InputHeight == 0))
-                problem = "Input width and height must both be 0 (SDK optimal) or both be set.";
-            else if (m_InputWidth != 0 &&
-                (m_InputWidth < min || m_InputHeight < min || (m_InputWidth & 1) != 0 || (m_InputHeight & 1) != 0 ||
-                 (!gameView && (m_InputWidth > m_OutputWidth || m_InputHeight > m_OutputHeight))))
-                problem = gameView
-                    ? "Input size must be even and at least 64; input width and height must not exceed the Game View output."
-                    : "Input size must be even, at least 64, and no larger than the output size.";
-            else if (!gameView && m_InputWidth != 0 &&
-                !DLSSRRRuntimeService.IsSoftwareDrsPinnable((uint)m_OutputWidth, (uint)m_OutputHeight,
-                    (uint)m_InputWidth, (uint)m_InputHeight))
-                problem = "Input size cannot be pinned with software DRS for this output; keep the input aspect close to the output.";
             return problem == null;
         }
 
-        void Apply()
+        void ApplyDisplay()
         {
             if (!ValidateInputs(out var problem))
             {
                 m_Notice = problem;
                 return;
             }
-            m_Notice = "Restarting RR host with the requested settings...";
-            DlssRREditorHostRuntime.ApplySettings(m_OutputWidth, m_OutputHeight, m_Quality, m_Preset,
-                m_InputWidth, m_InputHeight, m_Display);
+            m_Notice = "Restarting RR host with the requested display mode...";
+            DlssRREditorHostRuntime.ApplyDisplaySettings(m_OutputWidth, m_OutputHeight, m_Display);
         }
 
         static string Shorten(string text)
@@ -1719,7 +1653,18 @@ namespace Glx.DLSSRR.Editor
             if (string.IsNullOrEmpty(text)) return string.Empty;
             int newline = text.IndexOfAny(new[] { '\r', '\n' });
             if (newline >= 0) text = text.Substring(0, newline);
-            return text.Length > 150 ? text.Substring(0, 150) + "..." : text;
+            return text.Length > 160 ? text.Substring(0, 160) + "..." : text;
+        }
+
+        string PipelineText()
+        {
+            var asset = DlssRREditorHostRuntime.ActivePipelineAsset;
+            if (!asset) return "Pipeline: none";
+            var settings = asset.currentPlatformRenderPipelineSettings;
+            return $"Pipeline: RR {(settings.allowDLSSRayReconstruction ? "On" : "Off")} | " +
+                $"Present {(settings.allowDLSSRRPresent ? "On" : "Off")} | " +
+                $"Scale {(settings.dlssRRRenderScale > 0f ? settings.dlssRRRenderScale.ToString("F2") : "SDK")} | " +
+                $"Preset {settings.dlssRRPreset}";
         }
 
         string StatusText()
@@ -1736,8 +1681,6 @@ namespace Glx.DLSSRR.Editor
             if (actualInputWidth > 0 && actualInputHeight > 0)
                 text.Append($" | Input {actualInputWidth}x{actualInputHeight} " +
                     $"({targetWidth / (float)actualInputWidth:F2}x)");
-            else if (m_InputWidth > 0 && m_InputHeight > 0 && m_OutputWidth > 0)
-                text.Append($" | Input {m_InputWidth}x{m_InputHeight} ({m_OutputWidth / (float)m_InputWidth:F2}x)");
             else
                 text.Append(" | Input SDK optimal");
             text.Append($" | Quality {DlssRREditorHostRuntime.AppliedQuality} | Preset {DlssRREditorHostRuntime.AppliedPreset}");
@@ -1758,42 +1701,27 @@ namespace Glx.DLSSRR.Editor
         {
             if (!m_Loaded) LoadFields();
             bool gameView = m_Display == DlssRRHostDisplayMode.GameView;
-            minSize = gameView ? new Vector2(440f, 130f) : new Vector2(1000f, 500f);
+            minSize = gameView ? new Vector2(480f, 280f) : new Vector2(900f, 520f);
             GUILayout.BeginArea(new Rect(8f, 6f, Mathf.Max(160f, position.width - 16f), ToolbarHeight - 8f));
+            GUILayout.Label(PipelineText(), EditorStyles.miniLabel);
+
             GUILayout.BeginHorizontal();
+            GUI.enabled = !DlssRREditorHostRuntime.Active;
+            if (GUILayout.Button("Run", GUILayout.Width(72f))) DlssRREditorHostRuntime.RunFromDebugWindow();
+            GUI.enabled = DlssRREditorHostRuntime.Active;
+            if (GUILayout.Button("Stop", GUILayout.Width(72f))) DlssRREditorHostRuntime.RequestStop();
+            GUI.enabled = true;
+            GUILayout.Space(8f);
             GUILayout.Label("Display", GUILayout.Width(50f));
             m_Display = (DlssRRHostDisplayMode)EditorGUILayout.EnumPopup(m_Display, GUILayout.Width(126f));
-            GUILayout.Space(8f);
             if (!gameView)
             {
                 GUILayout.Label("Output", GUILayout.Width(46f));
                 m_OutputWidth = EditorGUILayout.IntField(m_OutputWidth, GUILayout.Width(58f));
                 GUILayout.Label("x", GUILayout.Width(10f));
                 m_OutputHeight = EditorGUILayout.IntField(m_OutputHeight, GUILayout.Width(58f));
-                GUILayout.Space(8f);
             }
-            GUILayout.Label("Quality", GUILayout.Width(48f));
-            m_Quality = (DlssRRQualityMode)EditorGUILayout.EnumPopup(m_Quality, GUILayout.Width(gameView ? 96f : 112f));
-            GUILayout.Space(8f);
-            GUILayout.Label("Preset", GUILayout.Width(44f));
-            m_Preset = (DlssRRPreset)EditorGUILayout.EnumPopup(m_Preset, GUILayout.Width(gameView ? 76f : 84f));
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Input", GUILayout.Width(46f));
-            m_InputWidth = EditorGUILayout.IntField(m_InputWidth, GUILayout.Width(58f));
-            GUILayout.Label("x", GUILayout.Width(10f));
-            m_InputHeight = EditorGUILayout.IntField(m_InputHeight, GUILayout.Width(58f));
-            if (!gameView)
-                GUILayout.Label("(0 = SDK optimal)", EditorStyles.miniLabel, GUILayout.Width(112f));
-            GUILayout.Space(8f);
-            if (GUILayout.Button("Optimal", GUILayout.Width(72f)))
-            {
-                m_InputWidth = 0;
-                m_InputHeight = 0;
-                m_Notice = null;
-            }
-            if (GUILayout.Button("Apply & Restart", GUILayout.Width(116f))) Apply();
+            if (GUILayout.Button("Apply Display", GUILayout.Width(104f))) ApplyDisplay();
             GUILayout.EndHorizontal();
 
             GUILayout.Label(StatusText(), EditorStyles.miniLabel);

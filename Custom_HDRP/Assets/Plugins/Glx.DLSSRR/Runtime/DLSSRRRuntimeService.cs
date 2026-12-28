@@ -65,7 +65,7 @@ namespace Glx.DLSSRR.Runtime
         DlssRRPreset preset;
         uint requestedInputWidth, requestedInputHeight;
         bool checkedSupport, initialized, disposed, deviceInvalidated;
-        bool pipelinePermissionKnown, pipelineAllowsRayReconstruction, userModeOverride;
+        bool pipelinePermissionKnown, pipelineAllowsRayReconstruction, pipelineAllowsRRPresent = true, userModeOverride;
         uint revision;
         public DlssRRSupport Support { get; private set; }
         public uint Revision => revision;
@@ -117,6 +117,25 @@ namespace Glx.DLSSRR.Runtime
             pipelinePermissionKnown = true;
             pipelineAllowsRayReconstruction = allowed;
             ApplyPipelinePermission();
+        }
+
+        public bool PipelineAllowsRRPresent => pipelineAllowsRRPresent;
+
+        public void SetPipelineRRSettings(bool allowed, bool present, DlssRRQualityMode quality, DlssRRPreset preset)
+        {
+            if (disposed) return;
+            pipelineAllowsRRPresent = present;
+            if (!lockQuality && this.quality != quality)
+            {
+                this.quality = quality;
+                Changed();
+            }
+            if (!lockPreset && this.preset != preset)
+            {
+                this.preset = preset;
+                Changed();
+            }
+            SetPipelineAllowsRayReconstruction(allowed);
         }
 
         public bool TryClearUserOverride(out string reason)

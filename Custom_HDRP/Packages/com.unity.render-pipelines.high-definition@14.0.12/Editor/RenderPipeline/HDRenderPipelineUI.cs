@@ -497,14 +497,36 @@ namespace UnityEditor.Rendering.HighDefinition
         }
 
         static readonly GUIContent s_AllowRayReconstruction = EditorGUIUtility.TrTextContent("Allow DLSS Ray Reconstruction",
-            "Enables DLSS Ray Reconstruction for HDRP on Windows D3D12 (set the Windows Graphics API to Direct3D 12). RR also requires Ray Tracing + SSR + SSGI, a certified content profile, and an eligible primary Game camera with post-processing. Off by default; otherwise HDRP falls back to Classic.");
+            "Enables DLSS Ray Reconstruction for HDRP on Windows D3D12 (set the Windows Graphics API to Direct3D 12). RR also requires Ray Tracing + SSR + SSGI and an eligible primary Game camera with post-processing. Off by default; otherwise HDRP falls back to Classic.");
+        static readonly GUIContent s_AllowRRPresent = EditorGUIUtility.TrTextContent("DLSS-RR Present",
+            "Lets DLSS Ray Reconstruction integrate with the host's existing Present on Windows D3D12. Required for RR to run; turning this off keeps Classic rendering.");
+        static readonly GUIContent s_RRRenderScale = EditorGUIUtility.TrTextContent("Render Scale",
+            "DLSS-RR input resolution relative to the output resolution. 0 uses the SDK optimal size for the selected preset.");
+        static readonly GUIContent s_RRPreset = EditorGUIUtility.TrTextContent("Preset", "DLSS-RR SDK preset.");
 
         static void Drawer_SectionDynamicResolutionSettings(SerializedHDRenderPipelineAsset serialized, Editor owner)
         {
             var rr = serialized.renderPipelineSettings.allowDLSSRayReconstruction;
+            var rrPresent = serialized.renderPipelineSettings.allowDLSSRRPresent;
+            var rrScale = serialized.renderPipelineSettings.dlssRRRenderScale;
+            var rrPreset = serialized.renderPipelineSettings.dlssRRPreset;
+            EditorGUI.BeginChangeCheck();
             EditorGUILayout.PropertyField(rr, s_AllowRayReconstruction);
+            if (EditorGUI.EndChangeCheck() && rr.boolValue && !rr.hasMultipleDifferentValues && !rrPresent.boolValue)
+                rrPresent.boolValue = true;
             if (rr.boolValue || rr.hasMultipleDifferentValues)
-                EditorGUILayout.HelpBox(L10n.Tr("Enabling DLSS Ray Reconstruction requests RR for eligible primary Game cameras on Windows D3D12 (set the Windows Graphics API to Direct3D 12). RR also requires Ray Tracing, Screen Space Reflections (SSR) and SSGI enabled with an FP16/R11G11B10 color buffer and a certified content profile. Default is off; if any requirement or backend is missing, rendering falls back to Classic. A local override is available under Tools > DLSS-RR > Ray Reconstruction."), MessageType.Info);
+            {
+                using (new EditorGUI.IndentLevelScope())
+                {
+                    EditorGUILayout.PropertyField(rrPresent, s_AllowRRPresent);
+                    if (rrPresent.boolValue && !rrPresent.hasMultipleDifferentValues)
+                    {
+                        EditorGUILayout.PropertyField(rrScale, s_RRRenderScale);
+                        EditorGUILayout.PropertyField(rrPreset, s_RRPreset);
+                    }
+                }
+                EditorGUILayout.HelpBox(L10n.Tr("Enabling DLSS Ray Reconstruction requests RR for eligible primary Game cameras on Windows D3D12 (set the Windows Graphics API to Direct3D 12). RR also requires Ray Tracing, Screen Space Reflections (SSR) and SSGI enabled with an FP16/R11G11B10 color buffer. Default is off; if any requirement or backend is missing, rendering falls back to Classic. A local override is available under Tools > DLSS-RR > Ray Reconstruction."), MessageType.Info);
+            }
 
             EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.enabled, Styles.enabled);
 

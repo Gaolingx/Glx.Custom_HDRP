@@ -152,6 +152,9 @@ MonoBehaviour:
       lowResSSGIMinimumThreshold: 0
       lowResVolumetricCloudsMinimumThreshold: 50
     allowDLSSRayReconstruction: 1
+    allowDLSSRRPresent: 1
+    dlssRRRenderScale: 0.6666667
+    dlssRRPreset: 0
     lowresTransparentSettings:
       enabled: 1
       checkerboardDepthBuffer: 1

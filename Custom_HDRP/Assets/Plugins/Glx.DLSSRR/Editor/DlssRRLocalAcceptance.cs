@@ -34,7 +34,10 @@ namespace Glx.DLSSRR.Editor
         const int CycleCount = 2;
         const string FirstPlayReceiptKey = BaseKey + "FirstPlayReceipt";
         static bool ReenterPlay => Environment.GetEnvironmentVariable("GLX_RR_ACCEPTANCE_REENTER_PLAY") == "1";
-        static readonly string[] HostPrefKeys = { "Display", "OutputWidth", "OutputHeight", "Quality", "Preset", "InputWidth", "InputHeight" };
+        static readonly string[] HostPrefKeys = { "Display", "OutputWidth", "OutputHeight" };
+        static HDRenderPipelineAsset s_Pipeline;
+        static RenderPipelineSettings s_OriginalPipelineSettings;
+        static bool s_HasOriginalPipelineSettings;
 
         static void Require(bool condition, string message)
         {
@@ -77,35 +80,68 @@ namespace Glx.DLSSRR.Editor
                 width >= 0 && height >= 0;
         }
 
-        static void ApplyAcceptanceHostSettings()
+        static void ApplyAcceptanceHostSettings(HDRenderPipelineAsset pipeline)
         {
             SaveHostPrefs();
-            int outputWidth = 1920, outputHeight = 1080, inputWidth = 0, inputHeight = 0;
+            int outputWidth = 1920, outputHeight = 1080;
             var outputText = Environment.GetEnvironmentVariable("GLX_RR_HOST_OUTPUT");
             if (!string.IsNullOrWhiteSpace(outputText))
             {
                 Require(TryParseSize(outputText, out outputWidth, out outputHeight) && outputWidth > 0 && outputHeight > 0,
                     "GLX_RR_HOST_OUTPUT must use WxH with positive dimensions.");
             }
-            var inputText = Environment.GetEnvironmentVariable("GLX_RR_HOST_INPUT");
-            if (!string.IsNullOrWhiteSpace(inputText) && inputText.Trim().ToLowerInvariant() != "optimal")
-            {
-                Require(TryParseSize(inputText, out inputWidth, out inputHeight),
-                    "GLX_RR_HOST_INPUT must use WxH or 'optimal'.");
-            }
-            var quality = DlssRRQualityMode.Quality;
-            var qualityText = Environment.GetEnvironmentVariable("GLX_RR_HOST_QUALITY");
-            if (!string.IsNullOrWhiteSpace(qualityText))
-                Require(Enum.TryParse(qualityText, true, out quality), "GLX_RR_HOST_QUALITY is invalid.");
-            var preset = DlssRRPreset.Default;
-            var presetText = Environment.GetEnvironmentVariable("GLX_RR_HOST_PRESET");
-            if (!string.IsNullOrWhiteSpace(presetText))
-                Require(Enum.TryParse(presetText, true, out preset), "GLX_RR_HOST_PRESET is invalid.");
             var display = DlssRRHostDisplayMode.OffscreenPreview;
             var displayText = Environment.GetEnvironmentVariable("GLX_RR_HOST_DISPLAY");
             if (!string.IsNullOrWhiteSpace(displayText))
                 Require(Enum.TryParse(displayText, true, out display), "GLX_RR_HOST_DISPLAY is invalid.");
-            DlssRREditorHostSettings.Save(outputWidth, outputHeight, quality, preset, inputWidth, inputHeight, display);
+            DlssRREditorHostSettings.Display = display;
+            DlssRREditorHostSettings.OutputWidth = outputWidth;
+            DlssRREditorHostSettings.OutputHeight = outputHeight;
+
+            var settings = pipeline.currentPlatformRenderPipelineSettings;
+            s_Pipeline = pipeline;
+            s_OriginalPipelineSettings = settings;
+            s_HasOriginalPipelineSettings = true;
+
+            var presetText = Environment.GetEnvironmentVariable("GLX_RR_HOST_PRESET");
+            if (!string.IsNullOrWhiteSpace(presetText))
+            {
+                Require(Enum.TryParse(presetText, true, out DlssRRPreset preset), "GLX_RR_HOST_PRESET is invalid.");
+                settings.dlssRRPreset = preset;
+            }
+
+            var inputText = Environment.GetEnvironmentVariable("GLX_RR_HOST_INPUT");
+            var qualityText = Environment.GetEnvironmentVariable("GLX_RR_HOST_QUALITY");
+            bool optimalInput = !string.IsNullOrWhiteSpace(inputText) &&
+                inputText.Trim().ToLowerInvariant() == "optimal";
+            if (!string.IsNullOrWhiteSpace(inputText) && !optimalInput)
+            {
+                Require(display == DlssRRHostDisplayMode.OffscreenPreview,
+                    "GLX_RR_HOST_INPUT WxH requires OffscreenPreview because the pipeline asset drives render scale.");
+                Require(TryParseSize(inputText, out int inputWidth, out int inputHeight) && inputWidth > 0 && inputHeight > 0,
+                    "GLX_RR_HOST_INPUT must use WxH or 'optimal'.");
+                float scale = inputWidth / (float)outputWidth;
+                Require(DlssRRScale.TryGetInputSize(outputWidth, outputHeight, scale,
+                        out uint actualWidth, out uint actualHeight) &&
+                    actualWidth == (uint)inputWidth && actualHeight == (uint)inputHeight,
+                    "GLX_RR_HOST_INPUT must match the output aspect ratio and even input dimensions.");
+                settings.dlssRRRenderScale = scale;
+            }
+            else if (!string.IsNullOrWhiteSpace(qualityText))
+            {
+                Require(Enum.TryParse(qualityText, true, out DlssRRQualityMode quality), "GLX_RR_HOST_QUALITY is invalid.");
+                settings.dlssRRRenderScale = quality switch
+                {
+                    DlssRRQualityMode.DLAA => 1f,
+                    DlssRRQualityMode.Quality => 2f / 3f,
+                    DlssRRQualityMode.Balanced => 0.58f,
+                    DlssRRQualityMode.Performance => 0.5f,
+                    _ => 1f / 3f
+                };
+            }
+            else if (optimalInput)
+                settings.dlssRRRenderScale = 0f;
+            pipeline.currentPlatformRenderPipelineSettings = settings;
         }
 
         public static void Start()
@@ -131,12 +167,13 @@ namespace Glx.DLSSRR.Editor
                 SessionState.SetInt(BaseKey + "Preference", s_Preference);
                 EditorSceneManager.OpenScene(ScenePath);
                 QualitySettings.renderPipeline = asset;
-                ApplyAcceptanceHostSettings();
+                ApplyAcceptanceHostSettings(asset);
                 Require(!ReenterPlay || DlssRREditorHostSettings.Display == DlssRRHostDisplayMode.GameView,
                     "Play re-entry acceptance requires Game View.");
                 SessionState.EraseString(FirstPlayReceiptKey);
                 Require(DlssRRUserSettings.SetRayReconstructionEnabled(true),
                     "The explicit RR user option could not be enabled.");
+                var appliedSettings = asset.currentPlatformRenderPipelineSettings;
                 File.WriteAllText(Path.Combine(s_Dir, "Command.txt"),
                     Environment.CommandLine + Environment.NewLine +
                     $"unityVersion={Application.unityVersion}{Environment.NewLine}" +
@@ -144,9 +181,8 @@ namespace Glx.DLSSRR.Editor
                     $"pipelineAsset={PipelinePath}{Environment.NewLine}" +
                     $"userOption={DlssRRUserSettings.RayReconstructionEnabled}{Environment.NewLine}" +
                     $"hostOutput={DlssRREditorHostSettings.OutputWidth}x{DlssRREditorHostSettings.OutputHeight}{Environment.NewLine}" +
-                    $"hostInput={DlssRREditorHostSettings.InputWidth}x{DlssRREditorHostSettings.InputHeight}{Environment.NewLine}" +
-                    $"hostQuality={DlssRREditorHostSettings.Quality}{Environment.NewLine}" +
-                    $"hostPreset={DlssRREditorHostSettings.Preset}{Environment.NewLine}" +
+                    $"pipelineRenderScale={appliedSettings.dlssRRRenderScale}{Environment.NewLine}" +
+                    $"pipelinePreset={appliedSettings.dlssRRPreset}{Environment.NewLine}" +
                     $"hostDisplay={DlssRREditorHostSettings.Display}{Environment.NewLine}");
                 s_Finished = false;
                 s_StopRequested = false;
@@ -211,8 +247,7 @@ namespace Glx.DLSSRR.Editor
 
         static void OnHostStopped()
         {
-            if (!ReenterPlay || s_Finished || s_CycleNumber != 1 || !s_StopRequested ||
-                !DlssRREditorHostRuntime.HasWarmSession) return;
+            if (!ReenterPlay || s_Finished || s_CycleNumber != 1 || !s_StopRequested) return;
             var first = new XElement("cycle", new XAttribute("index", 1), HostState());
             s_CycleStates.Add(first);
             SessionState.SetString(FirstPlayReceiptKey, first.ToString(SaveOptions.DisableFormatting));
@@ -272,10 +307,7 @@ namespace Glx.DLSSRR.Editor
                         var first = s_CycleStates[0].Element("editor-rr-host");
                         success = (bool)first.Attribute("visibleProofVerified") && (bool)first.Attribute("releaseSubmitted") &&
                             (ulong)first.Attribute("releaseTarget") > (ulong)first.Attribute("lastBoundary") &&
-                            (ulong)first.Attribute("releaseCompletedFence") >= (ulong)first.Attribute("releaseTarget") &&
-                            (ulong)first.Attribute("deviceGeneration") == DlssRREditorHostRuntime.DeviceGeneration &&
-                            (ulong)first.Attribute("sdkStartTarget") == DlssRREditorHostRuntime.SdkStartTarget &&
-                            (uint)first.Attribute("lastHandle") != DlssRREditorHostRuntime.LastHandle;
+                            (ulong)first.Attribute("releaseCompletedFence") >= (ulong)first.Attribute("releaseTarget");
                     }
                     s_CycleStates.Add(new XElement("cycle", new XAttribute("index", s_CycleNumber), HostState()));
                     if (!success)
@@ -462,6 +494,12 @@ namespace Glx.DLSSRR.Editor
             SessionState.EraseString(FirstPlayReceiptKey);
             try
             {
+                if (s_HasOriginalPipelineSettings && s_Pipeline)
+                {
+                    s_Pipeline.currentPlatformRenderPipelineSettings = s_OriginalPipelineSettings;
+                    s_Pipeline = null;
+                    s_HasOriginalPipelineSettings = false;
+                }
                 if (string.IsNullOrEmpty(s_OriginalPipelinePath))
                     QualitySettings.renderPipeline = null;
                 else

@@ -123,6 +123,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
             var asset = Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             settings.supportRayTracing = false;
             var drs = settings.dynamicResolutionSettings;
             drs.enabled = true;
@@ -224,6 +227,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
             var asset = Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
+            settings.allowDLSSRRPresent = true;
+            settings.dlssRRRenderScale = 0f;
+            settings.dlssRRPreset = DlssRRPreset.F;
             settings.supportRayTracing = false;
             var drs = settings.dynamicResolutionSettings;
             drs.enabled = true;
@@ -475,6 +481,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                     asset = Object.Instantiate((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline);
                     var settings = asset.currentPlatformRenderPipelineSettings;
                     settings.allowDLSSRayReconstruction = true;
+                    settings.allowDLSSRRPresent = true;
+                    settings.dlssRRRenderScale = 0f;
+                    settings.dlssRRPreset = DlssRRPreset.F;
                     asset.currentPlatformRenderPipelineSettings = settings;
                     QualitySettings.renderPipeline = asset;
                 }

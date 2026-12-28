@@ -30,8 +30,19 @@ namespace UnityEngine.Rendering.HighDefinition
             if (service == null || !service.TryGetCoverageProfile(cameraId, out var p, out code, out reason))
                 return new DlssRRGuideCoverageReport(0, 0, frame, 0, 0, uint.MaxValue, uint.MaxValue,
                     (uint)Required(sss, rtSss, litMode), 0, code == 0 ? -1 : code,
-                    string.IsNullOrEmpty(reason) ? "Uncertified RR content or dynamic registration" : reason);
+                    string.IsNullOrEmpty(reason) ? "Missing RR content profile" : reason);
 
+            if (p.ProfileId == Glx.DLSSRR.Runtime.DLSSRRRuntimeService.DefaultProfileId)
+            {
+                bool deferred = litMode == LitShaderMode.Deferred;
+                var classes = deferred
+                    ? Class.DeferredLit | Class.StackLit | Class.AlphaTest | Class.Transparent | Class.Particle |
+                        (sss ? Class.Sss : (Class)0) | (rtSss ? Class.RtSss : (Class)0)
+                    : Class.ForwardLit | Class.AlphaTest;
+                p = new DlssRRContentProfileSnapshot(p.ProfileId, p.Version, p.ProducerVersion, classes,
+                    DlssRRTransparencyPolicy.ColorBeforeTransparency, sss, rtSss, true,
+                    stackLitGuideCertified: deferred);
+            }
             if (litMode == LitShaderMode.Deferred && p.StackLitGuideCertified &&
                 (p.SupportedClasses & Class.StackLit) != 0 && (ready & RRProducer.Deferred) != 0)
                 ready |= RRProducer.Forward;
