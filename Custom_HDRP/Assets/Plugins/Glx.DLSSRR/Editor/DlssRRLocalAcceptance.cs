@@ -39,6 +39,9 @@ namespace Glx.DLSSRR.Editor
         static XElement s_BeforeResize;
         const string ResizeReceiptKey = BaseKey + "ResizeReceipt";
         const string OriginalGameViewSizeKey = BaseKey + "OriginalGameViewSize";
+        const string OriginalRenderScaleKey = BaseKey + "OriginalRenderScale";
+        const string OriginalPresetKey = BaseKey + "OriginalPreset";
+        const string OriginalRenderScaleSavedKey = BaseKey + "OriginalRenderScaleSaved";
 
         static EditorWindow GameView() => Array.Find(Resources.FindObjectsOfTypeAll<EditorWindow>(),
             window => window.GetType().FullName == "UnityEditor.GameView");
@@ -143,7 +146,17 @@ namespace Glx.DLSSRR.Editor
             s_Pipeline = pipeline;
             s_OriginalPipelineSettings = settings;
             s_HasOriginalPipelineSettings = true;
+            SessionState.SetFloat(OriginalRenderScaleKey, settings.dlssRRRenderScale);
+            SessionState.SetInt(OriginalPresetKey, (int)settings.dlssRRPreset);
+            SessionState.SetBool(OriginalRenderScaleSavedKey, true);
 
+            ApplyPipelineEnvOverrides(ref settings);
+            pipeline.currentPlatformRenderPipelineSettings = settings;
+        }
+
+        static void ApplyPipelineEnvOverrides(ref RenderPipelineSettings settings)
+        {
+            var display = DlssRREditorHostSettings.Display;
             var presetText = Environment.GetEnvironmentVariable("GLX_RR_HOST_PRESET");
             if (!string.IsNullOrWhiteSpace(presetText))
             {
@@ -161,6 +174,8 @@ namespace Glx.DLSSRR.Editor
                     "GLX_RR_HOST_INPUT WxH requires OffscreenPreview because the pipeline asset drives render scale.");
                 Require(TryParseSize(inputText, out int inputWidth, out int inputHeight) && inputWidth > 0 && inputHeight > 0,
                     "GLX_RR_HOST_INPUT must use WxH or 'optimal'.");
+                int outputWidth = DlssRREditorHostSettings.OutputWidth;
+                int outputHeight = DlssRREditorHostSettings.OutputHeight;
                 float scale = inputWidth / (float)outputWidth;
                 Require(DlssRRScale.TryGetInputSize(outputWidth, outputHeight, scale,
                         out uint actualWidth, out uint actualHeight) &&
@@ -182,7 +197,38 @@ namespace Glx.DLSSRR.Editor
             }
             else if (optimalInput)
                 settings.dlssRRRenderScale = 0f;
-            pipeline.currentPlatformRenderPipelineSettings = settings;
+        }
+
+        static void ReapplyPipelineEnvOverridesInPlay()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(PipelinePath);
+            if (!asset) return;
+            if (QualitySettings.renderPipeline != asset)
+                QualitySettings.renderPipeline = asset;
+            var settings = asset.currentPlatformRenderPipelineSettings;
+            ApplyPipelineEnvOverrides(ref settings);
+            asset.currentPlatformRenderPipelineSettings = settings;
+        }
+
+        static void RestorePipelineEnvOverrides()
+        {
+            if (!SessionState.GetBool(OriginalRenderScaleSavedKey, false)) return;
+            var asset = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(PipelinePath);
+            if (asset)
+            {
+                var settings = asset.currentPlatformRenderPipelineSettings;
+                float scale = SessionState.GetFloat(OriginalRenderScaleKey, settings.dlssRRRenderScale);
+                var preset = (DlssRRPreset)SessionState.GetInt(OriginalPresetKey, (int)settings.dlssRRPreset);
+                if (settings.dlssRRRenderScale != scale || settings.dlssRRPreset != preset)
+                {
+                    settings.dlssRRRenderScale = scale;
+                    settings.dlssRRPreset = preset;
+                    asset.currentPlatformRenderPipelineSettings = settings;
+                }
+            }
+            SessionState.EraseBool(OriginalRenderScaleSavedKey);
+            SessionState.EraseFloat(OriginalRenderScaleKey);
+            SessionState.EraseInt(OriginalPresetKey);
         }
 
         public static void Start()
@@ -248,6 +294,16 @@ namespace Glx.DLSSRR.Editor
         {
             if (!SessionState.GetBool(Key, false)) return;
             LoadSession();
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                try { ReapplyPipelineEnvOverridesInPlay(); }
+                catch (Exception error)
+                {
+                    WriteReport(error);
+                    RestoreAndExit(1);
+                    return;
+                }
+            }
             Hook();
             if (EditorApplication.isPlaying)
             {
@@ -312,13 +368,23 @@ namespace Glx.DLSSRR.Editor
             {
                 s_EnteredPlay = true;
                 s_Deadline = EditorApplication.timeSinceStartup + 120;
-                var asset = AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>(PipelinePath);
-                if (asset && QualitySettings.renderPipeline != asset)
-                    QualitySettings.renderPipeline = asset;
+                try
+                {
+                    ReapplyPipelineEnvOverridesInPlay();
+                }
+                catch (Exception error)
+                {
+                    WriteReport(error);
+                    RestoreAndExit(1);
+                    return;
+                }
                 DlssRREditorHostRuntime.StartIfAllowed();
             }
             else if (state == PlayModeStateChange.EnteredEditMode && ReenterPlay && s_CycleNumber == 2)
+            {
+                RestorePipelineEnvOverrides();
                 EditorApplication.delayCall += EnterSecondPlay;
+            }
         }
 
         static bool AcceptanceSucceeded() =>
@@ -338,6 +404,9 @@ namespace Glx.DLSSRR.Editor
             {
                 if (!s_EnteredPlay)
                 {
+                    if (ReenterPlay && s_CycleNumber == 2 && !EditorApplication.isPlaying &&
+                        !EditorApplication.isPlayingOrWillChangePlaymode && !DlssRREditorHostRuntime.Active)
+                        EditorApplication.EnterPlaymode();
                     if (EditorApplication.timeSinceStartup > s_Deadline)
                         throw new TimeoutException("Editor did not enter Play Mode for local RR acceptance.");
                     return;
@@ -583,6 +652,7 @@ namespace Glx.DLSSRR.Editor
                     s_Pipeline = null;
                     s_HasOriginalPipelineSettings = false;
                 }
+                RestorePipelineEnvOverrides();
                 if (string.IsNullOrEmpty(s_OriginalPipelinePath))
                     QualitySettings.renderPipeline = null;
                 else

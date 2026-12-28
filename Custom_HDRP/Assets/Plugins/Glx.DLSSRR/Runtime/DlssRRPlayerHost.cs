@@ -599,6 +599,8 @@ namespace Glx.DLSSRR.Runtime
                             {
                                 Require(lastWork == lastTarget && releaseTarget > lastBoundary && releaseCompleted >= releaseTarget,
                                     "Player RR release receipt did not cover the final executed frame.");
+                                Debug.Log($"[Glx.DLSSRR] Player RR release/retirement verified: lastWork={lastWork} " +
+                                    $"target={releaseTarget} completed={releaseCompleted}");
                                 retired = true;
                                 break;
                             }
@@ -741,12 +743,15 @@ namespace Glx.DLSSRR.Runtime
             sdkRetirementVerified = status == RRResult.Ok;
             if (!sdkRetirementVerified)
                 Debug.LogWarning($"[Glx.DLSSRR] Player RR SDK unload result: {(int)status} {LastNativeError()}");
+            else
+                Debug.Log($"[Glx.DLSSRR] Player RR SDK stop/unload verified: target={target} completed={completed} unload=0.");
         }
 
         static void RestoreHost()
         {
             CheckNative(NativeRREditorHost.glx_rr_editor_host_present_stop(), "restore native Present entrypoints");
             CheckNative(NativeRREditorHost.glx_rr_editor_host_reset(), "reset retired Player RR state");
+            Debug.Log("[Glx.DLSSRR] Player RR Present restored and native host reset.");
         }
 
         void OnDisable()

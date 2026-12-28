@@ -17,6 +17,16 @@ namespace Glx.DLSSRR.Editor
             Build(outputDirectory, BuildOptions.Development);
         }
 
+        [MenuItem("Tools/DLSS-RR/Build Windows Release Player")]
+        private static void BuildWindowsReleasePlayer()
+        {
+            var outputDirectory = EditorUtility.SaveFolderPanel("Build Windows Release Player", "", "DLSSRR-Windows");
+            if (string.IsNullOrEmpty(outputDirectory))
+                return;
+
+            Build(outputDirectory, BuildOptions.None);
+        }
+
         public static void BuildBatch()
         {
             var output = System.Environment.GetEnvironmentVariable("DLSSRR_BUILD_DIR");
@@ -27,10 +37,15 @@ namespace Glx.DLSSRR.Editor
             if ((output + "\\").StartsWith(repo + "\\", System.StringComparison.OrdinalIgnoreCase) || System.IO.Directory.Exists(output))
                 throw new UnityEditor.Build.BuildFailedException("Expected a new external build directory: " + output);
             var configuration = System.Environment.GetEnvironmentVariable("DLSSRR_BUILD_CONFIG");
-            if (configuration != "Development")
-                throw new UnityEditor.Build.BuildFailedException("DLSSRR_BUILD_CONFIG must be Development.");
+            BuildOptions options;
+            if (configuration == "Development")
+                options = BuildOptions.Development;
+            else if (configuration == "Release" || configuration == "NonDevelopment")
+                options = BuildOptions.None;
+            else
+                throw new UnityEditor.Build.BuildFailedException("DLSSRR_BUILD_CONFIG must be Development or Release.");
             System.IO.Directory.CreateDirectory(output);
-            Build(output, BuildOptions.Development);
+            Build(output, options);
         }
 
         private static void Build(string outputDirectory, BuildOptions flags)
