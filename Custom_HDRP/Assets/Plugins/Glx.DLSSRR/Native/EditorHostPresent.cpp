@@ -51,6 +51,16 @@ unsigned long long qpc()
     return static_cast<unsigned long long>(now.QuadPart);
 }
 
+unsigned long long qpcFrequency()
+{
+    static const unsigned long long frequency = [] {
+        LARGE_INTEGER value{};
+        QueryPerformanceFrequency(&value);
+        return static_cast<unsigned long long>(value.QuadPart);
+    }();
+    return frequency;
+}
+
 void** table(void* object) { return *reinterpret_cast<void***>(object); }
 
 Snapshot snapshot(IDXGISwapChain* chain)
@@ -115,6 +125,15 @@ struct Bridge {
     unsigned frames{};
 };
 Bridge bridge;
+struct Candidate
+{
+    void* identity{};
+    HWND hwnd{};
+    DWORD thread{};
+    unsigned long long last{};
+    unsigned presents{};
+};
+Candidate candidate;
 std::mutex commonGate;
 
 int openPresentLog(FILE** file, const wchar_t* path)
@@ -179,20 +198,32 @@ template<class F> HRESULT witness(IDXGISwapChain* chain, const char* api, UINT a
         guard.lock();
         const bool present1 = std::strcmp(api, "Present1") == 0;
         const bool resize = std::strcmp(api, "ResizeBuffers") == 0 || std::strcmp(api, "ResizeBuffers1") == 0;
-        if (present1 && before.identity && !bridge.identity && !bridge.present1) {
-            bridge.identity = before.identity;
-            bridge.hwnd = before.hwnd;
-            bridge.thread = GetCurrentThreadId();
+        if (!bridge.identity && present1 && before.identity) {
+            const auto now = qpc();
+            const auto window = qpcFrequency() * 150 / 1000;
+            if (before.identity == candidate.identity && before.hwnd == candidate.hwnd &&
+                GetCurrentThreadId() == candidate.thread && now - candidate.last <= window) {
+                candidate.last = now;
+                if (++candidate.presents >= 32) {
+                    bridge.identity = candidate.identity;
+                    bridge.hwnd = candidate.hwnd;
+                    bridge.thread = candidate.thread;
+                }
+            } else {
+                candidate = {before.identity, before.hwnd, GetCurrentThreadId(), now, 1};
+            }
         }
-        if ((!present1 && !resize) || !before.identity || !bridge.identity || before.identity != bridge.identity ||
-            before.hwnd != bridge.hwnd || GetCurrentThreadId() != bridge.thread) bridge.fault = true;
-        if (bridge.present1 && !bridge.fault && (!(flags & DXGI_PRESENT_TEST) || resize)) {
-            bool skip = false;
-            const auto hr = present1 ? bridge.present1(chain, a, flags, const_cast<DXGI_PRESENT_PARAMETERS*>(params), skip) :
-                bridge.resize(chain, count, a, b, format, flags, skip);
-            writeEvent(id, level.value, api, present1 ? "common-before" : "common-resize", chain, before, a, b, flags, hr);
-            if (FAILED(hr) || skip) bridge.fault = true;
-            else present = present1;
+        const bool ours = bridge.identity && before.identity == bridge.identity && before.hwnd == bridge.hwnd;
+        if (ours) {
+            if ((!present1 && !resize) || GetCurrentThreadId() != bridge.thread) bridge.fault = true;
+            if (bridge.present1 && !bridge.fault && (!(flags & DXGI_PRESENT_TEST) || resize)) {
+                bool skip = false;
+                const auto hr = present1 ? bridge.present1(chain, a, flags, const_cast<DXGI_PRESENT_PARAMETERS*>(params), skip) :
+                    bridge.resize(chain, count, a, b, format, flags, skip);
+                writeEvent(id, level.value, api, present1 ? "common-before" : "common-resize", chain, before, a, b, flags, hr);
+                if (FAILED(hr) || skip) bridge.fault = true;
+                else present = present1;
+            }
         }
     }
     const auto result = invoke();
@@ -354,6 +385,7 @@ int arm(IUnityInterfaces* interfaces, const wchar_t* path, HWND window)
     }
     target = window;
     bridge = {};
+    candidate = {};
     sequence.store(0, std::memory_order_relaxed);
     armed.store(true, std::memory_order_release);
     return 0;
@@ -393,6 +425,7 @@ int stop()
         target = nullptr;
         patchCount = 0;
         bridge = {};
+        candidate = {};
         sequence.store(0, std::memory_order_relaxed);
     }
     return result;

@@ -1019,7 +1019,8 @@ namespace Glx.DLSSRR.Editor
                     !hd.renderingPathCustomFrameSettings.Equals(expectedCameraSettings) ||
                     !hd.renderingPathCustomFrameSettingsOverrideMask.mask.Equals(expectedCameraMask.mask)))
                     return "HDRP camera frame settings changed";
-                if (renderedPipeline != null && (hwnd == IntPtr.Zero || !IsWindow(hwnd)))
+                // hwnd is resolved in ObservingDevice after the observation fence yields; zero only means "not yet probed".
+                if (renderedPipeline != null && hwnd != IntPtr.Zero && !IsWindow(hwnd))
                     return "Unity Editor main window unavailable";
                 if (cameraSettingsTracked)
                 {
@@ -1143,6 +1144,17 @@ namespace Glx.DLSSRR.Editor
                 }
                 else
                     for (int i = 0; i < 8; ++i) { RenderRaw(camera); yield return null; }
+
+                void SyncGameViewSize()
+                {
+                    if (!gameView || !camera) return;
+                    var width = camera.pixelWidth;
+                    var height = camera.pixelHeight;
+                    if (width <= 0 || height <= 0 || (width == TargetWidth && height == TargetHeight)) return;
+                    TargetWidth = width;
+                    TargetHeight = height;
+                    Debug.Log($"[Glx.DLSSRR] Game View output changed during startup to {width}x{height}.");
+                }
                 renderedPipeline = RenderPipelineManager.currentPipeline;
                 Require(renderedPipeline is HDRenderPipeline, "The scene did not render through HDRP.");
 
@@ -1157,19 +1169,24 @@ namespace Glx.DLSSRR.Editor
                     ulong observed;
                     while ((status = glx_rr_get_host_device_generation(out observed)) == PendingStatus || status == 2)
                     {
-                        if (!gameView) RenderRaw(camera);
+                        if (gameView) SyncGameViewSize();
+                        else RenderRaw(camera);
                         yield return null;
                     }
                     CheckNative(status, "device observation fence");
                     Require(observed == generation, "Unity changed its D3D12 device generation.");
                     DeviceGeneration = generation;
 
+                    SyncGameViewSize();
                     hwnd = FindUnityMainWindow();
+                    if (gameView)
+                        Debug.Log($"[Glx.DLSSRR] Arming Editor Present observation for Game View output {TargetWidth}x{TargetHeight}.");
                     CheckNative(glx_rr_editor_host_present_observe(generation, hwnd,
                         Path.Combine(s_HostLogDirectory, "Dxgi.csv")), "arm Present observation");
                     while ((status = glx_rr_editor_host_present_candidate(generation)) == PendingStatus)
                     {
-                        if (!gameView) RenderRaw(camera);
+                        if (gameView) SyncGameViewSize();
+                        else RenderRaw(camera);
                         yield return null;
                     }
                     CheckNative(status, "Present candidate");
@@ -1197,7 +1214,8 @@ namespace Glx.DLSSRR.Editor
                     ulong startTarget, startCompleted;
                     while ((status = glx_rr_editor_host_sdk_result(generation, sdkStartId, out startTarget, out startCompleted)) == PendingStatus)
                     {
-                        if (!gameView) RenderRaw(camera);
+                        if (gameView) SyncGameViewSize();
+                        else RenderRaw(camera);
                         yield return null;
                     }
                     CheckNative(status, "SDK start fence");
@@ -1209,6 +1227,7 @@ namespace Glx.DLSSRR.Editor
                         for (int i = 0; i < 8; ++i) { RenderRaw(camera); yield return null; }
                         for (int i = 0; i < 12; ++i) { RenderRaw(camera); yield return null; }
                     }
+                    else SyncGameViewSize();
                     CheckNative(glx_rr_editor_host_present_candidate(generation), "Present candidate after resize");
                     Require(FindUnityMainWindow() == hwnd, "Unity Editor main window changed.");
                 }
