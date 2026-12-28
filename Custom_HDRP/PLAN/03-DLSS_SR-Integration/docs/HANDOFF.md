@@ -1,6 +1,6 @@
 # 03 · DLSS-SR 交接
 
-**2026-12-28 · 实现基线 `153e367`。SR-B0、SR-B1 离线范围已签收；B2–B4 未签收。旧 NVUnityPlugin SR 后端已退役，HDRP 改用运行时能力选择 SR。隔离诊断已采到真实 `kFeatureDLSS` 输出，但主工程 Editor / Player 尚无真实 SR 执行后端，当前包不会因勾选 Pipeline Asset 就产出真实 SR 帧。**
+**2026-12-29 · 实现基线 `153e367` 加 2026-12-28 生产宿主简化改造与 2026-12-29 Unity typeless backing / `mvecScale` 修复（未真机复跑）。SR-B0、SR-B1 离线范围已签收；B2–B4 未签收。旧 NVUnityPlugin SR 后端已退役。已按 Owner 批准移除 SR 生产门控，改为 pipeline-asset 驱动，并建立 Editor + Player 共用的真实 Native SR 宿主（`GLX_SR_HOST`）；托管侧已区分逻辑 typed 与底层 typeless 格式上报，原生移除多余的 backing 相等拒绝并改用实际 `GetDesc()` 格式填 tag，`mvecScale=(1,1)`；仅完成原生/托管编译核验与测试同步，修复后的真实 Play Mode / Player SR 出帧尚未执行。**
 
 本页记录现状、证据和下一跳，不新增验收契约。契约见 [DESIGN](DESIGN.md)，源码调查与厂商待确认项见 [research](research.md)，分工见 [todolist](todolist.md)。旧门控、早期候选与失败轮原始交接保留在 `153e367` 的本文件历史中。
 
@@ -8,10 +8,10 @@
 
 | 项 | 现状与边界 |
 |---|---|
-| 路由与开关 | `9d68497` 移除旧 SR 后端；`153e367` 移除 `StreamlineSRGraphAdmitted` / `HostAdmissionSigned` 常量。仍需显式 SR 请求、Asset `enableDLSS` 和 `allowDLSSSRPresent`、Camera 的 DRS/DLSS 许可、有效帧设置与输入尺寸，以及匹配 Windows D3D12 Editor/Player scope、具备 viewport、租约和帧执行能力的注册服务。仅能查询 optimal settings 的服务不能提交。Editor/Player `TryProvide` 仍报告未安装执行 provider，生产 Native SR 打开会话仍返回 `GLX_SR_UNAVAILABLE`；满足 Classic 条件时走 Classic。Asset Inspector 区分缺少 Present 许可、后端或用户请求，尚无人工 UI 交互验收。 |
+| 路由与开关 | 2026-12-28 起 SR 只跟随活动 HDRP Asset `dynamicResolutionSettings.enableDLSS`（默认 false），保留 Camera DRS/DLSS 许可、注入点、质量/preset、MV 帧设置与输出尺寸检查。已移除 Tools 用户请求菜单、PlayerPrefs 请求键、`allowDLSSSRPresent` 字段/序列化属性/Inspector 控件与 `PresentPermissionOff`，以及 `QueryStreamlineSRService` / `TryGetGraphCapability` 的 Admitted scope 相等门控；`dlss-sr-status` 仅打印状态，诊断 preset 保留。Editor Play Mode 与 Player AfterSceneLoad 在资产打开时自动启动真实 Native SR 宿主并注册 `DlssSRHostBackend`；评估失败或后端不可用时 Classic 回退。三注入点真实生产验证与 UI 人工验收仍未完成。 |
 | GPUCopy 与 DRS | HDRP 在相机更新前规划输入尺寸，构图和执行时核对实际尺寸、帧与设置版本。`KStageStreamlineSRInputs` 把纹理数组 slice 0 的有效 DRS 区域转为宿主持有的固定容量 2D 输入（颜色 `RGBA16F`、深度 `R32F`、运动矢量 `RG16F`）；深度绑定 depth aspect。普通整纹理复制不能同时匹配这些格式、切片和有效区域。原始颜色保留给 Classic。 |
 | AOV | AOV 会在主图之前重渲染同一相机帧，并与主图共享 SR 提交键。有 AOV 请求的相机帧先保留 Classic，防止重复提交或串用历史和输出；仅在插件端拒绝第二次调用无法撤销管线已选定的尺寸和消费者。 |
-| RenderGraph 与输出 | 三个注入点已接线。明确未交接且状态干净时，由 HDRP 从原色写同一全尺寸目标；只消费相关成功的 SR 或已证明安全、完整写入的空间输出；pending、未知或不安全时停止该图后续执行，跳过下游后处理、FinalPass 与 AOV 发布，并保留宿主资源等待收口。插件拥有 SDK、票据与退役，HDRP 拥有分辨率组、执行顺序和输出消费。三注入点均未完成真实生产验证。 |
+| RenderGraph 与输出 | 三个注入点已接线。明确未交接且状态干净时，由 HDRP 从原色写同一全尺寸目标；真实 Native 宿主在图执行中把帧事件记录进 RenderGraph 主命令缓冲（staging → Classic 预填 native output → native evaluate → copy postOutput），下一帧准备前轮询上一帧结果，成功时消费 SR 输出，pending/失败/未知/不安全时回退 Classic 或不消费并在下一帧回退 Classic（宿主后端标记 runtime faulted）。受管侧把 Unity FLOAT 族 RenderTexture 的底层 typeless 存储作为 `BackingDxgi` 上报、`LogicalDxgi` 保留 typed 逻辑格式；native 按实际 `GetDesc()` 格式填 tag，不再以宿主声明 backing 相等拒绝帧。帧结果的成功判定仅基于外层 `slEvaluateFeature=eOk`（`SR-FAIL-01` 未闭合，详见 DESIGN 2026-12-28 增补）；SR 的 `mvecScale=(1,1)` 按 C-JIT-01 对齐 HDRP 归一化运动矢量。Release/ACK/Close 仍要求真实 end-of-frame fence 达标，CLOSE 通过 handoff 协议交接并在失败时强制重置恢复。三注入点均未完成真实生产验证。 |
 | SR↔RR | 双向共享会话保留：旧 feature 的匹配 CLOSE 未完成时，不放行另一 feature（包括 RR early pin）；退役完成后最早下一可用帧接管。Editor 实际 domain reload 持有未决保留；Player 停机未确认不会解锁。此处是托管所有权接线，不是跨 DLL 原生 SDK 互斥或真实 RR/SR 切换的证明；RR 正式验收状态不变。 |
 
 ## 验证索引
@@ -30,8 +30,8 @@
 
 ## 生产阻断与下一跳
 
-1. **先解 `SR-FAIL-01`。** 锁版 Streamline `2.14.16` / NGX `310.9.16` 的公开 SR 实现丢弃底层 NGX 布尔结果，外层可能返回 `eOk`；签名 DLL 可用的受支持结果机制尚未证实。优先取得同 frame token / viewport / batch ticket、且在下游第一次读取前可用的结果契约，并在隔离夹具用受支持方式分别证明外层拒绝和底层失败。fence、日志、哨兵检查和外层 `eOk` 均不能单独当成成功。验证状态恢复后的一次全尺寸 fallback，或在不可恢复/未知时阻断消费、不重发、保留租约。判据见 DESIGN §7 / §11.3。
-2. **接真实 `BeforePost` 路径。** 在已授权的 SDK 与身份范围内，先在 Windows D3D12 Editor 接真实 Native provider，再做独立 Windows Player 验证。把相机帧、原生票据、输入/输出与命令状态关联；每个目标宿主单独证明 `presentCommon`，不能用 DXGI Present 计数代替。验证 resize、设备/退出、末次工作围栏 → RELEASE → 实际销毁 → ACK → CLOSE 及 Present 恢复。不能为此恢复旧常量或把诊断 provider 挂成生产 provider。
+1. **真机跑通新宿主（Editor → Player）。** 在关闭占用中的 Unity Editor 后，以 D3D12 打开/进入 Play Mode 复跑修复后的首次真实 SR 验证：确认宿主日志与 `[Glx.DLSSRR] Editor SR host registered`，`sl.dlss.dll` / `nvngx_dlss.dll` 加载、`availability=Available`、`slEvaluateFeature` 外层返回 `eOk`、输出帧无抖动/马赛克且 `release/close` fence 收口；再构建 Windows Player 验证 AfterSceneLoad 自动启动与 `presentCommon`/退出恢复。当前仅完成 DLL 编译、导出符号检查与托管/测试编译核验，修复后尚未运行任何真实 SR 帧。
+2. **继续解 `SR-FAIL-01`。** 锁版 Streamline `2.14.16` / NGX `310.9.16` 的公开 SR 实现丢弃底层 NGX 布尔结果，外层可能返回 `eOk`；签名 DLL 可用的受支持结果机制尚未证实。当前宿主按 Owner 2026-12-28 批准使用外层 `eOk` 作同帧成功判定（`CorrelatedSuccess` 仅表示外层结果），并在评估失败时抑制消费、下一帧回退 Classic；该偏离必须写入后续验收证据，不得据此宣称 `SR-FAIL-01` 关闭。仍需在隔离夹具用受支持方式分别证明外层拒绝与底层失败及状态恢复语义。
 3. **再扩生产覆盖。** `BeforePost` 正负例闭合后，再取证 `AfterDepthOfField` / `AfterPost` 的曝光和输入域、MV/jitter、DRS 资源复用与历史重置、相机 cut、多相机、SR↔RR 切换及 RR 回归；AOV 先保留 Classic。补独立错世代负例及旧插件对照等未完成证据，不把隔离拼图当成 B3 正式对照。
 
 App ID 0 只用于已批准的隔离开发诊断，不替代 SR 专项身份、宿主生产批准或发布授权。水印继续记 `PARTIAL`，不作为下一步技术工作的前提。[身份与逐提交结果两项厂商问题](research.md#nvidia-待确认项目身份与逐提交结果)已备好，尚未外发；没有厂商答复或生产签收。

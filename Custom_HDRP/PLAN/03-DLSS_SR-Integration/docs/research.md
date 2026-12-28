@@ -17,7 +17,7 @@
 
 ### 本机候选 DLL 静态检查
 
-从 [RR 环境记录](../../02-DLSS_RR-Integration/validation/B0/Environment.md#external-dependencies-and-approval) 的既有官方包目录 `E:/DLSSRR-Evidence/Build/N0SLDiagnostic-20261222/Official-2.14.16-Candidate/bin/x64` **只读**检查，未复制、加载或修改。四项 Authenticode 均为 `Valid`，签名者 NVIDIA Corporation；签名不能单独证明 SR 授权、运行兼容或可再分发。
+从 [RR 环境记录](../../02-DLSS_RR-Integration/validation/B0/Environment.md#external-dependencies-and-approval) 的既有官方包目录 `E:/DLSSRR-Evidence/Build/N0SLDiagnostic-20261222/Official-2.14.16-Candidate/bin/x64` 做静态检查；2026-12-28 仅将 development 的 `sl.dlss.dll` 与 `nvngx_dlss.dll`（哈希与下表一致）复制到本机 `Custom_HDRP/Assets/Plugins/Glx.DLSSRR/x86_64/` 供新 Editor/Player 开发宿主使用，production 候选未复制。四项 Authenticode 均为 `Valid`，签名者 NVIDIA Corporation；签名不能单独证明 SR 授权、运行兼容或可再分发，开发副本不进入发布/再分发。
 
 | 集合 | DLL / 文件版本 | SHA-256 |
 |---|---|---|
@@ -69,4 +69,4 @@
 
 ## Streamline SR 尚无运行证据
 
-SR 的 MV/jitter 精确符号与单位、三注入点曝光域和 mask 对应、实际 color/depth/MV typed view/typeless backing 与状态恢复、DRS 范围内复用、Editor/Player 生产 Present、XR per-view 均待证；证据要求、owner 和截止门只见 [DESIGN](DESIGN.md) §11.5。
+2026-12-29 已修复 Unity D3D12 FLOAT 族 RenderTexture 的 typeless backing 格式上报、移除宿主多余 backing 相等拒绝并恢复 `mvecScale=(1,1)`，重新编译 DLL 与测试同步；`GLX_SR_HOST` 原生宿主与托管 `DlssSRHostBackend`（Editor/Player 共用）仍未执行修复后的真实 Play Mode / Player SR 帧；SR 的 MV/jitter 精确符号与单位、三注入点曝光域和 mask 对应、实际 color/depth/MV typed view/typeless backing 与状态恢复、DRS 范围内复用、Editor/Player 生产 Present、XR per-view 均待证。证据要求、owner 和截止门只见 [DESIGN](DESIGN.md) §11.5 及 2026-12-28 增补。
