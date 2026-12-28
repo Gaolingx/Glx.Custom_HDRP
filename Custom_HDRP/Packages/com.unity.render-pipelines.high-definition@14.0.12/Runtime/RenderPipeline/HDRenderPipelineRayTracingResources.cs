@@ -68,6 +68,8 @@ namespace UnityEngine.Rendering.HighDefinition
         // Deferred Lighting
         [Reload("Runtime/RenderPipeline/Raytracing/Shaders/Deferred/RaytracingGBuffer.raytrace")]
         public RayTracingShader gBufferRaytracingRT;
+        [Reload("Runtime/RenderPipeline/Raytracing/Shaders/Deferred/RaytracingGBufferGI.raytrace")]
+        public RayTracingShader gBufferRaytracingGIRT;
         [Reload("Runtime/RenderPipeline/Raytracing/Shaders/Deferred/RaytracingDeferred.compute")]
         public ComputeShader deferredRaytracingCS;
 
