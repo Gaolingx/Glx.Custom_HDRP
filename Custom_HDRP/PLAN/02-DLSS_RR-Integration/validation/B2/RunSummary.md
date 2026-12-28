@@ -4,7 +4,9 @@
 
 **2026-12-24 current baseline note:** This file also records the isolated/controlled evidence included in the baseline: W2b non-evaluate retirement ABI and Unity-owned allocation-only backing controls, C5 fixed/physical exposure source and Native snapshot, external Sponza scope/registry-to-CoverageReport controls, and SDK bootstrap tag binding. All remain isolated/external evidence; B2 is NOT PASSED and production options, Player, release or redistribution are not approved. A later display request does not change those gates.
 
-## 本机 Development Player RR 宿主 — Development Player 验证（2026-12-27）
+**2026-12-28 口径更新：** 现行代码已按 owner 批准的简化方案改为 pipeline-asset 驱动的原生 Editor/Player 宿主，并移除 RR 生产门控、内容认证与签名前置（见 [DESIGN 2026-12-28 增补](../../docs/DESIGN.md#2026-12-28-owner-approved-production-host-simplification当前生效)）。本页以下 2026-12-27 及更早的运行均属旧专用/显式 opt-in 宿主证据；其中的“普通宿主保持关闭 / 生产默认、Player、Present 未放行 / 需要显式 flag / 认证签名前置”均为历史口径，不再作为当前实现门禁。历史 FAIL/NOT PASSED 判定保留；新宿主必须重新实跑真实 Editor/Player 验收，不能直接沿用旧宿主结果。
+
+## 本机 Development Player RR 宿主 — Development Player 验证（2026-12-27，历史旧 opt-in 宿主口径）
 
 - **范围与授权：** 按 [DESIGN 2026-12-27 扩展裁决](../../docs/DESIGN.md)扩展本机 Present 偏离到本机 Windows x64 D3D12 Development Player。Player 本地开发宿主复用生产宿主 ABI，通过 `IUnityGraphicsD3D12v8::GetSwapChain()` 原交换链的 Present1/ResizeBuffers 接入锁版 dev Streamline 2.14.16 `sl.common`；默认关闭，需 `-glxRRPlayerHost` 与 RR 请求。开发 DLL/Player 输出均在本机外部证据目录并被本地 ignore，不提交入库、不进入 Release 或再分发。
 - **构建与资源：** [PlayerBuild05.log](file:///E:/DLSSRR-Evidence/B2-PlayerHost01/Logs/PlayerBuild05.log)（`DLSSRR_BUILD_DIR=E:/DLSSRR-Evidence/B2-PlayerHost01/PlayerBuild05`、`DLSSRR_BUILD_CONFIG=Development`）构建成功。`HDRenderPipelineGlobalSettings.asset` 补上 `m_RenderPipelineRayTracingResources` 引用后，Player 包包含 HDRP 光追资源；否则 HDRP 在构建/启动时关闭光追。Guide 资源资产随包由 `RRGuideAssets` 提供。
@@ -162,7 +164,7 @@
 
 ## Dedicated Editor execution checkpoint — 2026-12-25
 
-**执行检查点，非验收。** 基于 `e23faed` 的专用 Editor 接线与验证切片。未开启生产默认、普通宿主或 Player，未扩大 Present 范围，未改 C-VAL-01 指标、阈值和样本条件。正式 R5b/D10 与 B2 各使用 **0 会话／0 帧／0 evaluate**；B2 **NOT PASSED**。[11 项 Hard Gates](Summary.md#hard-gates-逐项停靠核对) 均不能由以下隔离结果替代。
+**执行检查点，非验收（2026-12-27 历史旧宿主口径）。** 基于 `e23faed` 的专用 Editor 接线与验证切片。当时未开启生产默认、普通宿主或 Player，未扩大 Present 范围，未改 C-VAL-01 指标、阈值和样本条件；现行 2026-12-28 新宿主口径见文首。正式 R5b/D10 与 B2 各使用 **0 会话／0 帧／0 evaluate**；B2 **NOT PASSED**。[11 项 Hard Gates](Summary.md#hard-gates-逐项停靠核对) 均不能由以下隔离结果替代。
 
 | 路线 | 可复用证据 | 不可据此关闭的缺口 |
 |---|---|---|
@@ -215,9 +217,9 @@ No Streamline module, SDK call or evaluate appeared in the logs; the production 
 
 Read-only audit of the locked Streamline v2.14.16 checkout (`E:/GitHub/Streamline`, HEAD `625db07d4bca5abc67d781c42af7e7fb0761f1b6`, `include/sl_core_types.h` SHA-256 `f420cb05…` matching `validation/B0/Environment.md`) found no written supported-Present or version-specific RR-only no-swapchain contract for Unity 2022.3.62f1 Windows D3D12 Editor + Streamline 2.14.16. The vendor docs/headers require one `presentCommon()` per rendered frame (`docs/ProgrammingGuideManualHooking.md:78-88`, `docs/ProgrammingGuide.md:378-386`), the public API list has no swapchain-free frame-advance entry (`include/sl_core_api.h:83-326`), and Unity Editor's `IUnityGraphicsD3D12::GetSwapChain()` returns nullptr (`D:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Data/PluginAPI/IUnityGraphicsD3D12.h:68-70,97`). The existing Present PoC (`B2-PresentHook01`; 962/962 `Present1`, 8 resizes, 472 session reclaims, zero evaluate) calls internal `slHookPresent1`/`slHookResizeSwapChainPre` and is only the owner-signed local-development deviation in DESIGN; it is not a supported contract.
 
-**Verdict: 无书面依据；普通宿主保持关闭；记为待核对。** `allowDLSSRayReconstruction` stays false, production activation/Player/release/redistribution stay closed; the zero-evaluate ordinary-host registration/two-ticket/fence→matching RELEASE→RTHandle destruction→host ack→shutdown control remains pending until a version-locked vendor/Unity written basis is provided. No Unity, SDK or evaluate ran.
+**Verdict（2026-12-25 历史旧宿主口径，已被 2026-12-28 增补取代）：** 当时结论为“无书面依据；普通宿主保持关闭；记为待核对”。`allowDLSSRayReconstruction` stays false (当时), production activation/Player/release/redistribution stay closed (当时); the zero-evaluate ordinary-host registration/two-ticket/fence→matching RELEASE→RTHandle destruction→host ack→shutdown control remains pending until a version-locked vendor/Unity written basis is provided. No Unity, SDK or evaluate ran.
 
-**2026-12-25 owner 指令与范围关闭：** 用户声明没有 Unity/NVIDIA 厂商 SDK 技术支持或源码授权，因而无法取得厂商书面依据；并说明逆向工程可能违反 EULA 但授权助手自行决定。本项目决定**不针对厂商 SDK/Unity 做逆向工程来充当生产依据**。因此“取得 Present / 版本专属无交换链书面依据”按**无法取得**关闭，普通宿主保持关闭并记为**待核对**边界项；该取证项不再作为 P1/P2/P3 执行的前置待办。只有未来另行取得锁定版本厂商/Unity 书面依据时才重新开启普通宿主路径；不改变生产默认、Player、发布、再分发与 Present 关闭结论。
+**2026-12-25 owner 指令与范围关闭（历史）：** 用户声明没有 Unity/NVIDIA 厂商 SDK 技术支持或源码授权，因而无法取得厂商书面依据；并说明逆向工程可能违反 EULA 但授权助手自行决定。本项目决定**不针对厂商 SDK/Unity 做逆向工程来充当生产依据**。因此“取得 Present / 版本专属无交换链书面依据”按**无法取得**关闭，普通宿主保持关闭并记为**待核对**边界项；该取证项不再作为 P1/P2/P3 执行的前置待办。只有未来另行取得锁定版本厂商/Unity 书面依据时才重新开启普通宿主路径；不改变生产默认、Player、发布、再分发与 Present 关闭结论。**2026-12-28 更新：** 现行 owner 已批准 pipeline-asset 驱动的本地 Editor/Player 宿主（不声称厂商支持或 Release/再分发许可），旧“普通宿主保持关闭”口径仅作历史记录；厂商支持/发布许可仍未建立。
 
 ## P2/P3 independent owner authorization records — 2026-12-25
 

@@ -1,6 +1,6 @@
 # 02 · DLSS-RR Integration 最终设计文档
 
-**状态：rev7（2026-12-23）。** Owner 已签收基于 `b8906fa` 的 C-LIFE-01 / C-ORD-01 修订：首帧顺序、唯一交接点、回执匹配、故障终止。签收的是契约，不是 N4 实测或生产门禁；实测状态见 [HANDOFF](HANDOFF.md)。C-ENV-01 的 SDK/runtime 路径、文件集、许可、App ID 和适用范围不变。本文是唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。
+**状态：rev7（2026-12-23），2026-12-28 owner 已批准生产宿主简化增补（见文末“2026-12-28 Owner-approved production host simplification”）。** Owner 已签收基于 `b8906fa` 的 C-LIFE-01 / C-ORD-01 修订：首帧顺序、唯一交接点、回执匹配、故障终止。签收的是契约，不是 N4 实测或生产门禁；实测状态见 [HANDOFF](HANDOFF.md)。C-ENV-01 的 SDK/runtime 路径、文件集、许可与适用范围不变；其中插件签名/WinVerifyTrust/trusted 与 AppId 数值限制按 2026-12-28 增补移除（厂商支持与发布/再分发许可仍未建立）。本文是唯一契约定义处；与实测/权威文档冲突时，先记录证据、更新本文，再改代码。
 
 | 阅读顺序 | 内容归属 |
 |---|---|
@@ -1243,6 +1243,37 @@ rev7 的逐票入口不足以表达 C-LIFE-01 的原子首帧、取消和宿主�
 
 **2026-12-25 owner 扩展裁决。** 允许在本机、锁版 Windows x64 D3D12 Editor 中，将上述同一已知偏离用于运行生产 HDRP 渲染链的专用开发测试宿主。宿主使用独立 Native 构建产物，默认不构建、不加载，必须显式启动；不迁移到普通 DLL、生产资产默认值、Development Player、发布或再分发。不得增加 Present 调用、扩大 hook 范围或用新的逆向工程作为依据。此授权不是厂商支持，也不将外置 PoC 的结果计入新宿主验收。
 
-**2026-12-27 owner 扩展裁决（本机 Development Player）。** 允许将上一段同一已知偏离扩展到本机 Windows x64 D3D12 Development Player：对 Unity Player 通过 `IUnityGraphicsD3D12v8::GetSwapChain()` 暴露的交换链，仅在本机开发宿主上对原有 `Present1` / `ResizeBuffers`（及其经同一交换链 vtable 进入的等价入口）接到锁定签名开发版 Streamline 2.14.16 的 `sl.common` 内部回调，并接通生产宿主 ABI 与 Player 后端。仍限定本机开发验证：默认关闭、需显式启用，只随本机开发宿主构建产物存在；不进入 Release 构建、发布或再分发，不修改 `Packages/manifest.json` 或项目发布默认值，不将开发版 Streamline DLL 提交入库或随发布分发。该授权不改变上述普通 DLL 生产门禁、Guide gate、R5b/D10 或 B2 验收；不得新增 Present 调用或以 Player 结果反推 Editor 验收。
+**2026-12-27 owner 扩展裁决（本机 Development Player，历史口径，已被下方 2026-12-28 增补取代）。** 允许将上一段同一已知偏离扩展到本机 Windows x64 D3D12 Development Player：对 Unity Player 通过 `IUnityGraphicsD3D12v8::GetSwapChain()` 暴露的交换链，仅在本机开发宿主上对原有 `Present1` / `ResizeBuffers`（及其经同一交换链 vtable 进入的等价入口）接到锁定签名开发版 Streamline 2.14.16 的 `sl.common` 内部回调，并接通生产宿主 ABI 与 Player 后端。仍限定本机开发验证：默认关闭、需显式启用，只随本机开发宿主构建产物存在；不进入 Release 构建、发布或再分发，不修改 `Packages/manifest.json` 或项目发布默认值，不将开发版 Streamline DLL 提交入库或随发布分发。该授权不改变上述普通 DLL 生产门禁、Guide gate、R5b/D10 或 B2 验收；不得新增 Present 调用或以 Player 结果反推 Editor 验收。2026-12-28 增补把该本地宿主改为 pipeline-asset 驱动的常规 Editor/Player 宿主并取消显式 opt-in flag/Development Build 前置；仍不代表厂商支持、Release 发布/再分发许可或新宿主验收通过。
 
-新宿主先在零 evaluate 下核对实际 `Present1`/common 对照、resize 前后、可信 RenderBuffer 注册、整批唯一交接、实际 Unity fence、失败回退与状态恢复、匹配 RELEASE → RTHandle 退役 → host ack → SDK 有序关闭。目标 HWND、交换链、线程、入口或设备世代失配时停收，保留原生呈现及未安全退役的资源。通过这些前置项仍不单独授权 evaluate；R5b/D10 与 B2 沿用各自既有门禁与独立预算。
+新宿主先在零 evaluate 下核对实际 `Present1`/common 对照、resize 前后、可信 RenderBuffer 注册、整批唯一交接、实际 Unity fence、失败回退与状态恢复、匹配 RELEASE → RTHandle 退役 → host ack → SDK 有序关闭。目标 HWND、交换链、线程、入口或设备世代失配时停收，保留原生呈现及未安全退役的资源。通过这些前置项仍不单独授权 evaluate；R5b/D10 与 B2 沿用各自既有门禁与独立预算。（以上零 evaluate 前置清单仍是新宿主补跑验收的一部分；2026-12-28 增补不改变这些安全契约。）
+
+---
+
+## 2026-12-28 Owner-approved production host simplification（当前生效）
+
+Owner 于 2026-12-28 批准把 DLSS-RR 简化为一套 pipeline-asset 驱动的原生集成宿主，并移除 RR 生产门控、内容认证与签名机制。本节是当前生效契约；与前文 C-COV-01、§9.1、§9.2、C-ABI-01 附注中“认证/签名/显式开发宿主 flag/弹窗观察窗”的描述冲突时，以本节为准。
+
+### Pipeline 配置（C-STATE-01 增补）
+
+- `RenderPipelineSettings` 增加 `allowDLSSRayReconstruction`（默认 false）、`allowDLSSRRPresent`（默认 true）、`dlssRRRenderScale`（[0, 1]，默认 0.5）与 `dlssRRPreset`（默认 Default）。HDRP 资产检查器 Dynamic Resolution 区域提供对应控件；打开 RR 且 Present 未开时自动打开 Present。
+- 请求优先级保持：CLI 锁定 > 本机 PlayerPrefs override > pipeline asset > Off。pipeline asset 是默认驱动源；Run/Player 启动、相机候选与每帧配置均从活动资产读取这四项设置。
+- 只有 `allowDLSSRayReconstruction && allowDLSSRRPresent` 同时成立才进入 RR 候选；`dlssRRRenderScale > 0` 时按输出尺寸换算偶数输入尺寸并经软件 DRS 固定，`dlssRRRenderScale == 0` 时使用 SDK optimal 尺寸。scale 同时映射到 quality 模式用于 SDK 查询与 preset 要求检查；preset 直接传给 SDK。CLI 锁定的 quality/preset 不被资产覆盖。
+- Editor/Player 即开即用，无需 `-glxRRLocalEditorHost`、`-glxRRPlayerHost`、`-glxRRMode` 或专用观察窗开关。
+
+### Editor 宿主
+
+- Play Mode 自动启动：进入 Play Mode 或播放中把活动 pipeline asset 的 RR 打开即启动；无自动弹出观察窗，退出 Play Mode 自动排空与恢复 Present。
+- Present 接入目标为 Unity Editor 主窗口（`Process.MainWindowHandle`，回退为当前进程唯一可见且无 owner 的 `UnityWndClass` 窗口）；用隐藏 swapchain 收集 DXGI swapchain vtable 并挂接 Present/Present1/ResizeBuffers/ResizeBuffers1，仅路由根窗口匹配的交换链到 Streamline `sl.common` 回调。
+- 观察窗降级为独立 Debug EditorWindow：菜单 `Tools/DLSS-RR/Ray Reconstruction/Debug Window`，提供 Run/Stop、Display（GameView/OffscreenPreview）、Offscreen 输出尺寸、Apply Display 与预览；不参与 Play Mode 自动流程。GameView 使用真实输出尺寸；OffscreenPreview 的尺寸仅控制预览 target。SDK warm session 停用，每次启动新建会话，停止时完成 fence、释放、SDK 卸载与 Present 恢复。
+- 启动与清理沿用既有生命周期约束：每个渲染帧 Present common 仅一次、目标窗口/交换链/线程/设备世代失配停收、失败回退 Classic、未知交付不重发。
+
+### Player 宿主
+
+- Player 宿主在 Windows Standalone Player 编译（不再要求 Development Build 专用构建开关或命令行显式启动）；从活动 pipeline asset 反射读取上述四项配置。
+- Present 通过 `IUnityGraphicsD3D12v8::GetSwapChain()` 取得 Unity 自身交换链，沿用同一手动 Present common 挂接与清理/回退流程；Editor 与 Player 各自独立验证，不互相推定。
+
+### 认证、签名与生产门控移除
+
+- Content profile 变为可选：未绑定 profile 时 `TryGetCoverageProfile` 返回 `DefaultProfileId = ulong.MaxValue` 的合成默认 profile（version/producerVersion = 1，按当前 lit mode、SSS/RTSSS 特化支持的 class 集合，`ColorBeforeTransparency`，全部 guide 期望），不再因缺少 profile/认证而拒绝。已绑定 profile 仍校验 identity、字段、动态 slot、材质 guide 兼容性；`CertifyContent` 仅保留为可选的动态 inventory 一致性校验，不再决定 coverage 是否可用，场景切换只清理动态登记与缓存状态。
+- Native 移除插件二进制 SHA-256 白名单、WinVerifyTrust 签名校验与 trusted 检查；`glx_rr_init` 与 Editor SDK stage start 接受任意合法数值 AppId（空或 0 可用）、忽略 flags 限制，仍校验 engineVersion、目录与插件文件存在并以 deny-write 打开。production User 执行阶段不再要求额外 flag；`-glxRR*` 专用 flag 仅保留给隔离测试/诊断 stage。`glx_rr_editor_host_present_observe` ABI 接受空窗口参数：Editor 适配器要求有效主窗口目标，Player 适配器使用 `GetSwapChain()` 目标。
+- 失败回退契约不变：profile 无效/动态内容不支持/缺失 producer 等仍在 C3 preflight 拒绝并回退 Classic；唯一变化是未绑定 profile 与未做内容认证不再作为拒绝原因。

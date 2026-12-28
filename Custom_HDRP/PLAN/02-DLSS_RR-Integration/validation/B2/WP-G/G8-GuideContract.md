@@ -194,7 +194,7 @@ owner 逐项回答 [OwnerCandidate.json](file:///E:/DLSSRR-Evidence/B2-P0-OwnerS
 | 动态内容键 | 仅静态 217 槽；运行期新增、替换、加载一律拒绝。owner 确认该场景没有动态来源，`expectedDynamicKeys` 为已确认空集，不是 unknown | 外置 4 类探针登记键不是生产键；先前“动态键未声明时不得填空数组”的约束由本决定解除 |
 | 内容类别 | 保留原场景 23 个 AlphaTest 槽（19 透射镂空 + 4 透明镂空），并要求生产支持该类 | [builder](../../../../../Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/RR/RRGuideCoverageBuilder.cs#L53) 已在报告层接受 `DlssRRRenderableClass.AlphaTest`（[P0 AlphaTest coverage class acceptance](../RunSummary.md#p0-alphatest-coverage-class-acceptance--2026-12-25)）；C-COV-01 正例仍依赖生产者就绪、同相机 CoverageReport/回退与正式 Profile，AlphaTest 的生产同帧 Guide 覆盖仍缺 GPU 证据 |
 | 变更前失效责任 | owner/内容负责人流程责任：受控变更前调用现有撤销接口再重新登记 | Runtime 现有场景生命周期通知保留为事后兜底；不安装第三方控制台分派前钩子 |
-| Present（对照） | 无锁定版本书面依据；2026-12-25 owner 声明无厂商支持/源码授权，项目不做逆向工程，该取证项按无法取得关闭；普通宿主保持关闭待核对 | 见 [Present 门禁](../../docs/DESIGN.md#streamline-手动挂钩-present未接通)；不以追加隔离 ABI 用例作为放行条件 |
+| Present（对照，2026-12-27 及以前历史口径） | 无锁定版本书面依据；2026-12-25 owner 声明无厂商支持/源码授权，项目不做逆向工程，该取证项按无法取得关闭；当时普通宿主保持关闭待核对 | 见 [Present 门禁](../../docs/DESIGN.md#streamline-手动挂钩-present未接通)；**2026-12-28 owner 已批准 pipeline-asset 驱动的本地 Editor/Player Present 宿主（见 [DESIGN 增补](../../docs/DESIGN.md#2026-12-28-owner-approved-production-host-simplification当前生效)）**，本条旧“普通宿主关闭”口径停止适用；厂商支持/Release 发布许可仍未获准，新宿主尚需真实运行验收 |
 
 #### 正式 Profile 字段签收（2026-12-25 owner 1/1）
 
@@ -216,7 +216,7 @@ owner 依据封存 217 槽静态清单与[真实预检快照](file:///E:/DLSSRR-
 
 结论：生产范围与正式 Profile 字段组均可签收为上述静态清单、责任划分与字段。AlphaTest 类别接受已在报告层落地（仍受生产者就绪门禁约束），真实 Sponza 同相机预检报告已接受签收的 `0xB1` 类别集合并仅在生产者就绪处拒绝。C-COV-01 正例仍未关闭：生产者就绪（当前 `ready=0`、producer mask `0`）及其通过后的同相机报告与失败安全回退、AlphaTest 的生产同帧 GPU Guide 覆盖；2026-12-25 owner 已另行决定并落地生产场景持久绑定与显式认证入口（见下节），但 `ready=0` 与 Gate 10 不因此改变。
 
-### 生产场景持久绑定与显式认证入口（2026-12-25 owner 决定）
+### 生产场景持久绑定与显式认证入口（2026-12-25 owner 决定，2026-12-27 历史口径；2026-12-28 起认证/签名不再作为启动前置）
 
 owner 于 2026-12-25 决定：在真实 `Sponza_2 / Camera_1` 上持久绑定磁盘签名 [`SponzaCamera1SignedProfile.asset`](../../../../../Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset)，并新增/明确 owner 显式调用认证与失效的运行时入口；生产 HDRP 资产 `allowDLSSRayReconstruction` 保持 false，不启用 Player、发布或再分发。
 

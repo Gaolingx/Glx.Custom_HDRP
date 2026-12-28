@@ -1,6 +1,6 @@
 # B3 Windows Player 冒烟 / 清理验收状态（任务 V8 / T11）
 
-**判定：PARTIAL（Development Player 显式 opt-in 与 Classic 回退通过；无 Player 画面/亮度定量、无 Release/再分发、DLL 驻留未闭）。** 基线 `1109b3b`，2026-12-27。
+**判定（2026-12-27 旧显式 opt-in 宿主历史证据）：PARTIAL（Development Player 显式 opt-in 与 Classic 回退通过；无 Player 画面/亮度定量、无 Release/再分发、DLL 驻留未闭）。** 基线 `1109b3b`，2026-12-27。**2026-12-28 更新：** 现行 Player 宿主已改为由 pipeline asset 驱动、通过 `GetSwapChain()` 接入且不再要求 Development Build/显式 `-glxRRPlayerHost/-glxRRMode`；本页旧 host 证据不能替代新宿主实跑验收，见 [DESIGN 增补](../../docs/DESIGN.md#2026-12-28-owner-approved-production-host-simplification当前生效) 与 [HANDOFF 验收缺口](../../docs/HANDOFF.md#2026-12-28-新宿主验收缺口尚未实跑)。
 
 ## 已通过（仅本机 Development Player 开发范围）
 
