@@ -117,6 +117,7 @@ namespace Glx.DLSSRR.Editor
         [DllImport(Dll)] static extern int glx_rr_editor_host_sdk_result(ulong generation, int id,
             out ulong target, out ulong completed);
         [DllImport(Dll)] static extern int glx_rr_editor_host_sdk_unload_result(ulong generation, int id);
+        [DllImport(Dll)] static extern uint glx_rr_editor_host_rr_restart_with_resident_ngx(ulong generation, int id);
         [DllImport(Dll)] static extern int glx_rr_get_last_error([Out] byte[] buffer, uint size);
 
         sealed class DeferredBackend : IDlssRRBackend
@@ -190,6 +191,8 @@ namespace Glx.DLSSRR.Editor
         public static ulong SdkStartTarget { get; private set; }
         public static ulong SdkStartCompleted { get; private set; }
         public static int RegistrationTicket { get; private set; }
+        internal static ulong ResourceGeneration { get; private set; }
+        internal static bool SdkRetiredWithResidentNgx { get; private set; }
         public static ulong RegistrationTarget { get; private set; }
         public static ulong RegistrationCompletedFence { get; private set; }
         public static bool RegistrationCompleted { get; private set; }
@@ -610,6 +613,21 @@ namespace Glx.DLSSRR.Editor
             s_HostLogDirectory = null;
             DeviceGeneration = 0;
             SdkStartTarget = SdkStartCompleted = 0;
+            ResetExecutionReport();
+            FirstFrameRgba = null;
+            FirstFrameSize = default;
+            TargetWidth = TargetHeight = 0;
+            ActualInputWidth = ActualInputHeight = OptimalInputWidth = OptimalInputHeight = 0;
+            InputMinWidth = InputMinHeight = InputMaxWidth = InputMaxHeight = 0;
+            GameViewOutput = false;
+            SdkStopTarget = SdkStopCompleted = SdkStopFenceTarget = SdkStopFenceCompleted = 0;
+            SdkStopStatus = SdkUnloadStatus = PresentRestoreStatus = HostResetStatus = -1;
+            SdkRetiredWithResidentNgx = false;
+        }
+
+        static void ResetExecutionReport()
+        {
+            ResourceGeneration = 0;
             RegistrationTicket = 0;
             RegistrationTarget = RegistrationCompletedFence = 0;
             RegistrationCompleted = false;
@@ -626,18 +644,12 @@ namespace Glx.DLSSRR.Editor
             LastPreExposure = LastExposureScale = 0;
             VisibleProofVerified = false;
             VisibleProofDetail = null;
-            FirstFrameRgba = null;
-            FirstFrameSize = default;
-            TargetWidth = TargetHeight = 0;
-            ActualInputWidth = ActualInputHeight = OptimalInputWidth = OptimalInputHeight = 0;
-            InputMinWidth = InputMinHeight = InputMaxWidth = InputMaxHeight = 0;
-            GameViewOutput = false;
             ReleaseSubmitted = false;
             ReleaseTicket = 0;
             ReleaseLastWork = ReleaseTarget = ReleaseCompletedFence = 0;
             RegistrationDiscarded = false;
-            SdkStopTarget = SdkStopCompleted = SdkStopFenceTarget = SdkStopFenceCompleted = 0;
-            SdkStopStatus = SdkUnloadStatus = PresentRestoreStatus = HostResetStatus = -1;
+            s_ReadbackFrame = 0;
+            s_Reads.Clear();
         }
 
         static void Tick()
@@ -668,10 +680,11 @@ namespace Glx.DLSSRR.Editor
             }
             if (!HasWarmSession)
             {
-                bool hostRestored = HostResetStatus == 0 && PresentRestoreStatus == 0;
-                bool retired = hostRestored &&
-                    (!s_SrFenceSdkIssued || (SdkStopStatus == 0 && SdkUnloadStatus == 0 && SdkStopFenceTarget != 0));
-                RrHostRetirementFence.Complete(s_SrRetirementFence, retired);
+                bool hostRestored = HostResetStatus == 0 && PresentRestoreStatus == 0 && string.IsNullOrEmpty(CleanupError);
+                bool retired = hostRestored && (!s_SrFenceSdkIssued ||
+                    (SdkStopStatus == 0 && SdkStopFenceTarget != 0 && (SdkUnloadStatus == 0 || SdkRetiredWithResidentNgx)));
+                RrHostRetirementFence.Complete(s_SrRetirementFence, retired,
+                    s_SrFenceSdkIssued ? (bool?)SdkRetiredWithResidentNgx : null);
                 if (!hostRestored)
                     SessionState.SetBool(NativeSessionQuarantinedKey, true);
                 if (!retired)
@@ -770,7 +783,6 @@ namespace Glx.DLSSRR.Editor
                 hwnd = window;
                 return false;
             }, IntPtr.Zero);
-            Require(hwnd != IntPtr.Zero, "Could not locate the Unity Editor main window.");
             return hwnd;
         }
 
@@ -946,6 +958,12 @@ namespace Glx.DLSSRR.Editor
                     while ((status = glx_rr_editor_host_sdk_unload_result(generation, stopId)) == PendingStatus)
                         yield return null;
                     SdkUnloadStatus = status;
+                    SdkRetiredWithResidentNgx = status == UnavailableStatus &&
+                        glx_rr_editor_host_rr_restart_with_resident_ngx(generation, stopId) == 1;
+                    if (SdkRetiredWithResidentNgx)
+                        Debug.Log("[Glx.DLSSRR] SDK stopped with only the verified RR NGX module still loaded; RR may restart after host reset, SR remains blocked.");
+                    else if (status != 0)
+                        CleanupError = $"SDK unload verification returned {status}: {LastNativeErrorText()}";
                 }
                 else CleanupError = $"SDK stop returned {status}: {LastNativeErrorText()}";
             }
@@ -1177,19 +1195,33 @@ namespace Glx.DLSSRR.Editor
                     Require(observed == generation, "Unity changed its D3D12 device generation.");
                     DeviceGeneration = generation;
 
-                    SyncGameViewSize();
-                    hwnd = FindUnityMainWindow();
-                    if (gameView)
-                        Debug.Log($"[Glx.DLSSRR] Arming Editor Present observation for Game View output {TargetWidth}x{TargetHeight}.");
-                    CheckNative(glx_rr_editor_host_present_observe(generation, hwnd,
-                        Path.Combine(s_HostLogDirectory, "Dxgi.csv")), "arm Present observation");
-                    while ((status = glx_rr_editor_host_present_candidate(generation)) == PendingStatus)
+                    for (int attempt = 1; ; ++attempt)
                     {
-                        if (gameView) SyncGameViewSize();
-                        else RenderRaw(camera);
-                        yield return null;
+                        IntPtr observedWindow;
+                        while ((observedWindow = FindUnityMainWindow()) == IntPtr.Zero)
+                        {
+                            if (!gameView) RenderRaw(camera);
+                            yield return null;
+                        }
+                        SyncGameViewSize();
+                        var logName = attempt == 1 ? "Dxgi.csv" : $"Dxgi-{attempt}.csv";
+                        CheckNative(glx_rr_editor_host_present_observe(generation, observedWindow,
+                            Path.Combine(s_HostLogDirectory, logName)), "arm Present observation");
+                        while ((status = glx_rr_editor_host_present_candidate(generation)) == PendingStatus)
+                        {
+                            if (gameView) SyncGameViewSize();
+                            else RenderRaw(camera);
+                            yield return null;
+                        }
+                        if (status == UnavailableStatus && attempt < 3)
+                        {
+                            yield return null;
+                            continue;
+                        }
+                        CheckNative(status, "Present candidate");
+                        hwnd = observedWindow;
+                        break;
                     }
-                    CheckNative(status, "Present candidate");
 
                     State = "StartingSdk";
                     var config = new InitDesc { size = (uint)Marshal.SizeOf<InitDesc>(), logLevel = 2 };
@@ -1243,6 +1275,11 @@ namespace Glx.DLSSRR.Editor
                     Debug.Log($"[Glx.DLSSRR] Reusing SDK session for device generation {generation}.");
                 }
 
+            }
+
+            bool resizeRequested = false;
+            IEnumerator<object> ExecuteSegment()
+            {
                 State = "InstallingBackend";
                 var backend = DlssRREditorRegistrationBackend.BeginExecution(generation,
                     DlssRREditorRegistrationBackend.ExecutionStage.User);
@@ -1305,12 +1342,12 @@ namespace Glx.DLSSRR.Editor
                         rendered.pixelWidth == TargetWidth && rendered.pixelHeight == TargetHeight;
                     backend.AdmitPipelineFrame = rendered =>
                     {
-                        if (rendered != camera || s_StopReason != null || !EditorApplication.isPlayingOrWillChangePlaymode)
+                        if (rendered != camera || resizeRequested || s_StopReason != null || !EditorApplication.isPlayingOrWillChangePlaymode)
                             return false;
                         if (rendered.pixelWidth != TargetWidth || rendered.pixelHeight != TargetHeight)
                         {
-                            s_StartAfterStop = true;
-                            RequestStop("Game View resolution changed");
+                            resizeRequested = true;
+                            backend.StopExecutionAdmission();
                             return false;
                         }
                         // Keep the RR layout while the fences are pending; switching layouts resets exposure history.
@@ -1354,6 +1391,7 @@ namespace Glx.DLSSRR.Editor
                 Require(registered, "RR resource registration did not complete." +
                     (string.IsNullOrEmpty(cameraRejection) ? string.Empty : " Camera state: " + cameraRejection));
                 RegistrationCompleted = true;
+                ResourceGeneration = registrationGeneration;
                 RegistrationTicket = registrationTicket;
                 RegistrationTarget = registrationTarget;
                 RegistrationCompletedFence = registrationCompleted;
@@ -1454,9 +1492,8 @@ namespace Glx.DLSSRR.Editor
 
             }
 
-            IEnumerator<object> Drain()
+            IEnumerator<object> DrainResources()
             {
-                State = "Stopping";
                 var backend = s_Backend;
                 if (backend != null)
                 {
@@ -1508,6 +1545,20 @@ namespace Glx.DLSSRR.Editor
                     RegistrationDiscarded = true;
                 }
 
+                if (backend != null)
+                {
+                    backend.AdmitPipelineFrame = null;
+                    backend.DeferPipelineRender = null;
+                    backend.ExecutionReadback = null;
+                }
+                s_Backend = null;
+            }
+
+            IEnumerator<object> Drain()
+            {
+                State = "Stopping";
+                using var resources = DrainResources();
+                while (resources.MoveNext()) yield return null;
                 if (observationIssued && DeviceGeneration == 0)
                 {
                     int status;
@@ -1524,9 +1575,9 @@ namespace Glx.DLSSRR.Editor
 
             Exception executionError = null;
             string stopReason = null;
-            try
+            IEnumerator<object> RunWork(IEnumerator<object> work)
             {
-                using (var work = Execute())
+                using (work)
                 {
                     while (true)
                     {
@@ -1537,22 +1588,79 @@ namespace Glx.DLSSRR.Editor
                                 executionError = new TimeoutException($"Editor RR startup timed out in {State}.");
                         }
                         catch (Exception error) { executionError = error; }
-                        if (stopReason != null || executionError != null || !TryAdvance(work, out executionError)) break;
+                        if (stopReason != null || executionError != null || resizeRequested || !TryAdvance(work, out executionError)) break;
                         yield return null;
                     }
                 }
-                if (stopReason != null) Debug.Log($"[Glx.DLSSRR] Stopping Editor RR in {State}: {stopReason}.");
-                double stopDeadline = EditorApplication.timeSinceStartup + StopDeadlineSeconds;
-                using (var drain = Drain())
+            }
+
+            IEnumerator<object> WaitForRetirement(IEnumerator<object> drain)
+            {
+                double deadline = EditorApplication.timeSinceStartup + StopDeadlineSeconds;
+                using (drain)
                 {
                     while (drain.MoveNext())
                     {
-                        if (EditorApplication.timeSinceStartup >= stopDeadline)
+                        if (EditorApplication.timeSinceStartup >= deadline)
                             throw new TimeoutException($"Editor RR retirement timed out in {State}; restart the Editor to use RR again.", executionError);
                         EditorApplication.QueuePlayerLoopUpdate();
                         yield return null;
                     }
                 }
+            }
+
+            IEnumerator<object> RebuildGameView()
+            {
+                State = "Resizing";
+                using (var drain = WaitForRetirement(DrainResources()))
+                    while (drain.MoveNext()) yield return null;
+                CheckNative(glx_rr_editor_host_end_user_execution(generation), "end resized RR execution");
+                if ((stopReason = StopReason()) != null) yield break;
+                Require(service.TryInstallBackend(new DeferredBackend(), out var reason), reason);
+                Debug.Log($"[Glx.DLSSRR] Retired RR resource generation {ResourceGeneration} for Game View resize: " +
+                    $"release={ReleaseTicket} fence={ReleaseTarget}/{ReleaseCompletedFence}; SDK session retained.");
+                var size = Vector2Int.zero;
+                double stableSince = EditorApplication.timeSinceStartup;
+                while ((stopReason = StopReason()) == null)
+                {
+                    var current = new Vector2Int(camera.pixelWidth, camera.pixelHeight);
+                    double now = EditorApplication.timeSinceStartup;
+                    if (current != size)
+                    {
+                        size = current;
+                        stableSince = now;
+                    }
+                    if (size.x >= DlssRREditorHostSettings.MinOutput && size.y >= DlssRREditorHostSettings.MinOutput &&
+                        ((size.x | size.y) & 1) == 0 && now - stableSince >= 0.15)
+                    {
+                        TargetWidth = size.x;
+                        TargetHeight = size.y;
+                        break;
+                    }
+                    yield return null;
+                }
+                if (stopReason != null) yield break;
+                ResetExecutionReport();
+                frames = 0;
+                resizeRequested = false;
+                startupDeadline = EditorApplication.timeSinceStartup + StartupDeadlineSeconds;
+            }
+
+            try
+            {
+                using (var startup = RunWork(Execute()))
+                    while (startup.MoveNext()) yield return null;
+                while (stopReason == null && executionError == null)
+                {
+                    using (var segment = RunWork(ExecuteSegment()))
+                        while (segment.MoveNext()) yield return null;
+                    if (!resizeRequested || stopReason != null || executionError != null) break;
+                    using var rebuild = RebuildGameView();
+                    while (rebuild.MoveNext()) yield return null;
+                }
+                if (stopReason != null) Debug.Log($"[Glx.DLSSRR] Stopping Editor RR in {State}: {stopReason}.");
+                using (var drain = WaitForRetirement(Drain()))
+                    while (drain.MoveNext()) yield return null;
                 if (executionError != null) throw new InvalidOperationException("Editor RR execution failed.", executionError);
             }
             finally

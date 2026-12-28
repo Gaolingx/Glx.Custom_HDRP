@@ -424,6 +424,32 @@ bool directory(const char* utf8, wchar_t (&out)[MAX_PATH])
     return true;
 }
 
+#ifdef GLX_RR_EDITOR_DEV_HOST
+constexpr size_t editorNgxIndex = 3;
+HMODULE editorRetiredNgx{};
+BY_HANDLE_FILE_INFORMATION editorRetiredNgxFile{};
+bool editorNgxRestartVerified{};
+
+bool sameFile(HANDLE file, const BY_HANDLE_FILE_INFORMATION& expected)
+{
+    BY_HANDLE_FILE_INFORMATION actual{};
+    return GetFileInformationByHandle(file, &actual) && actual.dwVolumeSerialNumber == expected.dwVolumeSerialNumber &&
+        actual.nFileIndexHigh == expected.nFileIndexHigh && actual.nFileIndexLow == expected.nFileIndexLow;
+}
+
+bool matchesRetiredNgx(HMODULE module)
+{
+    wchar_t path[MAX_PATH];
+    const auto length = GetModuleFileNameW(module, path, MAX_PATH);
+    if (!length || length == MAX_PATH) return false;
+    const auto file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    const bool matches = sameFile(file, editorRetiredNgxFile);
+    CloseHandle(file);
+    return matches;
+}
+#endif
+
 Status start(const GlxRRInitDesc& d)
 {
     auto& s = session;
@@ -452,6 +478,12 @@ Status start(const GlxRRInitDesc& d)
             OutputDebugStringW(path);
             return {GLX_RR_E_UNAVAILABLE, "plugin: missing or unreadable"};
         }
+#ifdef GLX_RR_EDITOR_DEV_HOST
+        if (const auto loaded = GetModuleHandleW(binary.name); loaded &&
+            (i != editorNgxIndex || !editorNgxRestartVerified || loaded != editorRetiredNgx ||
+             !sameFile(s.files[i], editorRetiredNgxFile) || !matchesRetiredNgx(loaded)))
+            return {GLX_RR_E_UNAVAILABLE, "Editor RR restart: unverified resident SDK module"};
+#endif
     }
     swprintf_s(path, L"%ls\\%ls", s.directory, binaries[0].name);
     s.module = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -629,13 +661,24 @@ Status editorSdkModuleResidency()
 
 Status closeEditorSdk()
 {
+#ifdef GLX_RR_EDITOR_DEV_HOST
+    editorRetiredNgx = nullptr;
+    editorNgxRestartVerified = false;
+    bool ngxFileRecorded = false;
+#endif
     if (session.initialized) {
         session.bound = false;
         session.bind = nullptr;
         auto result = classify(session.shutdown());
         if (result.code != GLX_RR_OK) return result;
+#ifdef GLX_RR_EDITOR_DEV_HOST
+        ngxFileRecorded = GetFileInformationByHandle(session.files[editorNgxIndex], &editorRetiredNgxFile) != FALSE;
+#endif
     }
     release();
+#ifdef GLX_RR_EDITOR_DEV_HOST
+    if (ngxFileRecorded) editorRetiredNgx = priorResident[editorNgxIndex];
+#endif
     return {GLX_RR_OK, "Editor SDK shutdown returned"};
 }
 
@@ -781,6 +824,27 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_sdk_unload_resu
     if (residency.code != GLX_RR_OK && now - editorSdk.unloadObservationStart < editorUnloadObservationMs) return GLX_RR_E_PENDING;
     return editorSdk.unloadResult = recordLifecycle(residency);
 }
+
+#ifdef GLX_RR_EDITOR_DEV_HOST
+extern "C" GLX_RR_API uint32_t GLX_RR_CALL glx_rr_editor_host_rr_restart_with_resident_ngx(uint64_t generation, int32_t id)
+{
+    Guard lock;
+    if (!generation || generation != editorSdk.generation || id < 0 || id != editorSdk.end.id ||
+        editorSdk.unloadResult != GLX_RR_E_UNAVAILABLE || editorSdk.end.result != GLX_RR_OK ||
+        editorPresentDevice(generation) != GLX_RR_OK || session.module || !editorRetiredNgx) return 0;
+    for (size_t i = 0; i < _countof(binaries); ++i)
+    {
+        const auto loaded = GetModuleHandleW(binaries[i].name);
+        if (i == editorNgxIndex)
+        {
+            if (loaded != editorRetiredNgx || !matchesRetiredNgx(loaded)) return 0;
+        }
+        else if (loaded) return 0;
+    }
+    editorNgxRestartVerified = true;
+    return 1;
+}
+#endif
 
 extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_present_observe(uint64_t generation,
     HWND window, const wchar_t* logPath)

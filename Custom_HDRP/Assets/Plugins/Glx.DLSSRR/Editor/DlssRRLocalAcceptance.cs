@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Xml.Linq;
 using Glx.DLSSRR.Contracts;
 using Glx.DLSSRR.Runtime;
@@ -34,6 +35,46 @@ namespace Glx.DLSSRR.Editor
         const int CycleCount = 2;
         const string FirstPlayReceiptKey = BaseKey + "FirstPlayReceipt";
         static bool ReenterPlay => Environment.GetEnvironmentVariable("GLX_RR_ACCEPTANCE_REENTER_PLAY") == "1";
+        static bool ResizeGameView => Environment.GetEnvironmentVariable("GLX_RR_ACCEPTANCE_RESIZE") == "1";
+        static XElement s_BeforeResize;
+        const string ResizeReceiptKey = BaseKey + "ResizeReceipt";
+        const string OriginalGameViewSizeKey = BaseKey + "OriginalGameViewSize";
+
+        static EditorWindow GameView() => Array.Find(Resources.FindObjectsOfTypeAll<EditorWindow>(),
+            window => window.GetType().FullName == "UnityEditor.GameView");
+
+        const System.Reflection.BindingFlags ViewMembers = System.Reflection.BindingFlags.Public |
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+
+        static void ResizeView()
+        {
+            var view = GameView();
+            Require(view, "Game View unavailable for resize acceptance.");
+            var type = view.GetType();
+            var selected = type.GetProperty("selectedSizeIndex", ViewMembers);
+            int original = (int)selected.GetValue(view);
+            SessionState.SetInt(OriginalGameViewSizeKey, original);
+            var sizes = type.Assembly.GetType("UnityEditor.GameViewSizes", true);
+            const System.Reflection.BindingFlags staticMembers = System.Reflection.BindingFlags.Static |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            var instances = sizes.BaseType.GetProperty("instance", staticMembers);
+            var groupType = type.GetProperty("currentSizeGroupType", staticMembers).GetValue(null);
+            var group = sizes.GetMethod("GetGroup", ViewMembers).Invoke(instances.GetValue(null), new[] { groupType });
+            var getSize = group.GetType().GetMethod("GetGameViewSize", ViewMembers);
+            int count = (int)group.GetType().GetMethod("GetTotalCount", ViewMembers).Invoke(group, null);
+            for (int index = 0; index < count; ++index)
+            {
+                var size = getSize.Invoke(group, new object[] { index });
+                int width = (int)size.GetType().GetProperty("width", ViewMembers).GetValue(size);
+                int height = (int)size.GetType().GetProperty("height", ViewMembers).GetValue(size);
+                if ((width != 1920 || height != 1080) && (width != 2560 || height != 1440)) continue;
+                if (width == DlssRREditorHostRuntime.TargetWidth && height == DlssRREditorHostRuntime.TargetHeight) continue;
+                selected.SetValue(view, index);
+                view.Repaint();
+                return;
+            }
+            throw new InvalidOperationException("No alternate 1080p/QHD Game View resolution found.");
+        }
         static readonly string[] HostPrefKeys = { "Display", "OutputWidth", "OutputHeight" };
         static HDRenderPipelineAsset s_Pipeline;
         static RenderPipelineSettings s_OriginalPipelineSettings;
@@ -168,9 +209,11 @@ namespace Glx.DLSSRR.Editor
                 EditorSceneManager.OpenScene(ScenePath);
                 QualitySettings.renderPipeline = asset;
                 ApplyAcceptanceHostSettings(asset);
-                Require(!ReenterPlay || DlssRREditorHostSettings.Display == DlssRRHostDisplayMode.GameView,
-                    "Play re-entry acceptance requires Game View.");
+                Require(!(ReenterPlay || ResizeGameView) || DlssRREditorHostSettings.Display == DlssRRHostDisplayMode.GameView,
+                    "Resize and Play re-entry acceptance require Game View.");
                 SessionState.EraseString(FirstPlayReceiptKey);
+                SessionState.EraseString(ResizeReceiptKey);
+                s_BeforeResize = null;
                 Require(DlssRRUserSettings.SetFollowPipelineAsset(true),
                     "Follow Pipeline Asset could not be enabled.");
                 var appliedSettings = asset.currentPlatformRenderPipelineSettings;
@@ -299,7 +342,8 @@ namespace Glx.DLSSRR.Editor
                         throw new TimeoutException("Editor did not enter Play Mode for local RR acceptance.");
                     return;
                 }
-                if (DlssRREditorHostRuntime.Completed)
+                string previousLog = (string)s_CycleStates.LastOrDefault()?.Element("editor-rr-host")?.Attribute("logDirectory");
+                if (DlssRREditorHostRuntime.Completed && DlssRREditorHostRuntime.HostLogDirectory != previousLog)
                 {
                     bool success = AcceptanceSucceeded();
                     if (ReenterPlay && success)
@@ -337,6 +381,33 @@ namespace Glx.DLSSRR.Editor
                     DlssRRUserSettings.SetFollowPipelineAsset(false);
                     RestoreAndExit(1);
                     return;
+                }
+                if (ResizeGameView && s_CycleNumber == 1 && DlssRREditorHostRuntime.Active &&
+                    DlssRREditorHostRuntime.SuccessfulFrames >= 4 && DlssRREditorHostRuntime.VisibleProofVerified)
+                {
+                    if (s_BeforeResize == null)
+                    {
+                        s_BeforeResize = HostState();
+                        ResizeView();
+                        return;
+                    }
+                    if (SessionState.GetString(ResizeReceiptKey, string.Empty).Length == 0)
+                    {
+                        var after = HostState();
+                        if ((ulong)after.Attribute("resourceGeneration") == (ulong)s_BeforeResize.Attribute("resourceGeneration"))
+                        {
+                            Require(EditorApplication.timeSinceStartup < s_Deadline, "Game View resize did not produce a new RR resource generation.");
+                            return;
+                        }
+                        Require((string)after.Attribute("logDirectory") == (string)s_BeforeResize.Attribute("logDirectory") &&
+                            (ulong)after.Attribute("sdkStartTarget") == (ulong)s_BeforeResize.Attribute("sdkStartTarget") &&
+                            (int)after.Attribute("registrationTicket") > (int)s_BeforeResize.Attribute("registrationTicket") &&
+                            ((int)after.Attribute("targetWidth") != (int)s_BeforeResize.Attribute("targetWidth") ||
+                             (int)after.Attribute("targetHeight") != (int)s_BeforeResize.Attribute("targetHeight")),
+                            "Game View resize did not rebuild RR resources inside the same SDK session.");
+                        SessionState.SetString(ResizeReceiptKey, new XElement("resize",
+                            new XElement("before", s_BeforeResize), new XElement("after", after)).ToString(SaveOptions.DisableFormatting));
+                    }
                 }
                 bool firstPlayStop = ReenterPlay && s_CycleNumber == 1;
                 if (!s_StopRequested && DlssRREditorHostRuntime.SuccessfulFrames >= 4 &&
@@ -384,6 +455,8 @@ namespace Glx.DLSSRR.Editor
                 new XAttribute("sdkStartTarget", DlssRREditorHostRuntime.SdkStartTarget),
                 new XAttribute("sdkStartCompleted", DlssRREditorHostRuntime.SdkStartCompleted),
                 new XAttribute("registrationCompleted", DlssRREditorHostRuntime.RegistrationCompleted),
+                new XAttribute("resourceGeneration", DlssRREditorHostRuntime.ResourceGeneration),
+                new XAttribute("sdkRetiredWithResidentNgx", DlssRREditorHostRuntime.SdkRetiredWithResidentNgx),
                 new XAttribute("registrationTicket", DlssRREditorHostRuntime.RegistrationTicket),
                 new XAttribute("registrationTarget", DlssRREditorHostRuntime.RegistrationTarget),
                 new XAttribute("registrationCompletedFence", DlssRREditorHostRuntime.RegistrationCompletedFence),
@@ -479,6 +552,8 @@ namespace Glx.DLSSRR.Editor
                     root.Add(new XElement("capture-error", captureError.ToString()));
                 }
             }
+            var resizeReceipt = SessionState.GetString(ResizeReceiptKey, string.Empty);
+            if (resizeReceipt.Length != 0) root.Add(XElement.Parse(resizeReceipt));
             if (error != null) root.SetAttributeValue("error", error.ToString());
             root.Save(Path.Combine(s_Dir, "Acceptance.xml"));
         }
@@ -492,8 +567,16 @@ namespace Glx.DLSSRR.Editor
             DlssRREditorHostRuntime.SessionStopped -= OnHostStopped;
             EditorApplication.delayCall -= EnterSecondPlay;
             SessionState.EraseString(FirstPlayReceiptKey);
+            SessionState.EraseString(ResizeReceiptKey);
             try
             {
+                int originalViewSize = SessionState.GetInt(OriginalGameViewSizeKey, -1);
+                SessionState.EraseInt(OriginalGameViewSizeKey);
+                if (originalViewSize >= 0 && GameView() is EditorWindow view)
+                {
+                    view.GetType().GetProperty("selectedSizeIndex", ViewMembers).SetValue(view, originalViewSize);
+                    view.Repaint();
+                }
                 if (s_HasOriginalPipelineSettings && s_Pipeline)
                 {
                     s_Pipeline.currentPlatformRenderPipelineSettings = s_OriginalPipelineSettings;
