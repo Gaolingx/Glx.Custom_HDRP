@@ -80,7 +80,7 @@ namespace UnityEngine.Rendering.HighDefinition
             NumericsVector3 cameraRight, NumericsVector3 cameraForward, float near, float far, float fov, float aspect,
             bool depthInverted, bool motionVectorsJittered, bool reset, bool cameraMotionIncluded, bool orthographicProjection)
         {
-            // Jitter sign, MV scale and invalid value are SR baseline facts pending B3 verification.
+            // HDRP motion vectors are normalized NDC deltas, so the scale stays (1,1) per C-JIT-01.
             return new SrCameraConstants(cameraViewToClip, clipToCameraView, clipToPrevClip, prevClipToClip,
                 new NumericsVector2(-taaJitter.X, -taaJitter.Y), NumericsVector2.One, NumericsVector2.Zero,
                 cameraPosition, cameraUp, cameraRight, cameraForward, near, far, fov, aspect, 65000f,
@@ -88,10 +88,10 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
         static NumericsMatrix4x4 ToNumericsMatrix(Matrix4x4 matrix) => new NumericsMatrix4x4(
-            matrix[0, 0], matrix[0, 1], matrix[0, 2], matrix[0, 3],
-            matrix[1, 0], matrix[1, 1], matrix[1, 2], matrix[1, 3],
-            matrix[2, 0], matrix[2, 1], matrix[2, 2], matrix[2, 3],
-            matrix[3, 0], matrix[3, 1], matrix[3, 2], matrix[3, 3]);
+            matrix[0, 0], matrix[1, 0], matrix[2, 0], matrix[3, 0],
+            matrix[0, 1], matrix[1, 1], matrix[2, 1], matrix[3, 1],
+            matrix[0, 2], matrix[1, 2], matrix[2, 2], matrix[3, 2],
+            matrix[0, 3], matrix[1, 3], matrix[2, 3], matrix[3, 3]);
 
         static NumericsVector2 ToNumericsVector(Vector2 value) => new NumericsVector2(value.x, value.y);
 
@@ -111,6 +111,20 @@ namespace UnityEngine.Rendering.HighDefinition
                 case GraphicsFormat.R16_SFloat: dxgi = 54; return true;
                 case GraphicsFormat.R8G8B8A8_UNorm: dxgi = 28; return true;
                 default: dxgi = 0; return false;
+            }
+        }
+
+        // Unity allocates FLOAT-family RenderTextures on D3D12 as TYPELESS storage; the native host
+        // tags the actual backing format from GetDesc while managed view proofs keep the logical format.
+        internal static bool TryMapStreamlineSRBackingDxgi(GraphicsFormat format, out uint dxgi)
+        {
+            switch (format)
+            {
+                case GraphicsFormat.R16G16B16A16_SFloat: dxgi = 9; return true;   // R16G16B16A16_TYPELESS
+                case GraphicsFormat.R32_SFloat: dxgi = 39; return true;          // R32_TYPELESS
+                case GraphicsFormat.R16G16_SFloat: dxgi = 33; return true;       // R16G16_TYPELESS
+                case GraphicsFormat.R16_SFloat: dxgi = 53; return true;          // R16_TYPELESS
+                default: return TryMapStreamlineSRDxgi(format, out dxgi);
             }
         }
 
@@ -401,7 +415,7 @@ namespace UnityEngine.Rendering.HighDefinition
             if (asset == null)
                 return false;
             var drs = asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings;
-            if (!drs.enableDLSS || !drs.allowDLSSSRPresent || drs.DLSSInjectionPoint != schedule ||
+            if (!drs.enableDLSS || drs.DLSSInjectionPoint != schedule ||
                 hdCamera.camera.cameraType != CameraType.Game || hdCamera.camera.orthographic ||
                 !hdCamera.frameSettings.IsEnabled(FrameSettingsField.MotionVectors) ||
                 hdCamera.additionalCameraData == null || !hdCamera.additionalCameraData.allowDeepLearningSuperSampling)
@@ -516,10 +530,12 @@ namespace UnityEngine.Rendering.HighDefinition
                 WriteClassicStreamlineSROutput(ctx.cmd, data);
                 return;
             }
-            // The private native handoff must not get ahead of the graph's staging commands.
-            ctx.renderContext.ExecuteCommandBuffer(ctx.cmd);
-            ctx.cmd.Clear();
-            if (!TryExecuteStreamlineSRPassCore(in data.declaration, in resources, out _, out _, out var action) ||
+            // Record the native evaluate directly into the graph command buffer so it executes after
+            // the staging dispatch. Prefill the host output so a native evaluate failure still yields
+            // Classic pixels rather than leaving stale content in the consumed texture.
+            HDUtils.BlitCameraTexture(ctx.cmd, data.classicSource, (RTHandle)data.output, data.outputViewport);
+            if (!TryRecordStreamlineSRPassCore(in data.declaration, in resources, ctx.cmd,
+                    out _, out _, out var action, out var handed) ||
                 action == StreamlineSROutcomeAction.RejectClassic)
                 WriteClassicStreamlineSROutput(ctx.cmd, data);
             else if (action == StreamlineSROutcomeAction.SuppressConsumption)
@@ -529,7 +545,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 ctx.cmd.CopyTexture(((RTHandle)data.output).nameID, 0, 0, 0, 0,
                     (int)data.declaration.outputWidth, (int)data.declaration.outputHeight,
                     ((RTHandle)data.postOutput).nameID, 0, 0, 0, 0);
-                if (action == StreamlineSROutcomeAction.ConsumeSrOutput)
+                if (action == StreamlineSROutcomeAction.ConsumeSrOutput || handed)
                     data.cameraData.streamlineSRSubmittedOptionsRevision = data.declaration.settings.Revision;
             }
         }
@@ -579,12 +595,13 @@ namespace UnityEngine.Rendering.HighDefinition
             if (native == IntPtr.Zero)
                 return false;
             var format = texture.graphicsFormat != GraphicsFormat.None ? texture.graphicsFormat : texture.depthStencilFormat;
-            if (!TryMapStreamlineSRDxgi(format, out var dxgi))
+            if (!TryMapStreamlineSRDxgi(format, out var dxgi) ||
+                !TryMapStreamlineSRBackingDxgi(format, out var backingDxgi))
                 return false;
             var lifecycle = slot == SrResourceSlot.InputColor || slot == SrResourceSlot.OutputColor
                 ? SrResourceLifecycle.UntilPresent : SrResourceLifecycle.UntilEvaluate;
             resource = new SrResolvedResource(native, generation, (uint)texture.width, (uint)texture.height,
-                0, 0, width, height, dxgi, dxgi, 0, GetStreamlineSRInjectionState(slot), lifecycle);
+                0, 0, width, height, dxgi, backingDxgi, 0, GetStreamlineSRInjectionState(slot), lifecycle);
             return true;
         }
 
@@ -600,6 +617,79 @@ namespace UnityEngine.Rendering.HighDefinition
                 outcome = RejectedStreamlineSRFrame(declaration.frameId, SrApiResult.Unavailable);
                 return false;
             }
+            if (!ValidateStreamlineSRPassInputs(in declaration, in resources))
+            {
+                outcome = RejectedStreamlineSRFrame(declaration.frameId, SrApiResult.InvalidArgument);
+                return false;
+            }
+            if (!TryBindStreamlineSRPassFrame(service, in declaration, in resources, out frame,
+                    out var bound, out int boundCount))
+            {
+                outcome = RejectedStreamlineSRFrame(declaration.frameId, SrApiResult.Unavailable);
+                return true;
+            }
+            outcome = service.SubmitFrame(in frame);
+            action = outcome.FrameId == frame.FrameId
+                ? ClassifyStreamlineSROutcome(in outcome)
+                : StreamlineSROutcomeAction.SuppressConsumption;
+            if (action == StreamlineSROutcomeAction.RejectClassic)
+                RetireStreamlineSRLeeases(service, bound, boundCount);
+            return true;
+        }
+
+        internal static bool TryRecordStreamlineSRPassCore(in StreamlineSRDeclaration declaration,
+            in StreamlineSRPassResources resources, CommandBuffer commandBuffer, out SrFrameSnapshot frame,
+            out SrOutcomeSnapshot outcome, out StreamlineSROutcomeAction action, out bool handed)
+        {
+            frame = default;
+            action = StreamlineSROutcomeAction.RejectClassic;
+            handed = false;
+            var service = DlssSRServiceRegistry.Service;
+            if (service == null)
+            {
+                outcome = RejectedStreamlineSRFrame(declaration.frameId, SrApiResult.Unavailable);
+                return false;
+            }
+            if (commandBuffer == null || !ValidateStreamlineSRPassInputs(in declaration, in resources))
+            {
+                outcome = RejectedStreamlineSRFrame(declaration.frameId, SrApiResult.InvalidArgument);
+                return false;
+            }
+            if (!(service is DlssSRRuntimeService graphService))
+            {
+                outcome = RejectedStreamlineSRFrame(declaration.frameId, SrApiResult.Unavailable);
+                return false;
+            }
+            if (!TryBindStreamlineSRPassFrame(service, in declaration, in resources, out frame,
+                    out var bound, out int boundCount))
+            {
+                outcome = RejectedStreamlineSRFrame(declaration.frameId, SrApiResult.Unavailable);
+                return true;
+            }
+            outcome = graphService.SubmitGraphFrame(in frame, commandBuffer, out handed);
+            if (outcome.FrameId != frame.FrameId)
+            {
+                handed = false;
+                action = StreamlineSROutcomeAction.SuppressConsumption;
+                return true;
+            }
+            if (handed && outcome.Handoff == SrHandoff.Handed && outcome.Outcome == SrOutcome.Pending &&
+                outcome.Disposition == SrDisposition.None && outcome.Observation == SrSdkObservation.NoCall &&
+                outcome.Failure == SrApiResult.Ok && outcome.BatchId != 0)
+                action = StreamlineSROutcomeAction.ConsumeSrOutput;
+            else
+            {
+                handed = false;
+                action = ClassifyStreamlineSROutcome(in outcome);
+            }
+            if (action == StreamlineSROutcomeAction.RejectClassic)
+                RetireStreamlineSRLeeases(service, bound, boundCount);
+            return true;
+        }
+
+        static bool ValidateStreamlineSRPassInputs(in StreamlineSRDeclaration declaration,
+            in StreamlineSRPassResources resources)
+        {
             if (declaration.frameId == 0 || declaration.resourceGeneration == 0 || declaration.requestRevision == 0 ||
                 declaration.inputWidth == 0 || declaration.inputHeight == 0 || declaration.outputWidth == 0 ||
                 declaration.outputHeight == 0 || declaration.outputWidth != declaration.settings.Width ||
@@ -616,13 +706,16 @@ namespace UnityEngine.Rendering.HighDefinition
                 SamePointer(in resources.outputColor, in resources.inputColor) ||
                 SamePointer(in resources.outputColor, in resources.depth) ||
                 SamePointer(in resources.outputColor, in resources.motionVectors))
-            {
-                outcome = RejectedStreamlineSRFrame(declaration.frameId, SrApiResult.InvalidArgument);
                 return false;
-            }
+            return true;
+        }
 
-            var bound = new ulong[6];
-            int boundCount = 0;
+        static bool TryBindStreamlineSRPassFrame(ISrRuntimeService service, in StreamlineSRDeclaration declaration,
+            in StreamlineSRPassResources resources, out SrFrameSnapshot frame, out ulong[] bound, out int boundCount)
+        {
+            frame = default;
+            bound = new ulong[6];
+            boundCount = 0;
             SrResourceBinding inputColor, outputColor, depth, motionVectors;
             SrResourceBinding exposureBinding = default, biasBinding = default;
             if (!TryBindStreamlineSRResource(service, in declaration, SrResourceSlot.InputColor, in resources.inputColor,
@@ -639,20 +732,12 @@ namespace UnityEngine.Rendering.HighDefinition
                     in resources.biasHint, out biasBinding, bound, ref boundCount)))
             {
                 RetireStreamlineSRLeeases(service, bound, boundCount);
-                outcome = RejectedStreamlineSRFrame(declaration.frameId, SrApiResult.Unavailable);
                 return false;
             }
-
             frame = new SrFrameSnapshot(declaration.cameraId, declaration.viewId, declaration.frameId,
                 declaration.sdkFrameIndex, declaration.resourceGeneration, declaration.requestRevision,
                 declaration.settings, declaration.constants, declaration.preExposure, declaration.exposureScale,
                 inputColor, outputColor, depth, motionVectors, exposureBinding, biasBinding);
-            outcome = service.SubmitFrame(in frame);
-            action = outcome.FrameId == frame.FrameId
-                ? ClassifyStreamlineSROutcome(in outcome)
-                : StreamlineSROutcomeAction.SuppressConsumption;
-            if (action == StreamlineSROutcomeAction.RejectClassic)
-                RetireStreamlineSRLeeases(service, bound, boundCount);
             return true;
         }
 

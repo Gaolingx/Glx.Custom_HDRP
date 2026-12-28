@@ -96,7 +96,6 @@ namespace UnityEditor.Rendering.HighDefinition
                     var reason = cameraData.streamlineSRRejection switch
                     {
                         HDRenderPipeline.StreamlineSRRejection.AssetPermissionOff => "The active HDRP asset does not allow DLSS Super Resolution.",
-                        HDRenderPipeline.StreamlineSRRejection.PresentPermissionOff => "DLSS SR Present is disabled on the active HDRP asset.",
                         HDRenderPipeline.StreamlineSRRejection.CameraPermissionOff => "This camera does not allow DLSS Super Resolution.",
                         HDRenderPipeline.StreamlineSRRejection.DynamicResolutionUnavailable => "Dynamic resolution is unavailable for this camera.",
                         HDRenderPipeline.StreamlineSRRejection.XRNotAdmitted => "XR has not been admitted.",

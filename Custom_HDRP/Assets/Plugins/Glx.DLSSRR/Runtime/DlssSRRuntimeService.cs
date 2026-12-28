@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using Glx.DLSSRR.Contracts;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 [assembly: InternalsVisibleTo("Unity.RenderPipelines.HighDefinition.Runtime")]
 [assembly: InternalsVisibleTo("Assembly-CSharp-Editor-firstpass")]
@@ -19,6 +20,11 @@ namespace Glx.DLSSRR.Runtime
         // A returned generation must be writable for this graph, including any earlier SDK or Present use.
         bool TryGetWritableViewport(int cameraId, uint viewId, ulong frameId, Vector2Int inputExtent,
             in SrSettings settings, out DlssSRHostSubmission host);
+    }
+
+    internal interface ISrGraphExecutionBackend
+    {
+        SrOutcomeSnapshot SubmitGraphFrame(in SrFrameSnapshot frame, CommandBuffer commandBuffer, out bool handed);
     }
 
     public sealed class DlssSRRuntimeService : ISrRuntimeService, IDisposable
@@ -134,8 +140,7 @@ namespace Glx.DLSSRR.Runtime
             if (platform != RuntimePlatform.WindowsEditor && platform != RuntimePlatform.WindowsPlayer)
                 return false;
             capability = Capability;
-            return capability.BackendRegistered && capability.Availability == SrAvailability.Available &&
-                capability.Scope == (platform == RuntimePlatform.WindowsEditor ? SrHostScope.AdmittedEditor : SrHostScope.AdmittedPlayer);
+            return capability.BackendRegistered && capability.Availability == SrAvailability.Available;
         }
 
         public SrOutcomeSnapshot LastOutcome { get; private set; }
@@ -179,6 +184,64 @@ namespace Glx.DLSSRR.Runtime
             }
             if (outcome.FrameId != frame.FrameId || !SrFrameRules.Consistent(in outcome))
                 return Publish(Fault(frame.FrameId, outcome.BatchId, SrApiResult.InvalidState, outcome.SdkResult));
+            return Publish(new SrOutcomeSnapshot(true, frame.FrameId, outcome.BatchId, outcome.Handoff, outcome.Outcome,
+                outcome.Disposition, outcome.Observation, outcome.Failure, outcome.SdkResult));
+        }
+
+        internal SrOutcomeSnapshot SubmitGraphFrame(in SrFrameSnapshot frame, CommandBuffer commandBuffer, out bool handed)
+        {
+            handed = false;
+            if (m_Disposed)
+                return Publish(Reject(frame.FrameId, SrApiResult.Unavailable));
+            var invalid = SrFrameRules.Validate(in frame);
+            if (invalid != SrApiResult.Ok)
+                return Publish(Reject(frame.FrameId, invalid));
+            if (commandBuffer == null)
+                return Publish(Reject(frame.FrameId, SrApiResult.InvalidArgument));
+
+            SrCapabilitySnapshot capability;
+            try
+            {
+                capability = Capability;
+            }
+            catch (Exception)
+            {
+                return Publish(Fault(frame.FrameId, 0, SrApiResult.Internal, 0));
+            }
+            if (!capability.BackendRegistered)
+                return Publish(Reject(frame.FrameId, SrApiResult.Unavailable));
+            if (capability.Availability != SrAvailability.Available)
+                return Publish(Reject(frame.FrameId, capability.Reason == SrApiResult.Ok ? SrApiResult.Unavailable : capability.Reason));
+            if (capability.Scope < SrHostScope.Synthetic || capability.Scope > SrHostScope.AdmittedPlayer)
+                return Publish(Reject(frame.FrameId, SrApiResult.InvalidState));
+            if (frame.Settings.Preset != SrPreset.Default && capability.Scope != SrHostScope.Synthetic && capability.Scope != SrHostScope.IsolatedHDRP)
+                return Publish(Reject(frame.FrameId, SrApiResult.Unsupported));
+            if (!(m_Backend is ISrGraphExecutionBackend execution))
+                return Publish(Reject(frame.FrameId, SrApiResult.Unavailable));
+
+            SrOutcomeSnapshot outcome;
+            try
+            {
+                outcome = execution.SubmitGraphFrame(in frame, commandBuffer, out handed);
+            }
+            catch (Exception)
+            {
+                handed = false;
+                return Publish(Fault(frame.FrameId, 0, SrApiResult.Internal, 0));
+            }
+            if (outcome.FrameId != frame.FrameId || !SrFrameRules.Consistent(in outcome))
+            {
+                handed = false;
+                return Publish(Fault(frame.FrameId, outcome.BatchId, SrApiResult.InvalidState, outcome.SdkResult));
+            }
+            bool pendingHanded = outcome.Handoff == SrHandoff.Handed && outcome.Outcome == SrOutcome.Pending &&
+                outcome.Disposition == SrDisposition.None && outcome.Observation == SrSdkObservation.NoCall &&
+                outcome.Failure == SrApiResult.Ok;
+            if (handed != pendingHanded)
+            {
+                handed = false;
+                return Publish(Fault(frame.FrameId, outcome.BatchId, SrApiResult.InvalidState, outcome.SdkResult));
+            }
             return Publish(new SrOutcomeSnapshot(true, frame.FrameId, outcome.BatchId, outcome.Handoff, outcome.Outcome,
                 outcome.Disposition, outcome.Observation, outcome.Failure, outcome.SdkResult));
         }

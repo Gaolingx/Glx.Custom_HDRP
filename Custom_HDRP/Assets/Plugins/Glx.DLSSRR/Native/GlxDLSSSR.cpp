@@ -13,6 +13,18 @@
 #include <mutex>
 #include <wrl/client.h>
 #endif
+#ifdef GLX_SR_HOST
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cwctype>
+#include <dxgi1_4.h>
+#include "IUnityGraphicsD3D12.h"
+#include <mutex>
+#include <string>
+#include <vector>
+#include <wrl/client.h>
+#endif
 
 #if !defined(_M_X64)
 #error SR-ABI-01 requires Windows x64
@@ -482,8 +494,1250 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_test_stage_retirement(UnityRen
 #endif
 
 #ifndef GLX_SR_TEST_MAPPINGS_ONLY
-// B1 deliberately has no session, admission path, graphics object access, or
-// ticket state. Caller-provided scopes, digests and proof IDs are never trusted.
+#ifdef GLX_SR_HOST
+namespace editorPresent {
+int state();
+int openSdkCommon();
+int closeSdkCommon();
+int stop();
+}
+extern "C" bool glx_sr_host_unity_snapshot(IUnityGraphicsD3D12v8** d3d, uint64_t* generation, int* eventBase);
+extern "C" void srHostBridgeDevice(IUnityGraphicsD3D12v8* api, int base, uint64_t generation) noexcept;
+
+namespace {
+using Microsoft::WRL::ComPtr;
+constexpr sl::Feature kFeature = sl::kFeatureDLSS;
+struct Binary { const wchar_t* name; };
+constexpr Binary binaries[] = {
+    {L"sl.interposer.dll"},
+    {L"sl.common.dll"},
+    {L"sl.dlss.dll"},
+    {L"nvngx_dlss.dll"},
+    {L"NvLowLatencyVk.dll"}
+};
+constexpr size_t binaryCount = _countof(binaries);
+
+struct ViewState {
+    SrKeyV1 key{};
+    bool draining{}, releasing{}, receiptReady{}, acked{};
+    bool needsFree{}, everEvaluated{};
+    uint64_t lastWorkTarget{};
+    int32_t releaseTicket{};
+    uint64_t releaseTarget{};
+    SrReceiptV1 receipt{};
+};
+
+struct FrameState {
+    SrFrameV1 frame{};
+    SrBatchV1 batch{};
+    bool prepared{}, entered{}, handed{}, recorded{}, cancelled{};
+    uint32_t outcome{}, disposition{}, observation{}, failureCode{};
+    int32_t sdkResult{};
+    uint64_t fenceTarget{};
+};
+
+struct ReleaseState {
+    bool active{}, entered{}, handed{}, recorded{};
+    SrKeyV1 key{};
+    int32_t ticket{};
+    uint64_t target{};
+    uint32_t failureCode{};
+};
+
+struct CloseState {
+    bool prepared{}, entered{}, handed{}, recorded{};
+    uint64_t sessionGeneration{}, deviceGeneration{};
+    int32_t ticket{};
+    uint64_t fenceTarget{};
+    uint32_t stopStatus{};
+};
+
+struct Host {
+    bool initialized{}, faulted{};
+    IUnityGraphicsD3D12v8* d3d{};
+    ComPtr<ID3D12Device> device;
+    ComPtr<ID3D12Fence> fence;
+    uint64_t deviceGeneration{}, sessionGeneration{}, sessionDeviceGeneration{};
+    uint32_t hostScope{}, enabledMask{};
+    uint32_t availability{GLX_SR_AVAILABILITY_UNKNOWN}, reasonCode{GLX_SR_UNAVAILABLE};
+    uint32_t featureMajor{}, featureMinor{}, featurePatch{}, maxViewports{};
+    int eventBase{-1};
+    uint64_t nextViewportId{1}, nextBatchId{1}, nextFrameIndex{1};
+    int32_t nextTicket{1};
+    uint64_t maxRetireTarget{};
+    std::wstring directory;
+    std::string engine;
+    std::vector<ViewState> views;
+    FrameState frame;
+    ReleaseState release;
+    CloseState close;
+    bool closed{};
+    uint64_t closedSession{}, closedDevice{};
+    int32_t closedTicket{};
+    SrCloseV1 closedResult{};
+    HMODULE module{};
+    std::array<HANDLE, binaryCount> files{};
+    PFun_slInit* init{};
+    PFun_slShutdown* shutdown{};
+    PFun_slSetD3DDevice* bind{};
+    PFun_slGetFeatureRequirements* requirements{};
+    PFun_slIsFeatureSupported* support{};
+    PFun_slGetFeatureVersion* version{};
+    PFun_slGetFeatureFunction* resolve{};
+    PFun_slDLSSGetOptimalSettings* optimal{};
+    PFun_slDLSSSetOptions* setOptions{};
+    PFun_slGetNewFrameToken* getToken{};
+    PFun_slSetConstants* setConstants{};
+    PFun_slSetTagForFrame* setTag{};
+    PFun_slEvaluateFeature* evaluate{};
+    PFun_slFreeResources* freeResources{};
+    bool sdkInitialized{}, commonOpened{};
+};
+
+std::mutex hostGate;
+Host host;
+uint64_t sessionSerial{};
+std::atomic<IUnityGraphicsD3D12v8*> bridgeD3d{nullptr};
+std::atomic<int> bridgeEventBase{-1};
+std::atomic<uint64_t> bridgeGeneration{0};
+
+bool keysEqual(const SrKeyV1& a, const SrKeyV1& b) noexcept
+{
+    return a.sessionGeneration == b.sessionGeneration && a.deviceGeneration == b.deviceGeneration &&
+        a.resourceGeneration == b.resourceGeneration && a.cameraId == b.cameraId && a.viewId == b.viewId &&
+        a.viewportId == b.viewportId && a.featureKind == b.featureKind;
+}
+
+ViewState* findView(Host& h, const SrKeyV1& key) noexcept
+{
+    for (auto& v : h.views)
+        if (keysEqual(v.key, key)) return &v;
+    return nullptr;
+}
+
+uint32_t mapSlResult(sl::Result r) noexcept
+{
+    switch (r) {
+    case sl::Result::eOk: return GLX_SR_OK;
+    case sl::Result::eErrorFeatureNotSupported:
+    case sl::Result::eErrorOSOutOfDate:
+    case sl::Result::eErrorOSDisabledHWS:
+    case sl::Result::eErrorDriverOutOfDate:
+    case sl::Result::eErrorNoSupportedAdapterFound:
+    case sl::Result::eErrorAdapterNotSupported:
+    case sl::Result::eErrorMissingOrInvalidAPI:
+        return GLX_SR_UNSUPPORTED;
+    case sl::Result::eErrorNoPlugins:
+    case sl::Result::eErrorFeatureMissing:
+    case sl::Result::eErrorFeatureFailedToLoad:
+    case sl::Result::eErrorFeatureMissingDependency:
+        return GLX_SR_UNAVAILABLE;
+    case sl::Result::eErrorInitNotCalled:
+        return GLX_SR_NOT_INITIALIZED;
+    case sl::Result::eErrorInvalidParameter:
+    case sl::Result::eErrorMissingInputParameter:
+    case sl::Result::eErrorMissingConstants:
+    case sl::Result::eErrorDuplicatedConstants:
+        return GLX_SR_INVALID_ARGUMENT;
+    case sl::Result::eErrorInvalidState:
+    case sl::Result::eErrorMissingResourceState:
+    case sl::Result::eErrorFeatureManagerInvalidState:
+        return GLX_SR_INVALID_STATE;
+    default:
+        return GLX_SR_SDK_ERROR;
+    }
+}
+
+uint32_t failureOf(sl::Result r) noexcept
+{
+    const auto mapped = mapSlResult(r);
+    return r != sl::Result::eOk && mapped == GLX_SR_OK ? GLX_SR_SDK_ERROR : mapped;
+}
+
+bool bridgeMatches(const Host& h) noexcept
+{
+    return h.d3d && h.eventBase >= 0 && bridgeD3d.load(std::memory_order_acquire) == h.d3d &&
+        bridgeEventBase.load(std::memory_order_acquire) == h.eventBase &&
+        bridgeGeneration.load(std::memory_order_acquire) == h.sessionDeviceGeneration;
+}
+
+uint32_t sessionStatus(uint64_t sessionGeneration, uint64_t deviceGeneration) noexcept
+{
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    if (sessionGeneration != h.sessionGeneration || deviceGeneration != h.deviceGeneration)
+        return GLX_SR_STALE_IDENTITY;
+    if (!h.device || !h.fence || !bridgeMatches(h) || FAILED(h.device->GetDeviceRemovedReason()) ||
+        h.fence->GetCompletedValue() == UINT64_MAX) {
+        h.faulted = true;
+        return GLX_SR_DEVICE_LOST;
+    }
+    if (h.d3d->GetDevice() != h.device.Get() || h.d3d->GetFrameFence() != h.fence.Get()) {
+        h.faulted = true;
+        return GLX_SR_DEVICE_LOST;
+    }
+    return h.faulted ? GLX_SR_INVALID_STATE : GLX_SR_OK;
+}
+
+uint32_t keyStatus(const SrKeyV1& key) noexcept
+{
+    const auto status = sessionStatus(key.sessionGeneration, key.deviceGeneration);
+    if (status != GLX_SR_OK) return status;
+    return findView(host, key) ? GLX_SR_OK : GLX_SR_STALE_IDENTITY;
+}
+
+void unloadSdk(Host& h) noexcept
+{
+    if (h.module) {
+        FreeLibrary(h.module);
+        h.module = nullptr;
+    }
+    for (auto& file : h.files) {
+        if (file && file != INVALID_HANDLE_VALUE) CloseHandle(file);
+        file = nullptr;
+    }
+    h.init = nullptr;
+    h.shutdown = nullptr;
+    h.bind = nullptr;
+    h.requirements = nullptr;
+    h.support = nullptr;
+    h.version = nullptr;
+    h.resolve = nullptr;
+    h.optimal = nullptr;
+    h.setOptions = nullptr;
+    h.getToken = nullptr;
+    h.setConstants = nullptr;
+    h.setTag = nullptr;
+    h.evaluate = nullptr;
+    h.freeResources = nullptr;
+    h.sdkInitialized = false;
+    h.commonOpened = false;
+}
+
+uint32_t shutdownSdk(Host& h) noexcept
+{
+    uint32_t stop = GLX_SR_OK;
+    if (h.commonOpened) {
+        editorPresent::closeSdkCommon();
+        h.commonOpened = false;
+    }
+    if (h.sdkInitialized) {
+        sl::Result r = sl::Result::eOk;
+        try {
+            if (h.shutdown) r = h.shutdown();
+        } catch (...) {
+            r = sl::Result::eErrorExceptionHandler;
+        }
+        h.sdkInitialized = false;
+        stop = failureOf(r);
+    }
+    unloadSdk(h);
+    return stop;
+}
+
+std::wstring decodeUtf8(const char* bytes, uint32_t count)
+{
+    const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes, static_cast<int>(count), nullptr, 0);
+    if (n <= 0) return {};
+    std::wstring out(static_cast<size_t>(n), L'\0');
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes, static_cast<int>(count), out.data(), n) != n)
+        return {};
+    return out;
+}
+
+bool absoluteDirectory(const std::wstring& wide, std::wstring& out)
+{
+    if (wide.size() < 3 || wide.size() >= MAX_PATH - 32 || !std::iswalpha(wide[0]) || wide[1] != L':' ||
+        (wide[2] != L'\\' && wide[2] != L'/'))
+        return false;
+    wchar_t buffer[MAX_PATH]{};
+    const DWORD n = GetFullPathNameW(wide.c_str(), MAX_PATH, buffer, nullptr);
+    if (!n || n >= MAX_PATH - 32) return false;
+    out.assign(buffer, n);
+    if (out.size() > 3 && out.back() == L'\\') out.pop_back();
+    const DWORD attributes = GetFileAttributesW(out.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+bool openSdkLocked(Host& h, IUnityGraphicsD3D12v8* d3d, const SrSessionOpenV1& request, uint64_t generation,
+    uint32_t& failure) noexcept
+{
+    try {
+        const auto wideRoot = decodeUtf8(request.runtimeRoot, request.runtimeRootBytes);
+        if (wideRoot.empty() || !absoluteDirectory(wideRoot, h.directory)) {
+            failure = GLX_SR_INVALID_ARGUMENT;
+            return false;
+        }
+        h.engine.assign(request.authorizationRef, request.authorizationRefBytes);
+        if (h.engine.empty() || h.engine.size() >= 128) {
+            failure = GLX_SR_INVALID_ARGUMENT;
+            return false;
+        }
+        auto* device = d3d->GetDevice();
+        auto* fence = d3d->GetFrameFence();
+        if (!device || !fence || FAILED(device->GetDeviceRemovedReason()) ||
+            fence->GetCompletedValue() == UINT64_MAX) {
+            failure = GLX_SR_UNAVAILABLE;
+            return false;
+        }
+        h.d3d = d3d;
+        h.device = device;
+        h.fence = fence;
+        h.deviceGeneration = generation;
+        h.sessionDeviceGeneration = generation;
+
+        wchar_t path[MAX_PATH]{};
+        for (size_t i = 0; i < binaryCount; ++i) {
+            const int written = swprintf_s(path, L"%s\\%s", h.directory.c_str(), binaries[i].name);
+            if (written <= 0) { failure = GLX_SR_UNAVAILABLE; return false; }
+            // Deny replacement and writes for the lifetime of the session.
+            h.files[i] = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (h.files[i] == INVALID_HANDLE_VALUE) {
+                h.files[i] = nullptr;
+                failure = GLX_SR_UNAVAILABLE;
+                return false;
+            }
+        }
+        const int interposerWritten = swprintf_s(path, L"%s\\%s", h.directory.c_str(), binaries[0].name);
+        if (interposerWritten <= 0) { failure = GLX_SR_UNAVAILABLE; return false; }
+        h.module = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!h.module) { failure = GLX_SR_UNAVAILABLE; return false; }
+#define GLX_SR_RESOLVE(member, name) h.member = reinterpret_cast<decltype(h.member)>(GetProcAddress(h.module, #name))
+        GLX_SR_RESOLVE(init, slInit);
+        GLX_SR_RESOLVE(shutdown, slShutdown);
+        GLX_SR_RESOLVE(bind, slSetD3DDevice);
+        GLX_SR_RESOLVE(requirements, slGetFeatureRequirements);
+        GLX_SR_RESOLVE(support, slIsFeatureSupported);
+        GLX_SR_RESOLVE(version, slGetFeatureVersion);
+        GLX_SR_RESOLVE(resolve, slGetFeatureFunction);
+        GLX_SR_RESOLVE(getToken, slGetNewFrameToken);
+        GLX_SR_RESOLVE(setConstants, slSetConstants);
+        GLX_SR_RESOLVE(setTag, slSetTagForFrame);
+        GLX_SR_RESOLVE(evaluate, slEvaluateFeature);
+        GLX_SR_RESOLVE(freeResources, slFreeResources);
+#undef GLX_SR_RESOLVE
+        if (!h.init || !h.shutdown || !h.bind || !h.requirements || !h.support || !h.version || !h.resolve ||
+            !h.getToken || !h.setConstants || !h.setTag || !h.evaluate || !h.freeResources) {
+            failure = GLX_SR_UNAVAILABLE;
+            return false;
+        }
+
+        const wchar_t* pluginPath = h.directory.c_str();
+        sl::Preferences prefs{};
+        prefs.pathsToPlugins = &pluginPath;
+        prefs.numPathsToPlugins = 1;
+        prefs.pathToLogsAndData = nullptr;
+        prefs.logLevel = sl::LogLevel::eOff;
+        prefs.logMessageCallback = +[](sl::LogType, const char*) {};
+        prefs.featuresToLoad = &kFeature;
+        prefs.numFeaturesToLoad = 1;
+        prefs.applicationId = request.appId;
+        prefs.engine = sl::EngineType::eUnity;
+        prefs.engineVersion = h.engine.c_str();
+        prefs.renderAPI = sl::RenderAPI::eD3D12;
+        prefs.flags = sl::PreferenceFlags::eDisableCLStateTracking | sl::PreferenceFlags::eUseManualHooking |
+            sl::PreferenceFlags::eUseFrameBasedResourceTagging;
+        sl::Result r = h.init(prefs, sl::kSDKVersion);
+        if (r != sl::Result::eOk) {
+            failure = GLX_SR_UNAVAILABLE;
+            return false;
+        }
+        h.sdkInitialized = true;
+        r = h.bind(device);
+        if (r != sl::Result::eOk) {
+            failure = GLX_SR_UNAVAILABLE;
+            return false;
+        }
+
+        void* address{};
+        r = h.resolve(kFeature, "slDLSSGetOptimalSettings", address);
+        if (r != sl::Result::eOk || !address) { failure = GLX_SR_UNAVAILABLE; return false; }
+        h.optimal = reinterpret_cast<PFun_slDLSSGetOptimalSettings*>(address);
+        address = nullptr;
+        r = h.resolve(kFeature, "slDLSSSetOptions", address);
+        if (r != sl::Result::eOk || !address) { failure = GLX_SR_UNAVAILABLE; return false; }
+        h.setOptions = reinterpret_cast<PFun_slDLSSSetOptions*>(address);
+
+        sl::FeatureRequirements reqs{};
+        r = h.requirements(kFeature, reqs);
+        uint32_t availability = GLX_SR_AVAILABILITY_UNAVAILABLE;
+        uint32_t reason = GLX_SR_UNAVAILABLE;
+        if (r != sl::Result::eOk) {
+            availability = GLX_SR_AVAILABILITY_UNAVAILABLE;
+            reason = failureOf(r);
+        } else {
+            h.maxViewports = reqs.maxNumViewports;
+            if (!(static_cast<uint32_t>(reqs.flags) &
+                static_cast<uint32_t>(sl::FeatureRequirementFlags::eD3D12Supported))) {
+                availability = GLX_SR_AVAILABILITY_UNSUPPORTED;
+                reason = GLX_SR_UNSUPPORTED;
+            } else {
+                sl::AdapterInfo adapter{};
+                LUID luid = device->GetAdapterLuid();
+                adapter.deviceLUID = reinterpret_cast<uint8_t*>(&luid);
+                adapter.deviceLUIDSizeInBytes = sizeof(luid);
+                r = h.support(kFeature, adapter);
+                if (r == sl::Result::eOk) {
+                    availability = GLX_SR_AVAILABILITY_AVAILABLE;
+                    reason = GLX_SR_OK;
+                } else if (r == sl::Result::eErrorFeatureNotSupported) {
+                    availability = GLX_SR_AVAILABILITY_UNSUPPORTED;
+                    reason = GLX_SR_UNSUPPORTED;
+                } else {
+                    availability = GLX_SR_AVAILABILITY_UNAVAILABLE;
+                    reason = failureOf(r);
+                }
+            }
+        }
+        sl::FeatureVersion ver{};
+        r = h.version(kFeature, ver);
+        if (r == sl::Result::eOk) {
+            h.featureMajor = ver.versionSL.major;
+            h.featureMinor = ver.versionSL.minor;
+            h.featurePatch = ver.versionSL.build;
+        }
+        h.availability = availability;
+        h.reasonCode = reason;
+
+        if (availability == GLX_SR_AVAILABILITY_AVAILABLE) {
+            const int common = editorPresent::openSdkCommon();
+            if (common != 0) {
+                failure = GLX_SR_UNAVAILABLE;
+                return false;
+            }
+            h.commonOpened = true;
+        }
+        return true;
+    } catch (...) {
+        failure = GLX_SR_UNAVAILABLE;
+        return false;
+    }
+}
+
+bool captureNextFence(Host& h, uint64_t& next, uint64_t& completed, uint32_t& failure) noexcept
+{
+    failure = GLX_SR_OK;
+    next = completed = 0;
+    if (!h.d3d || !h.device || !h.fence || !bridgeMatches(h)) { failure = GLX_SR_DEVICE_LOST; return false; }
+    auto* actual = h.d3d->GetDevice();
+    auto* actualFence = h.d3d->GetFrameFence();
+    auto* queue = h.d3d->GetCommandQueue();
+    if (!actual || actual != h.device.Get() || actualFence != h.fence.Get() || !queue ||
+        FAILED(actual->GetDeviceRemovedReason())) {
+        failure = GLX_SR_DEVICE_LOST;
+        return false;
+    }
+    completed = actualFence->GetCompletedValue();
+    if (completed == UINT64_MAX) { failure = GLX_SR_DEVICE_LOST; return false; }
+    next = h.d3d->GetNextFrameFenceValue();
+    if (!next || next == UINT64_MAX || next <= completed) {
+        if (completed >= UINT64_MAX - 1) { failure = GLX_SR_DEVICE_LOST; return false; }
+        next = completed + 1;
+    }
+    ComPtr<ID3D12Device> queueDevice;
+    if (FAILED(queue->GetDevice(IID_PPV_ARGS(queueDevice.GetAddressOf()))) || queueDevice.Get() != actual) {
+        failure = GLX_SR_DEVICE_LOST;
+        return false;
+    }
+    return true;
+}
+
+bool captureRecording(Host& h, ID3D12GraphicsCommandList*& list, uint64_t& next, uint64_t& completed,
+    uint32_t& failure) noexcept
+{
+    list = nullptr;
+    if (!captureNextFence(h, next, completed, failure)) return false;
+    UnityGraphicsD3D12RecordingState rec{};
+    if (!h.d3d->CommandRecordingState(&rec) || !rec.commandList ||
+        rec.commandList->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT) {
+        failure = GLX_SR_INVALID_STATE;
+        return false;
+    }
+    ComPtr<ID3D12Device> listDevice;
+    if (FAILED(rec.commandList->GetDevice(IID_PPV_ARGS(listDevice.GetAddressOf()))) ||
+        listDevice.Get() != h.device.Get()) {
+        failure = GLX_SR_DEVICE_LOST;
+        return false;
+    }
+    list = rec.commandList;
+    return true;
+}
+
+bool validateNativeResources(const Host& h, const SrFrameV1& f, uint32_t& failure) noexcept
+{
+    failure = GLX_SR_OK;
+    for (uint32_t i = 0; i < 6; ++i) {
+        const auto& r = f.resources[i];
+        if (!r.present) continue;
+        auto* resource = reinterpret_cast<ID3D12Resource*>(static_cast<uintptr_t>(r.nativeResource));
+        if (!resource) { failure = GLX_SR_INVALID_ARGUMENT; return false; }
+        const D3D12_RESOURCE_DESC desc = resource->GetDesc();
+        if (desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || desc.SampleDesc.Count != 1 ||
+            !desc.Width || !desc.Height ||
+            desc.Width < r.allocationWidth || desc.Height < r.allocationHeight) {
+            failure = GLX_SR_INVALID_ARGUMENT;
+            return false;
+        }
+        if (i == 1 && !(desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS)) {
+            failure = GLX_SR_INVALID_ARGUMENT;
+            return false;
+        }
+        ComPtr<ID3D12Device> owner;
+        if (FAILED(resource->GetDevice(IID_PPV_ARGS(owner.GetAddressOf()))) || owner.Get() != h.device.Get()) {
+            failure = GLX_SR_STALE_IDENTITY;
+            return false;
+        }
+    }
+    return true;
+}
+
+void fillConstants(const SrConstantsV1& src, sl::Constants& dst) noexcept
+{
+    for (uint32_t i = 0; i < 4; ++i) {
+        dst.cameraViewToClip.setRow(i, sl::float4(src.cameraViewToClip[i * 4], src.cameraViewToClip[i * 4 + 1],
+            src.cameraViewToClip[i * 4 + 2], src.cameraViewToClip[i * 4 + 3]));
+        dst.clipToCameraView.setRow(i, sl::float4(src.clipToCameraView[i * 4], src.clipToCameraView[i * 4 + 1],
+            src.clipToCameraView[i * 4 + 2], src.clipToCameraView[i * 4 + 3]));
+        dst.clipToPrevClip.setRow(i, sl::float4(src.clipToPrevClip[i * 4], src.clipToPrevClip[i * 4 + 1],
+            src.clipToPrevClip[i * 4 + 2], src.clipToPrevClip[i * 4 + 3]));
+        dst.prevClipToClip.setRow(i, sl::float4(src.prevClipToClip[i * 4], src.prevClipToClip[i * 4 + 1],
+            src.prevClipToClip[i * 4 + 2], src.prevClipToClip[i * 4 + 3]));
+    }
+    dst.jitterOffset = sl::float2(src.jitterOffset[0], src.jitterOffset[1]);
+    dst.mvecScale = sl::float2(src.mvecScale[0], src.mvecScale[1]);
+    dst.cameraPinholeOffset = sl::float2(src.cameraPinholeOffset[0], src.cameraPinholeOffset[1]);
+    dst.cameraPos = sl::float3(src.cameraPos[0], src.cameraPos[1], src.cameraPos[2]);
+    dst.cameraUp = sl::float3(src.cameraUp[0], src.cameraUp[1], src.cameraUp[2]);
+    dst.cameraRight = sl::float3(src.cameraRight[0], src.cameraRight[1], src.cameraRight[2]);
+    dst.cameraFwd = sl::float3(src.cameraForward[0], src.cameraForward[1], src.cameraForward[2]);
+    dst.cameraNear = src.cameraNear;
+    dst.cameraFar = src.cameraFar;
+    dst.cameraFOV = src.cameraFov;
+    dst.cameraAspectRatio = src.cameraAspect;
+    dst.motionVectorsInvalidValue = src.motionVectorsInvalidValue;
+    dst.depthInverted = (src.flags & GLX_SR_DEPTH_INVERTED) ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+    dst.motionVectorsJittered = (src.flags & GLX_SR_MV_JITTERED) ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+    dst.reset = (src.flags & GLX_SR_RESET) ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+    dst.cameraMotionIncluded = (src.flags & GLX_SR_CAMERA_MOTION_INCLUDED) ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+    dst.orthographicProjection = (src.flags & GLX_SR_ORTHOGRAPHIC) ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+    dst.motionVectors3D = (src.flags & GLX_SR_MV_3D) ? sl::Boolean::eTrue : sl::Boolean::eFalse;
+    dst.motionVectorsDilated = sl::Boolean::eFalse;
+}
+
+sl::ResourceLifecycle mapLifecycle(uint32_t lifecycle) noexcept
+{
+    switch (lifecycle) {
+    case GLX_SR_LIFETIME_UNTIL_PRESENT: return sl::eValidUntilPresent;
+    case GLX_SR_LIFETIME_UNTIL_EVALUATE: return sl::eValidUntilEvaluate;
+    default: return sl::eOnlyValidNow;
+    }
+}
+
+struct OpRef { int32_t* ticket{}; bool* entered{}; bool* handed{}; bool* recorded{}; };
+
+bool findOp(Host& h, uint32_t kind, int32_t ticket, OpRef& op) noexcept
+{
+    if (kind == GLX_SR_EVENT_FRAME) {
+        if (!h.frame.prepared || h.frame.cancelled || !h.frame.batch.dispatchTicket ||
+            h.frame.batch.dispatchTicket != ticket) return false;
+        op = {&h.frame.batch.dispatchTicket, &h.frame.entered, &h.frame.handed, &h.frame.recorded};
+        return true;
+    }
+    if (kind == GLX_SR_EVENT_RELEASE) {
+        if (!h.release.active || h.release.ticket != ticket) return false;
+        op = {&h.release.ticket, &h.release.entered, &h.release.handed, &h.release.recorded};
+        return true;
+    }
+    if (kind == GLX_SR_EVENT_CLOSE) {
+        if (!h.close.prepared || h.close.ticket != ticket) return false;
+        op = {&h.close.ticket, &h.close.entered, &h.close.handed, &h.close.recorded};
+        return true;
+    }
+    return false;
+}
+
+void handleFrameEventLocked(int32_t ticket) noexcept
+{
+    auto& h = host;
+    auto& f = h.frame;
+    if (!f.prepared || f.cancelled || f.recorded || !f.entered || f.batch.dispatchTicket != ticket) return;
+    f.outcome = GLX_SR_OUTCOME_FAULTED;
+    f.disposition = GLX_SR_DISPOSITION_SUPPRESS_CONSUMPTION;
+    f.observation = GLX_SR_OBSERVATION_OUTER_RESULT_ONLY;
+    f.failureCode = GLX_SR_INTERNAL;
+    f.sdkResult = 0;
+    f.fenceTarget = 1;
+
+    auto* viewState = findView(h, f.frame.key);
+    ID3D12GraphicsCommandList* list{};
+    uint64_t next{}, completed{};
+    uint32_t contextFailure = GLX_SR_OK;
+    if (!captureRecording(h, list, next, completed, contextFailure)) {
+        f.failureCode = contextFailure == GLX_SR_OK ? GLX_SR_INTERNAL : contextFailure;
+        if (contextFailure == GLX_SR_DEVICE_LOST) h.faulted = true;
+        f.recorded = true;
+        return;
+    }
+    f.fenceTarget = completed ? completed : 1;
+    if (!viewState || viewState->draining || viewState->releasing || viewState->receiptReady || viewState->acked) {
+        f.failureCode = GLX_SR_STALE_IDENTITY;
+        f.recorded = true;
+        return;
+    }
+
+    constexpr sl::BufferType semantics[6] = {
+        sl::kBufferTypeScalingInputColor, sl::kBufferTypeScalingOutputColor, sl::kBufferTypeDepth,
+        sl::kBufferTypeMotionVectors, sl::kBufferTypeExposure, sl::kBufferTypeBiasCurrentColorHint
+    };
+    sl::Resource resources[6]{};
+    sl::ResourceTag tags[6]{};
+    sl::Extent extents[6]{};
+    ID3D12Resource* nativeResources[6]{};
+    uint32_t states[6]{};
+    uint32_t tagCount = 0;
+    for (uint32_t i = 0; i < 6; ++i) {
+        const auto& r = f.frame.resources[i];
+        if (!r.present) continue;
+        auto* resource = reinterpret_cast<ID3D12Resource*>(static_cast<uintptr_t>(r.nativeResource));
+        const D3D12_RESOURCE_DESC desc = resource->GetDesc();
+        const auto state = static_cast<D3D12_RESOURCE_STATES>(r.entryState);
+        h.d3d->RequestResourceState(resource, state);
+        nativeResources[i] = resource;
+        states[i] = r.entryState;
+        resources[tagCount] = sl::Resource(sl::ResourceType::eTex2d, resource, r.entryState);
+        resources[tagCount].width = static_cast<uint32_t>(desc.Width);
+        resources[tagCount].height = desc.Height;
+        resources[tagCount].nativeFormat = static_cast<uint32_t>(desc.Format);
+        resources[tagCount].mipLevels = 1;
+        resources[tagCount].arrayLayers = 1;
+        extents[tagCount] = sl::Extent{r.y, r.x, r.width, r.height};
+        tags[tagCount] = sl::ResourceTag(&resources[tagCount], semantics[i], mapLifecycle(r.lifecycle), &extents[tagCount]);
+        ++tagCount;
+    }
+
+    sl::Result failure = sl::Result::eOk;
+    bool evaluateInvoked = false;
+    {
+        sl::DLSSOptions options{};
+        sl::Constants constants{};
+        if (!mapOptimalOptions(f.frame.options, options)) {
+            failure = sl::Result::eErrorInvalidParameter;
+        } else {
+            options.preExposure = f.frame.preExposure;
+            options.exposureScale = f.frame.exposureScale;
+            fillConstants(f.frame.constants, constants);
+            const sl::ViewportHandle viewport(static_cast<uint32_t>(viewState->key.viewportId));
+            uint32_t index = f.frame.sdkFrameIndex;
+            if (!index) {
+                if (h.nextFrameIndex == UINT32_MAX) index = 0;
+                else index = static_cast<uint32_t>(h.nextFrameIndex++);
+            }
+            sl::FrameToken* token{};
+            sl::Result r = sl::Result::eOk;
+            if (!index) {
+                failure = sl::Result::eErrorInvalidParameter;
+            } else if ((r = h.getToken(token, &index)) != sl::Result::eOk || !token) {
+                failure = r == sl::Result::eOk ? sl::Result::eErrorInvalidState : r;
+            } else if (static_cast<uint32_t>(*token) != index) {
+                failure = sl::Result::eErrorInvalidState;
+            } else if ((r = h.setOptions(viewport, options)) != sl::Result::eOk) {
+                failure = r;
+            } else if ((r = h.setConstants(constants, *token, viewport)) != sl::Result::eOk) {
+                failure = r;
+            } else if ((r = h.setTag(*token, viewport, tags, tagCount, list)) != sl::Result::eOk) {
+                failure = r;
+            } else {
+                evaluateInvoked = true;
+                const sl::BaseStructure* args[] = {&viewport};
+                failure = h.evaluate(kFeature, *token, args, 1, list);
+            }
+        }
+    }
+    for (uint32_t i = 0; i < 6; ++i) {
+        if (!nativeResources[i]) continue;
+        h.d3d->NotifyResourceState(nativeResources[i], static_cast<D3D12_RESOURCE_STATES>(states[i]), i == 1);
+    }
+    if (evaluateInvoked) {
+        viewState->needsFree = true;
+        if (next > viewState->lastWorkTarget) viewState->lastWorkTarget = next;
+    }
+    if (failure == sl::Result::eOk) {
+        f.outcome = GLX_SR_OUTCOME_EVALUATED;
+        f.disposition = GLX_SR_DISPOSITION_SR_OUTPUT;
+        f.observation = GLX_SR_OBSERVATION_CORRELATED_SUCCESS;
+        f.failureCode = GLX_SR_OK;
+        f.sdkResult = 0;
+        viewState->everEvaluated = true;
+    } else {
+        f.outcome = GLX_SR_OUTCOME_FAULTED;
+        f.disposition = GLX_SR_DISPOSITION_SUPPRESS_CONSUMPTION;
+        f.observation = GLX_SR_OBSERVATION_OUTER_RESULT_ONLY;
+        f.failureCode = failureOf(failure);
+        f.sdkResult = static_cast<int32_t>(failure);
+    }
+    f.recorded = true;
+}
+
+void handleReleaseEventLocked(int32_t ticket) noexcept
+{
+    auto& h = host;
+    auto& op = h.release;
+    if (!op.active || op.ticket != ticket || !op.entered || op.recorded) return;
+    auto* view = findView(h, op.key);
+    if (!view || !view->releasing) {
+        op.failureCode = GLX_SR_STALE_IDENTITY;
+        op.recorded = true;
+        return;
+    }
+    uint64_t next{}, completed{};
+    uint32_t failure = GLX_SR_OK;
+    if (!captureNextFence(h, next, completed, failure)) {
+        op.failureCode = failure == GLX_SR_OK ? GLX_SR_INTERNAL : failure;
+        if (failure == GLX_SR_DEVICE_LOST) h.faulted = true;
+        op.recorded = true;
+        return;
+    }
+    if (view->lastWorkTarget && next < view->lastWorkTarget) {
+        op.failureCode = GLX_SR_INVALID_STATE;
+        op.recorded = true;
+        return;
+    }
+    sl::Result r = sl::Result::eOk;
+    if (view->needsFree && h.freeResources) {
+        try { r = h.freeResources(kFeature, sl::ViewportHandle(view->key.viewportId)); }
+        catch (...) { r = sl::Result::eErrorExceptionHandler; }
+    }
+    if (r == sl::Result::eOk) {
+        view->needsFree = false;
+        op.failureCode = GLX_SR_OK;
+    } else {
+        op.failureCode = failureOf(r);
+    }
+    if (view->lastWorkTarget > next) next = view->lastWorkTarget;
+    op.target = next;
+    if (next > h.maxRetireTarget) h.maxRetireTarget = next;
+    op.recorded = true;
+}
+
+void handleCloseEventLocked(int32_t ticket) noexcept
+{
+    auto& h = host;
+    auto& c = h.close;
+    if (!c.prepared || c.ticket != ticket || !c.entered || c.recorded) return;
+    c.fenceTarget = 1;
+    c.stopStatus = GLX_SR_INTERNAL;
+    uint64_t next{}, completed{};
+    uint32_t failure = GLX_SR_OK;
+    // Every view has already retired and its receipt has observed real GPU completion. Closing
+    // runs outside frame recording, where GetNextFrameFenceValue() names a frame that may never
+    // render, so anchor the close receipt to the completed fence value instead.
+    const bool fenceAvailable = captureNextFence(h, next, completed, failure);
+    if (fenceAvailable && completed)
+        c.fenceTarget = completed;
+    else if (h.maxRetireTarget)
+        c.fenceTarget = h.maxRetireTarget;
+    c.stopStatus = shutdownSdk(h);
+    c.recorded = true;
+}
+}
+
+void GLX_SR_CALL srHostEvent(int32_t eventId, void* data)
+{
+    try {
+        std::lock_guard<std::mutex> lock(hostGate);
+        auto& h = host;
+        if (!h.initialized || h.eventBase < 0) return;
+        const int kind = eventId - h.eventBase;
+        const int32_t ticket = static_cast<int32_t>(reinterpret_cast<intptr_t>(data));
+        if (kind == GLX_SR_EVENT_FRAME) handleFrameEventLocked(ticket);
+        else if (kind == GLX_SR_EVENT_RELEASE) handleReleaseEventLocked(ticket);
+        else if (kind == GLX_SR_EVENT_CLOSE) handleCloseEventLocked(ticket);
+    } catch (...) {
+    }
+}
+
+extern "C" void srHostBridgeDevice(IUnityGraphicsD3D12v8* api, int base, uint64_t generation) noexcept
+{
+    if (!api || base < 0 || !generation) {
+        bridgeD3d.store(nullptr, std::memory_order_release);
+        bridgeEventBase.store(-1, std::memory_order_release);
+        bridgeGeneration.store(0, std::memory_order_release);
+        return;
+    }
+    bridgeD3d.store(api, std::memory_order_release);
+    bridgeEventBase.store(base, std::memory_order_release);
+    bridgeGeneration.store(generation, std::memory_order_release);
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_session_open_v1(const SrSessionOpenV1* request, SrSessionStateV1* state)
+{
+    if (!hasHeader(request) || !hasHeader(state) ||
+        (request->profileMask != GLX_SR_PROFILE_SR_ONLY && request->profileMask != GLX_SR_PROFILE_JOINT) ||
+        request->hostScope < GLX_SR_SCOPE_SYNTHETIC || request->hostScope > GLX_SR_SCOPE_ADMITTED_PLAYER ||
+        !request->deviceGeneration || request->reserved ||
+        !validUtf8(request->runtimeRoot, request->runtimeRootBytes) ||
+        !validUtf8(request->authorizationRef, request->authorizationRefBytes))
+        return GLX_SR_INVALID_ARGUMENT;
+
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (h.initialized) return GLX_SR_UNAVAILABLE;
+    h.faulted = false;
+    h.closed = false;
+    h.d3d = nullptr;
+    h.device.Reset();
+    h.fence.Reset();
+    h.deviceGeneration = h.sessionDeviceGeneration = h.sessionGeneration = 0;
+    h.availability = GLX_SR_AVAILABILITY_UNKNOWN;
+    h.reasonCode = GLX_SR_UNAVAILABLE;
+    h.featureMajor = h.featureMinor = h.featurePatch = h.maxViewports = 0;
+    h.hostScope = h.enabledMask = 0;
+    h.eventBase = -1;
+    h.maxRetireTarget = 0;
+    h.directory.clear();
+    h.engine.clear();
+    h.views.clear();
+    h.frame = {};
+    h.release = {};
+    h.close = {};
+    h.closedSession = h.closedDevice = 0;
+    h.closedTicket = 0;
+    h.closedResult = {};
+
+    IUnityGraphicsD3D12v8* d3d{};
+    uint64_t generation{};
+    int eventBase{-1};
+    uint32_t failure = GLX_SR_UNAVAILABLE;
+    if (!glx_sr_host_unity_snapshot(&d3d, &generation, &eventBase) || !d3d || generation != request->deviceGeneration ||
+        eventBase < 0 || editorPresent::state() != 1)
+        return GLX_SR_UNAVAILABLE;
+    bool ok = false;
+    try { ok = openSdkLocked(h, d3d, *request, generation, failure); }
+    catch (...) { ok = false; failure = GLX_SR_UNAVAILABLE; }
+    if (!ok) {
+        shutdownSdk(h);
+        h.d3d = nullptr;
+        h.device.Reset();
+        h.fence.Reset();
+        h.directory.clear();
+        h.engine.clear();
+        return failure == GLX_SR_INVALID_ARGUMENT ? GLX_SR_INVALID_ARGUMENT : GLX_SR_UNAVAILABLE;
+    }
+    h.eventBase = eventBase;
+    if (sessionSerial == 0) sessionSerial = 1;
+    else ++sessionSerial;
+    if (sessionSerial == 0) sessionSerial = 1;
+    h.sessionGeneration = sessionSerial;
+    h.enabledMask = request->profileMask;
+    h.hostScope = request->hostScope;
+    h.initialized = true;
+    *state = {state->header, h.sessionGeneration, h.deviceGeneration, request->profileMask, request->hostScope};
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_query_support_v1(uint64_t sessionGeneration, uint32_t featureKind, SrSupportV1* support)
+{
+    if (!validSupportQuery(sessionGeneration, featureKind, support)) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    if (sessionGeneration != h.sessionGeneration) return GLX_SR_STALE_IDENTITY;
+    *support = {support->header, sessionGeneration, featureKind, h.availability, h.reasonCode,
+        h.featureMajor, h.featureMinor, h.featurePatch};
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_optimal_settings_v1(uint64_t sessionGeneration, const SrOptionsV1* options, SrOptimalV1* optimal)
+{
+    if (!validOptimalQuery(sessionGeneration, options, optimal)) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    if (sessionGeneration != h.sessionGeneration) return GLX_SR_STALE_IDENTITY;
+    if (h.availability == GLX_SR_AVAILABILITY_UNSUPPORTED) return GLX_SR_UNSUPPORTED;
+    if (h.availability != GLX_SR_AVAILABILITY_AVAILABLE || !h.optimal) return GLX_SR_UNAVAILABLE;
+    sl::DLSSOptions mapped{};
+    if (!mapOptimalOptions(*options, mapped)) return GLX_SR_INVALID_ARGUMENT;
+    sl::DLSSOptimalSettings reply{};
+    sl::Result r = sl::Result::eErrorInvalidState;
+    try { r = h.optimal(mapped, reply); }
+    catch (...) { r = sl::Result::eErrorExceptionHandler; }
+    if (r != sl::Result::eOk) return GLX_SR_SDK_ERROR;
+    if (!mapOptimalResult(reply, *options, *optimal)) return GLX_SR_SDK_ERROR;
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_reserve_viewport_v1(const SrKeyV1* request, SrKeyV1* key)
+{
+    if (!validReservation(request, key)) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    const auto status = sessionStatus(request->sessionGeneration, request->deviceGeneration);
+    if (status != GLX_SR_OK) return status;
+    for (const auto& v : h.views)
+        if (v.key.sessionGeneration == request->sessionGeneration &&
+            v.key.deviceGeneration == request->deviceGeneration &&
+            v.key.resourceGeneration == request->resourceGeneration)
+            return GLX_SR_STALE_IDENTITY;
+    if (h.nextViewportId == UINT32_MAX) return GLX_SR_UNAVAILABLE;
+    if (h.views.size() > 64) {
+        h.views.erase(std::remove_if(h.views.begin(), h.views.end(),
+            [](const ViewState& v) { return v.acked; }), h.views.end());
+    }
+    ViewState view{};
+    view.key = *request;
+    view.key.viewportId = static_cast<uint32_t>(h.nextViewportId++);
+    h.views.push_back(view);
+    *key = h.views.back().key;
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_prepare_frame_v1(const SrFrameV1* frame, SrBatchV1* batch)
+{
+    const auto validation = validatePrepareRequest(frame, batch);
+    if (validation != GLX_SR_OK) return validation;
+    if (!frame->resources[0].present || !frame->resources[1].present ||
+        !frame->resources[2].present || !frame->resources[3].present)
+        return GLX_SR_INVALID_ARGUMENT;
+    if (!frame->hostFrameId) return GLX_SR_INVALID_ARGUMENT;
+
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    const auto status = keyStatus(frame->key);
+    if (status != GLX_SR_OK) return status;
+    auto* view = findView(h, frame->key);
+    if (!view || view->draining || view->releasing || view->receiptReady || view->acked)
+        return GLX_SR_INVALID_STATE;
+    if (h.frame.prepared && !h.frame.cancelled) {
+        if (keysEqual(frame->key, h.frame.frame.key) && frame->hostFrameId == h.frame.frame.hostFrameId)
+            return GLX_SR_BUSY;
+        if (!h.frame.handed) return GLX_SR_BUSY;
+    }
+    uint32_t resourceFailure = GLX_SR_OK;
+    if (!validateNativeResources(h, *frame, resourceFailure)) return resourceFailure;
+    if (h.nextTicket <= 0 || h.nextTicket == INT32_MAX) return GLX_SR_UNAVAILABLE;
+    if (h.nextBatchId == 0 || h.nextBatchId == UINT64_MAX) return GLX_SR_UNAVAILABLE;
+    const int32_t ticket = h.nextTicket++;
+    const uint64_t batchId = h.nextBatchId++;
+    const uint32_t opMask = view->everEvaluated ? GLX_SR_OP_EVALUATE : firstFrameOps;
+    h.frame = {};
+    h.frame.frame = *frame;
+    h.frame.batch = SrBatchV1{batch->header, frame->key, frame->hostFrameId, batchId, ticket, opMask};
+    h.frame.prepared = true;
+    *batch = h.frame.batch;
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_render_event_v1(uint32_t eventKind, void** callback, int32_t* eventId)
+{
+    if (!validEventKind(eventKind) || !callback || !eventId) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized || h.eventBase < 0) return GLX_SR_UNAVAILABLE;
+    if (eventKind == GLX_SR_EVENT_RELEASE && (!h.release.active || h.release.handed))
+        return GLX_SR_UNAVAILABLE;
+    if (eventKind == GLX_SR_EVENT_CLOSE && (!h.close.prepared || h.close.recorded))
+        return GLX_SR_UNAVAILABLE;
+    *callback = reinterpret_cast<void*>(&srHostEvent);
+    *eventId = h.eventBase + static_cast<int32_t>(eventKind);
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_begin_handoff_v1(const SrDispatchV1* dispatch)
+{
+    if (!validDispatch(dispatch)) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    const auto status = sessionStatus(dispatch->sessionGeneration, dispatch->deviceGeneration);
+    if (status != GLX_SR_OK) return status;
+    OpRef op{};
+    if (!findOp(h, dispatch->eventKind, dispatch->dispatchTicket, op)) return GLX_SR_STALE_IDENTITY;
+    if (*op.entered) return GLX_SR_INVALID_STATE;
+    *op.entered = true;
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_complete_handoff_v1(const SrDispatchV1* dispatch, uint32_t handoff)
+{
+    if (handoff > GLX_SR_HANDOFF_UNKNOWN || !validDispatch(dispatch)) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    if (dispatch->sessionGeneration != h.sessionGeneration || dispatch->deviceGeneration != h.deviceGeneration)
+        return GLX_SR_STALE_IDENTITY;
+    OpRef op{};
+    if (!findOp(h, dispatch->eventKind, dispatch->dispatchTicket, op)) return GLX_SR_STALE_IDENTITY;
+    if (!*op.entered || *op.handed) return GLX_SR_INVALID_STATE;
+    if (handoff == GLX_SR_HANDOFF_HANDED) {
+        *op.handed = true;
+        return GLX_SR_OK;
+    }
+    if (handoff == GLX_SR_HANDOFF_NOT_HANDED) {
+        if (*op.recorded) return GLX_SR_INVALID_STATE;
+        *op.entered = false;
+        return GLX_SR_OK;
+    }
+    if (dispatch->eventKind == GLX_SR_EVENT_FRAME) {
+        h.frame.cancelled = true;
+        h.frame.entered = false;
+    }
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_cancel_unhanded_batch_v1(const SrBatchV1* batch)
+{
+    if (!validBatch(batch)) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    const auto status = keyStatus(batch->key);
+    if (status != GLX_SR_OK) return status;
+    const auto& f = h.frame;
+    if (!f.prepared || f.cancelled || !keysEqual(batch->key, f.batch.key) ||
+        batch->batchId != f.batch.batchId || batch->hostFrameId != f.batch.hostFrameId ||
+        batch->dispatchTicket != f.batch.dispatchTicket || batch->opMask != f.batch.opMask)
+        return GLX_SR_STALE_IDENTITY;
+    if (f.entered || f.handed || f.recorded) return GLX_SR_INVALID_STATE;
+    h.frame = {};
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_frame_result_v1(const SrBatchV1* batch, SrResultV1* result)
+{
+    if (!hasHeader(result) || !validBatch(batch)) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    const auto status = keyStatus(batch->key);
+    if (status != GLX_SR_OK) return status;
+    const auto& f = h.frame;
+    if (!f.prepared || f.cancelled || !keysEqual(batch->key, f.batch.key) ||
+        batch->batchId != f.batch.batchId || batch->hostFrameId != f.batch.hostFrameId ||
+        batch->dispatchTicket != f.batch.dispatchTicket || batch->opMask != f.batch.opMask)
+        return GLX_SR_STALE_IDENTITY;
+    if (!f.handed || !f.recorded) return GLX_SR_PENDING;
+    const auto done = h.fence->GetCompletedValue();
+    if (done == UINT64_MAX) { h.faulted = true; return GLX_SR_DEVICE_LOST; }
+    const uint64_t observed = done < f.fenceTarget ? f.fenceTarget : done;
+    *result = {result->header, f.batch.batchId, f.batch.hostFrameId, f.batch.dispatchTicket,
+        f.outcome, GLX_SR_HANDOFF_HANDED, f.disposition, f.sdkResult, f.observation, f.failureCode, 0,
+        f.fenceTarget, observed};
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_begin_retirement_v1(const SrKeyV1* key)
+{
+    if (!validKey(key)) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    const auto status = keyStatus(*key);
+    if (status != GLX_SR_OK) return status;
+    auto* view = findView(h, *key);
+    if (!view || view->acked || view->receiptReady || view->releasing) return GLX_SR_INVALID_STATE;
+    if (view->draining) return GLX_SR_OK;
+    view->draining = true;
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_prepare_release_v1(const SrKeyV1* key, int32_t* releaseTicket)
+{
+    if (!releaseTicket || !validKey(key)) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    const auto status = keyStatus(*key);
+    if (status != GLX_SR_OK) return status;
+    auto* view = findView(h, *key);
+    if (!view || !view->draining || view->releasing || view->receiptReady || view->acked)
+        return GLX_SR_INVALID_STATE;
+    const auto done = h.fence->GetCompletedValue();
+    if (done == UINT64_MAX) { h.faulted = true; return GLX_SR_DEVICE_LOST; }
+    if (h.frame.prepared && !h.frame.cancelled && keysEqual(h.frame.frame.key, *key)) {
+        if (!h.frame.handed || !h.frame.recorded) return GLX_SR_PENDING;
+    }
+    if (h.release.active) return GLX_SR_PENDING;
+    if (view->lastWorkTarget && done < view->lastWorkTarget) return GLX_SR_PENDING;
+    if (h.nextTicket <= 0 || h.nextTicket == INT32_MAX) return GLX_SR_UNAVAILABLE;
+    const int32_t ticket = h.nextTicket++;
+    h.release = {};
+    h.release.active = true;
+    h.release.key = *key;
+    h.release.ticket = ticket;
+    h.release.failureCode = GLX_SR_OK;
+    view->releasing = true;
+    view->releaseTicket = ticket;
+    *releaseTicket = ticket;
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_release_receipt_v1(const SrKeyV1* key, int32_t releaseTicket, SrReceiptV1* receipt)
+{
+    if (!hasHeader(receipt) || releaseTicket <= 0 || !validKey(key)) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    const auto status = keyStatus(*key);
+    if (status != GLX_SR_OK) return status;
+    auto* view = findView(h, *key);
+    if (!view || !h.release.active || h.release.ticket != releaseTicket || !keysEqual(h.release.key, *key))
+        return GLX_SR_STALE_IDENTITY;
+    if (view->receiptReady) {
+        *receipt = view->receipt;
+        return GLX_SR_OK;
+    }
+    if (!view->releasing) return GLX_SR_INVALID_STATE;
+    if (h.release.failureCode != GLX_SR_OK) {
+        if (!h.release.recorded || !h.release.handed) return GLX_SR_PENDING;
+        return h.release.failureCode;
+    }
+    if (!h.release.recorded || !h.release.handed) return GLX_SR_PENDING;
+    const auto done = h.fence->GetCompletedValue();
+    if (done == UINT64_MAX) { h.faulted = true; return GLX_SR_DEVICE_LOST; }
+    if (!h.release.target || done < h.release.target) return GLX_SR_PENDING;
+    if (view->lastWorkTarget > h.release.target) return GLX_SR_INVALID_STATE;
+    const SrReceiptV1 built{receipt->header, *key, releaseTicket, 0, view->lastWorkTarget,
+        h.release.target, done};
+    view->receipt = built;
+    view->receiptReady = true;
+    view->releasing = false;
+    view->releaseTarget = h.release.target;
+    if (view->releaseTarget > h.maxRetireTarget) h.maxRetireTarget = view->releaseTarget;
+    *receipt = built;
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_ack_host_retired_v1(const SrReceiptV1* receipt)
+{
+    if (!hasHeader(receipt) || !validKey(&receipt->key) || receipt->releaseTicket <= 0 || receipt->reserved ||
+        !receipt->releaseTarget || receipt->lastWorkTarget > receipt->releaseTarget ||
+        receipt->completed < receipt->releaseTarget || receipt->completed == UINT64_MAX)
+        return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    const auto status = keyStatus(receipt->key);
+    if (status != GLX_SR_OK) return status;
+    auto* view = findView(h, receipt->key);
+    if (!view || view->acked || !view->receiptReady) return GLX_SR_INVALID_STATE;
+    if (receipt->releaseTicket != view->receipt.releaseTicket ||
+        receipt->lastWorkTarget != view->receipt.lastWorkTarget ||
+        receipt->releaseTarget != view->receipt.releaseTarget ||
+        receipt->completed != view->receipt.completed || !keysEqual(receipt->key, view->receipt.key))
+        return GLX_SR_STALE_IDENTITY;
+    view->acked = true;
+    view->receiptReady = false;
+    h.release = {};
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_prepare_close_v1(uint64_t sessionGeneration, uint64_t deviceGeneration, int32_t* closeTicket)
+{
+    if (!sessionGeneration || !deviceGeneration || !closeTicket) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    const auto status = sessionStatus(sessionGeneration, deviceGeneration);
+    if (status != GLX_SR_OK) return status;
+    if (h.close.prepared && h.close.ticket > 0) {
+        *closeTicket = h.close.ticket;
+        return h.close.recorded ? GLX_SR_INVALID_STATE : GLX_SR_OK;
+    }
+    for (const auto& v : h.views)
+        if (!v.acked) return GLX_SR_PENDING;
+    if (h.frame.prepared && !h.frame.cancelled && !(h.frame.handed && h.frame.recorded))
+        return GLX_SR_PENDING;
+    if (h.release.active) return GLX_SR_PENDING;
+    uint64_t floor = h.maxRetireTarget;
+    for (const auto& v : h.views)
+        if (v.lastWorkTarget > floor) floor = v.lastWorkTarget;
+    if (!h.d3d) return GLX_SR_DEVICE_LOST;
+    const uint64_t next = h.d3d->GetNextFrameFenceValue();
+    const auto done = h.fence->GetCompletedValue();
+    if (done == UINT64_MAX) { h.faulted = true; return GLX_SR_DEVICE_LOST; }
+    if (next && next != UINT64_MAX && next <= floor) return GLX_SR_PENDING;
+    if (h.nextTicket <= 0 || h.nextTicket == INT32_MAX) return GLX_SR_UNAVAILABLE;
+    const int32_t ticket = h.nextTicket++;
+    h.close = {};
+    h.close.prepared = true;
+    h.close.sessionGeneration = sessionGeneration;
+    h.close.deviceGeneration = deviceGeneration;
+    h.close.ticket = ticket;
+    *closeTicket = ticket;
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_close_result_v1(uint64_t sessionGeneration, uint64_t deviceGeneration, int32_t closeTicket, SrCloseV1* result)
+{
+    if (!hasHeader(result) || !sessionGeneration || !deviceGeneration || closeTicket <= 0)
+        return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    if (h.closed && sessionGeneration == h.closedSession && deviceGeneration == h.closedDevice &&
+        closeTicket == h.closedTicket) {
+        *result = h.closedResult;
+        return GLX_SR_OK;
+    }
+    if (!h.initialized) return GLX_SR_NOT_INITIALIZED;
+    if (sessionGeneration != h.sessionGeneration || deviceGeneration != h.deviceGeneration)
+        return GLX_SR_STALE_IDENTITY;
+    if (!h.close.prepared || h.close.ticket != closeTicket) return GLX_SR_STALE_IDENTITY;
+    if (!h.close.recorded || !h.close.handed) return GLX_SR_PENDING;
+    const auto done = h.fence->GetCompletedValue();
+    if (done == UINT64_MAX) { h.faulted = true; return GLX_SR_DEVICE_LOST; }
+    const uint64_t observed = done < h.close.fenceTarget ? h.close.fenceTarget : done;
+    const SrCloseV1 built{result->header, sessionGeneration, deviceGeneration, closeTicket,
+        h.close.stopStatus, h.close.fenceTarget, observed};
+    h.closed = true;
+    h.closedSession = sessionGeneration;
+    h.closedDevice = deviceGeneration;
+    h.closedTicket = closeTicket;
+    h.closedResult = built;
+    h.initialized = false;
+    h.views.clear();
+    h.frame = {};
+    h.release = {};
+    h.close = {};
+    h.device.Reset();
+    h.fence.Reset();
+    h.d3d = nullptr;
+    *result = built;
+    return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_force_reset_v1(void)
+{
+    std::lock_guard<std::mutex> lock(hostGate);
+    auto& h = host;
+    const uint32_t stopStatus = shutdownSdk(h);
+    h.initialized = false;
+    h.faulted = false;
+    h.d3d = nullptr;
+    h.device.Reset();
+    h.fence.Reset();
+    h.deviceGeneration = h.sessionDeviceGeneration = h.sessionGeneration = 0;
+    h.hostScope = h.enabledMask = 0;
+    h.availability = GLX_SR_AVAILABILITY_UNKNOWN;
+    h.reasonCode = GLX_SR_UNAVAILABLE;
+    h.featureMajor = h.featureMinor = h.featurePatch = h.maxViewports = 0;
+    h.eventBase = -1;
+    h.maxRetireTarget = 0;
+    h.directory.clear();
+    h.engine.clear();
+    h.views.clear();
+    h.frame = {};
+    h.release = {};
+    h.close = {};
+    h.closed = false;
+    h.closedSession = h.closedDevice = 0;
+    h.closedTicket = 0;
+    h.closedResult = {};
+    return stopStatus;
+}
+#else // GLX_SR_HOST
 uint32_t GLX_SR_CALL glx_sr_session_open_v1(const SrSessionOpenV1* request, SrSessionStateV1* state)
 {
     if (!hasHeader(request) || !hasHeader(state) ||
@@ -727,4 +1981,10 @@ uint32_t GLX_SR_CALL glx_sr_get_close_result_v1(uint64_t sessionGeneration, uint
     return GLX_SR_NOT_INITIALIZED;
 #endif
 }
+
+uint32_t GLX_SR_CALL glx_sr_force_reset_v1(void)
+{
+    return GLX_SR_OK;
+}
+#endif // GLX_SR_HOST
 #endif // GLX_SR_TEST_MAPPINGS_ONLY

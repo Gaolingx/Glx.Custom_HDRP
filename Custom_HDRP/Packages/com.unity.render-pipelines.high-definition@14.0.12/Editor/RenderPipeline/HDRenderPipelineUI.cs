@@ -536,9 +536,6 @@ namespace UnityEditor.Rendering.HighDefinition
             {
                 var drs = serialized.renderPipelineSettings.dynamicResolutionSettings;
                 EditorGUILayout.PropertyField(drs.enableDLSS, Styles.enableDLSS);
-                using (new EditorGUI.IndentLevelScope())
-                using (new EditorGUI.DisabledScope(!drs.enableDLSS.boolValue || drs.enableDLSS.hasMultipleDifferentValues))
-                    EditorGUILayout.PropertyField(drs.allowDLSSSRPresent, Styles.allowDLSSSRPresent);
 
                 if (drs.enableDLSS.boolValue && !drs.enableDLSS.hasMultipleDifferentValues)
                 {
@@ -550,15 +547,8 @@ namespace UnityEditor.Rendering.HighDefinition
                     }
                 }
 
-                if (drs.enableDLSS.boolValue && !drs.enableDLSS.hasMultipleDifferentValues && !drs.allowDLSSSRPresent.hasMultipleDifferentValues)
-                {
-                    if (!drs.allowDLSSSRPresent.boolValue)
-                        EditorGUILayout.HelpBox(L10n.Tr("DLSS Super Resolution is enabled on this asset, but DLSS SR Present is disabled."), MessageType.Info);
-                    else if (!HDRenderPipeline.StreamlineSRBackendReady)
-                        EditorGUILayout.HelpBox(L10n.Tr("DLSS Super Resolution is enabled on this asset, but this Editor has no usable Streamline SR execution backend. HDRP keeps its configured upscaler."), MessageType.Info);
-                    else if (!HDRenderPipeline.StreamlineSRRequested)
-                        EditorGUILayout.HelpBox(L10n.Tr("To request Streamline SR, enable Tools > DLSS-SR > Request Streamline Super Resolution."), MessageType.Info);
-                }
+                if (drs.enableDLSS.boolValue && !drs.enableDLSS.hasMultipleDifferentValues && !HDRenderPipeline.StreamlineSRBackendReady)
+                    EditorGUILayout.HelpBox(L10n.Tr("DLSS Super Resolution is enabled on this asset, but this host has no usable Streamline SR execution backend. HDRP keeps its configured upscaler."), MessageType.Info);
 
                 EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.dynamicResType, Styles.dynResType);
                 if (serialized.renderPipelineSettings.dynamicResolutionSettings.dynamicResType.hasMultipleDifferentValues)

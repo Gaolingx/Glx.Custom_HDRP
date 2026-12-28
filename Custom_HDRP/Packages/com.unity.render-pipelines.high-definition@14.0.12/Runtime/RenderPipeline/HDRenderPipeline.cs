@@ -1306,7 +1306,8 @@ namespace UnityEngine.Rendering.HighDefinition
             return default;
         }
 
-        internal static bool StreamlineSRRequested => DlssSRUserSettings.Requested;
+        internal static bool StreamlineSRRequested => currentAsset != null &&
+            currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enableDLSS;
         internal static bool StreamlineSRBackendReady => SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12 &&
             DlssSRServiceRegistry.Service is DlssSRRuntimeService runtime && runtime.HasGraphBackend && runtime.TryGetGraphCapability(out _);
 
@@ -1326,7 +1327,6 @@ namespace UnityEngine.Rendering.HighDefinition
             BackendUnavailable,
             OptimalSettingsRejected,
             ExecutionPathUnavailable,
-            PresentPermissionOff,
             AOVNotAdmitted,
             RetirementPending,
             RetirementFaulted,
@@ -1339,8 +1339,6 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             if (!settings.enableDLSS)
                 return StreamlineSRRejection.AssetPermissionOff;
-            if (!settings.allowDLSSSRPresent)
-                return StreamlineSRRejection.PresentPermissionOff;
             if (!hdCam.allowDeepLearningSuperSampling)
                 return StreamlineSRRejection.CameraPermissionOff;
             if (!settings.enabled || !cameraRequestedDynamicRes)
@@ -1384,11 +1382,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 return StreamlineSRRejection.NoAdmittedBackend;
             if (capability.Availability != SrAvailability.Available)
                 return StreamlineSRRejection.BackendUnavailable;
-            // A diagnostic or isolated provider is not a production admission for this host.
-            SrHostScope admittedScope = platform == RuntimePlatform.WindowsEditor ? SrHostScope.AdmittedEditor
-                : platform == RuntimePlatform.WindowsPlayer ? SrHostScope.AdmittedPlayer : (SrHostScope)0;
-            if (capability.Scope != admittedScope)
-                return StreamlineSRRejection.NoAdmittedBackend;
 
             var request = new SrRequestSnapshot(true, true, true, settings.Revision, settings);
             optimal = service.GetOptimalSettings(in request);
@@ -1466,12 +1459,11 @@ namespace UnityEngine.Rendering.HighDefinition
         static bool TrySelectClassicForStreamlineSR(HDAdditionalCameraData hdCam, Camera camera,
             GlobalDynamicResolutionSettings settings, bool cameraRequestedDynamicRes, bool xrEnabled)
         {
-            if (hdCam == null || camera.cameraType != CameraType.Game || !DlssSRUserSettings.Requested)
+            if (hdCam == null || camera.cameraType != CameraType.Game)
                 return false;
 
             hdCam.streamlineSRRejection = GetStreamlineSRRejection(hdCam, settings, cameraRequestedDynamicRes, xrEnabled,
                 Application.platform, SystemInfo.graphicsDeviceType, new Vector2Int(camera.pixelWidth, camera.pixelHeight));
-            // A registered diagnostic provider is not a production admission.
             return true;
         }
 

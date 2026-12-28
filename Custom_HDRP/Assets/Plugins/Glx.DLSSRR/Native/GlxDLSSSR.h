@@ -188,6 +188,8 @@ GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_release_receipt_v1(const SrKeyV1* key
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_ack_host_retired_v1(const SrReceiptV1* receipt);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_prepare_close_v1(uint64_t sessionGeneration, uint64_t deviceGeneration, int32_t* closeTicket);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_close_result_v1(uint64_t sessionGeneration, uint64_t deviceGeneration, int32_t closeTicket, SrCloseV1* result);
+// Emergency recovery only: forcibly releases any prepared/handed session and unloads Streamline.
+GLX_SR_API uint32_t GLX_SR_CALL glx_sr_force_reset_v1(void);
 
 #ifdef __cplusplus
 }

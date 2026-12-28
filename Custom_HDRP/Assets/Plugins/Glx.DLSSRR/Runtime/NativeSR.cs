@@ -332,6 +332,14 @@ namespace Glx.DLSSRR.Runtime
         int? m_CloseObservedFrame;
 
         internal bool BlocksRrHost(int unityFrame) => m_Reserved || m_CloseObservedFrame == unityFrame;
+        internal bool Reserved => m_Reserved;
+
+        internal void Reset()
+        {
+            m_Session = default;
+            m_Reserved = false;
+            m_CloseObservedFrame = null;
+        }
 
         internal bool TryReserve(int unityFrame)
         {
@@ -374,7 +382,11 @@ namespace Glx.DLSSRR.Runtime
 
     internal static class NativeSR
     {
+#if UNITY_EDITOR
+        const string Library = "GlxDLSSRREditorHost";
+#else
         const string Library = "GlxDLSSRR";
+#endif
         const CallingConvention Call = CallingConvention.StdCall;
         static readonly SrUnitySessionOwnership s_SessionOwnership = new SrUnitySessionOwnership();
 
@@ -387,6 +399,23 @@ namespace Glx.DLSSRR.Runtime
             || UnityEditor.SessionState.GetBool(EditorSessionReservation, false)
 #endif
             ;
+
+        internal static bool HasStaleReservation => s_SessionOwnership.Reserved
+#if UNITY_EDITOR
+            || UnityEditor.SessionState.GetBool(EditorSessionReservation, false)
+#endif
+            ;
+
+        internal static SrApiResult ForceReset()
+        {
+            SrApiResult status;
+            try { status = ForceResetNative(); }
+            catch (DllNotFoundException) { return SrApiResult.Unavailable; }
+            catch (EntryPointNotFoundException) { return SrApiResult.Unavailable; }
+            s_SessionOwnership.Reset();
+            ClearEditorSessionReservation();
+            return status;
+        }
 
         static bool TryReserveUnitySession()
         {
@@ -601,5 +630,7 @@ namespace Glx.DLSSRR.Runtime
         internal static extern SrApiResult glx_sr_prepare_close_v1(ulong sessionGeneration, ulong deviceGeneration, out int closeTicket);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern SrApiResult glx_sr_get_close_result_v1(ulong sessionGeneration, ulong deviceGeneration, int closeTicket, ref SrCloseV1 result);
+        [DllImport(Library, EntryPoint = "glx_sr_force_reset_v1", CallingConvention = Call, ExactSpelling = true)]
+        static extern SrApiResult ForceResetNative();
     }
 }

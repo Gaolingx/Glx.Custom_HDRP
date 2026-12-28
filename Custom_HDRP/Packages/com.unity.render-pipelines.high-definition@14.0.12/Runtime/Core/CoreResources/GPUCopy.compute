@@ -45,6 +45,7 @@ void KStageStreamlineSRInputs(uint3 id : SV_DispatchThreadID)
         color.rgb = saturate(color.rgb);
     _SrStageColorOut[id.xy] = color;
     _SrStageDepthOut[id.xy] = _SrStageDepth.Load(source);
-    _SrStageMotionOut[id.xy] = _SrStageMotion.Load(source);
+    float2 motion = _SrStageMotion.Load(source);
+    _SrStageMotionOut[id.xy] = motion.x > 1.0 ? float2(0.0, 0.0) : motion;
 }
 #endif

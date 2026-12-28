@@ -5,10 +5,7 @@ namespace Glx.DLSSRR.Runtime
 {
     public static class DlssSRUserSettings
     {
-        public const string PreferenceKey = "Glx.DLSSSR.UserOption.SuperResolution";
         public const string DiagnosticPresetKey = "Glx.DLSSSR.Diagnostic.Preset";
-
-        public static bool Requested => PlayerPrefs.GetInt(PreferenceKey, 0) == 1;
 
         public static SrPreset RequestedDiagnosticPreset
         {
@@ -31,16 +28,10 @@ namespace Glx.DLSSRR.Runtime
         static bool IsDiagnosticPreset(SrPreset preset) =>
             preset == SrPreset.Default || (preset >= SrPreset.K && preset <= SrPreset.M);
 
-        public static void SetRequested(bool requested)
+        public static void LogStatus()
         {
-            PlayerPrefs.SetInt(PreferenceKey, requested ? 1 : 0);
-            PlayerPrefs.Save();
-        }
-
-        public static void LogRequestStatus()
-        {
-            string provider = DlssSRServiceRegistry.Service == null ? "not registered" : "registered (admission not implied)";
-            Debug.Log($"Streamline DLSS-SR requested: {(Requested ? "on" : "off")}; provider: {provider}. This is not an active rendering status.");
+            string provider = DlssSRServiceRegistry.Service == null ? "not registered" : "registered";
+            Debug.Log($"Streamline DLSS-SR follows the active HDRP pipeline asset enableDLSS; provider: {provider}.");
         }
     }
 }

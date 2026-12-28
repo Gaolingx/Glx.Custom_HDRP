@@ -41,12 +41,11 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
-        public void DiagnosticPresetPersistsWithoutChangingSrRequestOrRegisteringAProvider()
+        public void DiagnosticPresetPersistsWithoutRegisteringAProvider()
         {
             const string key = DlssSRUserSettings.DiagnosticPresetKey;
             bool hadPreset = PlayerPrefs.HasKey(key);
             int previous = PlayerPrefs.GetInt(key);
-            bool requested = DlssSRUserSettings.Requested;
             var provider = DlssSRServiceRegistry.Service;
             try
             {
@@ -62,7 +61,6 @@ namespace Glx.DLSSRR.Tests.EditMode
                 Assert.That(PlayerPrefs.GetInt(key), Is.Zero);
                 PlayerPrefs.SetInt(key, -1);
                 Assert.That(DlssSRUserSettings.RequestedDiagnosticPreset, Is.EqualTo(SrPreset.Default));
-                Assert.That(DlssSRUserSettings.Requested, Is.EqualTo(requested));
                 Assert.AreSame(provider, DlssSRServiceRegistry.Service);
             }
             finally
@@ -113,105 +111,27 @@ namespace Glx.DLSSRR.Tests.EditMode
             }
         }
 
-        static string RequestStatus(string request, string provider) =>
-            $"Streamline DLSS-SR requested: {request}; provider: {provider}. This is not an active rendering status.";
-
         [Test]
-        public void EditorMenuAndRuntimeApiWriteOnlyIndependentUserIntent()
+        public void StatusLogDescribesAssetDrivenSrWithoutRegisteringProvider()
         {
-            const string menu = "Tools/DLSS-SR/Request Streamline Super Resolution";
-            const string key = DlssSRUserSettings.PreferenceKey;
-            const string rrKey = DlssRRUserSettings.FollowPipelineAssetPreferenceKey;
-            bool hadChoice = PlayerPrefs.HasKey(key);
-            int oldChoice = PlayerPrefs.GetInt(key);
-            bool hadRrChoice = PlayerPrefs.HasKey(rrKey);
-            int rrChoice = PlayerPrefs.GetInt(rrKey);
-            var before = DlssSRServiceRegistry.Service;
-            try
-            {
-                PlayerPrefs.DeleteKey(key);
-                Assert.IsFalse(DlssSRUserSettings.Requested);
-                PlayerPrefs.SetInt(key, 2);
-                Assert.IsFalse(DlssSRUserSettings.Requested);
-                LogAssert.Expect(LogType.Log, RequestStatus("on", Unregistered));
-                Assert.IsTrue(EditorApplication.ExecuteMenuItem(menu));
-                Assert.IsTrue(DlssSRUserSettings.Requested);
-                Assert.That(PlayerPrefs.GetInt(key), Is.EqualTo(1));
-                DlssSRUserSettings.SetRequested(false);
-                Assert.IsFalse(DlssSRUserSettings.Requested);
-                Assert.That(PlayerPrefs.GetInt(key), Is.Zero);
-                Assert.That(PlayerPrefs.HasKey(rrKey), Is.EqualTo(hadRrChoice));
-                Assert.That(PlayerPrefs.GetInt(rrKey), Is.EqualTo(rrChoice));
-                Assert.AreSame(before, DlssSRServiceRegistry.Service);
-            }
-            finally
-            {
-                if (hadChoice)
-                    PlayerPrefs.SetInt(key, oldChoice);
-                else
-                    PlayerPrefs.DeleteKey(key);
-                PlayerPrefs.Save();
-            }
+            if (DlssSRServiceRegistry.Service != null)
+                Assert.Ignore("An SR provider is already registered in this test process.");
+            LogAssert.Expect(LogType.Log,
+                "Streamline DLSS-SR follows the active HDRP pipeline asset enableDLSS; provider: not registered.");
+            DlssSRUserSettings.LogStatus();
+            Assert.IsNull(DlssSRServiceRegistry.Service);
         }
 
-        [Test]
-        public void PlayerConsoleOnlyChangesIntentForExplicitBooleanCommand()
+        [TestCase(CameraType.Game, true, "AssetPermissionOff")]
+        [TestCase(CameraType.SceneView, false, "None")]
+        public void HdrpClassicSelectionDependsOnlyOnGameCameraType(CameraType cameraType, bool classic, string rejection)
         {
-            const string command = "dlss-sr-request";
-            const string key = DlssSRUserSettings.PreferenceKey;
-            var commands = Type.GetType("DlssSRPlayerCommands, Assembly-CSharp", true);
-            var console = Type.GetType("IngameDebugConsole.DebugLogConsole, IngameDebugConsole.Runtime", true);
-            var register = commands.GetMethod("Register", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
-            var execute = console.GetMethod("ExecuteCommand", new[] { typeof(string) });
-            var remove = console.GetMethod("RemoveCommand", new[] { typeof(string) });
-            bool hadChoice = PlayerPrefs.HasKey(key);
-            int oldChoice = PlayerPrefs.GetInt(key);
-            var before = DlssSRServiceRegistry.Service;
-            try
-            {
-                PlayerPrefs.DeleteKey(key);
-                register.Invoke(null, null);
-                LogAssert.Expect(LogType.Log, RequestStatus("off", Unregistered));
-                execute.Invoke(null, new object[] { command });
-                Assert.IsFalse(PlayerPrefs.HasKey(key));
-                Assert.IsTrue(DlssSRBackendRegistry.TryRegister(new UnqueriedBackend(), out var service));
-                using (service)
-                {
-                    LogAssert.Expect(LogType.Log, RequestStatus("on", Registered));
-                    execute.Invoke(null, new object[] { command + " true" });
-                    Assert.IsTrue(DlssSRUserSettings.Requested);
-                    Assert.AreSame(service, DlssSRServiceRegistry.Service);
-                }
-                LogAssert.Expect(LogType.Log, RequestStatus("off", Unregistered));
-                execute.Invoke(null, new object[] { command + " false" });
-                Assert.IsFalse(DlssSRUserSettings.Requested);
-                Assert.AreSame(before, DlssSRServiceRegistry.Service);
-            }
-            finally
-            {
-                remove.Invoke(null, new object[] { command });
-                if (hadChoice)
-                    PlayerPrefs.SetInt(key, oldChoice);
-                else
-                    PlayerPrefs.DeleteKey(key);
-                PlayerPrefs.Save();
-            }
-        }
-
-        [TestCase(false, CameraType.Game, false)]
-        [TestCase(true, CameraType.Game, true)]
-        [TestCase(true, CameraType.SceneView, false)]
-        public void HdrpClassicSelectionReportsReasonOnlyForRequestedGameCamera(bool requested, CameraType cameraType, bool classic)
-        {
-            const string key = DlssSRUserSettings.PreferenceKey;
             const string hdrp = ", Unity.RenderPipelines.HighDefinition.Runtime";
             const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             var pipeline = Type.GetType("UnityEngine.Rendering.HighDefinition.HDRenderPipeline" + hdrp, true);
             var cameraDataType = Type.GetType("UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData" + hdrp, true);
             var chooseClassic = pipeline.GetMethod("TrySelectClassicForStreamlineSR", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
             var route = cameraDataType.GetField("streamlineSRRouteActive", fields);
-            bool hadChoice = PlayerPrefs.HasKey(key);
-            int oldChoice = PlayerPrefs.GetInt(key);
             var before = DlssSRServiceRegistry.Service;
             var go = new GameObject("SR selection fixture");
             try
@@ -219,28 +139,20 @@ namespace Glx.DLSSRR.Tests.EditMode
                 var camera = go.AddComponent<Camera>();
                 camera.cameraType = cameraType;
                 var cameraData = go.AddComponent(cameraDataType);
-                DlssSRUserSettings.SetRequested(requested);
                 var settings = Activator.CreateInstance(chooseClassic.GetParameters()[2].ParameterType);
                 Assert.That(chooseClassic.Invoke(null, new[] { cameraData, camera, settings, false, false }), Is.EqualTo(classic));
                 Assert.That(route.GetValue(cameraData), Is.False);
                 Assert.That(cameraDataType.GetField("streamlineSRRejection", fields).GetValue(cameraData).ToString(),
-                    Is.EqualTo(classic ? "AssetPermissionOff" : "None"));
-                Assert.That(DlssSRUserSettings.Requested, Is.EqualTo(requested));
+                    Is.EqualTo(rejection));
                 Assert.AreSame(before, DlssSRServiceRegistry.Service);
             }
             finally
             {
                 UnityEngine.Object.DestroyImmediate(go);
-                if (hadChoice)
-                    PlayerPrefs.SetInt(key, oldChoice);
-                else
-                    PlayerPrefs.DeleteKey(key);
-                PlayerPrefs.Save();
             }
         }
 
         [TestCase("AssetPermissionOff")]
-        [TestCase("PresentPermissionOff")]
         [TestCase("CameraPermissionOff")]
         [TestCase("DynamicResolutionUnavailable")]
         [TestCase("XRNotAdmitted")]
@@ -258,7 +170,6 @@ namespace Glx.DLSSRR.Tests.EditMode
             var settingsType = reject.GetParameters()[1].ParameterType;
             var settings = Activator.CreateInstance(settingsType);
             settingsType.GetField("enableDLSS").SetValue(settings, expected != "AssetPermissionOff");
-            settingsType.GetField("allowDLSSSRPresent").SetValue(settings, expected != "PresentPermissionOff");
             settingsType.GetField("enabled").SetValue(settings, true);
             settingsType.GetField("DLSSPerfQualitySetting").SetValue(settings, 99u);
             var point = settingsType.GetField("DLSSInjectionPoint");
@@ -373,15 +284,16 @@ namespace Glx.DLSSRR.Tests.EditMode
 
         [TestCase(SrHostScope.Synthetic)]
         [TestCase(SrHostScope.IsolatedHDRP)]
+        [TestCase(SrHostScope.AdmittedEditor)]
         [TestCase(SrHostScope.AdmittedPlayer)]
-        public void HdrpSrServiceRequiresHostMatchedAdmittedScope(SrHostScope scope)
+        public void HdrpSrServiceUsesRegisteredBackendRegardlessOfScope(SrHostScope scope)
         {
             var backend = new SrServiceBackend
             {
                 Capability = new SrCapabilitySnapshot(true, SrAvailability.Available, scope, 1, 2, 2, 14, 16, SrApiResult.Ok)
             };
-            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsEditor), Is.EqualTo("NoAdmittedBackend"));
-            Assert.That(backend.Queries, Is.Zero);
+            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsEditor), Is.EqualTo("ExecutionPathUnavailable"));
+            Assert.That(backend.Queries, Is.EqualTo(1));
         }
 
         [Test]
@@ -397,11 +309,11 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
-        public void HdrpSrServicePlayerRequiresAdmittedPlayerScope()
+        public void HdrpSrServiceQueryDoesNotGateOnRuntimePlatform()
         {
             var backend = new SrServiceBackend();
-            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsPlayer), Is.EqualTo("NoAdmittedBackend"));
-            Assert.That(backend.Queries, Is.Zero);
+            Assert.That(QueryHdrpSrService(backend, RuntimePlatform.WindowsPlayer), Is.EqualTo("ExecutionPathUnavailable"));
+            Assert.That(backend.Queries, Is.EqualTo(1));
 
             var playerBackend = new SrServiceBackend
             {
@@ -472,7 +384,7 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
-        public void HdrpAssetUsesExistingSuperResolutionPermissionAndDefaultsOff()
+        public void HdrpAssetSrEnableDefaultsOffAndHasNoSeparatePresentGate()
         {
             var assetType = Type.GetType("UnityEngine.Rendering.HighDefinition.HDRenderPipelineAsset, Unity.RenderPipelines.HighDefinition.Runtime", true);
             var asset = ScriptableObject.CreateInstance(assetType);
@@ -480,24 +392,19 @@ namespace Glx.DLSSRR.Tests.EditMode
             {
                 using (var serialized = new SerializedObject(asset))
                 {
-                    var sr = serialized.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.enableDLSS");
-                    var present = serialized.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.allowDLSSSRPresent");
+                    const string drs = "m_RenderPipelineSettings.dynamicResolutionSettings.";
+                    var sr = serialized.FindProperty(drs + "enableDLSS");
+                    var present = serialized.FindProperty(drs + "allowDLSSSRPresent");
                     var rr = serialized.FindProperty("m_RenderPipelineSettings.allowDLSSRayReconstruction");
                     Assert.IsNotNull(sr);
-                    Assert.IsNotNull(present);
+                    Assert.IsNull(present);
                     Assert.IsNotNull(rr);
                     Assert.IsFalse(sr.boolValue);
-                    Assert.IsFalse(present.boolValue);
                     Assert.IsFalse(rr.boolValue);
                     sr.boolValue = true;
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                     serialized.Update();
                     Assert.IsTrue(sr.boolValue);
-                    Assert.IsFalse(present.boolValue);
-                    present.boolValue = true;
-                    serialized.ApplyModifiedPropertiesWithoutUndo();
-                    serialized.Update();
-                    Assert.IsTrue(present.boolValue);
                     Assert.IsFalse(rr.boolValue);
                 }
             }

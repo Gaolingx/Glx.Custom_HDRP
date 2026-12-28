@@ -1102,9 +1102,6 @@ namespace Glx.DLSSRR.Tests.EditMode
                     Assert.IsFalse(service.TryGetWritableViewport(42, 1, 10, extent, in DefaultSettings, out _));
                     backend.Capability = new SrCapabilitySnapshot(true, SrAvailability.Available, SrHostScope.IsolatedHDRP,
                         key.sessionGeneration, key.deviceGeneration, 2, 14, 16, SrApiResult.Ok);
-                    Assert.IsFalse(service.TryGetWritableViewport(42, 1, 10, extent, in DefaultSettings, out _));
-                    backend.Capability = new SrCapabilitySnapshot(true, SrAvailability.Available, SrHostScope.AdmittedEditor,
-                        key.sessionGeneration, key.deviceGeneration, 2, 14, 16, SrApiResult.Ok);
                     Assert.IsFalse(service.TryGetWritableViewport(43, 1, 10, extent, in DefaultSettings, out _));
                     Assert.IsFalse(service.TryGetWritableViewport(42, 0, 10, extent, in DefaultSettings, out _));
                     Assert.IsTrue(service.TryGetWritableViewport(42, 1, 10, extent, in DefaultSettings, out var selected));
@@ -1190,6 +1187,17 @@ namespace Glx.DLSSRR.Tests.EditMode
             Assert.That(built.Flags, Is.EqualTo(0x0Fu));
             Assert.That(built.CameraPosition, Is.EqualTo(new Vector3(1, 2, 3)));
 
+            var toNumerics = pass.GetMethod("ToNumericsMatrix", AnyStatic);
+            Assert.IsNotNull(toNumerics);
+            var unityMatrix = new UnityEngine.Matrix4x4(
+                new UnityEngine.Vector4(1, 2, 3, 4), new UnityEngine.Vector4(5, 6, 7, 8),
+                new UnityEngine.Vector4(9, 10, 11, 12), new UnityEngine.Vector4(13, 14, 15, 16));
+            var rowMajor = (Matrix4x4)toNumerics.Invoke(null, new object[] { unityMatrix });
+            Assert.That(rowMajor.M12, Is.EqualTo(2f));
+            Assert.That(rowMajor.M21, Is.EqualTo(5f));
+            Assert.That(rowMajor.M24, Is.EqualTo(8f));
+            Assert.That(rowMajor.M41, Is.EqualTo(13f));
+
             var dxgi = pass.GetMethod("TryMapStreamlineSRDxgi", AnyStatic);
             Assert.IsNotNull(dxgi);
             var dxgiCases = new (GraphicsFormat format, uint expected)[]
@@ -1207,6 +1215,24 @@ namespace Glx.DLSSRR.Tests.EditMode
             var unknownFormat = new object[] { GraphicsFormat.None, 0u };
             Assert.IsFalse((bool)dxgi.Invoke(null, unknownFormat));
             Assert.That((uint)unknownFormat[1], Is.Zero);
+
+            var backingDxgi = pass.GetMethod("TryMapStreamlineSRBackingDxgi", AnyStatic);
+            Assert.IsNotNull(backingDxgi);
+            var backingCases = new (GraphicsFormat format, uint expected)[]
+            {
+                (GraphicsFormat.R16G16B16A16_SFloat, 9), (GraphicsFormat.R32_SFloat, 39),
+                (GraphicsFormat.R16G16_SFloat, 33), (GraphicsFormat.R16_SFloat, 53),
+                (GraphicsFormat.R8G8B8A8_UNorm, 28)
+            };
+            foreach (var (format, expected) in backingCases)
+            {
+                var args = new object[] { format, 0u };
+                Assert.IsTrue((bool)backingDxgi.Invoke(null, args), format.ToString());
+                Assert.That((uint)args[1], Is.EqualTo(expected), format.ToString());
+            }
+            var unknownBackingFormat = new object[] { GraphicsFormat.None, 0u };
+            Assert.IsFalse((bool)backingDxgi.Invoke(null, unknownBackingFormat));
+            Assert.That((uint)unknownBackingFormat[1], Is.Zero);
         }
 
         [Test]

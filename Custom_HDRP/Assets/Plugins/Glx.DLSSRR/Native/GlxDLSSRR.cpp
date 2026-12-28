@@ -29,6 +29,11 @@
 void srWitnessDevice(IUnityGraphicsD3D12v8*, int, uint64_t) noexcept;
 static int srWitnessEventBase = -1;
 #endif
+#ifdef GLX_SR_HOST
+extern "C" bool glx_sr_host_unity_snapshot(IUnityGraphicsD3D12v8** d3d, uint64_t* generation, int* eventBase);
+extern "C" void srHostBridgeDevice(IUnityGraphicsD3D12v8* api, int base, uint64_t generation) noexcept;
+static int srHostEventBase = -1;
+#endif
 #endif
 #if defined(GLX_RR_DEV_HOST) || defined(GLX_RR_N3_WARP_TESTS)
 #include <d3d12sdklayers.h>
@@ -307,6 +312,9 @@ void UNITY_INTERFACE_API unityHostEvent(UnityGfxDeviceEventType event) noexcept
 #ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
             srWitnessDevice(nullptr, -1, 0);
 #endif
+#ifdef GLX_SR_HOST
+            srHostBridgeDevice(nullptr, -1, 0);
+#endif
             h.stop();
             lifecycle = {GLX_RR_E_DEVICE, "Unity device generation stopped"};
         } else if (event == kUnityGfxDeviceEventInitialize || event == kUnityGfxDeviceEventAfterReset) {
@@ -341,6 +349,19 @@ void UNITY_INTERFACE_API unityHostEvent(UnityGfxDeviceEventType event) noexcept
                     ++h.generation;
 #ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
                     srWitnessDevice(h.d3d, srWitnessEventBase, h.generation);
+#endif
+#ifdef GLX_SR_HOST
+                    if (srHostEventBase >= 0) {
+                        const UnityD3D12PluginEventConfig srConfig{kUnityD3D12GraphicsQueueAccess_DontCare, 0, false};
+                        const UnityD3D12PluginEventConfig srModifies{kUnityD3D12GraphicsQueueAccess_DontCare,
+                            kUnityD3D12EventConfigFlag_ModifiesCommandBuffersState, false};
+                        h.d3d->ConfigureEvent(srHostEventBase + 1, &srModifies);
+                        h.d3d->ConfigureEvent(srHostEventBase + 2, &srConfig);
+                        h.d3d->ConfigureEvent(srHostEventBase + 3, &srConfig);
+                        srHostBridgeDevice(h.d3d, srHostEventBase, h.generation);
+                    } else {
+                        srHostBridgeDevice(nullptr, -1, 0);
+                    }
 #endif
                     h.accepted = h.rejected = 0;
                 }
@@ -552,6 +573,27 @@ Status query(const GlxRRAdapterInfo& adapter, GlxRRSupport& out)
 } // namespace
 
 #ifdef GLX_RR_UNITY_HOST
+#ifdef GLX_SR_HOST
+extern "C" bool glx_sr_host_unity_snapshot(IUnityGraphicsD3D12v8** outD3d, uint64_t* outGeneration, int* outEventBase)
+{
+    if (!outD3d || !outGeneration || !outEventBase) return false;
+    *outD3d = nullptr;
+    *outGeneration = 0;
+    *outEventBase = -1;
+    Guard lock;
+    const auto& h = unityHost;
+    if (!h.graphics || h.stopped || !h.d3d || !h.accepted || !h.device || !h.fence || !h.target) return false;
+    const auto completed = h.fence->GetCompletedValue();
+    if (completed == UINT64_MAX || FAILED(h.device->GetDeviceRemovedReason()) || completed < h.target ||
+        h.d3d->GetDevice() != h.device.Get() || h.d3d->GetFrameFence() != h.fence.Get()) return false;
+    if (srHostEventBase < 0) return false;
+    *outD3d = h.d3d;
+    *outGeneration = h.generation;
+    *outEventBase = srHostEventBase;
+    return true;
+}
+#endif
+
 extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnityInterfaces* interfaces)
 {
     if (!interfaces) return;
@@ -572,6 +614,9 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnit
 #endif
 #ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
         srWitnessEventBase = graphics->ReserveEventIDRange(4);
+#endif
+#ifdef GLX_SR_HOST
+        srHostEventBase = graphics->ReserveEventIDRange(4);
 #endif
     }
     graphics->RegisterDeviceEventCallback(unityHostEvent);
@@ -596,6 +641,9 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginUnload()
 #endif
 #ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
         srWitnessDevice(nullptr, -1, 0);
+#endif
+#ifdef GLX_SR_HOST
+        srHostBridgeDevice(nullptr, -1, 0);
 #endif
         h.stop();
         h.graphics = nullptr;

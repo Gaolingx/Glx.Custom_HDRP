@@ -102,6 +102,7 @@ namespace Glx.DLSSRR.Runtime
         TimeSpan m_RetirementTimeout;
         SrApiResult m_RetirementResult;
         int m_ReleaseTicket;
+        SrHostPreparedBatch m_PendingGraphBatch;
         bool m_Disposed, m_Stopped, m_AdvancingRetirement, m_RetirementBegun, m_FrameHandoff, m_ReleaseAcked;
 
         public DlssSRHostSubmission(ISrNativeDispatchAdapter native, DlssSRResourceLeaseTable leases,
@@ -176,7 +177,7 @@ namespace Glx.DLSSRR.Runtime
                 outcome = Fault(frame.FrameId, 0, SrHandoff.Unknown, SrApiResult.InvalidState);
                 return false;
             }
-            if (m_Disposed || m_RetirementClock != null || m_FrameHandoff)
+            if (m_Disposed || m_RetirementClock != null || m_FrameHandoff || m_PendingGraphBatch != null)
             {
                 outcome = Reject(frame.FrameId, SrApiResult.Unavailable);
                 return false;
@@ -653,13 +654,111 @@ namespace Glx.DLSSRR.Runtime
             return status;
         }
 
+        // Graph main-buffer submission: the caller records the native frame event into its own
+        // command buffer after the frame's producers, so GPU ordering is preserved without an
+        // immediate Graphics.ExecuteCommandBuffer handoff. The prior graph frame is polled before
+        // a new native frame is prepared.
+        public SrOutcomeSnapshot SubmitGraphFrame(in SrFrameSnapshot frame, Action<IntPtr, int, IntPtr> recordEvent,
+            out bool handed)
+        {
+            handed = false;
+            if (recordEvent == null)
+                return Reject(frame.FrameId, SrApiResult.InvalidArgument);
+            if (m_Stopped)
+                return Fault(frame.FrameId, 0, SrHandoff.Unknown, SrApiResult.InvalidState);
+            if (m_Disposed || m_RetirementClock != null)
+                return Reject(frame.FrameId, SrApiResult.Unavailable);
+            if (m_PendingGraphBatch != null)
+            {
+                var pending = m_PendingGraphBatch;
+                var polled = PollFrameResult(pending, out var completed);
+                if (polled == SrApiResult.Pending)
+                    return Reject(frame.FrameId, SrApiResult.Busy);
+                m_PendingGraphBatch = null;
+                if (polled != SrApiResult.Ok)
+                    return completed;
+            }
+            if (!TryPrepare(in frame, out var batch, out var outcome))
+                return outcome;
+            m_FrameHandoff = true;
+            try
+            {
+                try
+                {
+                    recordEvent(batch.Ticket.Callback, batch.Ticket.EventId,
+                        new IntPtr(batch.Ticket.DispatchTicket));
+                }
+                catch (Exception)
+                {
+                    CancelPrepared(batch, SrApiResult.Internal, out outcome);
+                    return outcome;
+                }
+                batch.State = SrHostBatchState.Recorded;
+                bool begun;
+                try { begun = m_Native.TryBeginHandoff(in batch.Ticket); }
+                catch (Exception)
+                {
+                    FaultStatement(batch);
+                    outcome = Fault(batch.Frame.FrameId, batch.Ticket.BatchId, SrHandoff.Unknown, SrApiResult.Internal);
+                    return outcome;
+                }
+                if (!begun)
+                {
+                    CancelPrepared(batch, SrApiResult.InvalidState, out outcome);
+                    return outcome;
+                }
+                if (!batch.Handoff.TryBegin())
+                {
+                    FaultStatement(batch);
+                    outcome = Fault(batch.Frame.FrameId, batch.Ticket.BatchId, SrHandoff.Unknown, SrApiResult.InvalidState);
+                    return outcome;
+                }
+                batch.Handoff.TryObserveDispatch();
+                bool completedHandoff;
+                try { completedHandoff = m_Native.TryCompleteHandoff(in batch.Ticket, SrHandoff.Handed); }
+                catch (Exception) { completedHandoff = false; }
+                m_Prepared.Remove(batch);
+                if (!completedHandoff)
+                {
+                    Stop();
+                    Quarantine(batch.LeaseIds);
+                    batch.State = SrHostBatchState.Handed;
+                    outcome = Fault(batch.Frame.FrameId, batch.Ticket.BatchId, SrHandoff.Handed, SrApiResult.InvalidState);
+                    return outcome;
+                }
+                m_HandedLeases.Add(batch.LeaseIds);
+                batch.State = SrHostBatchState.Handed;
+                m_PendingGraphBatch = batch;
+                handed = true;
+                outcome = new SrOutcomeSnapshot(true, batch.Frame.FrameId, batch.Ticket.BatchId, SrHandoff.Handed,
+                    SrOutcome.Pending, SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Ok, 0);
+                return outcome;
+            }
+            finally
+            {
+                m_FrameHandoff = false;
+            }
+        }
+
         public SrOutcomeSnapshot SubmitFrame(in SrFrameSnapshot frame)
         {
             if (!TryPrepare(in frame, out var batch, out var outcome))
                 return outcome;
             if (!TryRecord(batch, out outcome))
                 return outcome;
-            TryExecuteHandoff(batch, out outcome);
+            if (!TryExecuteHandoff(batch, out outcome))
+                return outcome;
+            if (m_Native is SrNativeFrameDispatch)
+            {
+                // The host executes the private command buffer synchronously during the handoff, so the
+                // native per-frame decision is available before this call returns. GPU completion stays
+                // a retirement/readback fence, not a same-frame consumption wait.
+                var polled = PollFrameResult(batch, out var completed);
+                if (polled == SrApiResult.Ok)
+                    return completed;
+                if (polled != SrApiResult.Pending)
+                    return completed;
+            }
             return outcome;
         }
 
@@ -801,6 +900,7 @@ namespace Glx.DLSSRR.Runtime
         public void Dispose()
         {
             m_Disposed = true;
+            m_PendingGraphBatch = null;
             if (!m_ReleaseAcked && (m_Retirement != null || m_Prepared.Count != 0 || m_HandedLeases.Count != 0))
                 Stop();
         }
