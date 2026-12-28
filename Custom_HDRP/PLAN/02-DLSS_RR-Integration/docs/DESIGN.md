@@ -993,7 +993,7 @@ MSAA 不在此设计中断言为 RR 的普遍不支持项；RR preflight 要求�
   - `EstimatedVramBytes`（`slDLSSDGetState`/`glx_rr_get_state`，经 `IDlssRRBackend.TryGetVram`/`IDlssRRRuntimeService.TryGetVram` 与 `DlssRRServiceSnapshot.estimatedVramBytes` 暴露）与最近帧 stats（可选）；UI 只读 snapshot/service 方法；
   - 初始化失败/切换/回退日志前缀 `[Glx.DLSSRR]`。
 - **降级/回退**：状态语义与每类失败的帧内行为以 C-STATE-01/C-FAIL-01 为准；`mode=eOff` 只关闭 evaluate 不释放资源，释放走 C-LIFE-01；不因回退修改用户 Volume/质量资产，所有 bypass 属于 C-MODE-01。
-- 外部状态源：优先级 CLI/测试 override > 显式本机 override（Tools 菜单/PlayerPrefs 或运行时直接设置 RequestedMode）> HDRP pipeline asset 的 Allow DLSS Ray Reconstruction 开关（默认跟随）> 默认配置；配置资产仅保存请求模式/质量/preset/调试开关，不保存 native handle。MVP 可先实现配置 + 服务 API，UI 由可选调试面板提供。
+- 外部状态源：优先级 CLI/测试 override > 本机 Follow Pipeline Asset 关闭（Tools 菜单/PlayerPrefs 或运行时直接设置 RequestedMode，将 RR 全局禁用且不改 Volume）> HDRP pipeline asset 的 Allow DLSS Ray Reconstruction 开关（默认跟随）> 默认配置；配置资产仅保存请求模式/质量/preset/调试开关，不保存 native handle。MVP 可先实现配置 + 服务 API，UI 由可选调试面板提供。
 - 平台与 debug layer：RR 需要 Windows D3D12。Editor/Player 开发宿主不要求以 D3D12 debug layer 启动；`ID3D12DebugCommandList::AssertResourceState` 断言仅在 debug layer 可用时执行，缺少时跳过断言并依赖 Unity 的 RequestResourceState/NotifyResourceState 交接。`-force-d3d12-debug` 仅用于需要状态断言证据的调试/取证轮次。
 
 #### 9.1.1 失败分类、回退与可观测契约（C-FAIL-01）
@@ -1256,13 +1256,13 @@ Owner 于 2026-12-28 批准把 DLSS-RR 简化为一套 pipeline-asset 驱动的�
 ### Pipeline 配置（C-STATE-01 增补）
 
 - `RenderPipelineSettings` 增加 `allowDLSSRayReconstruction`（默认 false）、`allowDLSSRRPresent`（默认 true）、`dlssRRRenderScale`（[0, 1]，默认 0.5）与 `dlssRRPreset`（默认 Default）。HDRP 资产检查器 Dynamic Resolution 区域提供对应控件；打开 RR 且 Present 未开时自动打开 Present。
-- 请求优先级保持：CLI 锁定 > 本机 PlayerPrefs override > pipeline asset > Off。pipeline asset 是默认驱动源；Run/Player 启动、相机候选与每帧配置均从活动资产读取这四项设置。
+- 请求优先级保持：CLI 锁定 > 本机 PlayerPrefs override > pipeline asset > Off。pipeline asset 是默认驱动源；Run/Player 启动、相机候选与每帧配置均从活动资产读取这四项设置。Editor 的 `Tools/DLSS-RR/Ray Reconstruction` 只保留 `Follow Pipeline Asset` 复选框（不再提供 Enable/Disable User Option）：默认勾选=跟随活动 pipeline asset；取消勾选=本机全局禁用 RR（PlayerPrefs 保存 Off override），不修改任何 Volume 设置。
 - 只有 `allowDLSSRayReconstruction && allowDLSSRRPresent` 同时成立才进入 RR 候选；`dlssRRRenderScale > 0` 时按输出尺寸换算偶数输入尺寸并经软件 DRS 固定，`dlssRRRenderScale == 0` 时使用 SDK optimal 尺寸。scale 同时映射到 quality 模式用于 SDK 查询与 preset 要求检查；preset 直接传给 SDK。CLI 锁定的 quality/preset 不被资产覆盖。
 - Editor/Player 即开即用，无需 `-glxRRLocalEditorHost`、`-glxRRPlayerHost`、`-glxRRMode` 或专用观察窗开关。
 
 ### Editor 宿主
 
-- Play Mode 自动启动：进入 Play Mode 或播放中把活动 pipeline asset 的 RR 打开即启动；无自动弹出观察窗，退出 Play Mode 自动排空与恢复 Present。
+- Play Mode 自动启动：进入 Play Mode 或播放中把活动 pipeline asset 的 RR 打开即启动；无自动弹出观察窗，退出 Play Mode 自动排空与恢复 Present。取消 `Follow Pipeline Asset` 时本机全局禁用并停止活动宿主，不改 Volume。
 - Present 接入目标为 Unity Editor 主窗口（`Process.MainWindowHandle`，回退为当前进程唯一可见且无 owner 的 `UnityWndClass` 窗口）；用隐藏 swapchain 收集 DXGI swapchain vtable 并挂接 Present/Present1/ResizeBuffers/ResizeBuffers1，仅路由根窗口匹配的交换链到 Streamline `sl.common` 回调。
 - 观察窗降级为独立 Debug EditorWindow：菜单 `Tools/DLSS-RR/Ray Reconstruction/Debug Window`，提供 Run/Stop、Display（GameView/OffscreenPreview）、Offscreen 输出尺寸、Apply Display 与预览；不参与 Play Mode 自动流程。GameView 使用真实输出尺寸；OffscreenPreview 的尺寸仅控制预览 target。SDK warm session 停用，每次启动新建会话，停止时完成 fence、释放、SDK 卸载与 Present 恢复。
 - 启动与清理沿用既有生命周期约束：每个渲染帧 Present common 仅一次、目标窗口/交换链/线程/设备世代失配停收、失败回退 Classic、未知交付不重发。

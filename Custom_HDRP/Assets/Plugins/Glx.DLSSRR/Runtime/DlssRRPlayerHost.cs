@@ -139,7 +139,7 @@ namespace Glx.DLSSRR.Runtime
                 DlssRRUserSettings.ResolveRayReconstructionRequested(ActivePipelineAllowsRR());
             if (!requested)
             {
-                reason = "RR is not requested by the HDRP pipeline asset or local override.";
+                reason = "RR is not requested by the HDRP pipeline asset or the Follow Pipeline Asset local setting.";
                 return false;
             }
             if (!PluginsPresent(out var missing))

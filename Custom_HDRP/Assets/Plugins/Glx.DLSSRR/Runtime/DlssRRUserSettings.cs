@@ -3,45 +3,48 @@ using UnityEngine;
 
 namespace Glx.DLSSRR.Runtime
 {
-    // Local runtime override shared by Editor and Player. Without a saved override, RR follows
-    // the active HDRP pipeline asset's Allow DLSS Ray Reconstruction setting.
+    // Machine-local RR gate. Checked (default) follows the active HDRP pipeline asset;
+    // unchecked disables RR globally without touching Volume overrides.
     public static class DlssRRUserSettings
     {
-        public const string RayReconstructionPreferenceKey = "Glx.DLSSRR.UserOption.RayReconstruction";
+        public const string FollowPipelineAssetPreferenceKey = "Glx.DLSSRR.FollowPipelineAsset";
 
-        public static bool HasSavedRayReconstructionChoice =>
-            PlayerPrefs.HasKey(RayReconstructionPreferenceKey);
-
-        public static bool RayReconstructionEnabled =>
-            PlayerPrefs.GetInt(RayReconstructionPreferenceKey, 0) != 0;
+        public static bool FollowPipelineAsset =>
+            PlayerPrefs.GetInt(FollowPipelineAssetPreferenceKey, 1) != 0;
 
         public static bool ResolveRayReconstructionRequested(bool pipelineAllowsRayReconstruction) =>
-            HasSavedRayReconstructionChoice ? RayReconstructionEnabled : pipelineAllowsRayReconstruction;
+            FollowPipelineAsset && pipelineAllowsRayReconstruction;
 
-        public static bool SetRayReconstructionEnabled(bool enabled)
+        public static bool SetFollowPipelineAsset(bool follow)
         {
-            PlayerPrefs.SetInt(RayReconstructionPreferenceKey, enabled ? 1 : 0);
+            PlayerPrefs.SetInt(FollowPipelineAssetPreferenceKey, follow ? 1 : 0);
             PlayerPrefs.Save();
             if (!(DlssRRServiceRegistry.Service is DLSSRRRuntimeService service))
                 return true;
-            if (service.TrySetUserMode(enabled ? DlssRRRequestedMode.RayReconstruction : DlssRRRequestedMode.Off, out var reason))
+            if (follow)
+            {
+                if (service.TryClearUserOverride(out var reason))
+                    return true;
+                Debug.LogWarning($"[Glx.DLSSRR] Follow Pipeline Asset saved, but runtime mode stayed unchanged: {reason}");
+                return false;
+            }
+            if (service.TrySetUserMode(DlssRRRequestedMode.Off, out var offReason))
                 return true;
-            Debug.LogWarning($"[Glx.DLSSRR] User option saved, but runtime mode stayed unchanged: {reason}");
+            Debug.LogWarning($"[Glx.DLSSRR] Global RR disable saved, but runtime mode stayed unchanged: {offReason}");
             return false;
         }
 
-        public static void ClearSavedChoice()
+        public static void ResetToDefault()
         {
-            PlayerPrefs.DeleteKey(RayReconstructionPreferenceKey);
+            PlayerPrefs.DeleteKey(FollowPipelineAssetPreferenceKey);
             PlayerPrefs.Save();
         }
 
         internal static void ApplySavedChoice(DLSSRRRuntimeService service)
         {
-            if (!HasSavedRayReconstructionChoice)
+            if (FollowPipelineAsset)
                 return;
-            var mode = RayReconstructionEnabled ? DlssRRRequestedMode.RayReconstruction : DlssRRRequestedMode.Off;
-            service.TrySetUserMode(mode, out _);
+            service.TrySetUserMode(DlssRRRequestedMode.Off, out _);
         }
     }
 }

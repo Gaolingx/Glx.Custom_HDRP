@@ -68,8 +68,6 @@ namespace Glx.DLSSRR.Editor
     internal static class DlssRREditorHostRuntime
     {
         const string Dll = "GlxDLSSRREditorHost";
-        const string EnableOptionPath = "Tools/DLSS-RR/Ray Reconstruction/Enable User Option";
-        const string DisableOptionPath = "Tools/DLSS-RR/Ray Reconstruction/Disable User Option";
         const string FollowPipelinePath = "Tools/DLSS-RR/Ray Reconstruction/Follow Pipeline Asset";
         const string DebugWindowPath = "Tools/DLSS-RR/Ray Reconstruction/Debug Window";
         const string InfoQueueLoggingPath = "Tools/DLSS-RR/Ray Reconstruction/Log D3D12 InfoQueue";
@@ -305,7 +303,7 @@ namespace Glx.DLSSRR.Editor
             }
             if (!DlssRRUserSettings.ResolveRayReconstructionRequested(true))
             {
-                reason = "RR local override is disabled.";
+                reason = "RR is globally disabled (Tools > DLSS-RR > Ray Reconstruction > Follow Pipeline Asset is unchecked).";
                 return false;
             }
             backend = new DeferredBackend();
@@ -316,7 +314,7 @@ namespace Glx.DLSSRR.Editor
 
         static void WatchPipeline()
         {
-            var allows = PipelineAllowsRR();
+            var allows = PipelineAllowsRR() && DlssRRUserSettings.FollowPipelineAsset;
             if (Application.isPlaying && EditorApplication.isPlayingOrWillChangePlaymode &&
                 allows && !s_LastPipelineAllowsRR && !Active && s_StopReason == null)
                 StartIfAllowed();
@@ -325,7 +323,8 @@ namespace Glx.DLSSRR.Editor
 
         static void OnPlayModeChanged(PlayModeStateChange state)
         {
-            if (state == PlayModeStateChange.EnteredPlayMode && PipelineAllowsRR())
+            if (state == PlayModeStateChange.EnteredPlayMode &&
+                PipelineAllowsRR() && DlssRRUserSettings.FollowPipelineAsset)
                 StartIfAllowed();
             else if (state == PlayModeStateChange.ExitingPlayMode)
             {
@@ -345,13 +344,14 @@ namespace Glx.DLSSRR.Editor
         {
             SessionState.SetBool(ResumeAfterReloadKey, s_ReloadRequested && !s_QuitRequested && !s_ExitPlayRequested &&
                 !Active && HostResetStatus == 0 && PresentRestoreStatus == 0 && Application.isPlaying &&
-                EditorApplication.isPlayingOrWillChangePlaymode && PipelineAllowsRR());
+                EditorApplication.isPlayingOrWillChangePlaymode && PipelineAllowsRR() &&
+                DlssRRUserSettings.FollowPipelineAsset);
         }
 
         static void ResumeAfterReload()
         {
             SessionState.EraseBool(ResumeAfterReloadKey);
-            if (!Application.isPlaying || !PipelineAllowsRR()) return;
+            if (!Application.isPlaying || !PipelineAllowsRR() || !DlssRRUserSettings.FollowPipelineAsset) return;
             StartIfAllowed();
         }
 
@@ -365,66 +365,28 @@ namespace Glx.DLSSRR.Editor
             return false;
         }
 
-        static bool IsUserOptionEnabled()
-        {
-            if (DlssRRServiceRegistry.Service is IDlssRRRuntimeService service)
-                return service.RequestedMode == DlssRRRequestedMode.RayReconstruction;
-            return DlssRRUserSettings.HasSavedRayReconstructionChoice
-                ? DlssRRUserSettings.RayReconstructionEnabled : PipelineAllowsRR();
-        }
-
-        [MenuItem(EnableOptionPath, true)]
-        static bool ValidateMenuEnable()
-        {
-            var enabled = IsUserOptionEnabled();
-            Menu.SetChecked(EnableOptionPath, enabled);
-            Menu.SetChecked(DisableOptionPath, !enabled);
-            return !enabled;
-        }
-
-        [MenuItem(DisableOptionPath, true)]
-        static bool ValidateMenuDisable()
-        {
-            var enabled = IsUserOptionEnabled();
-            Menu.SetChecked(EnableOptionPath, enabled);
-            Menu.SetChecked(DisableOptionPath, !enabled);
-            return enabled;
-        }
-
-        [MenuItem(EnableOptionPath)]
-        static void MenuEnable()
-        {
-            if (!DlssRRUserSettings.SetRayReconstructionEnabled(true))
-                Debug.LogWarning("[Glx.DLSSRR] User option saved, but the active runtime mode is locked by command-line configuration.");
-            if (EditorApplication.isPlaying) StartIfAllowed();
-            else Debug.Log("[Glx.DLSSRR] Local RR override enabled. RR runs when the active HDRP pipeline asset allows DLSS Ray Reconstruction.");
-        }
-
-        [MenuItem(DisableOptionPath)]
-        static void MenuDisable()
-        {
-            DlssRRUserSettings.SetRayReconstructionEnabled(false);
-            if (Active) RequestStop();
-            else CloseWarmSession();
-        }
-
         [MenuItem(FollowPipelinePath, true)]
         static bool ValidateMenuFollowPipeline()
         {
-            var saved = DlssRRUserSettings.HasSavedRayReconstructionChoice;
-            Menu.SetChecked(FollowPipelinePath, !saved);
-            return saved;
+            Menu.SetChecked(FollowPipelinePath, DlssRRUserSettings.FollowPipelineAsset);
+            return true;
         }
 
         [MenuItem(FollowPipelinePath)]
-        static void MenuFollowPipeline()
+        static void MenuToggleFollowPipeline()
         {
-            DlssRRUserSettings.ClearSavedChoice();
-            if (DlssRRServiceRegistry.Service is DLSSRRRuntimeService service &&
-                !service.TryClearUserOverride(out var reason))
-                Debug.LogWarning($"[Glx.DLSSRR] Local override cleared, but runtime mode stayed unchanged: {reason}");
+            var follow = !DlssRRUserSettings.FollowPipelineAsset;
+            if (!DlssRRUserSettings.SetFollowPipelineAsset(follow))
+                Debug.LogWarning("[Glx.DLSSRR] Follow Pipeline Asset saved, but the active runtime mode stayed unchanged (command-line configuration may lock it).");
+            if (!follow)
+            {
+                if (Active) RequestStop();
+                else CloseWarmSession();
+                Debug.Log("[Glx.DLSSRR] RR is globally disabled in the Editor. Volume settings were not changed.");
+                return;
+            }
             if (EditorApplication.isPlaying) StartIfAllowed();
-            else Debug.Log("[Glx.DLSSRR] Local RR override cleared; RR follows the active HDRP pipeline asset.");
+            else Debug.Log("[Glx.DLSSRR] RR follows the active HDRP pipeline asset.");
         }
 
         static bool InfoQueueLoggingForcedByCommandLine =>
@@ -483,7 +445,7 @@ namespace Glx.DLSSRR.Editor
             if (Active) return;
             if (!Application.isPlaying && !EditorApplication.isPlayingOrWillChangePlaymode)
             {
-                if (!PipelineAllowsRR()) return;
+                if (!PipelineAllowsRR() || !DlssRRUserSettings.FollowPipelineAsset) return;
                 EditorApplication.EnterPlaymode();
                 return;
             }
@@ -552,6 +514,7 @@ namespace Glx.DLSSRR.Editor
                 if (s_StopReason != null) s_StartAfterStop = true;
                 return;
             }
+            if (!DlssRRUserSettings.FollowPipelineAsset) return;
             if (SessionState.GetBool(NativeSessionQuarantinedKey, false))
             {
                 Debug.LogWarning("[Glx.DLSSRR] Restart the Editor before using RR again: the previous native session did not retire safely.");
@@ -596,7 +559,7 @@ namespace Glx.DLSSRR.Editor
                 pipelineSettings.dlssRRPreset);
             if (service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Editor RR host not started: RR is not requested (a disabled local override or CLI mode may block it; use Tools > DLSS-RR > Ray Reconstruction > Follow Pipeline Asset to clear the local override).");
+                Debug.LogWarning("[Glx.DLSSRR] Editor RR host not started: RR is not requested (a CLI mode lock or runtime override may block it).");
                 return;
             }
             var requirements = service.Support.Requirements;

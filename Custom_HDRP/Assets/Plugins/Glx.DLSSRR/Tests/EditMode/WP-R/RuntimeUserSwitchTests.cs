@@ -17,9 +17,9 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
         public void SetUp()
         {
             savedService = DlssRRServiceRegistry.Service;
-            hadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.RayReconstructionPreferenceKey);
-            preference = PlayerPrefs.GetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, 0);
-            DlssRRUserSettings.ClearSavedChoice();
+            hadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.FollowPipelineAssetPreferenceKey);
+            preference = PlayerPrefs.GetInt(DlssRRUserSettings.FollowPipelineAssetPreferenceKey, 1);
+            DlssRRUserSettings.ResetToDefault();
             DlssRRBackendRegistry.ClearProviders();
         }
 
@@ -35,12 +35,12 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             }
             if (hadPreference)
             {
-                PlayerPrefs.SetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, preference);
+                PlayerPrefs.SetInt(DlssRRUserSettings.FollowPipelineAssetPreferenceKey, preference);
                 PlayerPrefs.Save();
             }
             else
             {
-                DlssRRUserSettings.ClearSavedChoice();
+                DlssRRUserSettings.ResetToDefault();
             }
         }
 
@@ -94,7 +94,7 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
         }
 
         [Test]
-        public void PipelinePermissionDrivesRequestedModeWithoutUserOption()
+        public void PipelinePermissionDrivesRequestedModeWhenFollowingAsset()
         {
             var backend = new FakeDlssRRBackend();
             var config = NewConfiguration();
@@ -107,7 +107,7 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                     return true;
                 };
                 using var service = Boot(config, provider, out _);
-                Assert.IsFalse(DlssRRUserSettings.HasSavedRayReconstructionChoice);
+                Assert.IsTrue(DlssRRUserSettings.FollowPipelineAsset);
                 Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
                 service.SetPipelineAllowsRayReconstruction(true);
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
@@ -145,13 +145,13 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
         }
 
         [Test]
-        public void SavedOverrideSuppressesPipelineDrivenMode()
+        public void UncheckedFollowPipelineAssetSuppressesPipelineDrivenMode()
         {
             var backend = new FakeDlssRRBackend();
             var config = NewConfiguration();
             try
             {
-                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(false));
+                Assert.IsTrue(DlssRRUserSettings.SetFollowPipelineAsset(false));
                 DlssRRBackendProvider provider = (DlssRRConfiguration _, out IDlssRRBackend created, out string detail) =>
                 {
                     created = backend;
@@ -191,24 +191,26 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
         }
 
         [Test]
-        public void PipelineDefaultIsOverriddenOnlyBySavedChoice()
+        public void FollowPipelineAssetGateDisablesAndRestoresPipelineDrivenRR()
         {
+            Assert.IsTrue(DlssRRUserSettings.FollowPipelineAsset);
             Assert.IsTrue(DlssRRUserSettings.ResolveRayReconstructionRequested(true));
             Assert.IsFalse(DlssRRUserSettings.ResolveRayReconstructionRequested(false));
-            Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(false));
+            Assert.IsTrue(DlssRRUserSettings.SetFollowPipelineAsset(false));
+            Assert.IsFalse(DlssRRUserSettings.FollowPipelineAsset);
             Assert.IsFalse(DlssRRUserSettings.ResolveRayReconstructionRequested(true));
-            Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(true));
-            Assert.IsTrue(DlssRRUserSettings.ResolveRayReconstructionRequested(false));
+            Assert.IsTrue(DlssRRUserSettings.SetFollowPipelineAsset(true));
+            Assert.IsTrue(DlssRRUserSettings.FollowPipelineAsset);
+            Assert.IsFalse(DlssRRUserSettings.ResolveRayReconstructionRequested(false));
         }
 
         [Test]
-        public void ExplicitUserOptionEnablesRRAndUsesRegisteredBackend()
+        public void FollowPipelineAssetToggleDisablesAndRestoresRegisteredRRService()
         {
             var backend = new FakeDlssRRBackend { RenderWidth = 640, RenderHeight = 360 };
             var config = NewConfiguration();
             try
             {
-                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(true));
                 DlssRRBackendProvider provider = (DlssRRConfiguration _, out IDlssRRBackend created, out string detail) =>
                 {
                     created = backend;
@@ -216,27 +218,28 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                     return true;
                 };
                 using var service = Boot(config, provider, out _);
+                service.SetPipelineAllowsRayReconstruction(true);
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
                 Assert.IsTrue(service.QuerySupport(out _, out _));
 
                 if (DlssRRServiceRegistry.Service != null) DlssRRServiceRegistry.Unregister(DlssRRServiceRegistry.Service);
                 service.Register();
-                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(false));
+                Assert.IsTrue(DlssRRUserSettings.SetFollowPipelineAsset(false));
+                Assert.IsFalse(DlssRRUserSettings.FollowPipelineAsset);
                 Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
-                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(true));
+                Assert.IsTrue(DlssRRUserSettings.SetFollowPipelineAsset(true));
+                Assert.IsTrue(DlssRRUserSettings.FollowPipelineAsset);
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
-                Assert.IsTrue(DlssRRUserSettings.RayReconstructionEnabled);
             }
             finally { UnityEngine.Object.DestroyImmediate(config); }
         }
 
         [Test]
-        public void CommandLineOverrideStaysAuthoritativeOverUserOption()
+        public void CommandLineOverrideStaysAuthoritativeOverFollowPipelineAsset()
         {
             var config = NewConfiguration();
             try
             {
-                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(true));
                 DlssRRBackendProvider provider = (DlssRRConfiguration _, out IDlssRRBackend created, out string detail) =>
                 {
                     created = new FakeDlssRRBackend();
@@ -244,10 +247,11 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                     return true;
                 };
                 using var service = Boot(config, provider, out _, new[] { "-glxRRMode=Off" });
+                service.SetPipelineAllowsRayReconstruction(true);
                 Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
                 if (DlssRRServiceRegistry.Service != null) DlssRRServiceRegistry.Unregister(DlssRRServiceRegistry.Service);
                 service.Register();
-                Assert.IsFalse(DlssRRUserSettings.SetRayReconstructionEnabled(true));
+                Assert.IsFalse(DlssRRUserSettings.SetFollowPipelineAsset(true));
                 Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
             }
             finally { UnityEngine.Object.DestroyImmediate(config); }
@@ -259,8 +263,8 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             var config = NewConfiguration();
             try
             {
-                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(true));
                 using var service = Boot(config, DlssRRBackendRegistry.TryCreate, out var reason);
+                service.SetPipelineAllowsRayReconstruction(true);
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
                 Assert.IsFalse(service.QuerySupport(out var code, out var detail));
                 Assert.AreEqual((int)RRResult.Unavailable, code);

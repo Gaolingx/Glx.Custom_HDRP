@@ -121,7 +121,7 @@ namespace Glx.DLSSRR.Tests.EditMode
         {
             const string menu = "Tools/DLSS-SR/Request Streamline Super Resolution";
             const string key = DlssSRUserSettings.PreferenceKey;
-            const string rrKey = DlssRRUserSettings.RayReconstructionPreferenceKey;
+            const string rrKey = DlssRRUserSettings.FollowPipelineAssetPreferenceKey;
             bool hadChoice = PlayerPrefs.HasKey(key);
             int oldChoice = PlayerPrefs.GetInt(key);
             bool hadRrChoice = PlayerPrefs.HasKey(rrKey);

@@ -35,8 +35,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var oldQualityAsset = QualitySettings.renderPipeline;
             var oldService = DlssRRServiceRegistry.Service;
-            bool hadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.RayReconstructionPreferenceKey);
-            int preference = PlayerPrefs.GetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, 0);
+            bool hadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.FollowPipelineAssetPreferenceKey);
+            int preference = PlayerPrefs.GetInt(DlssRRUserSettings.FollowPipelineAssetPreferenceKey, 1);
             Assert.IsInstanceOf<HDRenderPipelineAsset>(GraphicsSettings.currentRenderPipeline);
             var source = (HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
             var disabled = UnityEngine.Object.Instantiate(source);
@@ -70,11 +70,11 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 data.xrRendering = false;
                 data.allowDynamicResolution = true;
                 data.allowDeepLearningSuperSampling = false;
-                DlssRRUserSettings.ClearSavedChoice();
+                DlssRRUserSettings.ResetToDefault();
                 if (oldService != null) DlssRRServiceRegistry.Unregister(oldService);
                 service.Register();
                 Assert.AreSame(camera, Camera.main);
-                Assert.IsFalse(DlssRRUserSettings.HasSavedRayReconstructionChoice);
+                Assert.IsTrue(DlssRRUserSettings.FollowPipelineAsset);
                 Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
                 QualitySettings.renderPipeline = disabled;
                 camera.Render();
@@ -104,13 +104,12 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
                 Render("preflight-missing-profile-falls-back-classic", enabled, false, 1440, 810);
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.GetCameraSnapshot(camera.GetInstanceID()).RequestedMode);
-                Assert.IsTrue(DlssRRUserSettings.SetRayReconstructionEnabled(false));
+                Assert.IsTrue(DlssRRUserSettings.SetFollowPipelineAsset(false));
                 Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
-                Render("local-override-off-restores-classic", enabled, false, 1440, 810);
-                DlssRRUserSettings.ClearSavedChoice();
-                Assert.IsTrue(service.TryClearUserOverride(out var clearReason), clearReason);
+                Render("follow-pipeline-unchecked-restores-classic", enabled, false, 1440, 810);
+                Assert.IsTrue(DlssRRUserSettings.SetFollowPipelineAsset(true));
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
-                Render("follow-pipeline-asset-restores-candidate", enabled, true, 1280, 720);
+                Render("follow-pipeline-checked-restores-candidate", enabled, true, 1280, 720);
                 Render("follow-pipeline-preflight-falls-back-classic", enabled, false, 1440, 810);
                 Render("asset-disabled-drives-off", disabled, false, 1440, 810);
                 Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
@@ -124,10 +123,10 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 camera.targetTexture = null;
                 if (hadPreference)
                 {
-                    PlayerPrefs.SetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, preference);
+                    PlayerPrefs.SetInt(DlssRRUserSettings.FollowPipelineAssetPreferenceKey, preference);
                     PlayerPrefs.Save();
                 }
-                else DlssRRUserSettings.ClearSavedChoice();
+                else DlssRRUserSettings.ResetToDefault();
                 UnityEngine.Object.Destroy(go);
                 UnityEngine.Object.Destroy(target);
                 UnityEngine.Object.Destroy(disabled);
@@ -142,8 +141,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var oldQualityAsset = QualitySettings.renderPipeline;
             var oldService = DlssRRServiceRegistry.Service;
-            bool hadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.RayReconstructionPreferenceKey);
-            int preference = PlayerPrefs.GetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, 0);
+            bool hadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.FollowPipelineAssetPreferenceKey);
+            int preference = PlayerPrefs.GetInt(DlssRRUserSettings.FollowPipelineAssetPreferenceKey, 1);
             var source = (HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
             var asset = UnityEngine.Object.Instantiate(source);
             var settings = source.currentPlatformRenderPipelineSettings;
@@ -181,7 +180,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 data.xrRendering = false;
                 data.allowDynamicResolution = true;
                 data.allowDeepLearningSuperSampling = false;
-                DlssRRUserSettings.ClearSavedChoice();
+                DlssRRUserSettings.ResetToDefault();
                 if (oldService != null) DlssRRServiceRegistry.Unregister(oldService);
                 service.Register();
                 QualitySettings.renderPipeline = asset;
@@ -228,10 +227,10 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 camera.targetTexture = null;
                 if (hadPreference)
                 {
-                    PlayerPrefs.SetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, preference);
+                    PlayerPrefs.SetInt(DlssRRUserSettings.FollowPipelineAssetPreferenceKey, preference);
                     PlayerPrefs.Save();
                 }
-                else DlssRRUserSettings.ClearSavedChoice();
+                else DlssRRUserSettings.ResetToDefault();
                 UnityEngine.Object.Destroy(go);
                 UnityEngine.Object.Destroy(target);
                 UnityEngine.Object.Destroy(asset);

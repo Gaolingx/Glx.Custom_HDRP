@@ -159,8 +159,8 @@ namespace Glx.DLSSRR.Editor
                 Require(asset != null && asset.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction,
                     "The RR-enabled HDRP pipeline asset is missing or does not allow RR.");
                 s_OriginalPipelinePath = AssetDatabase.GetAssetPath(QualitySettings.renderPipeline);
-                s_HadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.RayReconstructionPreferenceKey);
-                s_Preference = PlayerPrefs.GetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, 0);
+                s_HadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.FollowPipelineAssetPreferenceKey);
+                s_Preference = PlayerPrefs.GetInt(DlssRRUserSettings.FollowPipelineAssetPreferenceKey, 1);
                 SessionState.SetBool(Key, true);
                 SessionState.SetString(BaseKey + "Pipeline", s_OriginalPipelinePath ?? string.Empty);
                 SessionState.SetBool(BaseKey + "HadPreference", s_HadPreference);
@@ -171,15 +171,15 @@ namespace Glx.DLSSRR.Editor
                 Require(!ReenterPlay || DlssRREditorHostSettings.Display == DlssRRHostDisplayMode.GameView,
                     "Play re-entry acceptance requires Game View.");
                 SessionState.EraseString(FirstPlayReceiptKey);
-                Require(DlssRRUserSettings.SetRayReconstructionEnabled(true),
-                    "The explicit RR user option could not be enabled.");
+                Require(DlssRRUserSettings.SetFollowPipelineAsset(true),
+                    "Follow Pipeline Asset could not be enabled.");
                 var appliedSettings = asset.currentPlatformRenderPipelineSettings;
                 File.WriteAllText(Path.Combine(s_Dir, "Command.txt"),
                     Environment.CommandLine + Environment.NewLine +
                     $"unityVersion={Application.unityVersion}{Environment.NewLine}" +
                     $"graphicsDevice={SystemInfo.graphicsDeviceType}{Environment.NewLine}" +
                     $"pipelineAsset={PipelinePath}{Environment.NewLine}" +
-                    $"userOption={DlssRRUserSettings.RayReconstructionEnabled}{Environment.NewLine}" +
+                    $"followPipelineAsset={DlssRRUserSettings.FollowPipelineAsset}{Environment.NewLine}" +
                     $"hostOutput={DlssRREditorHostSettings.OutputWidth}x{DlssRREditorHostSettings.OutputHeight}{Environment.NewLine}" +
                     $"pipelineRenderScale={appliedSettings.dlssRRRenderScale}{Environment.NewLine}" +
                     $"pipelinePreset={appliedSettings.dlssRRPreset}{Environment.NewLine}" +
@@ -321,8 +321,8 @@ namespace Glx.DLSSRR.Editor
                         ++s_CycleNumber;
                         s_StopRequested = false;
                         s_Deadline = EditorApplication.timeSinceStartup + 90;
-                        if (!DlssRRUserSettings.SetRayReconstructionEnabled(true))
-                            throw new InvalidOperationException("The explicit RR user option could not be re-enabled for the next cycle.");
+                        if (!DlssRRUserSettings.SetFollowPipelineAsset(true))
+                            throw new InvalidOperationException("Follow Pipeline Asset could not be re-enabled for the next cycle.");
                         DlssRREditorHostRuntime.StartIfAllowed();
                         return;
                     }
@@ -334,7 +334,7 @@ namespace Glx.DLSSRR.Editor
                 {
                     WriteReport(new InvalidOperationException(DlssRREditorHostRuntime.Error));
                     DlssRREditorHostRuntime.RequestStop();
-                    DlssRRUserSettings.SetRayReconstructionEnabled(false);
+                    DlssRRUserSettings.SetFollowPipelineAsset(false);
                     RestoreAndExit(1);
                     return;
                 }
@@ -353,13 +353,13 @@ namespace Glx.DLSSRR.Editor
                         s_StopRequested = true;
                         s_Deadline = EditorApplication.timeSinceStartup + 90;
                         DlssRREditorHostRuntime.RequestStop();
-                        DlssRRUserSettings.SetRayReconstructionEnabled(false);
+                        DlssRRUserSettings.SetFollowPipelineAsset(false);
                     }
                 }
                 if (EditorApplication.timeSinceStartup > s_Deadline)
                 {
                     DlssRREditorHostRuntime.RequestStop();
-                    DlssRRUserSettings.SetRayReconstructionEnabled(false);
+                    DlssRRUserSettings.SetFollowPipelineAsset(false);
                     throw new TimeoutException("Local RR acceptance did not complete before its deadline.");
                 }
             }
@@ -367,7 +367,7 @@ namespace Glx.DLSSRR.Editor
             {
                 WriteReport(error);
                 DlssRREditorHostRuntime.RequestStop();
-                try { DlssRRUserSettings.SetRayReconstructionEnabled(false); } catch (Exception) { }
+                try { DlssRRUserSettings.SetFollowPipelineAsset(false); } catch (Exception) { }
                 RestoreAndExit(1);
             }
         }
@@ -440,14 +440,14 @@ namespace Glx.DLSSRR.Editor
                 new XAttribute("unityVersion", Application.unityVersion),
                 new XAttribute("graphicsDevice", SystemInfo.graphicsDeviceType),
                 new XAttribute("pipelineAsset", PipelinePath),
-                new XAttribute("userOptionEnabledByTest", true),
+                new XAttribute("followPipelineAssetEnabledByTest", true),
                 new XAttribute("defaultModeRemainsOff", true),
                 new XAttribute("sdkUnloadResidualRecorded", DlssRREditorHostRuntime.SdkUnloadStatus != 0),
                 new XAttribute("cycles", s_CycleStates.Count),
                 new XAttribute("playReentry", ReenterPlay),
                 new XElement("limits",
                     ReenterPlay ? "Normal Stop with RR in flight, immediate Play re-entry, retained SDK and a new RR viewport. Local Windows Editor only." :
-                    "Local Windows Editor acceptance covers the explicit user option, HDRP asset gate, late backend registration, visible native RR frame, release/retirement, Present restore and repeated user-enable cycles in one Play session. It does not establish clean SDK module unload (nvngx_dlssd.dll may remain loaded), Player runtime support, production support, release or redistribution."),
+                    "Local Windows Editor acceptance covers the Follow Pipeline Asset toggle, HDRP asset gate, late backend registration, visible native RR frame, release/retirement, Present restore and repeated enable cycles in one Play session. It does not establish clean SDK module unload (nvngx_dlssd.dll may remain loaded), Player runtime support, production support, release or redistribution."),
                 new XElement("cycles-run", s_CycleStates),
                 HostState());
             var rgba = DlssRREditorHostRuntime.FirstFrameRgba;
@@ -509,10 +509,10 @@ namespace Glx.DLSSRR.Editor
                 }
                 if (s_HadPreference)
                 {
-                    PlayerPrefs.SetInt(DlssRRUserSettings.RayReconstructionPreferenceKey, s_Preference);
+                    PlayerPrefs.SetInt(DlssRRUserSettings.FollowPipelineAssetPreferenceKey, s_Preference);
                     PlayerPrefs.Save();
                 }
-                else DlssRRUserSettings.ClearSavedChoice();
+                else DlssRRUserSettings.ResetToDefault();
                 RestoreHostPrefs();
             }
             catch (Exception restoreError)

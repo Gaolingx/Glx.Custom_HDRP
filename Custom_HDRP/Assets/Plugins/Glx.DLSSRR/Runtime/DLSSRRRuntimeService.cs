@@ -102,7 +102,7 @@ namespace Glx.DLSSRR.Runtime
             if (disposed) { reason = "Service stopped"; return false; }
             if (mode != DlssRRRequestedMode.Off && mode != DlssRRRequestedMode.RayReconstruction)
             {
-                reason = "User option only supports Off or RayReconstruction";
+                reason = "Local override only supports Off or RayReconstruction";
                 return false;
             }
             if (lockMode) { reason = "Mode is locked by command-line configuration"; return false; }
