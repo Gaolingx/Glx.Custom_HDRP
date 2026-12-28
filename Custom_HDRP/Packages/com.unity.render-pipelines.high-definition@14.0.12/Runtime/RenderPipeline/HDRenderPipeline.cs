@@ -1467,6 +1467,68 @@ namespace UnityEngine.Rendering.HighDefinition
             return true;
         }
 
+        internal static string DescribeStreamlineSRRejection(StreamlineSRRejection rejection)
+        {
+            switch (rejection)
+            {
+                case StreamlineSRRejection.AssetPermissionOff:
+                    return "The active HDRP asset does not enable DLSS Super Resolution.";
+                case StreamlineSRRejection.CameraPermissionOff:
+                    return "This camera does not allow DLSS Super Resolution.";
+                case StreamlineSRRejection.DynamicResolutionUnavailable:
+                    return "Dynamic resolution is unavailable for this camera.";
+                case StreamlineSRRejection.XRNotAdmitted:
+                    return "XR has not been admitted.";
+                case StreamlineSRRejection.UnsupportedGraphicsHost:
+                    return "Streamline SR requires a Windows D3D12 host.";
+                case StreamlineSRRejection.InvalidOutputExtent:
+                    return "The output extent is empty.";
+                case StreamlineSRRejection.InvalidQuality:
+                    return "The selected SR quality is not recognized.";
+                case StreamlineSRRejection.InvalidInjectionPoint:
+                    return "The selected SR injection point is not recognized.";
+                case StreamlineSRRejection.NoAdmittedBackend:
+                    return "No Streamline SR execution backend is registered for this host.";
+                case StreamlineSRRejection.MotionVectorsDisabled:
+                    return "Motion vectors are disabled in this camera's effective Frame Settings.";
+                case StreamlineSRRejection.BackendUnavailable:
+                    return "The registered Streamline SR provider is unavailable on this host.";
+                case StreamlineSRRejection.OptimalSettingsRejected:
+                    return "The Streamline SR provider rejected the optimal settings query.";
+                case StreamlineSRRejection.ExecutionPathUnavailable:
+                    return "The registered Streamline SR backend does not support frame submission to HDRP.";
+                case StreamlineSRRejection.AOVNotAdmitted:
+                    return "This camera requests AOV outputs, which are not supported by the SR route.";
+                case StreamlineSRRejection.RetirementPending:
+                    return "Switching requires the previous Streamline session or viewport to retire.";
+                case StreamlineSRRejection.RetirementFaulted:
+                    return "The previous Streamline session or viewport failed to retire.";
+                case StreamlineSRRejection.IncompatibleCamera:
+                    return "This camera uses an unsupported projection, custom render, or MSAA setting.";
+                case StreamlineSRRejection.InputExtentOutOfRange:
+                    return "The resolved input size is outside the Streamline SR backend's supported range.";
+                default:
+                    return null;
+            }
+        }
+
+        static void ReportStreamlineSRRejection(HDAdditionalCameraData hdCam, Camera camera)
+        {
+            if (hdCam == null)
+                return;
+            var rejection = hdCam.streamlineSRRejection;
+            if (rejection == StreamlineSRRejection.None || rejection == StreamlineSRRejection.AssetPermissionOff)
+            {
+                hdCam.streamlineSRLastWarnedRejection = StreamlineSRRejection.None;
+                return;
+            }
+            if (hdCam.streamlineSRLastWarnedRejection == rejection)
+                return;
+            hdCam.streamlineSRLastWarnedRejection = rejection;
+            var reason = DescribeStreamlineSRRejection(rejection) ?? rejection.ToString();
+            Debug.LogWarning($"[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera '{camera.name}' ({rejection}): {reason}", camera);
+        }
+
         struct RenderRequest
         {
             public struct Target
@@ -2316,6 +2378,7 @@ namespace UnityEngine.Rendering.HighDefinition
                         {
                             hdCam.streamlineSRRouteActive = false;
                             hdCam.streamlineSRRejection = StreamlineSRRejection.RetirementFaulted;
+                            ReportStreamlineSRRejection(hdCam, camera);
                             continue;
                         }
                         if (transition == SrTransitionState.DrainingSafe)
@@ -2434,6 +2497,7 @@ namespace UnityEngine.Rendering.HighDefinition
                             {
                                 hdCamera.additionalCameraData.streamlineSRRouteActive = false;
                                 hdCamera.additionalCameraData.streamlineSRRejection = StreamlineSRRejection.AOVNotAdmitted;
+                                ReportStreamlineSRRejection(hdCamera.additionalCameraData, hdCamera.camera);
                             }
 
                             // Save the camera history before rendering the AOVs
@@ -2825,6 +2889,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     additionalCameraData.streamlineSRRejection = PrepareStreamlineSRResolution(hdCamera, additionalCameraData, in currentFrameSettings);
                 if (additionalCameraData.streamlineSRRouteActive)
                     currentFrameSettings.SetEnabled(FrameSettingsField.Antialiasing, false);
+                ReportStreamlineSRRejection(additionalCameraData, camera);
             }
             if (additionalCameraData != null && !additionalCameraData.streamlineSRRouteActive)
                 additionalCameraData.streamlineSRSubmittedOptionsRevision = 0;

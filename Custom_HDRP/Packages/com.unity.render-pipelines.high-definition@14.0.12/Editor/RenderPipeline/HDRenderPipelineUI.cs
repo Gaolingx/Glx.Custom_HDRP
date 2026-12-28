@@ -496,48 +496,131 @@ namespace UnityEditor.Rendering.HighDefinition
                 serialized.renderPipelineSettings.lightLoopSettings.maxLightsPerClusterCell.intValue = Mathf.Clamp(serialized.renderPipelineSettings.lightLoopSettings.maxLightsPerClusterCell.intValue, 1, HDRenderPipeline.k_MaxLightsPerClusterCell);
         }
 
-        static readonly GUIContent s_AllowRayReconstruction = EditorGUIUtility.TrTextContent("Allow DLSS Ray Reconstruction",
-            "Enables DLSS Ray Reconstruction for HDRP on Windows D3D12 (set the Windows Graphics API to Direct3D 12). RR also requires Ray Tracing + SSR + SSGI and an eligible primary Game camera with post-processing. Off by default; otherwise HDRP falls back to Classic.");
-        static readonly GUIContent s_AllowRRPresent = EditorGUIUtility.TrTextContent("DLSS-RR Present",
-            "Lets DLSS Ray Reconstruction integrate with the host's existing Present on Windows D3D12. Required for RR to run; turning this off keeps Classic rendering.");
+        enum UpscalerMode
+        {
+            Off,
+            DynamicResolution,
+            TAAU,
+            DLSSSuperResolution,
+            DLSSRayReconstruction
+        }
+
+        static readonly GUIContent s_UpscalerMode = EditorGUIUtility.TrTextContent("Upscaler",
+            "Selects the upscaling path for this asset. Only the settings used by the selected path are shown.");
+        static readonly GUIContent[] s_UpscalerModeNames =
+        {
+            new GUIContent("Off", "Render at the output resolution without an upscaler."),
+            new GUIContent("Dynamic Resolution", "HDRP dynamic resolution with a classic upscaler."),
+            new GUIContent("TAA Upscale", "Temporal anti-aliasing upscaling (TAAU)."),
+            new GUIContent("DLSS Super Resolution", "NVIDIA DLSS Super Resolution through Streamline on Windows D3D12."),
+            new GUIContent("DLSS Ray Reconstruction", "NVIDIA DLSS Ray Reconstruction through Streamline on Windows D3D12.")
+        };
         static readonly GUIContent s_RRRenderScale = EditorGUIUtility.TrTextContent("Render Scale",
             "DLSS-RR input resolution relative to the output resolution. 0 uses the SDK optimal size for the selected preset.");
         static readonly GUIContent s_RRPreset = EditorGUIUtility.TrTextContent("Preset", "DLSS-RR SDK preset.");
+        static readonly GUIContent[] s_ClassicUpscalerNames =
+        {
+            new GUIContent("Catmull-Rom"),
+            new GUIContent("Contrast Adaptive Sharpening"),
+            new GUIContent("FidelityFX Super Resolution 1.0")
+        };
+        static readonly int[] s_ClassicUpscalerValues =
+        {
+            (int)DynamicResUpscaleFilter.CatmullRom,
+            (int)DynamicResUpscaleFilter.ContrastAdaptiveSharpen,
+            (int)DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres
+        };
+        const string k_LegacyModeRepairMessage =
+            "This legacy asset serializes contradictory flags for the selected upscaler, so rendering falls back to Classic. Repair the flags to match the selected mode.";
+
+        static UpscalerMode GetUpscalerMode(SerializedHDRenderPipelineAsset serialized, out bool mixed)
+        {
+            var pipeline = serialized.renderPipelineSettings;
+            var drs = pipeline.dynamicResolutionSettings;
+            mixed = pipeline.allowDLSSRayReconstruction.hasMultipleDifferentValues ||
+                drs.enabled.hasMultipleDifferentValues || drs.enableDLSS.hasMultipleDifferentValues ||
+                drs.softwareUpsamplingFilter.hasMultipleDifferentValues;
+            if (pipeline.allowDLSSRayReconstruction.boolValue)
+                return UpscalerMode.DLSSRayReconstruction;
+            if (drs.enableDLSS.boolValue)
+                return UpscalerMode.DLSSSuperResolution;
+            if (!drs.enabled.boolValue)
+                return UpscalerMode.Off;
+            return drs.softwareUpsamplingFilter.intValue == (int)DynamicResUpscaleFilter.TAAU
+                ? UpscalerMode.TAAU : UpscalerMode.DynamicResolution;
+        }
+
+        static void SetUpscalerMode(SerializedHDRenderPipelineAsset serialized, UpscalerMode mode)
+        {
+            var pipeline = serialized.renderPipelineSettings;
+            var drs = pipeline.dynamicResolutionSettings;
+            var filter = drs.softwareUpsamplingFilter;
+
+            drs.enabled.boolValue = mode == UpscalerMode.DynamicResolution || mode == UpscalerMode.TAAU ||
+                mode == UpscalerMode.DLSSSuperResolution;
+            drs.enableDLSS.boolValue = mode == UpscalerMode.DLSSSuperResolution;
+            pipeline.allowDLSSRayReconstruction.boolValue = mode == UpscalerMode.DLSSRayReconstruction;
+            if (mode == UpscalerMode.DLSSRayReconstruction)
+                pipeline.allowDLSSRRPresent.boolValue = true;
+
+            if (mode == UpscalerMode.TAAU)
+                filter.intValue = (int)DynamicResUpscaleFilter.TAAU;
+            else if (filter.hasMultipleDifferentValues || filter.intValue == (int)DynamicResUpscaleFilter.TAAU)
+                filter.intValue = (int)DynamicResUpscaleFilter.CatmullRom;
+        }
 
         static void Drawer_SectionDynamicResolutionSettings(SerializedHDRenderPipelineAsset serialized, Editor owner)
         {
-            var rr = serialized.renderPipelineSettings.allowDLSSRayReconstruction;
-            var rrPresent = serialized.renderPipelineSettings.allowDLSSRRPresent;
-            var rrScale = serialized.renderPipelineSettings.dlssRRRenderScale;
-            var rrPreset = serialized.renderPipelineSettings.dlssRRPreset;
+            var pipeline = serialized.renderPipelineSettings;
+            var drs = pipeline.dynamicResolutionSettings;
+            var rrPresent = pipeline.allowDLSSRRPresent;
+
+            var mode = GetUpscalerMode(serialized, out bool mixedMode);
+            EditorGUI.showMixedValue = mixedMode;
             EditorGUI.BeginChangeCheck();
-            EditorGUILayout.PropertyField(rr, s_AllowRayReconstruction);
-            if (EditorGUI.EndChangeCheck() && rr.boolValue && !rr.hasMultipleDifferentValues && !rrPresent.boolValue)
-                rrPresent.boolValue = true;
-            if (rr.boolValue || rr.hasMultipleDifferentValues)
+            int modeIndex = EditorGUILayout.Popup(s_UpscalerMode, (int)mode, s_UpscalerModeNames);
+            if (EditorGUI.EndChangeCheck())
+            {
+                EditorGUI.showMixedValue = false;
+                SetUpscalerMode(serialized, (UpscalerMode)modeIndex);
+                serialized.Apply();
+                serialized.Update();
+                mode = GetUpscalerMode(serialized, out mixedMode);
+            }
+            EditorGUI.showMixedValue = false;
+
+            if (mode == UpscalerMode.Off)
+            {
+                EditorGUILayout.HelpBox(L10n.Tr("Dynamic resolution and DLSS upscaling are disabled. Cameras render at their output resolution."), MessageType.Info);
+                return;
+            }
+
+            if (mode == UpscalerMode.DLSSRayReconstruction)
             {
                 using (new EditorGUI.IndentLevelScope())
                 {
-                    EditorGUILayout.PropertyField(rrPresent, s_AllowRRPresent);
-                    if (rrPresent.boolValue && !rrPresent.hasMultipleDifferentValues)
+                    EditorGUILayout.PropertyField(pipeline.dlssRRRenderScale, s_RRRenderScale);
+                    EditorGUILayout.PropertyField(pipeline.dlssRRPreset, s_RRPreset);
+                }
+                if (!rrPresent.boolValue && !rrPresent.hasMultipleDifferentValues)
+                {
+                    EditorGUILayout.HelpBox(L10n.Tr("DLSS-RR Present is disabled in this legacy asset, so Ray Reconstruction falls back to Classic. DLSS-RR Present is implied by the DLSS Ray Reconstruction upscaler mode."), MessageType.Warning);
+                    if (GUILayout.Button(L10n.Tr("Enable DLSS-RR Present")))
                     {
-                        EditorGUILayout.PropertyField(rrScale, s_RRRenderScale);
-                        EditorGUILayout.PropertyField(rrPreset, s_RRPreset);
+                        rrPresent.boolValue = true;
+                        serialized.Apply();
                     }
                 }
-                EditorGUILayout.HelpBox(L10n.Tr("Enabling DLSS Ray Reconstruction requests RR for eligible primary Game cameras on Windows D3D12 (set the Windows Graphics API to Direct3D 12). RR also requires Ray Tracing, Screen Space Reflections (SSR) and SSGI enabled with an FP16/R11G11B10 color buffer. Default is off; if any requirement or backend is missing, rendering falls back to Classic. A local override is available under Tools > DLSS-RR > Ray Reconstruction."), MessageType.Info);
+                else
+                {
+                    EditorGUILayout.HelpBox(L10n.Tr("DLSS Ray Reconstruction requires Windows D3D12, Ray Tracing with SSR and SSGI, and an eligible primary Game camera with post-processing. If any requirement or backend is missing, rendering falls back to Classic."), MessageType.Info);
+                }
+                return;
             }
 
-            EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.enabled, Styles.enabled);
-
-            ++EditorGUI.indentLevel;
-
-            using (new EditorGUI.DisabledScope(!serialized.renderPipelineSettings.dynamicResolutionSettings.enabled.boolValue))
+            using (new EditorGUI.IndentLevelScope())
             {
-                var drs = serialized.renderPipelineSettings.dynamicResolutionSettings;
-                EditorGUILayout.PropertyField(drs.enableDLSS, Styles.enableDLSS);
-
-                if (drs.enableDLSS.boolValue && !drs.enableDLSS.hasMultipleDifferentValues)
+                if (mode == UpscalerMode.DLSSSuperResolution)
                 {
                     using (new EditorGUI.IndentLevelScope())
                     {
@@ -545,123 +628,135 @@ namespace UnityEditor.Rendering.HighDefinition
                         EditorGUILayout.IntPopup(drs.DLSSInjectionPoint, Styles.DLSSInjectionPointNames, Styles.DLSSInjectionPointValues, Styles.DLSSInjectionPoint);
                         EditorGUILayout.PropertyField(drs.DLSSUseOptimalSettings, Styles.DLSSUseOptimalSettingsContent);
                     }
+                    if (!drs.enabled.boolValue && !drs.enabled.hasMultipleDifferentValues)
+                    {
+                        EditorGUILayout.HelpBox(L10n.Tr(k_LegacyModeRepairMessage), MessageType.Warning);
+                        if (GUILayout.Button(L10n.Tr("Enable Dynamic Resolution")))
+                        {
+                            drs.enabled.boolValue = true;
+                            serialized.Apply();
+                        }
+                    }
+                    if (!drs.enableDLSS.hasMultipleDifferentValues && !HDRenderPipeline.StreamlineSRBackendReady)
+                        EditorGUILayout.HelpBox(L10n.Tr("DLSS Super Resolution is enabled on this asset, but this host has no usable Streamline SR execution backend. HDRP keeps its configured upscaler."), MessageType.Info);
+                }
+                else if (mode == UpscalerMode.TAAU)
+                {
+                    EditorGUILayout.HelpBox(L10n.Tr("TAA Upscale uses temporal anti-aliasing as the upscaler. Camera antialiasing is forced to TAA."), MessageType.Info);
                 }
 
-                if (drs.enableDLSS.boolValue && !drs.enableDLSS.hasMultipleDifferentValues && !HDRenderPipeline.StreamlineSRBackendReady)
-                    EditorGUILayout.HelpBox(L10n.Tr("DLSS Super Resolution is enabled on this asset, but this host has no usable Streamline SR execution backend. HDRP keeps its configured upscaler."), MessageType.Info);
-
-                EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.dynamicResType, Styles.dynResType);
-                if (serialized.renderPipelineSettings.dynamicResolutionSettings.dynamicResType.hasMultipleDifferentValues)
+                EditorGUILayout.PropertyField(drs.dynamicResType, Styles.dynResType);
+                if (drs.dynamicResType.hasMultipleDifferentValues)
                 {
                     using (new EditorGUI.DisabledGroupScope(true))
                         EditorGUILayout.LabelField(Styles.multipleDifferenteValueMessage);
                 }
-                else
-                    EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.softwareUpsamplingFilter, Styles.upsampleFilter);
-
-                // When the FSR upscaling filter is selected, allow the user to configure its sharpness.
-                DynamicResUpscaleFilter currentUpscaleFilter = (DynamicResUpscaleFilter)serialized.renderPipelineSettings.dynamicResolutionSettings.softwareUpsamplingFilter.intValue;
-                bool isFsrEnabled = (currentUpscaleFilter == DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres);
-                if (isFsrEnabled)
+                else if (mode != UpscalerMode.TAAU)
                 {
-                    using (new EditorGUI.IndentLevelScope())
+                    int currentFilter = drs.softwareUpsamplingFilter.intValue;
+                    int selectedFilter = Mathf.Max(0, Array.IndexOf(s_ClassicUpscalerValues, currentFilter));
+                    EditorGUI.showMixedValue = drs.softwareUpsamplingFilter.hasMultipleDifferentValues;
+                    EditorGUI.BeginChangeCheck();
+                    selectedFilter = EditorGUILayout.IntPopup(Styles.upsampleFilter, selectedFilter, s_ClassicUpscalerNames, s_ClassicUpscalerValues);
+                    if (EditorGUI.EndChangeCheck())
                     {
-                        EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.fsrOverrideSharpness, Styles.fsrOverrideSharpness);
+                        drs.softwareUpsamplingFilter.intValue = s_ClassicUpscalerValues[selectedFilter];
+                        currentFilter = drs.softwareUpsamplingFilter.intValue;
+                    }
+                    EditorGUI.showMixedValue = false;
 
-                        // We put the FSR sharpness override value behind a top-level override checkbox so we can tell when the user intends to use a custom value rather than the default.
-                        if (serialized.renderPipelineSettings.dynamicResolutionSettings.fsrOverrideSharpness.boolValue)
+                    bool isFsrEnabled = !drs.softwareUpsamplingFilter.hasMultipleDifferentValues &&
+                        currentFilter == (int)DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres;
+                    if (isFsrEnabled)
+                    {
+                        using (new EditorGUI.IndentLevelScope())
                         {
-                            using (new EditorGUI.IndentLevelScope())
+                            EditorGUILayout.PropertyField(drs.fsrOverrideSharpness, Styles.fsrOverrideSharpness);
+                            if (drs.fsrOverrideSharpness.boolValue)
                             {
-                                EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.fsrSharpness, Styles.fsrSharpnessText);
+                                using (new EditorGUI.IndentLevelScope())
+                                    EditorGUILayout.PropertyField(drs.fsrSharpness, Styles.fsrSharpnessText);
                             }
                         }
                     }
                 }
 
-                EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.useMipBias, Styles.useMipBias);
+                EditorGUILayout.PropertyField(drs.useMipBias, Styles.useMipBias);
 
-                if (!serialized.renderPipelineSettings.dynamicResolutionSettings.forcePercentage.hasMultipleDifferentValues
-                    && !serialized.renderPipelineSettings.dynamicResolutionSettings.forcePercentage.boolValue)
+                if (!drs.forcePercentage.hasMultipleDifferentValues && !drs.forcePercentage.boolValue)
                 {
-                    float minPercentage = serialized.renderPipelineSettings.dynamicResolutionSettings.minPercentage.floatValue;
-                    float maxPercentage = serialized.renderPipelineSettings.dynamicResolutionSettings.maxPercentage.floatValue;
+                    float minPercentage = drs.minPercentage.floatValue;
+                    float maxPercentage = drs.maxPercentage.floatValue;
 
-                    EditorGUI.showMixedValue = serialized.renderPipelineSettings.dynamicResolutionSettings.minPercentage.hasMultipleDifferentValues;
+                    EditorGUI.showMixedValue = drs.minPercentage.hasMultipleDifferentValues;
                     EditorGUI.BeginChangeCheck();
-                    minPercentage = EditorGUILayout.DelayedFloatField(HDRenderPipelineUI.Styles.minPercentage, minPercentage);
+                    minPercentage = EditorGUILayout.DelayedFloatField(Styles.minPercentage, minPercentage);
                     if (EditorGUI.EndChangeCheck())
-                        serialized.renderPipelineSettings.dynamicResolutionSettings.minPercentage.floatValue = Mathf.Clamp(minPercentage, 0.0f, maxPercentage);
+                        drs.minPercentage.floatValue = Mathf.Clamp(minPercentage, 0.0f, maxPercentage);
 
-                    EditorGUI.showMixedValue = serialized.renderPipelineSettings.dynamicResolutionSettings.maxPercentage.hasMultipleDifferentValues;
+                    EditorGUI.showMixedValue = drs.maxPercentage.hasMultipleDifferentValues;
                     EditorGUI.BeginChangeCheck();
-                    maxPercentage = EditorGUILayout.DelayedFloatField(HDRenderPipelineUI.Styles.maxPercentage, maxPercentage);
+                    maxPercentage = EditorGUILayout.DelayedFloatField(Styles.maxPercentage, maxPercentage);
                     if (EditorGUI.EndChangeCheck())
-                        serialized.renderPipelineSettings.dynamicResolutionSettings.maxPercentage.floatValue = Mathf.Clamp(maxPercentage, minPercentage, 100.0f);
+                        drs.maxPercentage.floatValue = Mathf.Clamp(maxPercentage, minPercentage, 100.0f);
 
                     EditorGUI.showMixedValue = false;
                 }
 
-                EditorGUILayout.PropertyField(serialized.renderPipelineSettings.dynamicResolutionSettings.forcePercentage, Styles.forceScreenPercentage);
-
-                if (!serialized.renderPipelineSettings.dynamicResolutionSettings.forcePercentage.hasMultipleDifferentValues
-                    && serialized.renderPipelineSettings.dynamicResolutionSettings.forcePercentage.boolValue)
+                EditorGUILayout.PropertyField(drs.forcePercentage, Styles.forceScreenPercentage);
+                if (!drs.forcePercentage.hasMultipleDifferentValues && drs.forcePercentage.boolValue)
                 {
-                    EditorGUI.showMixedValue = serialized.renderPipelineSettings.dynamicResolutionSettings.forcedPercentage.hasMultipleDifferentValues;
-                    float forcePercentage = serialized.renderPipelineSettings.dynamicResolutionSettings.forcedPercentage.floatValue;
+                    EditorGUI.showMixedValue = drs.forcedPercentage.hasMultipleDifferentValues;
+                    float forcePercentage = drs.forcedPercentage.floatValue;
                     EditorGUI.BeginChangeCheck();
                     forcePercentage = EditorGUILayout.DelayedFloatField(Styles.forcedScreenPercentage, forcePercentage);
                     if (EditorGUI.EndChangeCheck())
-                        serialized.renderPipelineSettings.dynamicResolutionSettings.forcedPercentage.floatValue = Mathf.Clamp(forcePercentage, 0.0f, 100.0f);
+                        drs.forcedPercentage.floatValue = Mathf.Clamp(forcePercentage, 0.0f, 100.0f);
                     EditorGUI.showMixedValue = false;
                 }
-
-
-                if (serialized.renderPipelineSettings.dynamicResolutionSettings.forcePercentage.hasMultipleDifferentValues)
+                if (drs.forcePercentage.hasMultipleDifferentValues)
                 {
                     using (new EditorGUI.DisabledGroupScope(true))
                         EditorGUILayout.LabelField(Styles.multipleDifferenteValueMessage);
                 }
 
                 {
-                    EditorGUI.showMixedValue = serialized.renderPipelineSettings.dynamicResolutionSettings.lowResTransparencyMinimumThreshold.hasMultipleDifferentValues;
-                    float lowResTransparencyMinimumThreshold = serialized.renderPipelineSettings.dynamicResolutionSettings.lowResTransparencyMinimumThreshold.floatValue;
+                    EditorGUI.showMixedValue = drs.lowResTransparencyMinimumThreshold.hasMultipleDifferentValues;
+                    float lowResTransparencyMinimumThreshold = drs.lowResTransparencyMinimumThreshold.floatValue;
                     EditorGUI.BeginChangeCheck();
                     lowResTransparencyMinimumThreshold = EditorGUILayout.DelayedFloatField(Styles.lowResTransparencyMinimumThreshold, lowResTransparencyMinimumThreshold);
                     if (EditorGUI.EndChangeCheck())
-                        serialized.renderPipelineSettings.dynamicResolutionSettings.lowResTransparencyMinimumThreshold.floatValue = Mathf.Clamp(lowResTransparencyMinimumThreshold, 0.0f, 50.0f);
-                    if (serialized.renderPipelineSettings.dynamicResolutionSettings.lowResTransparencyMinimumThreshold.floatValue > 0.0f && !serialized.renderPipelineSettings.lowresTransparentSettings.enabled.boolValue)
+                        drs.lowResTransparencyMinimumThreshold.floatValue = Mathf.Clamp(lowResTransparencyMinimumThreshold, 0.0f, 50.0f);
+                    if (drs.lowResTransparencyMinimumThreshold.floatValue > 0.0f && !pipeline.lowresTransparentSettings.enabled.boolValue)
                         EditorGUILayout.HelpBox(Styles.lowResTransparencyThresholdDisabledMsg, MessageType.Info);
                 }
 
                 {
-                    EditorGUI.showMixedValue = serialized.renderPipelineSettings.dynamicResolutionSettings.lowResSSGIMinimumThreshold.hasMultipleDifferentValues;
-                    float lowResSSGIMinimumThreshold = serialized.renderPipelineSettings.dynamicResolutionSettings.lowResSSGIMinimumThreshold.floatValue;
+                    EditorGUI.showMixedValue = drs.lowResSSGIMinimumThreshold.hasMultipleDifferentValues;
+                    float lowResSSGIMinimumThreshold = drs.lowResSSGIMinimumThreshold.floatValue;
                     EditorGUI.BeginChangeCheck();
                     lowResSSGIMinimumThreshold = EditorGUILayout.DelayedFloatField(Styles.lowResSSGIMinimumThreshold, lowResSSGIMinimumThreshold);
                     if (EditorGUI.EndChangeCheck())
-                        serialized.renderPipelineSettings.dynamicResolutionSettings.lowResSSGIMinimumThreshold.floatValue = Mathf.Clamp(lowResSSGIMinimumThreshold, 0.0f, 50.0f);
+                        drs.lowResSSGIMinimumThreshold.floatValue = Mathf.Clamp(lowResSSGIMinimumThreshold, 0.0f, 50.0f);
                 }
 
                 {
-                    EditorGUI.showMixedValue = serialized.renderPipelineSettings.dynamicResolutionSettings.lowResVolumetricCloudsMinimumThreshold.hasMultipleDifferentValues;
-                    float lowResVolumetricCloudsMinimumThreshold = serialized.renderPipelineSettings.dynamicResolutionSettings.lowResVolumetricCloudsMinimumThreshold.floatValue;
+                    EditorGUI.showMixedValue = drs.lowResVolumetricCloudsMinimumThreshold.hasMultipleDifferentValues;
+                    float lowResVolumetricCloudsMinimumThreshold = drs.lowResVolumetricCloudsMinimumThreshold.floatValue;
                     EditorGUI.BeginChangeCheck();
                     lowResVolumetricCloudsMinimumThreshold = EditorGUILayout.DelayedFloatField(Styles.lowResVolumetricCloudsMinimumThreshold, lowResVolumetricCloudsMinimumThreshold);
                     if (EditorGUI.EndChangeCheck())
-                        serialized.renderPipelineSettings.dynamicResolutionSettings.lowResVolumetricCloudsMinimumThreshold.floatValue = Mathf.Clamp(lowResVolumetricCloudsMinimumThreshold, 0.001f, 100.0f);
+                        drs.lowResVolumetricCloudsMinimumThreshold.floatValue = Mathf.Clamp(lowResVolumetricCloudsMinimumThreshold, 0.001f, 100.0f);
                 }
 
                 {
-                    float rayTracingHalfResThreshold = serialized.renderPipelineSettings.dynamicResolutionSettings.rayTracingHalfResThreshold.floatValue;
+                    float rayTracingHalfResThreshold = drs.rayTracingHalfResThreshold.floatValue;
                     EditorGUI.BeginChangeCheck();
                     rayTracingHalfResThreshold = EditorGUILayout.DelayedFloatField(Styles.rayTracingHalfResThreshold, rayTracingHalfResThreshold);
                     if (EditorGUI.EndChangeCheck())
-                        serialized.renderPipelineSettings.dynamicResolutionSettings.rayTracingHalfResThreshold.floatValue = Mathf.Clamp(rayTracingHalfResThreshold, 0.0f, 100.0f);
+                        drs.rayTracingHalfResThreshold.floatValue = Mathf.Clamp(rayTracingHalfResThreshold, 0.0f, 100.0f);
                 }
             }
-            --EditorGUI.indentLevel;
-
         }
 
         static void Drawer_SectionLowResTransparentSettings(SerializedHDRenderPipelineAsset serialized, Editor owner)

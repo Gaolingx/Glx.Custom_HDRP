@@ -93,35 +93,19 @@ namespace UnityEditor.Rendering.HighDefinition
                 if (Application.isPlaying && !p.serializedAdditionalDataObject.isEditingMultipleObjects &&
                     p.serializedAdditionalDataObject.targetObject is HDAdditionalCameraData cameraData)
                 {
-                    var reason = cameraData.streamlineSRRejection switch
-                    {
-                        HDRenderPipeline.StreamlineSRRejection.AssetPermissionOff => "The active HDRP asset does not allow DLSS Super Resolution.",
-                        HDRenderPipeline.StreamlineSRRejection.CameraPermissionOff => "This camera does not allow DLSS Super Resolution.",
-                        HDRenderPipeline.StreamlineSRRejection.DynamicResolutionUnavailable => "Dynamic resolution is unavailable for this camera.",
-                        HDRenderPipeline.StreamlineSRRejection.XRNotAdmitted => "XR has not been admitted.",
-                        HDRenderPipeline.StreamlineSRRejection.UnsupportedGraphicsHost => "Streamline SR requires a Windows D3D12 host.",
-                        HDRenderPipeline.StreamlineSRRejection.InvalidOutputExtent => "The output extent is empty.",
-                        HDRenderPipeline.StreamlineSRRejection.InvalidQuality => "The selected SR quality is not recognized.",
-                        HDRenderPipeline.StreamlineSRRejection.InvalidInjectionPoint => "The selected SR injection point is not recognized.",
-                        HDRenderPipeline.StreamlineSRRejection.NoAdmittedBackend => "No Streamline SR execution backend is registered for this host.",
-                        HDRenderPipeline.StreamlineSRRejection.MotionVectorsDisabled => "Motion vectors are disabled in this camera's effective Frame Settings.",
-                        HDRenderPipeline.StreamlineSRRejection.BackendUnavailable => "The registered Streamline SR provider is unavailable on this host.",
-                        HDRenderPipeline.StreamlineSRRejection.OptimalSettingsRejected => "The Streamline SR provider rejected the optimal settings query.",
-                        HDRenderPipeline.StreamlineSRRejection.ExecutionPathUnavailable => "The registered Streamline SR backend does not support frame submission to HDRP.",
-                        HDRenderPipeline.StreamlineSRRejection.AOVNotAdmitted => "This camera requests AOV outputs, which are not supported by the SR route.",
-                        HDRenderPipeline.StreamlineSRRejection.IncompatibleCamera => "This camera uses an unsupported projection, custom render, or MSAA setting.",
-                        HDRenderPipeline.StreamlineSRRejection.InputExtentOutOfRange => "The resolved input size is outside the Streamline SR backend's supported range.",
-                        HDRenderPipeline.StreamlineSRRejection.RetirementPending => "Switching requires the previous Streamline session or viewport to retire.",
-                        _ => null
-                    };
+                    var reason = HDRenderPipeline.DescribeStreamlineSRRejection(cameraData.streamlineSRRejection);
                     if (reason != null)
                         EditorGUILayout.HelpBox(L10n.Tr("Last camera setup: Streamline SR rejected before submission; HDRP selected Classic.") + " " + L10n.Tr(reason), MessageType.Info);
                 }
 
                 if (p.allowDynamicResolution.boolValue)
                 {
-                    using (new EditorGUI.IndentLevelScope())
-                        Drawer_Draw_DLSS_Section(p);
+                    if (HDRenderPipeline.currentAsset != null &&
+                        HDRenderPipeline.currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enableDLSS)
+                    {
+                        using (new EditorGUI.IndentLevelScope())
+                            Drawer_Draw_DLSS_Section(p);
+                    }
 
                     using (new EditorGUI.IndentLevelScope())
                     {
@@ -132,14 +116,9 @@ namespace UnityEditor.Rendering.HighDefinition
 
             static void Drawer_Draw_DLSS_Section(SerializedHDCamera p)
             {
-                bool isDLSSEnabledInQualityAsset = HDRenderPipeline.currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enableDLSS;
-
                 EditorGUILayout.PropertyField(p.allowDeepLearningSuperSampling, Styles.DLSSAllow);
                 if (!p.allowDeepLearningSuperSampling.boolValue || p.allowDeepLearningSuperSampling.hasMultipleDifferentValues)
                     return;
-
-                if (!isDLSSEnabledInQualityAsset)
-                    EditorGUILayout.HelpBox(Styles.DLSSNotEnabledInQualityAsset, MessageType.Info);
 
                 using (new EditorGUI.IndentLevelScope())
                 {
