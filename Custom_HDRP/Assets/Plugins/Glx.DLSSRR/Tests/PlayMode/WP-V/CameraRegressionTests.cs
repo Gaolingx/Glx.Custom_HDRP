@@ -20,6 +20,48 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
         [UnityTest, Category("B1Classic")]
         public IEnumerator ClassicWithRROff() => RenderScene(false);
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator StreamlineSRPlayModeQualityKeepsPipelineAndAssetDefaults()
+        {
+            var asset = GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;
+            Assert.IsNotNull(asset);
+            uint configuredQuality = asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSPerfQualitySetting;
+            uint runtimeQuality = configuredQuality == (uint)SrQuality.Quality ? (uint)SrQuality.Performance : (uint)SrQuality.Quality;
+            var go = new GameObject("SR quality regression camera");
+            var camera = go.AddComponent<Camera>();
+            camera.enabled = false;
+            camera.cullingMask = 0;
+            var target = RenderTexture.GetTemporary(64, 64, 24);
+            try
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                var pipeline = RenderPipelineManager.currentPipeline;
+                Assert.IsInstanceOf<HDRenderPipeline>(pipeline);
+
+                asset.SetPlayModeStreamlineSRQuality(runtimeQuality);
+                yield return null;
+                camera.Render();
+                Assert.AreSame(pipeline, RenderPipelineManager.currentPipeline);
+                Assert.AreEqual(configuredQuality, asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSPerfQualitySetting);
+                Assert.AreEqual(runtimeQuality, asset.effectiveDynamicResolutionSettings.DLSSPerfQualitySetting);
+
+                asset.SetPlayModeStreamlineSRQuality(configuredQuality);
+                camera.Render();
+                Assert.AreSame(pipeline, RenderPipelineManager.currentPipeline);
+                Assert.AreEqual(configuredQuality, asset.effectiveDynamicResolutionSettings.DLSSPerfQualitySetting);
+            }
+            finally
+            {
+                asset.SetPlayModeStreamlineSRQuality(configuredQuality);
+                camera.targetTexture = null;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(go);
+            }
+        }
+#endif
+
         [UnityTest, Explicit("Requires Windows D3D12 without an admitted Streamline SR host")]
         public IEnumerator PresentSwitchPreservesClassicPixelsWithoutAdmittedHost()
         {

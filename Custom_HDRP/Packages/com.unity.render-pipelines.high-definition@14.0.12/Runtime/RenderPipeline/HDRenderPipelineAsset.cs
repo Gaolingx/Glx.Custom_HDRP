@@ -101,6 +101,34 @@ namespace UnityEngine.Rendering.HighDefinition
         /// </summary>
         public RenderPipelineSettings currentPlatformRenderPipelineSettings { get => m_RenderPipelineSettings ; set { m_RenderPipelineSettings = value; OnValidate(); } }
 
+        internal GlobalDynamicResolutionSettings effectiveDynamicResolutionSettings
+        {
+            get
+            {
+                var settings = m_RenderPipelineSettings.dynamicResolutionSettings;
+#if UNITY_EDITOR
+                if (Application.isPlaying && s_PlayModeStreamlineSRQualities.TryGetValue(this, out uint quality))
+                    settings.DLSSPerfQualitySetting = quality;
+#endif
+                return settings;
+            }
+        }
+
+#if UNITY_EDITOR
+        static readonly Dictionary<HDRenderPipelineAsset, uint> s_PlayModeStreamlineSRQualities = new();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetPlayModeStreamlineSRQualities() => s_PlayModeStreamlineSRQualities.Clear();
+
+        internal void SetPlayModeStreamlineSRQuality(uint quality)
+        {
+            if (quality == m_RenderPipelineSettings.dynamicResolutionSettings.DLSSPerfQualitySetting)
+                s_PlayModeStreamlineSRQualities.Remove(this);
+            else
+                s_PlayModeStreamlineSRQualities[this] = quality;
+        }
+#endif
+
         internal void TurnOffRayTracing()
         {
             m_RenderPipelineSettings.supportRayTracing = false;

@@ -1405,7 +1405,7 @@ namespace UnityEngine.Rendering.HighDefinition
             if (rrRetirement != SrTransitionState.Ready)
                 return rrRetirement == SrTransitionState.DrainingSafe ? StreamlineSRRejection.RetirementPending : StreamlineSRRejection.RetirementFaulted;
 
-            var drs = m_Asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings;
+            var drs = m_Asset.effectiveDynamicResolutionSettings;
             var output = new Vector2Int(camera.pixelWidth, camera.pixelHeight);
             var viewport = new Rect(Vector2.zero, output);
             uint quality = hdCam.deepLearningSuperSamplingUseCustomQualitySettings
@@ -2344,7 +2344,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     bool cameraRequestedDynamicRes = false;
                     bool restoreStreamlineDRS = false;
                     HDAdditionalCameraData hdCam = null;
-                    var drsSettings = m_Asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings;
+                    var drsSettings = m_Asset.effectiveDynamicResolutionSettings;
 
                     #region DRS Setup
                     ////////////////////////////////

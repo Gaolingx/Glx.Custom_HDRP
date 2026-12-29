@@ -518,6 +518,8 @@ namespace UnityEditor.Rendering.HighDefinition
         static readonly GUIContent s_RRRenderScale = EditorGUIUtility.TrTextContent("Render Scale",
             "DLSS-RR input resolution relative to the output resolution. 0 uses the SDK optimal size for the selected preset.");
         static readonly GUIContent s_RRPreset = EditorGUIUtility.TrTextContent("Preset", "DLSS-RR SDK preset.");
+        static readonly GUIContent s_PlayModeSRQuality = EditorGUIUtility.TrTextContent("Mode (Play Mode)",
+            "Changes the DLSS Super Resolution quality for this Play Mode session without modifying the asset.");
         static readonly GUIContent[] s_ClassicUpscalerNames =
         {
             new GUIContent("Catmull-Rom"),
@@ -624,7 +626,16 @@ namespace UnityEditor.Rendering.HighDefinition
                 {
                     using (new EditorGUI.IndentLevelScope())
                     {
-                        EditorGUILayout.IntPopup(drs.DLSSPerfQualitySetting, Styles.DLSSQualityNames, Styles.DLSSQualityValues, Styles.DLSSQualitySettingContent);
+                        if (Application.isPlaying && !serialized.serializedObject.isEditingMultipleObjects &&
+                            owner.target is HDRenderPipelineAsset asset && asset == HDRenderPipeline.currentAsset)
+                        {
+                            int quality = (int)asset.effectiveDynamicResolutionSettings.DLSSPerfQualitySetting;
+                            int selected = EditorGUILayout.IntPopup(s_PlayModeSRQuality, quality, Styles.DLSSQualityNames, Styles.DLSSQualityValues);
+                            if (selected != quality)
+                                asset.SetPlayModeStreamlineSRQuality((uint)selected);
+                        }
+                        else
+                            EditorGUILayout.IntPopup(drs.DLSSPerfQualitySetting, Styles.DLSSQualityNames, Styles.DLSSQualityValues, Styles.DLSSQualitySettingContent);
                         EditorGUILayout.IntPopup(drs.DLSSInjectionPoint, Styles.DLSSInjectionPointNames, Styles.DLSSInjectionPointValues, Styles.DLSSInjectionPoint);
                         EditorGUILayout.PropertyField(drs.DLSSUseOptimalSettings, Styles.DLSSUseOptimalSettingsContent);
                     }

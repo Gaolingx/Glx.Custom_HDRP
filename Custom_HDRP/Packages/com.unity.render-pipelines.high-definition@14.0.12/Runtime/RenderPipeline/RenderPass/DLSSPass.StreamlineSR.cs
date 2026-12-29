@@ -444,7 +444,7 @@ namespace UnityEngine.Rendering.HighDefinition
             }
             if (rrRetirement != SrTransitionState.Ready)
                 return false;
-            var drs = HDRenderPipeline.currentAsset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings;
+            var drs = HDRenderPipeline.currentAsset.effectiveDynamicResolutionSettings;
             var hdCam = hdCamera.additionalCameraData;
             var camera = hdCamera.camera;
             int cameraId = camera.GetInstanceID();
