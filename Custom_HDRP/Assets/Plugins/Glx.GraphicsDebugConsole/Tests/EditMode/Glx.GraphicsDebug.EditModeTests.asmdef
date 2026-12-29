@@ -8,7 +8,9 @@
     "Glx.GraphicsDebug.Editor",
     "UnityEngine.UI",
     "Unity.RenderPipelines.HighDefinition.Runtime",
-    "Unity.RenderPipelines.Core.Runtime"
+    "Unity.RenderPipelines.Core.Runtime",
+    "Glx.DLSSRR.Contracts",
+    "Glx.DLSSRR.Runtime"
   ],
   "includePlatforms": [
     "Editor"

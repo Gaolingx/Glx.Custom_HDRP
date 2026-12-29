@@ -210,6 +210,10 @@ namespace Glx.GraphicsDebug.Runtime.Scheduling
                     if (_volumes != null && command.Payload != null)
                         _volumes.ApplyEdit(command.Key, command.Payload);
                     break;
+                case CommandKind.EditRpField:
+                    if (_pipeline != null && command.Payload != null)
+                        _pipeline.ApplyLiveField(command.Key, command.Payload);
+                    break;
                 case CommandKind.RestoreVolumeEdits:
                     if (_volumes != null)
                         _volumes.RestoreAll();

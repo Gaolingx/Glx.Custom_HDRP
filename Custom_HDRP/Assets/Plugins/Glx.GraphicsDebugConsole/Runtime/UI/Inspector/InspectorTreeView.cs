@@ -19,7 +19,7 @@ namespace Glx.GraphicsDebug.UI
         private readonly Dictionary<string, List<RpFieldViewState>> _grouped = new Dictionary<string, List<RpFieldViewState>>(StringComparer.Ordinal);
         private readonly List<string> _groupOrder = new List<string>();
         private readonly Dictionary<string, float> _titleWidths = new Dictionary<string, float>(StringComparer.Ordinal);
-        private readonly HashSet<string> _expanded = new HashSet<string>(StringComparer.Ordinal) { "LightLoop", "Features" };
+        private readonly HashSet<string> _expanded = new HashSet<string>(StringComparer.Ordinal) { "DynamicRes", "LightLoop", "Features" };
         private PipelineSnapshot _snapshot;
         private ICommandBus _commands;
         private bool _busy;

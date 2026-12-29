@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using Glx.DLSSRR.Contracts;
+using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 namespace Glx.GraphicsDebug.Runtime.Catalog
@@ -31,6 +34,95 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
 
     public static class RpTunableCatalog
     {
+        public const string UpscalerModeFieldId = "dynamicRes.upscalerMode";
+        public const string DrsEnabledFieldId = "dynamicRes.enabled";
+        public const string UpsampleFilterFieldId = "dynamicRes.upsampleFilter";
+
+        public static int GetUpscalerMode(in RenderPipelineSettings settings)
+        {
+            var drs = settings.dynamicResolutionSettings;
+            if (settings.allowDLSSRayReconstruction)
+                return 4;
+            if (drs.enableDLSS)
+                return 3;
+            if (!drs.enabled)
+                return 0;
+            return drs.upsampleFilter == DynamicResUpscaleFilter.TAAU ? 2 : 1;
+        }
+
+        public static void SetUpscalerMode(ref RenderPipelineSettings settings, int mode)
+        {
+            mode = Math.Max(0, Math.Min(4, mode));
+            var drs = settings.dynamicResolutionSettings;
+            drs.enabled = mode == 1 || mode == 2 || mode == 3;
+            drs.enableDLSS = mode == 3;
+            settings.allowDLSSRayReconstruction = mode == 4;
+            if (mode == 4)
+                settings.allowDLSSRRPresent = true;
+            if (mode == 2)
+                drs.upsampleFilter = DynamicResUpscaleFilter.TAAU;
+            else if (drs.upsampleFilter == DynamicResUpscaleFilter.TAAU)
+                drs.upsampleFilter = DynamicResUpscaleFilter.CatmullRom;
+            settings.dynamicResolutionSettings = drs;
+        }
+
+        public static string DescribeRuntimeStatus(ref RenderPipelineSettings settings)
+        {
+            try
+            {
+                int mode = GetUpscalerMode(settings);
+                var scaleHandler = DynamicResolutionHandler.instance;
+                int percent = scaleHandler != null ? Mathf.RoundToInt(scaleHandler.GetCurrentScale() * 100f) : 100;
+                Camera camera = FindRepresentativeGameCamera();
+                HDAdditionalCameraData hdCam = camera != null && camera.TryGetComponent<HDAdditionalCameraData>(out var data) ? data : null;
+
+                if (mode == 4)
+                {
+                    var service = DlssRRServiceRegistry.Service;
+                    if (service == null)
+                        return "RR: runtime service unavailable";
+                    var snapshot = service.GetCameraSnapshot(camera != null ? camera.GetInstanceID() : 0);
+                    string reason = snapshot.ActiveMode == DlssRRActiveMode.Off ? snapshot.FailureReason : null;
+                    if (!string.IsNullOrEmpty(reason) && reason.Length > 96)
+                        reason = reason.Substring(0, 96) + "...";
+                    return string.IsNullOrEmpty(reason)
+                        ? $"RR: {snapshot.ActiveMode} ({snapshot.Availability})"
+                        : $"RR: {snapshot.Availability} - {reason}";
+                }
+                if (mode == 3)
+                {
+                    if (hdCam == null)
+                        return "DLSS-SR: no game camera";
+                    return hdCam.streamlineSRActive ? "DLSS-SR: Active" : $"DLSS-SR: {hdCam.streamlineSRRejectionName}";
+                }
+                if (mode == 2)
+                {
+                    bool active = scaleHandler != null && scaleHandler.DynamicResolutionEnabled() &&
+                        scaleHandler.filter == DynamicResUpscaleFilter.TAAU;
+                    return active ? $"TAAU: Active ({percent}%)" : "TAAU: inactive (camera DRS disabled)";
+                }
+                return mode == 1 ? $"Classic DRS: {percent}%" : "Off (native resolution)";
+            }
+            catch (Exception exception)
+            {
+                return "Status unavailable: " + exception.GetType().Name;
+            }
+        }
+
+        private static Camera FindRepresentativeGameCamera()
+        {
+            Camera main = Camera.main;
+            if (main != null && main.cameraType == CameraType.Game)
+                return main;
+            Camera[] cameras = Camera.allCameras;
+            for (int i = 0; i < cameras.Length; i++)
+            {
+                if (cameras[i] != null && cameras[i].cameraType == CameraType.Game)
+                    return cameras[i];
+            }
+            return null;
+        }
+
         private static readonly IReadOnlyList<RpBinding> s_Bindings = Build();
 
         public static IReadOnlyList<RpBinding> Bindings => s_Bindings;
@@ -97,7 +189,7 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
             AddFeature(list, "features.supportRuntimeAOVAPI", "Support Runtime AOV API", "RuntimeAOVAPI", (ref RenderPipelineSettings s) => s.supportRuntimeAOVAPI, (ref RenderPipelineSettings s, object v) => s.supportRuntimeAOVAPI = Convert.ToBoolean(v));
             AddFeature(list, "features.supportProbeVolumeStreaming", "Support Probe Volume Streaming", "ProbeVolumeStreaming", (ref RenderPipelineSettings s) => s.supportProbeVolumeStreaming, (ref RenderPipelineSettings s, object v) => s.supportProbeVolumeStreaming = Convert.ToBoolean(v));
 
-            AddReadOnly(list, "dynamicRes.dynamicResolutionSettings", "DynamicRes", "Dynamic Resolution Settings", RpValueKind.BoolScalable, (ref RenderPipelineSettings s) => s.dynamicResolutionSettings);
+            AddDynamicResolution(list);
             AddReadOnly(list, "rendering.supportedLitShaderMode", "Rendering", "Supported Lit Shader Mode", RpValueKind.Enum, (ref RenderPipelineSettings s) => s.supportedLitShaderMode);
             AddReadOnly(list, "rendering.msaaSampleCount", "Rendering", "MSAA Sample Count", RpValueKind.Enum, (ref RenderPipelineSettings s) => s.msaaSampleCount);
             AddReadOnly(list, "rendering.colorBufferFormat", "Rendering", "Color Buffer Format", RpValueKind.Enum, (ref RenderPipelineSettings s) => s.colorBufferFormat);
@@ -134,6 +226,113 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
         private static void AddReadOnly(List<RpBinding> list, string id, string group, string label, RpValueKind kind, RpGetter getter)
         {
             list.Add(new RpBinding { Descriptor = Descriptor(id, group, label, kind, null, false, 0, 0), Get = getter, Set = null });
+        }
+
+        private static void AddDynamicResolution(List<RpBinding> list)
+        {
+            list.Add(new RpBinding
+            {
+                Descriptor = LiveDescriptor(UpscalerModeFieldId, "Upscaler Mode", RpValueKind.Enum, 0, 0),
+                Get = (ref RenderPipelineSettings s) => GetUpscalerMode(s),
+                Set = (ref RenderPipelineSettings s, object v) => SetUpscalerMode(ref s, Convert.ToInt32(v))
+            });
+            var modeDescriptor = list[list.Count - 1].Descriptor;
+            modeDescriptor.EnumNames = new[] { "Off", "Dynamic Resolution", "TAAU", "DLSS Super Resolution", "DLSS Ray Reconstruction" };
+
+            AddLiveBool(list, DrsEnabledFieldId, "Dynamic Resolution Enabled", (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.enabled, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.enabled = Convert.ToBoolean(v); s.dynamicResolutionSettings = d; });
+            AddLiveBool(list, "dynamicRes.forceResolution", "Force Resolution Percentage", (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.forceResolution, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.forceResolution = Convert.ToBoolean(v); s.dynamicResolutionSettings = d; });
+            AddLiveFloat(list, "dynamicRes.forcedPercentage", "Forced Percentage", 10, 200, (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.forcedPercentage, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.forcedPercentage = Convert.ToSingle(v); s.dynamicResolutionSettings = d; });
+            AddLiveFloat(list, "dynamicRes.minPercentage", "Min Percentage", 10, 100, (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.minPercentage, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.minPercentage = Convert.ToSingle(v); s.dynamicResolutionSettings = d; });
+            AddLiveFloat(list, "dynamicRes.maxPercentage", "Max Percentage", 10, 100, (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.maxPercentage, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.maxPercentage = Convert.ToSingle(v); s.dynamicResolutionSettings = d; });
+
+            var typeDesc = LiveDescriptor("dynamicRes.dynResType", "DRS Type", RpValueKind.Enum, 0, 0);
+            typeDesc.EnumNames = new[] { "Software", "Hardware" };
+            list.Add(new RpBinding
+            {
+                Descriptor = typeDesc,
+                Get = (ref RenderPipelineSettings s) => (int)s.dynamicResolutionSettings.dynResType,
+                Set = (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.dynResType = (DynamicResolutionType)Convert.ToInt32(v); s.dynamicResolutionSettings = d; }
+            });
+
+            var filterDesc = LiveDescriptor(UpsampleFilterFieldId, "Classic Upscale Filter", RpValueKind.Enum, 0, 0);
+            filterDesc.EnumNames = new[] { "Catmull-Rom", "Contrast Adaptive Sharpen", "FSR 1.0", "TAAU" };
+            filterDesc.EnumValues = new[]
+            {
+                (int)DynamicResUpscaleFilter.CatmullRom,
+                (int)DynamicResUpscaleFilter.ContrastAdaptiveSharpen,
+                (int)DynamicResUpscaleFilter.EdgeAdaptiveScalingUpres,
+                (int)DynamicResUpscaleFilter.TAAU
+            };
+            list.Add(new RpBinding
+            {
+                Descriptor = filterDesc,
+                Get = (ref RenderPipelineSettings s) => (int)s.dynamicResolutionSettings.upsampleFilter,
+                Set = (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.upsampleFilter = (DynamicResUpscaleFilter)Convert.ToInt32(v); s.dynamicResolutionSettings = d; }
+            });
+
+            AddLiveBool(list, "dynamicRes.useMipBias", "Use Mip Bias", (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.useMipBias, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.useMipBias = Convert.ToBoolean(v); s.dynamicResolutionSettings = d; });
+
+            var qualityDesc = LiveDescriptor("dynamicRes.DLSSPerfQualitySetting", "DLSS-SR Quality", RpValueKind.Enum, 0, 0);
+            qualityDesc.EnumNames = new[] { "Performance", "Balanced", "Quality", "Ultra Performance" };
+            list.Add(new RpBinding
+            {
+                Descriptor = qualityDesc,
+                Get = (ref RenderPipelineSettings s) => (int)s.dynamicResolutionSettings.DLSSPerfQualitySetting,
+                Set = (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.DLSSPerfQualitySetting = (uint)Math.Max(0, Convert.ToInt32(v)); s.dynamicResolutionSettings = d; }
+            });
+
+            AddLiveBool(list, "dynamicRes.DLSSUseOptimalSettings", "DLSS-SR Use Optimal Settings", (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.DLSSUseOptimalSettings, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.DLSSUseOptimalSettings = Convert.ToBoolean(v); s.dynamicResolutionSettings = d; });
+
+            var injectionDesc = LiveDescriptor("dynamicRes.DLSSInjectionPoint", "DLSS Injection Point", RpValueKind.Enum, 0, 0);
+            injectionDesc.EnumNames = new[] { "Before Post Process", "After Depth Of Field", "After Post Process" };
+            list.Add(new RpBinding
+            {
+                Descriptor = injectionDesc,
+                Get = (ref RenderPipelineSettings s) => (int)s.dynamicResolutionSettings.DLSSInjectionPoint,
+                Set = (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.DLSSInjectionPoint = (DynamicResolutionHandler.UpsamplerScheduleType)Convert.ToInt32(v); s.dynamicResolutionSettings = d; }
+            });
+
+            AddLiveFloat(list, "dynamicRes.DLSSSharpness", "Legacy DLSS Sharpness", 0, 1, (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.DLSSSharpness, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.DLSSSharpness = Convert.ToSingle(v); s.dynamicResolutionSettings = d; });
+            AddLiveBool(list, "dynamicRes.fsrOverrideSharpness", "FSR Override Sharpness", (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.fsrOverrideSharpness, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.fsrOverrideSharpness = Convert.ToBoolean(v); s.dynamicResolutionSettings = d; });
+            AddLiveFloat(list, "dynamicRes.fsrSharpness", "FSR Sharpness", 0, 1, (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.fsrSharpness, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.fsrSharpness = Convert.ToSingle(v); s.dynamicResolutionSettings = d; });
+
+            AddLiveFloat(list, "dynamicRes.dlssRRRenderScale", "DLSS-RR Render Scale", 0, 1, (ref RenderPipelineSettings s) => s.dlssRRRenderScale, (ref RenderPipelineSettings s, object v) => s.dlssRRRenderScale = Convert.ToSingle(v));
+            var presetDesc = LiveDescriptor("dynamicRes.dlssRRPreset", "DLSS-RR Preset", RpValueKind.Enum, 0, 0);
+            presetDesc.EnumNames = new[] { "Default", "D", "E", "F" };
+            list.Add(new RpBinding
+            {
+                Descriptor = presetDesc,
+                Get = (ref RenderPipelineSettings s) => (int)s.dlssRRPreset,
+                Set = (ref RenderPipelineSettings s, object v) => s.dlssRRPreset = (DlssRRPreset)Convert.ToInt32(v)
+            });
+
+            list.Add(new RpBinding
+            {
+                Descriptor = Descriptor("dynamicRes.runtimeStatus", "DynamicRes", "Runtime Upscaler Status", RpValueKind.Int, null, false, 0, 0),
+                Get = (ref RenderPipelineSettings s) => DescribeRuntimeStatus(ref s),
+                Set = null
+            });
+        }
+
+        private static void AddLiveBool(List<RpBinding> list, string id, string label, RpGetter getter, RpSetter setter)
+        {
+            list.Add(new RpBinding { Descriptor = LiveDescriptor(id, label, RpValueKind.Bool, 0, 1), Get = getter, Set = setter });
+        }
+
+        private static void AddLiveFloat(List<RpBinding> list, string id, string label, double min, double max, RpGetter getter, RpSetter setter)
+        {
+            list.Add(new RpBinding { Descriptor = LiveDescriptor(id, label, RpValueKind.Float, min, max), Get = getter, Set = setter });
+        }
+
+        private static RpFieldDescriptor LiveDescriptor(string id, string label, RpValueKind kind, double min, double max)
+        {
+            RpFieldDescriptor descriptor = Descriptor(id, "DynamicRes", label, kind, null, true, min, max);
+            descriptor.RebuildRequired = false;
+            descriptor.EditCommand = CommandKind.EditRpField;
+            descriptor.EditPhase = CommandPhase.Immediate;
+            descriptor.CommandKeyPrefix = "rp:";
+            descriptor.Tooltip = label + " (applies live without rebuilding HDRP)";
+            return descriptor;
         }
 
         private static RpFieldDescriptor Descriptor(string id, string group, string label, RpValueKind kind, string gate, bool editable, double min, double max)

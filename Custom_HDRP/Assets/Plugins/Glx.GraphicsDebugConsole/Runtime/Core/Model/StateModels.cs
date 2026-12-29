@@ -108,9 +108,30 @@ namespace Glx.GraphicsDebug.Core
         public double Max;
         public double Step;
         public string[] EnumNames;
+        public int[] EnumValues;
         public CommandKind EditCommand = CommandKind.EditRpField;
         public CommandPhase EditPhase = CommandPhase.Pipeline;
         public string CommandKeyPrefix = "rp:";
+
+        public int GetValueForOption(int optionIndex)
+        {
+            if (EnumValues != null)
+                return EnumValues.Length == 0 ? 0 : EnumValues[System.Math.Max(0, System.Math.Min(EnumValues.Length - 1, optionIndex))];
+            return optionIndex;
+        }
+
+        public int GetOptionForValue(object value)
+        {
+            int intValue = value == null ? 0 : System.Convert.ToInt32(value);
+            if (EnumValues == null)
+                return intValue;
+            for (int i = 0; i < EnumValues.Length; i++)
+            {
+                if (EnumValues[i] == intValue)
+                    return i;
+            }
+            return 0;
+        }
     }
 
     public sealed class RpFieldEdit
@@ -470,7 +491,19 @@ namespace Glx.GraphicsDebug.Core
                    left.EditCommand == right.EditCommand &&
                    left.EditPhase == right.EditPhase &&
                    string.Equals(left.CommandKeyPrefix, right.CommandKeyPrefix, StringComparison.Ordinal) &&
-                   StringListsEqual(left.EnumNames, right.EnumNames);
+                   StringListsEqual(left.EnumNames, right.EnumNames) &&
+                   IntListsEqual(left.EnumValues, right.EnumValues);
+        }
+
+        private static bool IntListsEqual(IReadOnlyList<int> left, IReadOnlyList<int> right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null || left.Count != right.Count) return false;
+            for (int i = 0; i < left.Count; ++i)
+            {
+                if (left[i] != right[i]) return false;
+            }
+            return true;
         }
 
         private static bool StringListsEqual(IReadOnlyList<string> left, IReadOnlyList<string> right)

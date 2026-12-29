@@ -62,7 +62,7 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
         {
             string log = null;
             var backend = new HdrpPipelineBackend(null, message => log = message);
-            string readOnlyId = "dynamicRes.dynamicResolutionSettings";
+            string readOnlyId = "rendering.msaaSampleCount";
             RpBinding binding = RpTunableCatalog.Find(readOnlyId);
             Assert.IsNotNull(binding);
             Assert.IsFalse(binding.Descriptor.Editable);

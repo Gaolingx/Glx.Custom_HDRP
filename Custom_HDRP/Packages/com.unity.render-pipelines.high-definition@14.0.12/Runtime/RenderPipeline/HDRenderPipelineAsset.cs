@@ -101,6 +101,27 @@ namespace UnityEngine.Rendering.HighDefinition
         /// </summary>
         public RenderPipelineSettings currentPlatformRenderPipelineSettings { get => m_RenderPipelineSettings ; set { m_RenderPipelineSettings = value; OnValidate(); } }
 
+        /// <summary>
+        /// Updates dynamic resolution and DLSS-RR settings in place without invoking OnValidate, so the HDRP instance is not rebuilt.
+        /// </summary>
+        public void ApplyRuntimeDynamicResolutionSettings(
+            in GlobalDynamicResolutionSettings settings,
+            bool allowDLSSRayReconstruction,
+            bool allowDLSSRRPresent,
+            float dlssRRRenderScale,
+            Glx.DLSSRR.Contracts.DlssRRPreset dlssRRPreset)
+        {
+            m_RenderPipelineSettings.dynamicResolutionSettings = settings;
+            m_RenderPipelineSettings.allowDLSSRayReconstruction = allowDLSSRayReconstruction;
+            m_RenderPipelineSettings.allowDLSSRRPresent = allowDLSSRRPresent;
+            m_RenderPipelineSettings.dlssRRRenderScale = dlssRRRenderScale;
+            m_RenderPipelineSettings.dlssRRPreset = dlssRRPreset;
+#if UNITY_EDITOR
+            if (Application.isPlaying)
+                SetPlayModeStreamlineSRQuality(settings.DLSSPerfQualitySetting);
+#endif
+        }
+
         internal GlobalDynamicResolutionSettings effectiveDynamicResolutionSettings
         {
             get

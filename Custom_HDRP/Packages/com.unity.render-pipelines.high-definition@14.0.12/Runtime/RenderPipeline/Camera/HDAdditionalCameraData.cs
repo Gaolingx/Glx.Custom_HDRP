@@ -407,6 +407,9 @@ namespace UnityEngine.Rendering.HighDefinition
         [ExcludeCopy]
         internal bool streamlineSRRouteActive = false;
 
+        public bool streamlineSRActive => streamlineSRRouteActive;
+        public string streamlineSRRejectionName => streamlineSRRejection.ToString();
+
         [ExcludeCopy]
         internal Vector2Int streamlineSRPlannedInput;
 

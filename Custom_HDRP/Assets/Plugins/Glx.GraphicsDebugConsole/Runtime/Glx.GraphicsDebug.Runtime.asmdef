@@ -6,6 +6,8 @@
     "Glx.GraphicsDebug.UI",
     "Unity.RenderPipelines.HighDefinition.Runtime",
     "Unity.RenderPipelines.Core.Runtime",
+    "Glx.DLSSRR.Contracts",
+    "Glx.DLSSRR.Runtime",
     "UnityEngine.UI",
     "Unity.TextMeshPro",
     "IngameDebugConsole.Runtime"

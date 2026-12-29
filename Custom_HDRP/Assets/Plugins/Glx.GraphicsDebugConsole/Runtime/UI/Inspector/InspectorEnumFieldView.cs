@@ -46,7 +46,7 @@ namespace Glx.GraphicsDebug.UI
                 labelText.text = DisplayLabel(state);
             SyncOptions(state.Descriptor);
             object displayed = DisplayedValue(state);
-            int selected = RpValueFormatter.ToInt(displayed);
+            int selected = state.Descriptor.GetOptionForValue(displayed);
             int count = dropdown != null ? dropdown.options.Count : 0;
             if (count > 0)
                 selected = Mathf.Clamp(selected, 0, count - 1);
@@ -114,7 +114,7 @@ namespace Glx.GraphicsDebug.UI
                 return;
             if (_descriptor.EnumNames != null && (index < 0 || index >= _descriptor.EnumNames.Length))
                 return;
-            _commands.Send(new DebugCommand(_descriptor.EditCommand, _descriptor.EditPhase, _commandKey, index));
+            _commands.Send(new DebugCommand(_descriptor.EditCommand, _descriptor.EditPhase, _commandKey, _descriptor.GetValueForOption(index)));
         }
     }
 }

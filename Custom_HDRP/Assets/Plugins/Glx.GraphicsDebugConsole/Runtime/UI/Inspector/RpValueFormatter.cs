@@ -12,7 +12,7 @@ namespace Glx.GraphicsDebug.UI
                 return "N/A";
             if (descriptor != null && descriptor.Kind == RpValueKind.Enum)
             {
-                int index = ToInt(value);
+                int index = descriptor.GetOptionForValue(value);
                 if (descriptor.EnumNames != null && index >= 0 && index < descriptor.EnumNames.Length)
                     return descriptor.EnumNames[index];
                 return index.ToString(CultureInfo.InvariantCulture);
