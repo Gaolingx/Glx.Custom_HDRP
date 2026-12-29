@@ -53,7 +53,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
             disabled.currentPlatformRenderPipelineSettings = settings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
+            settings.dlssResolutionMode = DlssResolutionMode.Preset;
+            settings.dlssResolutionPreset = DlssResolutionPreset.Quality;
             enabled.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend { RenderWidth = 1280, RenderHeight = 720 };
@@ -102,15 +103,31 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
 
                 Render("asset-enabled-drives-request", enabled, true, 1280, 720);
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
-                Render("preflight-missing-profile-falls-back-classic", enabled, false, 1440, 810);
-                Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.GetCameraSnapshot(camera.GetInstanceID()).RequestedMode);
+
+                // Reject the RR candidate with an out-of-range custom scale; Classic software DRS restores 75%.
+                var rejectedSettings = enabled.currentPlatformRenderPipelineSettings;
+                rejectedSettings.dlssResolutionMode = DlssResolutionMode.CustomScale;
+                rejectedSettings.dlssResolutionCustomScale = 0.5f;
+                enabled.currentPlatformRenderPipelineSettings = rejectedSettings;
+                Render("preflight-resolution-reject-falls-back-classic", enabled, false, 1440, 810);
+                var rejected = service.GetCameraSnapshot(camera.GetInstanceID());
+                StringAssert.Contains("output=1920x1080 scale=0.5 input=960x540", rejected.FailureReason);
+                Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, rejected.LastExecutionOutcome);
                 Assert.IsTrue(DlssRRUserSettings.SetFollowPipelineAsset(false));
                 Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
                 Render("follow-pipeline-unchecked-restores-classic", enabled, false, 1440, 810);
                 Assert.IsTrue(DlssRRUserSettings.SetFollowPipelineAsset(true));
                 Assert.AreEqual(DlssRRRequestedMode.RayReconstruction, service.RequestedMode);
+                Render("follow-pipeline-checked-keeps-rejected-candidate", enabled, false, 1440, 810);
+                rejectedSettings.dlssResolutionMode = DlssResolutionMode.Preset;
+                enabled.currentPlatformRenderPipelineSettings = rejectedSettings;
                 Render("follow-pipeline-checked-restores-candidate", enabled, true, 1280, 720);
-                Render("follow-pipeline-preflight-falls-back-classic", enabled, false, 1440, 810);
+                rejectedSettings.dlssResolutionMode = DlssResolutionMode.CustomScale;
+                rejectedSettings.dlssResolutionCustomScale = 0.5f;
+                enabled.currentPlatformRenderPipelineSettings = rejectedSettings;
+                Render("follow-pipeline-rejection-falls-back-classic", enabled, false, 1440, 810);
+                rejectedSettings.dlssResolutionMode = DlssResolutionMode.Preset;
+                enabled.currentPlatformRenderPipelineSettings = rejectedSettings;
                 Render("asset-disabled-drives-off", disabled, false, 1440, 810);
                 Assert.AreEqual(DlssRRRequestedMode.Off, service.RequestedMode);
             }
@@ -155,7 +172,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
             settings.dynamicResolutionSettings = drs;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = false;
-            settings.dlssRRRenderScale = 0.5f;
+            settings.dlssResolutionMode = DlssResolutionMode.CustomScale;
+            settings.dlssResolutionPreset = DlssResolutionPreset.Quality;
+            settings.dlssResolutionCustomScale = 0.5f;
             settings.dlssRRPreset = DlssRRPreset.F;
             asset.currentPlatformRenderPipelineSettings = settings;
 
@@ -210,7 +229,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
                 Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts);
 
                 settings.dlssRRPreset = DlssRRPreset.Default;
-                settings.dlssRRRenderScale = 0.25f;
+                settings.dlssResolutionCustomScale = 0.25f;
                 asset.currentPlatformRenderPipelineSettings = settings;
                 camera.Render();
                 hd = HDCamera.GetOrCreate(camera);

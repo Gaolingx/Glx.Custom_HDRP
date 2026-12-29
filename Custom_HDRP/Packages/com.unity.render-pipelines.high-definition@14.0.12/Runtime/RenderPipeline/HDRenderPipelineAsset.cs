@@ -102,53 +102,46 @@ namespace UnityEngine.Rendering.HighDefinition
         public RenderPipelineSettings currentPlatformRenderPipelineSettings { get => m_RenderPipelineSettings ; set { m_RenderPipelineSettings = value; OnValidate(); } }
 
         /// <summary>
-        /// Updates dynamic resolution and DLSS-RR settings in place without invoking OnValidate, so the HDRP instance is not rebuilt.
+        /// Updates dynamic resolution and DLSS settings in place without invoking OnValidate, so the HDRP instance is not rebuilt.
         /// </summary>
         public void ApplyRuntimeDynamicResolutionSettings(
             in GlobalDynamicResolutionSettings settings,
             bool allowDLSSRayReconstruction,
             bool allowDLSSRRPresent,
-            float dlssRRRenderScale,
-            Glx.DLSSRR.Contracts.DlssRRPreset dlssRRPreset)
+            Glx.DLSSRR.Contracts.DlssRRPreset dlssRRPreset,
+            Glx.DLSSRR.Contracts.DlssResolutionMode dlssResolutionMode,
+            Glx.DLSSRR.Contracts.DlssResolutionPreset dlssResolutionPreset,
+            float dlssResolutionCustomScale,
+            bool dlssRRUseCustomContentProfile,
+            ulong dlssRRContentProfileId,
+            uint dlssRRContentProfileVersion,
+            uint dlssRRContentProfileProducerVersion,
+            Glx.DLSSRR.Contracts.DlssRRRenderableClass dlssRRContentSupportedClasses,
+            Glx.DLSSRR.Contracts.DlssRRTransparencyPolicy dlssRRContentTransparencyPolicy,
+            bool dlssRRContentSssGuideExpected,
+            bool dlssRRContentRtSssGuideExpected,
+            bool dlssRRContentSpecularHitDistanceExpected)
         {
             m_RenderPipelineSettings.dynamicResolutionSettings = settings;
             m_RenderPipelineSettings.allowDLSSRayReconstruction = allowDLSSRayReconstruction;
             m_RenderPipelineSettings.allowDLSSRRPresent = allowDLSSRRPresent;
-            m_RenderPipelineSettings.dlssRRRenderScale = dlssRRRenderScale;
             m_RenderPipelineSettings.dlssRRPreset = dlssRRPreset;
-#if UNITY_EDITOR
-            if (Application.isPlaying)
-                SetPlayModeStreamlineSRQuality(settings.DLSSPerfQualitySetting);
-#endif
+            m_RenderPipelineSettings.dlssResolutionMode = dlssResolutionMode;
+            m_RenderPipelineSettings.dlssResolutionPreset = dlssResolutionPreset;
+            m_RenderPipelineSettings.dlssResolutionCustomScale = dlssResolutionCustomScale;
+            m_RenderPipelineSettings.dlssRRUseCustomContentProfile = dlssRRUseCustomContentProfile;
+            m_RenderPipelineSettings.dlssRRContentProfileId = dlssRRContentProfileId;
+            m_RenderPipelineSettings.dlssRRContentProfileVersion = dlssRRContentProfileVersion;
+            m_RenderPipelineSettings.dlssRRContentProfileProducerVersion = dlssRRContentProfileProducerVersion;
+            m_RenderPipelineSettings.dlssRRContentSupportedClasses = dlssRRContentSupportedClasses;
+            m_RenderPipelineSettings.dlssRRContentTransparencyPolicy = dlssRRContentTransparencyPolicy;
+            m_RenderPipelineSettings.dlssRRContentSssGuideExpected = dlssRRContentSssGuideExpected;
+            m_RenderPipelineSettings.dlssRRContentRtSssGuideExpected = dlssRRContentRtSssGuideExpected;
+            m_RenderPipelineSettings.dlssRRContentSpecularHitDistanceExpected = dlssRRContentSpecularHitDistanceExpected;
         }
 
-        internal GlobalDynamicResolutionSettings effectiveDynamicResolutionSettings
-        {
-            get
-            {
-                var settings = m_RenderPipelineSettings.dynamicResolutionSettings;
-#if UNITY_EDITOR
-                if (Application.isPlaying && s_PlayModeStreamlineSRQualities.TryGetValue(this, out uint quality))
-                    settings.DLSSPerfQualitySetting = quality;
-#endif
-                return settings;
-            }
-        }
-
-#if UNITY_EDITOR
-        static readonly Dictionary<HDRenderPipelineAsset, uint> s_PlayModeStreamlineSRQualities = new();
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetPlayModeStreamlineSRQualities() => s_PlayModeStreamlineSRQualities.Clear();
-
-        internal void SetPlayModeStreamlineSRQuality(uint quality)
-        {
-            if (quality == m_RenderPipelineSettings.dynamicResolutionSettings.DLSSPerfQualitySetting)
-                s_PlayModeStreamlineSRQualities.Remove(this);
-            else
-                s_PlayModeStreamlineSRQualities[this] = quality;
-        }
-#endif
+        internal GlobalDynamicResolutionSettings effectiveDynamicResolutionSettings =>
+            m_RenderPipelineSettings.dynamicResolutionSettings;
 
         internal void TurnOffRayTracing()
         {

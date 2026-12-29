@@ -353,19 +353,19 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.IsFalse(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,
                 out _, out _, out var code, out var reason));
             Assert.AreEqual((int)RRResult.InvalidArg, code);
-            StringAssert.Contains("outside allowed", reason);
+            StringAssert.Contains("input=2560x1440 optimal=1280x720 allowed=960x540..1920x1080", reason);
 
             service.SetRequestedInputSize(1601, 900);
             Assert.IsFalse(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,
                 out _, out _, out code, out reason));
             Assert.AreEqual((int)RRResult.InvalidArg, code);
-            StringAssert.Contains("even", reason);
+            StringAssert.Contains("input=1601x900", reason);
 
             service.SetRequestedInputSize(1600, 0);
             Assert.IsFalse(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,
                 out _, out _, out code, out reason));
             Assert.AreEqual((int)RRResult.InvalidArg, code);
-            StringAssert.Contains("both width and height", reason);
+            StringAssert.Contains("input=1600x0", reason);
 
             service.SetRequestedInputSize(0, 0);
             Assert.IsTrue(service.TryGetOptimalSettings(1920, 1080, DlssRRQualityMode.Quality,

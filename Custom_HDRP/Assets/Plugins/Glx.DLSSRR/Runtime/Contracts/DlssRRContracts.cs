@@ -494,6 +494,14 @@ namespace Glx.DLSSRR.Contracts
         void ReportCameraState(int cameraId, DlssRRActiveMode activeMode, DlssRRAvailability availability, DlssRRExecutionOutcome outcome, int failureCode, string reason);
     }
 
+    // Optional diagnostics surface used by the unified DLSS settings panel.
+    public interface IDlssRRResolutionRangeService
+    {
+        bool TryGetInputSizeRange(uint outputWidth, uint outputHeight, DlssRRQualityMode mode,
+            out uint optimalWidth, out uint optimalHeight, out uint minWidth, out uint minHeight,
+            out uint maxWidth, out uint maxHeight, out int failureCode, out string reason);
+    }
+
     public static class DlssRRServiceRegistry
     {
         public static IDlssRRRuntimeService Service { get; private set; }

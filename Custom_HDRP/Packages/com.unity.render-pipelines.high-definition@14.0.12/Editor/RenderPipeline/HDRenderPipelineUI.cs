@@ -496,7 +496,7 @@ namespace UnityEditor.Rendering.HighDefinition
                 serialized.renderPipelineSettings.lightLoopSettings.maxLightsPerClusterCell.intValue = Mathf.Clamp(serialized.renderPipelineSettings.lightLoopSettings.maxLightsPerClusterCell.intValue, 1, HDRenderPipeline.k_MaxLightsPerClusterCell);
         }
 
-        enum UpscalerMode
+        internal enum UpscalerMode
         {
             Off,
             DynamicResolution,
@@ -597,48 +597,27 @@ namespace UnityEditor.Rendering.HighDefinition
                 return;
             }
 
-            if (mode == UpscalerMode.DLSSRayReconstruction)
+            if (mode == UpscalerMode.DLSSRayReconstruction || mode == UpscalerMode.DLSSSuperResolution)
             {
-                using (new EditorGUI.IndentLevelScope())
+                Drawer_UnifiedDlssSettings(serialized, owner, mode);
+                if (mode == UpscalerMode.DLSSRayReconstruction)
                 {
-                    EditorGUILayout.PropertyField(pipeline.dlssRRRenderScale, s_RRRenderScale);
-                    EditorGUILayout.PropertyField(pipeline.dlssRRPreset, s_RRPreset);
-                }
-                if (!rrPresent.boolValue && !rrPresent.hasMultipleDifferentValues)
-                {
-                    EditorGUILayout.HelpBox(L10n.Tr("DLSS-RR Present is disabled in this legacy asset, so Ray Reconstruction falls back to Classic. DLSS-RR Present is implied by the DLSS Ray Reconstruction upscaler mode."), MessageType.Warning);
-                    if (GUILayout.Button(L10n.Tr("Enable DLSS-RR Present")))
+                    if (!rrPresent.boolValue && !rrPresent.hasMultipleDifferentValues)
                     {
-                        rrPresent.boolValue = true;
-                        serialized.Apply();
+                        EditorGUILayout.HelpBox(L10n.Tr("DLSS-RR Present is disabled in this legacy asset, so Ray Reconstruction falls back to Classic. DLSS-RR Present is implied by the DLSS Ray Reconstruction upscaler mode."), MessageType.Warning);
+                        if (GUILayout.Button(L10n.Tr("Enable DLSS-RR Present")))
+                        {
+                            rrPresent.boolValue = true;
+                            serialized.Apply();
+                        }
+                    }
+                    else
+                    {
+                        EditorGUILayout.HelpBox(L10n.Tr("DLSS Ray Reconstruction requires Windows D3D12, Ray Tracing with SSR and SSGI, and an eligible primary Game camera with post-processing. If any requirement or backend is missing, rendering falls back to Classic."), MessageType.Info);
                     }
                 }
                 else
                 {
-                    EditorGUILayout.HelpBox(L10n.Tr("DLSS Ray Reconstruction requires Windows D3D12, Ray Tracing with SSR and SSGI, and an eligible primary Game camera with post-processing. If any requirement or backend is missing, rendering falls back to Classic."), MessageType.Info);
-                }
-                return;
-            }
-
-            using (new EditorGUI.IndentLevelScope())
-            {
-                if (mode == UpscalerMode.DLSSSuperResolution)
-                {
-                    using (new EditorGUI.IndentLevelScope())
-                    {
-                        if (Application.isPlaying && !serialized.serializedObject.isEditingMultipleObjects &&
-                            owner.target is HDRenderPipelineAsset asset && asset == HDRenderPipeline.currentAsset)
-                        {
-                            int quality = (int)asset.effectiveDynamicResolutionSettings.DLSSPerfQualitySetting;
-                            int selected = EditorGUILayout.IntPopup(s_PlayModeSRQuality, quality, Styles.DLSSQualityNames, Styles.DLSSQualityValues);
-                            if (selected != quality)
-                                asset.SetPlayModeStreamlineSRQuality((uint)selected);
-                        }
-                        else
-                            EditorGUILayout.IntPopup(drs.DLSSPerfQualitySetting, Styles.DLSSQualityNames, Styles.DLSSQualityValues, Styles.DLSSQualitySettingContent);
-                        EditorGUILayout.IntPopup(drs.DLSSInjectionPoint, Styles.DLSSInjectionPointNames, Styles.DLSSInjectionPointValues, Styles.DLSSInjectionPoint);
-                        EditorGUILayout.PropertyField(drs.DLSSUseOptimalSettings, Styles.DLSSUseOptimalSettingsContent);
-                    }
                     if (!drs.enabled.boolValue && !drs.enabled.hasMultipleDifferentValues)
                     {
                         EditorGUILayout.HelpBox(L10n.Tr(k_LegacyModeRepairMessage), MessageType.Warning);
@@ -651,7 +630,12 @@ namespace UnityEditor.Rendering.HighDefinition
                     if (!drs.enableDLSS.hasMultipleDifferentValues && !HDRenderPipeline.StreamlineSRBackendReady)
                         EditorGUILayout.HelpBox(L10n.Tr("DLSS Super Resolution is enabled on this asset, but this host has no usable Streamline SR execution backend. HDRP keeps its configured upscaler."), MessageType.Info);
                 }
-                else if (mode == UpscalerMode.TAAU)
+                return;
+            }
+
+            using (new EditorGUI.IndentLevelScope())
+            {
+                if (mode == UpscalerMode.TAAU)
                 {
                     EditorGUILayout.HelpBox(L10n.Tr("TAA Upscale uses temporal anti-aliasing as the upscaler. Camera antialiasing is forced to TAA."), MessageType.Info);
                 }

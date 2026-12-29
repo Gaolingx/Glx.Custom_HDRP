@@ -80,8 +80,19 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             public GlobalDynamicResolutionSettings Settings;
             public bool AllowRayReconstruction;
             public bool AllowRayReconstructionPresent;
-            public float RRRenderScale;
             public DlssRRPreset RRPreset;
+            public DlssResolutionMode ResolutionMode;
+            public DlssResolutionPreset ResolutionPreset;
+            public float ResolutionCustomScale;
+            public bool UseCustomContentProfile;
+            public ulong ContentProfileId;
+            public uint ContentProfileVersion;
+            public uint ContentProfileProducerVersion;
+            public DlssRRRenderableClass ContentSupportedClasses;
+            public DlssRRTransparencyPolicy ContentTransparencyPolicy;
+            public bool ContentSssGuideExpected;
+            public bool ContentRtSssGuideExpected;
+            public bool ContentSpecularHitDistanceExpected;
             public bool HasFollowPrefOriginal;
             public bool FollowPrefOriginal;
             public readonly Dictionary<int, CameraDrPermissions> Cameras = new Dictionary<int, CameraDrPermissions>();
@@ -402,15 +413,29 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                 rrService?.SetPipelineAllowsRayReconstruction(settings.allowDLSSRayReconstruction);
             }
 
+            bool srResolutionField = string.Equals(fieldId, "dynamicRes.dlssResolutionMode", StringComparison.Ordinal) ||
+                string.Equals(fieldId, "dynamicRes.dlssResolutionPreset", StringComparison.Ordinal) ||
+                string.Equals(fieldId, "dynamicRes.dlssResolutionCustomScale", StringComparison.Ordinal);
             if (settings.dynamicResolutionSettings.enabled || mode == 4)
-                EnsureCameraDrPermissions(baseline, mode == 3 || string.Equals(fieldId, "dynamicRes.DLSSPerfQualitySetting", StringComparison.Ordinal));
+                EnsureCameraDrPermissions(baseline, mode == 3 && srResolutionField);
 
             current.Asset.ApplyRuntimeDynamicResolutionSettings(
                 settings.dynamicResolutionSettings,
                 settings.allowDLSSRayReconstruction,
                 settings.allowDLSSRRPresent,
-                settings.dlssRRRenderScale,
-                settings.dlssRRPreset);
+                settings.dlssRRPreset,
+                settings.dlssResolutionMode,
+                settings.dlssResolutionPreset,
+                settings.dlssResolutionCustomScale,
+                settings.dlssRRUseCustomContentProfile,
+                settings.dlssRRContentProfileId,
+                settings.dlssRRContentProfileVersion,
+                settings.dlssRRContentProfileProducerVersion,
+                settings.dlssRRContentSupportedClasses,
+                settings.dlssRRContentTransparencyPolicy,
+                settings.dlssRRContentSssGuideExpected,
+                settings.dlssRRContentRtSssGuideExpected,
+                settings.dlssRRContentSpecularHitDistanceExpected);
 
             if (_drafts.TryGetValue(current.AssetId, out var drafts))
                 drafts.Remove(fieldId);
@@ -430,8 +455,19 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                 Settings = settings.dynamicResolutionSettings,
                 AllowRayReconstruction = settings.allowDLSSRayReconstruction,
                 AllowRayReconstructionPresent = settings.allowDLSSRRPresent,
-                RRRenderScale = settings.dlssRRRenderScale,
-                RRPreset = settings.dlssRRPreset
+                RRPreset = settings.dlssRRPreset,
+                ResolutionMode = settings.dlssResolutionMode,
+                ResolutionPreset = settings.dlssResolutionPreset,
+                ResolutionCustomScale = settings.dlssResolutionCustomScale,
+                UseCustomContentProfile = settings.dlssRRUseCustomContentProfile,
+                ContentProfileId = settings.dlssRRContentProfileId,
+                ContentProfileVersion = settings.dlssRRContentProfileVersion,
+                ContentProfileProducerVersion = settings.dlssRRContentProfileProducerVersion,
+                ContentSupportedClasses = settings.dlssRRContentSupportedClasses,
+                ContentTransparencyPolicy = settings.dlssRRContentTransparencyPolicy,
+                ContentSssGuideExpected = settings.dlssRRContentSssGuideExpected,
+                ContentRtSssGuideExpected = settings.dlssRRContentRtSssGuideExpected,
+                ContentSpecularHitDistanceExpected = settings.dlssRRContentSpecularHitDistanceExpected
             };
             _drBaselines[id] = baseline;
             return baseline;
@@ -483,8 +519,19 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                 baseline.Settings,
                 baseline.AllowRayReconstruction,
                 baseline.AllowRayReconstructionPresent,
-                baseline.RRRenderScale,
-                baseline.RRPreset);
+                baseline.RRPreset,
+                baseline.ResolutionMode,
+                baseline.ResolutionPreset,
+                baseline.ResolutionCustomScale,
+                baseline.UseCustomContentProfile,
+                baseline.ContentProfileId,
+                baseline.ContentProfileVersion,
+                baseline.ContentProfileProducerVersion,
+                baseline.ContentSupportedClasses,
+                baseline.ContentTransparencyPolicy,
+                baseline.ContentSssGuideExpected,
+                baseline.ContentRtSssGuideExpected,
+                baseline.ContentSpecularHitDistanceExpected);
 
             if (baseline.HasFollowPrefOriginal)
             {
@@ -523,10 +570,14 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             switch (kind)
             {
                 case RpValueKind.Bool:
+                case RpValueKind.BoolScalable:
                     return value is bool;
                 case RpValueKind.Float:
+                case RpValueKind.FloatScalable:
                     return value is float;
                 case RpValueKind.Enum:
+                case RpValueKind.Int:
+                case RpValueKind.IntScalable:
                     return value is int;
                 default:
                     return false;

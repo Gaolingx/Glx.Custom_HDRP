@@ -35,7 +35,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPB
             legacy.currentPlatformRenderPipelineSettings = settings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
+            settings.dlssResolutionMode = DlssResolutionMode.Preset;
+            settings.dlssResolutionPreset = DlssResolutionPreset.Quality;
             optedIn.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend { RenderWidth = 320, RenderHeight = 240 };

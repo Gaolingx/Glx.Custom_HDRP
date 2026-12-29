@@ -1,3 +1,4 @@
+using Glx.DLSSRR.Contracts;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -26,11 +27,20 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
                 "dynamicRes.maxPercentage",
                 "dynamicRes.dynResType",
                 RpTunableCatalog.UpsampleFilterFieldId,
-                "dynamicRes.DLSSPerfQualitySetting",
-                "dynamicRes.DLSSUseOptimalSettings",
                 "dynamicRes.DLSSInjectionPoint",
-                "dynamicRes.dlssRRRenderScale",
-                "dynamicRes.dlssRRPreset"
+                "dynamicRes.dlssResolutionMode",
+                "dynamicRes.dlssResolutionPreset",
+                "dynamicRes.dlssResolutionCustomScale",
+                "dynamicRes.dlssRRPreset",
+                "dynamicRes.dlssRRUseCustomContentProfile",
+                "dynamicRes.dlssRRContentProfileId",
+                "dynamicRes.dlssRRContentProfileVersion",
+                "dynamicRes.dlssRRContentProfileProducerVersion",
+                "dynamicRes.dlssRRContentSupportedClassMask",
+                "dynamicRes.dlssRRContentTransparencyPolicy",
+                "dynamicRes.dlssRRContentSssGuideExpected",
+                "dynamicRes.dlssRRContentRtSssGuideExpected",
+                "dynamicRes.dlssRRContentSpecularHitDistanceExpected"
             };
 
             for (int i = 0; i < liveIds.Length; i++)
@@ -152,8 +162,82 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
             RenderPipelineSettings restored = asset.currentPlatformRenderPipelineSettings;
             Assert.AreEqual(original.dynamicResolutionSettings, restored.dynamicResolutionSettings);
             Assert.AreEqual(original.allowDLSSRayReconstruction, restored.allowDLSSRayReconstruction);
-            Assert.AreEqual(original.dlssRRRenderScale, restored.dlssRRRenderScale);
+            Assert.AreEqual(original.dlssResolutionMode, restored.dlssResolutionMode);
+            Assert.AreEqual(original.dlssResolutionPreset, restored.dlssResolutionPreset);
+            Assert.AreEqual(original.dlssResolutionCustomScale, restored.dlssResolutionCustomScale);
             Assert.AreEqual(original.dlssRRPreset, restored.dlssRRPreset);
+            Assert.AreEqual(original.dlssRRUseCustomContentProfile, restored.dlssRRUseCustomContentProfile);
+            Assert.AreEqual(original.dlssRRContentProfileId, restored.dlssRRContentProfileId);
+            Assert.AreEqual(original.dlssRRContentProfileVersion, restored.dlssRRContentProfileVersion);
+            Assert.AreEqual(original.dlssRRContentProfileProducerVersion, restored.dlssRRContentProfileProducerVersion);
+            Assert.AreEqual(original.dlssRRContentSupportedClasses, restored.dlssRRContentSupportedClasses);
+            Assert.AreEqual(original.dlssRRContentTransparencyPolicy, restored.dlssRRContentTransparencyPolicy);
+            Assert.AreEqual(original.dlssRRContentSssGuideExpected, restored.dlssRRContentSssGuideExpected);
+            Assert.AreEqual(original.dlssRRContentRtSssGuideExpected, restored.dlssRRContentRtSssGuideExpected);
+            Assert.AreEqual(original.dlssRRContentSpecularHitDistanceExpected, restored.dlssRRContentSpecularHitDistanceExpected);
+        }
+
+        [Test]
+        public void UnifiedDlssFieldsApplyLiveAndRestoreBaseline()
+        {
+            HDRenderPipelineAsset asset = GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;
+            if (asset == null)
+                Assert.Ignore("An HDRP asset must be active for live DRS tests.");
+
+            RenderPipelineSettings original = asset.currentPlatformRenderPipelineSettings;
+            var backend = new HdrpPipelineBackend(null, null, null, () => asset);
+            int assetId = asset.GetInstanceID();
+            try
+            {
+                backend.ApplyBatch(new[]
+                {
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssResolutionMode", 1),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssResolutionPreset", 2),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssResolutionCustomScale", 0.5f),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssRRUseCustomContentProfile", true),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssRRContentProfileId", 7),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssRRContentProfileVersion", 3),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssRRContentProfileProducerVersion", 1),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssRRContentSupportedClassMask", 1),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssRRContentTransparencyPolicy", 1),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssRRContentSssGuideExpected", true),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssRRContentRtSssGuideExpected", false),
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Immediate, "rp:dynamicRes.dlssRRContentSpecularHitDistanceExpected", true)
+                });
+
+                RenderPipelineSettings current = asset.currentPlatformRenderPipelineSettings;
+                Assert.AreEqual(DlssResolutionMode.CustomScale, current.dlssResolutionMode);
+                Assert.AreEqual(DlssResolutionPreset.Quality, current.dlssResolutionPreset);
+                Assert.AreEqual(0.5f, current.dlssResolutionCustomScale);
+                Assert.IsTrue(current.dlssRRUseCustomContentProfile);
+                Assert.AreEqual(7UL, current.dlssRRContentProfileId);
+                Assert.AreEqual(3u, current.dlssRRContentProfileVersion);
+                Assert.AreEqual(1u, current.dlssRRContentProfileProducerVersion);
+                Assert.AreEqual(DlssRRRenderableClass.DeferredLit, current.dlssRRContentSupportedClasses);
+                Assert.AreEqual(DlssRRTransparencyPolicy.ColorBeforeTransparency, current.dlssRRContentTransparencyPolicy);
+                Assert.IsTrue(current.dlssRRContentSssGuideExpected);
+                Assert.IsFalse(current.dlssRRContentRtSssGuideExpected);
+                Assert.IsTrue(current.dlssRRContentSpecularHitDistanceExpected);
+
+                Assert.IsFalse(backend.RestoreOriginal(assetId, Time.frameCount));
+                RenderPipelineSettings restored = asset.currentPlatformRenderPipelineSettings;
+                Assert.AreEqual(original.dlssResolutionMode, restored.dlssResolutionMode);
+                Assert.AreEqual(original.dlssResolutionPreset, restored.dlssResolutionPreset);
+                Assert.AreEqual(original.dlssResolutionCustomScale, restored.dlssResolutionCustomScale);
+                Assert.AreEqual(original.dlssRRUseCustomContentProfile, restored.dlssRRUseCustomContentProfile);
+                Assert.AreEqual(original.dlssRRContentProfileId, restored.dlssRRContentProfileId);
+                Assert.AreEqual(original.dlssRRContentProfileVersion, restored.dlssRRContentProfileVersion);
+                Assert.AreEqual(original.dlssRRContentProfileProducerVersion, restored.dlssRRContentProfileProducerVersion);
+                Assert.AreEqual(original.dlssRRContentSupportedClasses, restored.dlssRRContentSupportedClasses);
+                Assert.AreEqual(original.dlssRRContentTransparencyPolicy, restored.dlssRRContentTransparencyPolicy);
+                Assert.AreEqual(original.dlssRRContentSssGuideExpected, restored.dlssRRContentSssGuideExpected);
+                Assert.AreEqual(original.dlssRRContentRtSssGuideExpected, restored.dlssRRContentRtSssGuideExpected);
+                Assert.AreEqual(original.dlssRRContentSpecularHitDistanceExpected, restored.dlssRRContentSpecularHitDistanceExpected);
+            }
+            finally
+            {
+                backend.RestoreAll(Time.frameCount);
+            }
         }
 
         [Test]

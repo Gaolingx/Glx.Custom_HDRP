@@ -139,8 +139,12 @@ namespace Glx.DLSSRR.Tests.EditMode
                 var camera = go.AddComponent<Camera>();
                 camera.cameraType = cameraType;
                 var cameraData = go.AddComponent(cameraDataType);
+                var pipelineSettingsType = Type.GetType("UnityEngine.Rendering.HighDefinition.RenderPipelineSettings" + hdrp, true);
+                var pipelineSettings = pipelineSettingsType.GetMethod("NewDefault",
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                    .Invoke(null, null);
                 var settings = Activator.CreateInstance(chooseClassic.GetParameters()[2].ParameterType);
-                Assert.That(chooseClassic.Invoke(null, new[] { cameraData, camera, settings, false, false }), Is.EqualTo(classic));
+                Assert.That(chooseClassic.Invoke(null, new[] { cameraData, camera, settings, pipelineSettings, false, false }), Is.EqualTo(classic));
                 Assert.That(route.GetValue(cameraData), Is.False);
                 Assert.That(cameraDataType.GetField("streamlineSRRejection", fields).GetValue(cameraData).ToString(),
                     Is.EqualTo(rejection));
@@ -171,7 +175,13 @@ namespace Glx.DLSSRR.Tests.EditMode
             var settings = Activator.CreateInstance(settingsType);
             settingsType.GetField("enableDLSS").SetValue(settings, expected != "AssetPermissionOff");
             settingsType.GetField("enabled").SetValue(settings, true);
-            settingsType.GetField("DLSSPerfQualitySetting").SetValue(settings, 99u);
+            var pipelineSettingsType = Type.GetType("UnityEngine.Rendering.HighDefinition.RenderPipelineSettings" + hdrp, true);
+            var pipelineSettings = pipelineSettingsType.GetMethod("NewDefault",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(null, null);
+            var presetField = pipelineSettingsType.GetField("dlssResolutionPreset");
+            if (expected == "InvalidQuality")
+                presetField.SetValue(pipelineSettings, Enum.ToObject(presetField.FieldType, 99));
             var point = settingsType.GetField("DLSSInjectionPoint");
             point.SetValue(settings, expected == "InvalidInjectionPoint" ? Enum.ToObject(point.FieldType, 99) : Enum.Parse(point.FieldType, "BeforePost"));
             var go = new GameObject("SR preflight fixture");
@@ -187,7 +197,7 @@ namespace Glx.DLSSRR.Tests.EditMode
                 {
                     var device = expected == "UnsupportedGraphicsHost" ? UnityEngine.Rendering.GraphicsDeviceType.Null : UnityEngine.Rendering.GraphicsDeviceType.Direct3D12;
                     var output = expected == "InvalidOutputExtent" ? Vector2Int.zero : new Vector2Int(1920, 1080);
-                    Assert.That(reject.Invoke(null, new object[] { data, settings, expected != "DynamicResolutionUnavailable",
+                    Assert.That(reject.Invoke(null, new object[] { data, settings, pipelineSettings, expected != "DynamicResolutionUnavailable",
                         expected == "XRNotAdmitted", RuntimePlatform.WindowsEditor, device, output }).ToString(), Is.EqualTo(expected));
                 }
             }

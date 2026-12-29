@@ -4,34 +4,13 @@ using UnityEngine;
 
 namespace Glx.DLSSRR.Runtime
 {
-    [CreateAssetMenu(menuName = "GLX/DLSS RR Content Profile")]
-    public sealed class DlssRRContentProfile : ScriptableObject
-    {
-        public bool certified;
-        public ulong profileId;
-        public uint version, producerVersion;
-        // Unity's enum serializer only supports up to 32 bits; C0 uses ulong.
-        [SerializeField] ulong supportedClassMask;
-        public DlssRRRenderableClass supportedClasses
-        {
-            get => (DlssRRRenderableClass)supportedClassMask;
-            set => supportedClassMask = (ulong)value;
-        }
-        public DlssRRTransparencyPolicy transparencyPolicy;
-        public bool sssGuideExpected, rtSssGuideExpected, specularHitDistanceExpected;
-
-        internal DlssRRContentProfileSnapshot Snapshot => new DlssRRContentProfileSnapshot(profileId, version,
-            producerVersion, supportedClasses, transparencyPolicy, sssGuideExpected, rtSssGuideExpected, specularHitDistanceExpected);
-    }
-
     public sealed partial class DLSSRRRuntimeService
     {
-        sealed class Binding
+        public const ulong DefaultProfileId = ulong.MaxValue;
+
+        sealed class CameraContent
         {
-            public DlssRRContentProfile Asset;
-            public DlssRRContentProfileSnapshot Profile;
-            public DlssRRCameraBinding Source;
-            public bool Certified, ContentCertified;
+            public bool ContentCertified;
             public readonly Dictionary<ulong, DynamicSlot> Dynamic = new Dictionary<ulong, DynamicSlot>();
         }
 
@@ -45,43 +24,61 @@ namespace Glx.DLSSRR.Runtime
             public bool Ready;
         }
 
-        readonly Dictionary<int, Binding> profiles = new Dictionary<int, Binding>();
+        // Single global content profile pushed from the active HDRP pipeline asset.
+        DlssRRContentProfileSnapshot globalProfile;
+        bool globalProfileCustom;
+        readonly Dictionary<int, CameraContent> content = new Dictionary<int, CameraContent>();
         readonly List<Material> dynamicMaterials = new List<Material>();
 
-        public void BindProfile(int cameraId, DlssRRContentProfile asset) => BindProfile(cameraId, asset, null);
+        static DlssRRContentProfileSnapshot SyntheticProfile => new DlssRRContentProfileSnapshot(DefaultProfileId, 1, 1,
+            DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.StackLit | DlssRRRenderableClass.ForwardLit |
+            DlssRRRenderableClass.AlphaTest | DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Particle |
+            DlssRRRenderableClass.Sss | DlssRRRenderableClass.RtSss,
+            DlssRRTransparencyPolicy.ColorBeforeTransparency, true, true, true, stackLitGuideCertified: true);
 
-        public const ulong DefaultProfileId = ulong.MaxValue;
+        static bool SameProfile(in DlssRRContentProfileSnapshot a, in DlssRRContentProfileSnapshot b) =>
+            a.ProfileId == b.ProfileId && a.Version == b.Version && a.ProducerVersion == b.ProducerVersion &&
+            a.SupportedClasses == b.SupportedClasses && a.TransparencyPolicy == b.TransparencyPolicy &&
+            a.SssGuideExpected == b.SssGuideExpected && a.RtSssGuideExpected == b.RtSssGuideExpected &&
+            a.SpecularHitDistanceExpected == b.SpecularHitDistanceExpected &&
+            a.StackLitGuideCertified == b.StackLitGuideCertified;
 
-        internal void BindProfile(int cameraId, DlssRRContentProfile asset, DlssRRCameraBinding source)
+        public void SetPipelineContentProfile(DlssRRContentProfileSnapshot profile, bool custom)
         {
-            if (disposed || cameraId == 0) return;
-            if (!asset) { UnbindProfile(cameraId); return; }
-            // A new binding never inherits registrations or proof from an earlier camera/profile epoch.
-            profiles[cameraId] = new Binding
+            if (disposed) return;
+            if (!custom && !globalProfileCustom) return;
+            if (custom && globalProfileCustom && SameProfile(globalProfile, profile)) return;
+            globalProfile = profile;
+            globalProfileCustom = custom;
+            foreach (var entry in content)
             {
-                Source = source, Asset = asset, Profile = asset.Snapshot, Certified = true
-            };
-            Invalidate(Camera(cameraId));
+                entry.Value.Dynamic.Clear();
+                entry.Value.ContentCertified = false;
+            }
+            ++revision;
+            foreach (var state in cameras.Values) Invalidate(state);
         }
 
-        internal void UnbindProfile(int cameraId, DlssRRCameraBinding source)
-        {
-            if (profiles.TryGetValue(cameraId, out var binding) && ReferenceEquals(binding.Source, source))
-                UnbindProfile(cameraId);
-        }
+        public bool HasCustomContentProfile => globalProfileCustom;
 
-        public void UnbindProfile(int cameraId)
+        public DlssRRContentProfileSnapshot PipelineContentProfile => globalProfileCustom ? globalProfile : SyntheticProfile;
+
+        CameraContent Content(int cameraId, bool create)
         {
-            if (profiles.Remove(cameraId)) Invalidate(Camera(cameraId));
+            if (content.TryGetValue(cameraId, out var existing)) return existing;
+            if (!create) return null;
+            var created = new CameraContent();
+            content[cameraId] = created;
+            return created;
         }
 
         public bool RegisterDynamic(int cameraId, ulong key, Renderer renderer, int slot,
             DlssRRRenderableClass classes, bool guidesReady)
         {
             if (!DeclareDynamic(cameraId, key)) return false;
-            var binding = profiles[cameraId];
+            var cameraContent = content[cameraId];
             if (!CanTrack(renderer)) return false;
-            foreach (var entry in binding.Dynamic)
+            foreach (var entry in cameraContent.Dynamic)
                 if (entry.Key != key && entry.Value.Renderer == renderer && entry.Value.Index == slot) return false;
 
             renderer.GetSharedMaterials(dynamicMaterials);
@@ -89,7 +86,7 @@ namespace Glx.DLSSRR.Runtime
             int slotCount = dynamicMaterials.Count;
             dynamicMaterials.Clear();
             if (!material || !material.shader || !material.shader.isSupported) return false;
-            binding.Dynamic[key] = new DynamicSlot
+            cameraContent.Dynamic[key] = new DynamicSlot
             {
                 Renderer = renderer, Material = material, Index = slot, SlotCount = slotCount,
                 Layer = renderer.gameObject.layer, MaterialCrc = unchecked((uint)material.ComputeCRC()), Classes = classes, Ready = guidesReady
@@ -99,11 +96,12 @@ namespace Glx.DLSSRR.Runtime
 
         public bool DeclareDynamic(int cameraId, ulong key)
         {
-            if (!profiles.TryGetValue(cameraId, out var binding)) return false;
-            binding.ContentCertified = false;
+            if (!globalProfileCustom) return false;
+            var cameraContent = Content(cameraId, true);
+            cameraContent.ContentCertified = false;
             Invalidate(Camera(cameraId));
             if (key == 0) return false;
-            binding.Dynamic[key] = default;
+            cameraContent.Dynamic[key] = default;
             return true;
         }
 
@@ -112,18 +110,18 @@ namespace Glx.DLSSRR.Runtime
 
         public void RemoveDynamic(int cameraId, ulong key)
         {
-            if (!profiles.TryGetValue(cameraId, out var binding)) return;
-            binding.Dynamic.Remove(key);
-            binding.ContentCertified = false;
+            if (!content.TryGetValue(cameraId, out var cameraContent)) return;
+            cameraContent.Dynamic.Remove(key);
+            cameraContent.ContentCertified = false;
             Invalidate(Camera(cameraId));
         }
 
         // Owners must still invalidate before untracked mutations; scene notifications arrive after the change.
         public void InvalidateContent(int cameraId)
         {
-            if (!profiles.TryGetValue(cameraId, out var binding)) return;
-            binding.Dynamic.Clear();
-            binding.ContentCertified = false;
+            if (!content.TryGetValue(cameraId, out var cameraContent)) return;
+            cameraContent.Dynamic.Clear();
+            cameraContent.ContentCertified = false;
             Invalidate(Camera(cameraId));
         }
 
@@ -132,27 +130,28 @@ namespace Glx.DLSSRR.Runtime
         public bool CertifyContent(int cameraId, ulong profileId, uint version, uint producerVersion,
             ulong[] expectedDynamicKeys)
         {
-            if (!profiles.TryGetValue(cameraId, out var binding)) return false;
-            binding.ContentCertified = false;
+            if (!globalProfileCustom) return false;
+            var cameraContent = Content(cameraId, true);
+            cameraContent.ContentCertified = false;
             Invalidate(Camera(cameraId));
-            var p = binding.Profile;
-            if (!ValidateBinding(binding, out _, out _) || profileId != p.ProfileId || version != p.Version ||
+            var p = globalProfile;
+            if (!ValidateGlobalProfile(cameraContent, out _, out _) || profileId != p.ProfileId || version != p.Version ||
                 producerVersion != p.ProducerVersion || expectedDynamicKeys == null ||
-                expectedDynamicKeys.Length != binding.Dynamic.Count) return false;
+                expectedDynamicKeys.Length != cameraContent.Dynamic.Count) return false;
             if (expectedDynamicKeys.Length != 0)
             {
                 var seen = new HashSet<ulong>();
                 var slotCounts = new Dictionary<Renderer, int>();
                 foreach (ulong key in expectedDynamicKeys)
                 {
-                    if (!seen.Add(key) || !binding.Dynamic.TryGetValue(key, out var slot)) return false;
+                    if (!seen.Add(key) || !cameraContent.Dynamic.TryGetValue(key, out var slot)) return false;
                     slotCounts.TryGetValue(slot.Renderer, out int count);
                     slotCounts[slot.Renderer] = count + 1;
                 }
-                foreach (var slot in binding.Dynamic.Values)
+                foreach (var slot in cameraContent.Dynamic.Values)
                     if (slotCounts[slot.Renderer] != slot.SlotCount) return false;
             }
-            binding.ContentCertified = true;
+            cameraContent.ContentCertified = true;
             return true;
         }
 
@@ -161,27 +160,24 @@ namespace Glx.DLSSRR.Runtime
             profile = default;
             failureCode = 0;
             reason = string.Empty;
-            if (!profiles.TryGetValue(cameraId, out var binding) || !binding.Asset)
+            if (!globalProfileCustom)
             {
-                profile = new DlssRRContentProfileSnapshot(DefaultProfileId, 1, 1,
-                    DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.StackLit | DlssRRRenderableClass.ForwardLit |
-                    DlssRRRenderableClass.AlphaTest | DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Particle |
-                    DlssRRRenderableClass.Sss | DlssRRRenderableClass.RtSss,
-                    DlssRRTransparencyPolicy.ColorBeforeTransparency, true, true, true, stackLitGuideCertified: true);
+                profile = SyntheticProfile;
                 return true;
             }
-            if (!ValidateBinding(binding, out reason, out var stackLitGuideCertified))
+            var cameraContent = Content(cameraId, false);
+            if (!ValidateGlobalProfile(cameraContent, out reason, out var stackLitGuideCertified))
             {
-                if (binding.ContentCertified)
+                if (cameraContent != null && cameraContent.ContentCertified)
                 {
-                    binding.ContentCertified = false;
+                    cameraContent.ContentCertified = false;
                     Invalidate(Camera(cameraId));
                 }
                 failureCode = (int)RRResult.Unsupported;
                 return false;
             }
-            binding.ContentCertified = true;
-            var certified = binding.Profile;
+            if (cameraContent != null) cameraContent.ContentCertified = true;
+            var certified = globalProfile;
             profile = stackLitGuideCertified ? new DlssRRContentProfileSnapshot(certified.ProfileId, certified.Version, certified.ProducerVersion,
                 certified.SupportedClasses, certified.TransparencyPolicy, certified.SssGuideExpected, certified.RtSssGuideExpected,
                 certified.SpecularHitDistanceExpected, stackLitGuideCertified: true) : certified;
@@ -223,29 +219,12 @@ namespace Glx.DLSSRR.Runtime
             return true;
         }
 
-        bool ValidateBinding(Binding binding, out string reason, out bool stackLitGuideCertified)
+        bool ValidateGlobalProfile(CameraContent cameraContent, out string reason, out bool stackLitGuideCertified)
         {
             stackLitGuideCertified = false;
-            reason = "Missing or changed RR camera binding";
-            var source = binding.Source;
-            if (!binding.Asset || (!ReferenceEquals(source, null) &&
-                (!source || !source.isActiveAndEnabled || source.profile != binding.Asset)))
-            {
-                binding.Certified = false;
-                return false;
-            }
-            var p = binding.Asset.Snapshot;
-            var old = binding.Profile;
+            var p = globalProfile;
             reason = "Invalid RR profile identity";
-            if (p.ProfileId == 0 || p.Version == 0 || p.ProducerVersion == 0 ||
-                p.ProfileId != old.ProfileId || p.Version != old.Version || p.ProducerVersion != old.ProducerVersion ||
-                p.SupportedClasses != old.SupportedClasses || p.TransparencyPolicy != old.TransparencyPolicy ||
-                p.SssGuideExpected != old.SssGuideExpected || p.RtSssGuideExpected != old.RtSssGuideExpected ||
-                p.SpecularHitDistanceExpected != old.SpecularHitDistanceExpected)
-            {
-                binding.Certified = false;
-                return false;
-            }
+            if (p.ProfileId == 0 || p.Version == 0 || p.ProducerVersion == 0) return false;
             reason = "Invalid RR class or missing guide declaration";
             const ulong known = ((ulong)DlssRRRenderableClass.Custom << 1) - 1;
             if (p.SupportedClasses == 0 || ((ulong)p.SupportedClasses & ~known) != 0 || !p.SpecularHitDistanceExpected ||
@@ -253,8 +232,13 @@ namespace Glx.DLSSRR.Runtime
                  (p.TransparencyPolicy != DlssRRTransparencyPolicy.Unsupported || (p.SupportedClasses & DlssRRRenderableClass.Transparent) != 0)) ||
                 ((p.SupportedClasses & DlssRRRenderableClass.Sss) != 0 && !p.SssGuideExpected) ||
                 ((p.SupportedClasses & DlssRRRenderableClass.RtSss) != 0 && !p.RtSssGuideExpected)) return false;
+            if (cameraContent == null)
+            {
+                reason = string.Empty;
+                return true;
+            }
             reason = "Dynamic renderer/material unregistered, unsupported or missing guides";
-            foreach (var pair in binding.Dynamic)
+            foreach (var pair in cameraContent.Dynamic)
             {
                 var item = pair.Value;
                 if (item.Classes == 0 || (item.Classes & ~p.SupportedClasses) != 0 || !item.Ready) return false;

@@ -94,8 +94,10 @@ namespace UnityEditor.Rendering.HighDefinition
                     p.serializedAdditionalDataObject.targetObject is HDAdditionalCameraData cameraData)
                 {
                     var reason = HDRenderPipeline.DescribeStreamlineSRRejection(cameraData.streamlineSRRejection);
+                    string detail = cameraData.streamlineSRRejectionDetailText;
                     if (reason != null)
-                        EditorGUILayout.HelpBox(L10n.Tr("Last camera setup: Streamline SR rejected before submission; HDRP selected Classic.") + " " + L10n.Tr(reason), MessageType.Info);
+                        EditorGUILayout.HelpBox(L10n.Tr("Last camera setup: Streamline SR rejected before submission; HDRP selected Classic.") + " " + L10n.Tr(reason) +
+                            (string.IsNullOrEmpty(detail) ? string.Empty : " [" + detail + "]"), MessageType.Info);
                 }
 
                 if (p.allowDynamicResolution.boolValue)
@@ -120,26 +122,7 @@ namespace UnityEditor.Rendering.HighDefinition
                 if (!p.allowDeepLearningSuperSampling.boolValue || p.allowDeepLearningSuperSampling.hasMultipleDifferentValues)
                     return;
 
-                using (new EditorGUI.IndentLevelScope())
-                {
-                    EditorGUILayout.PropertyField(p.deepLearningSuperSamplingUseCustomQualitySettings, Styles.DLSSCustomQualitySettings);
-                    if (p.deepLearningSuperSamplingUseCustomQualitySettings.boolValue && !p.deepLearningSuperSamplingUseCustomQualitySettings.hasMultipleDifferentValues)
-                    {
-                        using (new EditorGUI.IndentLevelScope())
-                            EditorGUILayout.IntPopup(p.deepLearningSuperSamplingQuality, HDRenderPipelineUI.Styles.DLSSQualityNames,
-                                HDRenderPipelineUI.Styles.DLSSQualityValues, HDRenderPipelineUI.Styles.DLSSQualitySettingContent);
-                    }
-
-                    EditorGUILayout.PropertyField(p.deepLearningSuperSamplingUseCustomAttributes, Styles.DLSSUseCustomAttributes);
-                    if (p.deepLearningSuperSamplingUseCustomAttributes.boolValue && !p.deepLearningSuperSamplingUseCustomAttributes.hasMultipleDifferentValues)
-                    {
-                        using (new EditorGUI.IndentLevelScope())
-                        {
-                            EditorGUILayout.PropertyField(p.deepLearningSuperSamplingUseOptimalSettings, HDRenderPipelineUI.Styles.DLSSUseOptimalSettingsContent);
-                        }
-                    }
-                }
-
+                EditorGUILayout.HelpBox(L10n.Tr("DLSS resolution and quality use the active HDRP pipeline asset's unified DLSS Settings. Per-camera DLSS quality and optimal-settings overrides no longer participate in DLSS routing."), MessageType.Info);
             }
             static void Drawer_Draw_FSR_Section(SerializedHDCamera p, Editor owner)
             {

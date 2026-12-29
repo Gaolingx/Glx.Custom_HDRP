@@ -40,17 +40,24 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
         }
 
         [UnityTest]
-        public IEnumerator StreamlineSRPlayModeQualityKeepsPipelineAndAssetDefaults()
+        public IEnumerator RuntimeDynamicResolutionSettingsApplyWithoutRebuildingPipeline()
         {
             var asset = GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;
             Assert.IsNotNull(asset);
-            uint configuredQuality = asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSPerfQualitySetting;
-            uint runtimeQuality = configuredQuality == (uint)SrQuality.Quality ? (uint)SrQuality.Performance : (uint)SrQuality.Quality;
-            var go = new GameObject("SR quality regression camera");
+            var go = new GameObject("Runtime DRS apply camera");
             var camera = go.AddComponent<Camera>();
             camera.enabled = false;
             camera.cullingMask = 0;
             var target = RenderTexture.GetTemporary(64, 64, 24);
+            var original = asset.currentPlatformRenderPipelineSettings;
+            void Apply(RenderPipelineSettings source, DlssResolutionMode mode, DlssResolutionPreset preset, float scale) =>
+                asset.ApplyRuntimeDynamicResolutionSettings(source.dynamicResolutionSettings,
+                    source.allowDLSSRayReconstruction, source.allowDLSSRRPresent, source.dlssRRPreset,
+                    mode, preset, scale, source.dlssRRUseCustomContentProfile, source.dlssRRContentProfileId,
+                    source.dlssRRContentProfileVersion, source.dlssRRContentProfileProducerVersion,
+                    source.dlssRRContentSupportedClasses, source.dlssRRContentTransparencyPolicy,
+                    source.dlssRRContentSssGuideExpected, source.dlssRRContentRtSssGuideExpected,
+                    source.dlssRRContentSpecularHitDistanceExpected);
             try
             {
                 camera.targetTexture = target;
@@ -58,21 +65,25 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                 var pipeline = RenderPipelineManager.currentPipeline;
                 Assert.IsInstanceOf<HDRenderPipeline>(pipeline);
 
-                asset.SetPlayModeStreamlineSRQuality(runtimeQuality);
+                Apply(original, DlssResolutionMode.CustomScale, DlssResolutionPreset.UltraPerformance, 0.5f);
                 yield return null;
                 camera.Render();
                 Assert.AreSame(pipeline, RenderPipelineManager.currentPipeline);
-                Assert.AreEqual(configuredQuality, asset.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.DLSSPerfQualitySetting);
-                Assert.AreEqual(runtimeQuality, asset.effectiveDynamicResolutionSettings.DLSSPerfQualitySetting);
+                var applied = asset.currentPlatformRenderPipelineSettings;
+                Assert.AreEqual(DlssResolutionMode.CustomScale, applied.dlssResolutionMode);
+                Assert.AreEqual(DlssResolutionPreset.UltraPerformance, applied.dlssResolutionPreset);
+                Assert.AreEqual(0.5f, applied.dlssResolutionCustomScale);
 
-                asset.SetPlayModeStreamlineSRQuality(configuredQuality);
+                Apply(original, original.dlssResolutionMode, original.dlssResolutionPreset, original.dlssResolutionCustomScale);
                 camera.Render();
                 Assert.AreSame(pipeline, RenderPipelineManager.currentPipeline);
-                Assert.AreEqual(configuredQuality, asset.effectiveDynamicResolutionSettings.DLSSPerfQualitySetting);
+                Assert.AreEqual(original.dlssResolutionMode, asset.currentPlatformRenderPipelineSettings.dlssResolutionMode);
+                Assert.AreEqual(original.dlssResolutionPreset, asset.currentPlatformRenderPipelineSettings.dlssResolutionPreset);
+                Assert.AreEqual(original.dlssResolutionCustomScale, asset.currentPlatformRenderPipelineSettings.dlssResolutionCustomScale);
             }
             finally
             {
-                asset.SetPlayModeStreamlineSRQuality(configuredQuality);
+                Apply(original, original.dlssResolutionMode, original.dlssResolutionPreset, original.dlssResolutionCustomScale);
                 camera.targetTexture = null;
                 RenderTexture.ReleaseTemporary(target);
                 Object.Destroy(go);
@@ -178,7 +189,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
+            settings.dlssResolutionMode = DlssResolutionMode.Preset;
+            settings.dlssResolutionPreset = DlssResolutionPreset.Quality;
             settings.dlssRRPreset = DlssRRPreset.F;
             settings.supportRayTracing = false;
             var drs = settings.dynamicResolutionSettings;
@@ -212,19 +224,32 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                 camera.Render();
                 Assert.AreSame(asset, GraphicsSettings.currentRenderPipeline);
 
-                void Check(string phase, DlssRRRequestedMode mode, DlssRRQualityMode quality, int width, int height,
+                void ApplyPreset(DlssResolutionPreset preset)
+                {
+                    var current = asset.currentPlatformRenderPipelineSettings;
+                    asset.ApplyRuntimeDynamicResolutionSettings(current.dynamicResolutionSettings,
+                        current.allowDLSSRayReconstruction, current.allowDLSSRRPresent, current.dlssRRPreset,
+                        DlssResolutionMode.Preset, preset, current.dlssResolutionCustomScale,
+                        current.dlssRRUseCustomContentProfile, current.dlssRRContentProfileId,
+                        current.dlssRRContentProfileVersion, current.dlssRRContentProfileProducerVersion,
+                        current.dlssRRContentSupportedClasses, current.dlssRRContentTransparencyPolicy,
+                        current.dlssRRContentSssGuideExpected, current.dlssRRContentRtSssGuideExpected,
+                        current.dlssRRContentSpecularHitDistanceExpected);
+                }
+
+                void Check(string phase, DlssRRRequestedMode mode, DlssResolutionPreset preset, int width, int height,
                     int expectedWidth, int expectedHeight, bool pinned)
                 {
+                    ApplyPreset(preset);
                     backend.RenderWidth = (uint)width;
                     backend.RenderHeight = (uint)height;
                     service.RequestedMode = mode;
-                    service.RequestedQuality = quality;
                     camera.Render();
                     var hd = HDCamera.GetOrCreate(camera);
                     var candidate = (bool)typeof(HDCamera).GetProperty("RRRequestedCandidate", PrivateInstance).GetValue(hd);
                     var active = (bool)typeof(HDCamera).GetMethod("IsDLSSRREnabled", PrivateInstance).Invoke(hd, null);
                     var snapshot = service.GetCameraSnapshot(camera.GetInstanceID());
-                    Debug.Log($"[W2b size] {phase}: {mode}/{quality}; input={hd.actualWidth}x{hd.actualHeight}; " +
+                    Debug.Log($"[W2b size] {phase}: {mode}/{preset}; input={hd.actualWidth}x{hd.actualHeight}; " +
                         $"output={camera.pixelWidth}x{camera.pixelHeight}; candidate={candidate}; active={active}; " +
                         $"viewport attempts={backend.ViewportAttempts}; frame attempts={backend.FrameAttempts}; reason={snapshot.FailureReason}");
                     Assert.AreEqual(new Vector2Int(1920, 1080), new Vector2Int(camera.pixelWidth, camera.pixelHeight), phase);
@@ -237,15 +262,16 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                     Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts, phase);
                 }
 
-                Check("classic baseline", DlssRRRequestedMode.Off, DlssRRQualityMode.Quality, 0, 0, 1440, 810, false);
-                Check("measured Quality size replay", DlssRRRequestedMode.RayReconstruction, DlssRRQualityMode.Quality, 1280, 720, 1280, 720, true);
-                Check("DLAA size replay", DlssRRRequestedMode.RayReconstruction, DlssRRQualityMode.DLAA, 1920, 1080, 1920, 1080, true);
-                Check("unrepresentable size", DlssRRRequestedMode.RayReconstruction, DlssRRQualityMode.Quality, 1279, 720, 1440, 810, false);
+                Check("classic baseline", DlssRRRequestedMode.Off, DlssResolutionPreset.Quality, 0, 0, 1440, 810, false);
+                Check("measured Quality size replay", DlssRRRequestedMode.RayReconstruction, DlssResolutionPreset.Quality, 1280, 720, 1280, 720, true);
+                Check("DLAA size replay", DlssRRRequestedMode.RayReconstruction, DlssResolutionPreset.DLAA, 1920, 1080, 1920, 1080, true);
+                Check("unrepresentable size", DlssRRRequestedMode.RayReconstruction, DlssResolutionPreset.Quality, 1279, 720, 1440, 810, false);
                 var rejected = service.GetCameraSnapshot(camera.GetInstanceID());
                 Assert.AreEqual(DlssRRAvailability.Unsupported, rejected.Availability);
-                Assert.AreEqual((int)RRResult.InvalidArg, rejected.FailureCode);
-                Check("RR retry", DlssRRRequestedMode.RayReconstruction, DlssRRQualityMode.DLAA, 1920, 1080, 1920, 1080, true);
-                Check("Off restored", DlssRRRequestedMode.Off, DlssRRQualityMode.DLAA, 0, 0, 1440, 810, false);
+                Assert.AreEqual(-1, rejected.FailureCode);
+                StringAssert.Contains("output=1920x1080 input=1279x720", rejected.FailureReason);
+                Check("RR retry", DlssRRRequestedMode.RayReconstruction, DlssResolutionPreset.DLAA, 1920, 1080, 1920, 1080, true);
+                Check("Off restored", DlssRRRequestedMode.Off, DlssResolutionPreset.DLAA, 0, 0, 1440, 810, false);
             }
             finally
             {
@@ -276,7 +302,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
+            settings.dlssResolutionMode = DlssResolutionMode.Preset;
+            settings.dlssResolutionPreset = DlssResolutionPreset.Quality;
             settings.dlssRRPreset = DlssRRPreset.F;
             settings.supportRayTracing = false;
             var drs = settings.dynamicResolutionSettings;
@@ -530,7 +557,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                     var settings = asset.currentPlatformRenderPipelineSettings;
                     settings.allowDLSSRayReconstruction = true;
                     settings.allowDLSSRRPresent = true;
-                    settings.dlssRRRenderScale = 0f;
+                    settings.dlssResolutionMode = DlssResolutionMode.Preset;
+                    settings.dlssResolutionPreset = DlssResolutionPreset.Quality;
                     settings.dlssRRPreset = DlssRRPreset.F;
                     asset.currentPlatformRenderPipelineSettings = settings;
                     QualitySettings.renderPipeline = asset;

@@ -140,8 +140,11 @@ namespace UnityEngine.Rendering.HighDefinition
                 supportedRayTracingMode = SupportedRayTracingMode.Both,
                 allowDLSSRayReconstruction = false,
                 allowDLSSRRPresent = true,
-                dlssRRRenderScale = 0.5f,
+                dlssResolutionMode = DlssResolutionMode.Preset,
+                dlssResolutionPreset = DlssResolutionPreset.Performance,
+                dlssResolutionCustomScale = 0.5f,
                 dlssRRPreset = DlssRRPreset.Default,
+                dlssRRUseCustomContentProfile = false,
                 lodBias = new FloatScalableSetting(new[] { 1.0f, 1, 1 }, ScalableSettingSchemaId.With3Levels),
                 maximumLODLevel = new IntScalableSetting(new[] { 0, 0, 0 }, ScalableSettingSchemaId.With3Levels),
                 lightProbeSystem = LightProbeSystem.LegacyLightProbes,
@@ -414,11 +417,39 @@ namespace UnityEngine.Rendering.HighDefinition
         public bool allowDLSSRayReconstruction;
         /// <summary>Allows DLSS-RR to integrate with the active host Present. RR writes its result through Streamline's Present hooks; turning this off falls back to Classic.</summary>
         public bool allowDLSSRRPresent;
-        /// <summary>DLSS-RR input render scale relative to the output resolution. 0 keeps the SDK optimal size.</summary>
+        /// <summary>Unified DLSS resolution source: SDK preset optimal size or an explicit render scale.</summary>
+        public DlssResolutionMode dlssResolutionMode;
+        /// <summary>Canonical DLSS quality preset shared by DLSS-SR and DLSS-RR. Also selects the SDK model and allowed input range in Custom Scale mode.</summary>
+        public DlssResolutionPreset dlssResolutionPreset;
+        /// <summary>Explicit render scale in (0, 1] used when dlssResolutionMode is CustomScale.</summary>
         [Range(0f, 1f)]
-        public float dlssRRRenderScale;
+        public float dlssResolutionCustomScale;
         /// <summary>DLSS-RR SDK preset.</summary>
         public DlssRRPreset dlssRRPreset;
+        /// <summary>When true, DLSS-RR uses the inline content profile fields below instead of the synthetic default profile.</summary>
+        public bool dlssRRUseCustomContentProfile;
+        /// <summary>Inline DLSS-RR content profile identity.</summary>
+        public ulong dlssRRContentProfileId;
+        /// <summary>Inline DLSS-RR content profile version.</summary>
+        public uint dlssRRContentProfileVersion;
+        /// <summary>Inline DLSS-RR content profile producer version.</summary>
+        public uint dlssRRContentProfileProducerVersion;
+        /// <summary>Inline DLSS-RR supported renderable class mask. Unity enum serialization is 32-bit; C0 uses ulong.</summary>
+        [SerializeField] ulong dlssRRContentSupportedClassMask;
+        /// <summary>Inline DLSS-RR supported renderable classes.</summary>
+        public DlssRRRenderableClass dlssRRContentSupportedClasses
+        {
+            get => (DlssRRRenderableClass)dlssRRContentSupportedClassMask;
+            set => dlssRRContentSupportedClassMask = (ulong)value;
+        }
+        /// <summary>Inline DLSS-RR transparency policy.</summary>
+        public DlssRRTransparencyPolicy dlssRRContentTransparencyPolicy;
+        /// <summary>Inline DLSS-RR SSS guide expectation.</summary>
+        public bool dlssRRContentSssGuideExpected;
+        /// <summary>Inline DLSS-RR ray traced SSS guide expectation.</summary>
+        public bool dlssRRContentRtSssGuideExpected;
+        /// <summary>Inline DLSS-RR specular hit distance guide expectation.</summary>
+        public bool dlssRRContentSpecularHitDistanceExpected;
         /// <summary>Global low resolution transparency settings.</summary>
         public GlobalLowResolutionTransparencySettings lowresTransparentSettings;
         /// <summary>Global XR settings.</summary>

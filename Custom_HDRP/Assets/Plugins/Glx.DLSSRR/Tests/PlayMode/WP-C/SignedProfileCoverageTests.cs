@@ -20,6 +20,24 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
     public sealed class SignedProfileCoverageTests
     {
         const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+        const DlssRRRenderableClass SignedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
+            DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
+        static DlssRRContentProfileSnapshot SignedProfile => new DlssRRContentProfileSnapshot(1, 1, 1,
+            SignedClasses, DlssRRTransparencyPolicy.ColorBeforeTransparency, true, false, true);
+        static void ConfigureSignedProfile(ref RenderPipelineSettings settings)
+        {
+            settings.dlssResolutionMode = DlssResolutionMode.Preset;
+            settings.dlssResolutionPreset = DlssResolutionPreset.Quality;
+            settings.dlssRRUseCustomContentProfile = true;
+            settings.dlssRRContentProfileId = 1;
+            settings.dlssRRContentProfileVersion = 1;
+            settings.dlssRRContentProfileProducerVersion = 1;
+            settings.dlssRRContentSupportedClasses = SignedClasses;
+            settings.dlssRRContentTransparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
+            settings.dlssRRContentSssGuideExpected = true;
+            settings.dlssRRContentRtSssGuideExpected = false;
+            settings.dlssRRContentSpecularHitDistanceExpected = true;
+        }
 
         [UnityTest, Category("C5CoveragePreflight")]
         public IEnumerator SignedSponzaProfileReachesOnlyMissingProducersInRealPreflight()
@@ -36,28 +54,17 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -79,7 +86,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int profileCode, out _));
                 Assert.AreEqual(0, profileCode);
@@ -115,7 +122,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             finally
             {
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -147,30 +153,19 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             GameObject decalObject = null;
             Material decalMaterial = null;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -190,7 +185,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -233,7 +228,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 if (decalObject != null) UnityEngine.Object.DestroyImmediate(decalObject);
                 if (decalMaterial != null) UnityEngine.Object.DestroyImmediate(decalMaterial);
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -265,29 +259,18 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             GameObject volumeObject = null;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -320,7 +303,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -354,7 +337,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             {
                 if (volumeObject != null) UnityEngine.Object.DestroyImmediate(volumeObject);
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -386,30 +368,19 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             GameObject decalObject = null;
             Material decalMaterial = null;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -443,7 +414,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -484,7 +455,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 if (decalObject != null) UnityEngine.Object.DestroyImmediate(decalObject);
                 if (decalMaterial != null) UnityEngine.Object.DestroyImmediate(decalMaterial);
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -514,28 +484,17 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -555,7 +514,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -585,7 +544,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             finally
             {
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -615,28 +573,17 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -656,7 +603,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -693,7 +640,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             finally
             {
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -707,11 +653,10 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         }
 
         [UnityTest, Category("C5CoveragePreflight")]
-        public IEnumerator SponzaProfileDriftRevokesCertificationUntilRebind()
+        public IEnumerator SponzaProfileDriftRevokesCoverageUntilProfileRestored()
         {
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
-            const string driftRejection = "Invalid RR profile identity";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -724,28 +669,16 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -765,8 +698,17 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
-                Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
+                void ApplyProfile(ulong id)
+                {
+                    var current = asset.currentPlatformRenderPipelineSettings;
+                    asset.ApplyRuntimeDynamicResolutionSettings(current.dynamicResolutionSettings,
+                        current.allowDLSSRayReconstruction, current.allowDLSSRRPresent, current.dlssRRPreset,
+                        current.dlssResolutionMode, current.dlssResolutionPreset, current.dlssResolutionCustomScale,
+                        current.dlssRRUseCustomContentProfile, id, current.dlssRRContentProfileVersion,
+                        current.dlssRRContentProfileProducerVersion, current.dlssRRContentSupportedClasses,
+                        current.dlssRRContentTransparencyPolicy, current.dlssRRContentSssGuideExpected,
+                        current.dlssRRContentRtSssGuideExpected, current.dlssRRContentSpecularHitDistanceExpected);
+                }
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
                 DlssRRServiceSnapshot Render(string phase, int expectCode, string expectReason)
@@ -774,7 +716,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                     service.RequestRetry(cameraId);
                     camera.Render();
                     var snapshot = service.GetCameraSnapshot(cameraId);
-                    Debug.Log($"[C-COV-01 profile drift] phase={phase} code={snapshot.FailureCode} reason={snapshot.FailureReason}");
+                    Debug.Log($"[C-COV-01 inline profile] phase={phase} code={snapshot.FailureCode} reason={snapshot.FailureReason}");
                     Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode, phase);
                     Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome, phase);
                     Assert.AreEqual(expectCode, snapshot.FailureCode, phase);
@@ -782,28 +724,21 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                     Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts, phase);
                     return snapshot;
                 }
-
-                Render("certified", -1, missingProducers);
-
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Sss;
-                var drifted = Render("profile mutated without rebind", 3, driftRejection);
+                Render("inline profile", -1, missingProducers);
+                ApplyProfile(0);
+                var drifted = Render("profile invalidated", 3, "Invalid RR profile identity");
                 Assert.AreEqual(DlssRRAvailability.Unsupported, drifted.Availability);
                 Assert.IsFalse(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
-                Render("still drifted", 3, driftRejection);
-
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                service.BindProfile(cameraId, profile);
+                Render("profile still invalid", 3, "Invalid RR profile identity");
+                ApplyProfile(1);
                 Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
-                Render("rebound", -1, missingProducers);
+                Render("profile restored", -1, missingProducers);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 Render("recertified", -1, missingProducers);
             }
             finally
             {
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -834,30 +769,19 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             GameObject dynamicObject = null;
             Material dynamicMaterial = null;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -877,7 +801,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -927,7 +851,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 if (dynamicObject != null) UnityEngine.Object.DestroyImmediate(dynamicObject);
                 if (dynamicMaterial != null) UnityEngine.Object.DestroyImmediate(dynamicMaterial);
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -961,28 +884,17 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -1016,7 +928,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -1055,7 +967,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             finally
             {
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -1069,11 +980,10 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         }
 
         [UnityTest, Category("C5CoveragePreflight")]
-        public IEnumerator SponzaCameraBindingComponentLifecycleRejectsDetachedProfile()
+        public IEnumerator SponzaInlinePipelineProfileLifecycleFailsClosed()
         {
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
-            const string changedBinding = "Missing or changed RR camera binding";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
@@ -1086,29 +996,16 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
-            DlssRRCameraBinding binding = null;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -1128,11 +1025,17 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                binding = camera.GetComponent<DlssRRCameraBinding>();
-                Assert.IsNotNull(binding);
-                binding.profile = profile;
-                binding.Rebind();
-                Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
+                void ApplyProfile(ulong id)
+                {
+                    var current = asset.currentPlatformRenderPipelineSettings;
+                    asset.ApplyRuntimeDynamicResolutionSettings(current.dynamicResolutionSettings,
+                        current.allowDLSSRayReconstruction, current.allowDLSSRRPresent, current.dlssRRPreset,
+                        current.dlssResolutionMode, current.dlssResolutionPreset, current.dlssResolutionCustomScale,
+                        current.dlssRRUseCustomContentProfile, id, current.dlssRRContentProfileVersion,
+                        current.dlssRRContentProfileProducerVersion, current.dlssRRContentSupportedClasses,
+                        current.dlssRRContentTransparencyPolicy, current.dlssRRContentSssGuideExpected,
+                        current.dlssRRContentRtSssGuideExpected, current.dlssRRContentSpecularHitDistanceExpected);
+                }
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
                 DlssRRServiceSnapshot Render(string phase, int expectCode, string expectReason)
@@ -1140,7 +1043,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                     service.RequestRetry(cameraId);
                     camera.Render();
                     var snapshot = service.GetCameraSnapshot(cameraId);
-                    Debug.Log($"[C-COV-01 binding] phase={phase} code={snapshot.FailureCode} reason={snapshot.FailureReason}");
+                    Debug.Log($"[C-COV-01 inline profile] phase={phase} code={snapshot.FailureCode} reason={snapshot.FailureReason}");
                     Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode, phase);
                     Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome, phase);
                     Assert.AreEqual(expectCode, snapshot.FailureCode, phase);
@@ -1148,34 +1051,21 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                     Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts, phase);
                     return snapshot;
                 }
-
-                Render("component bound and certified", -1, missingProducers);
-
-                binding.profile = null;
-                Render("component profile detached", 3, changedBinding);
+                Render("inline profile", -1, missingProducers);
+                service.InvalidateContent(cameraId);
+                Render("owner invalidation", -1, missingProducers);
+                Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
+                Render("recertified", -1, missingProducers);
+                ApplyProfile(0);
+                Render("profile invalidated", 3, "Invalid RR profile identity");
                 Assert.IsFalse(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
-
-                binding.profile = profile;
-                Render("component profile restored without rebind", -1, missingProducers);
-
-                binding.Rebind();
-                Render("component rebound", -1, missingProducers);
-                Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
-                Render("component rebound and certified", -1, missingProducers);
-
-                binding.enabled = false;
-                Render("component disabled", -1,
-                    "RR coverage rejected: Missing RR producers: HitDistance visible=F3 unsupported=0 unknown=0 materials=0 required=DF ready=DB");
-
-                binding.enabled = true;
-                Render("component re-enabled", -1, missingProducers);
-                Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
-                Render("component re-enabled and certified", -1, missingProducers);
+                ApplyProfile(1);
+                Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out _, out _, out _));
+                Render("profile restored", -1, missingProducers);
             }
             finally
             {
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -1207,28 +1097,17 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -1262,7 +1141,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -1308,7 +1187,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             finally
             {
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -1338,29 +1216,18 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             Scene probeScene = default;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -1380,7 +1247,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -1423,7 +1290,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             {
                 if (probeScene.IsValid() && probeScene.isLoaded) SceneManager.UnloadSceneAsync(probeScene);
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -1455,29 +1321,18 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             GameObject volumeObject = null;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -1510,7 +1365,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -1559,7 +1414,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             {
                 if (volumeObject != null) UnityEngine.Object.DestroyImmediate(volumeObject);
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);
@@ -1574,15 +1428,11 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
 
 #if UNITY_EDITOR
         [UnityTest, Category("C5CoveragePreflight")]
-        public IEnumerator SponzaSignedProfileAssetBindsThroughCameraComponent()
+        public IEnumerator SponzaInlinePipelineProfileDrivesCoverage()
         {
-            const string assetPath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset";
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
-            var profile = AssetDatabase.LoadAssetAtPath<DlssRRContentProfile>(assetPath);
-            Assert.IsNotNull(profile);
-            Assert.IsTrue(profile.certified);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
             var scene = SceneManager.GetSceneByName("Sponza_2");
@@ -1594,14 +1444,13 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            DlssRRCameraBinding binding = null;
             AsyncOperation unload;
             try
             {
@@ -1624,13 +1473,17 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                binding = camera.GetComponent<DlssRRCameraBinding>();
-                Assert.IsNotNull(binding);
-                Assert.AreSame(profile, binding.profile);
-                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
-                Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int code, out _));
-                Assert.AreEqual(0, code);
-                Assert.AreEqual(0xB1UL, (ulong)bound.SupportedClasses);
+                void ApplyProfile(ulong id)
+                {
+                    var current = asset.currentPlatformRenderPipelineSettings;
+                    asset.ApplyRuntimeDynamicResolutionSettings(current.dynamicResolutionSettings,
+                        current.allowDLSSRayReconstruction, current.allowDLSSRRPresent, current.dlssRRPreset,
+                        current.dlssResolutionMode, current.dlssResolutionPreset, current.dlssResolutionCustomScale,
+                        current.dlssRRUseCustomContentProfile, id, current.dlssRRContentProfileVersion,
+                        current.dlssRRContentProfileProducerVersion, current.dlssRRContentSupportedClasses,
+                        current.dlssRRContentTransparencyPolicy, current.dlssRRContentSssGuideExpected,
+                        current.dlssRRContentRtSssGuideExpected, current.dlssRRContentSpecularHitDistanceExpected);
+                }
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
                 DlssRRServiceSnapshot Render(string phase, int expectCode, string expectReason)
@@ -1638,7 +1491,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                     service.RequestRetry(cameraId);
                     camera.Render();
                     var snapshot = service.GetCameraSnapshot(cameraId);
-                    Debug.Log($"[C-COV-01 profile asset binding] phase={phase} code={snapshot.FailureCode} reason={snapshot.FailureReason}");
+                    Debug.Log($"[C-COV-01 inline profile] phase={phase} code={snapshot.FailureCode} reason={snapshot.FailureReason}");
                     Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode, phase);
                     Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome, phase);
                     Assert.AreEqual(expectCode, snapshot.FailureCode, phase);
@@ -1646,14 +1499,15 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                     Assert.Zero(backend.ViewportAttempts + backend.FrameAttempts, phase);
                     return snapshot;
                 }
-
-                Render("asset through camera component", -1, missingProducers);
-
-                binding.InvalidateContent();
-                Render("asset invalidated", -1, missingProducers);
-
-                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
-                Render("asset recertified", -1, missingProducers);
+                Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
+                Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int code, out _));
+                Assert.AreEqual(0, code);
+                Assert.AreEqual(0xB1UL, (ulong)bound.SupportedClasses);
+                Render("inline pipeline profile", -1, missingProducers);
+                service.InvalidateContent(cameraId);
+                Render("inline profile content invalidated", -1, missingProducers);
+                Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
+                Render("inline profile recertified", -1, missingProducers);
             }
             finally
             {
@@ -1671,16 +1525,13 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         }
 
         [UnityTest, Category("C5CoveragePreflight")]
-        public IEnumerator SponzaProductionDefaultAssetStaysClosedWithCertifiedProfile()
+        public IEnumerator SponzaProductionDefaultAssetStaysClosed()
         {
-            const string assetPath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
-            var profile = AssetDatabase.LoadAssetAtPath<DlssRRContentProfile>(assetPath);
-            Assert.IsNotNull(profile);
-            Assert.IsTrue(profile.certified);
             var production = (HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
             Assert.IsNotNull(production);
             Assert.IsFalse(production.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction);
+            Assert.IsFalse(production.currentPlatformRenderPipelineSettings.allowDLSSRRPresent);
             var previous = SceneManager.GetActiveScene();
             yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
             var scene = SceneManager.GetSceneByName("Sponza_2");
@@ -1689,7 +1540,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            DlssRRCameraBinding binding = null;
             AsyncOperation unload;
             try
             {
@@ -1711,15 +1561,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                binding = camera.GetComponent<DlssRRCameraBinding>();
-                Assert.IsNotNull(binding);
-                Assert.AreSame(profile, binding.profile);
-                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
-                Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int code, out _));
-                Assert.AreEqual(0, code);
-                Assert.AreEqual(0xB1UL, (ulong)bound.SupportedClasses);
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
-
                 service.RequestRetry(cameraId);
                 camera.Render();
                 var hd = HDCamera.GetOrCreate(camera);
@@ -1750,15 +1592,11 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
         }
 
         [UnityTest, Category("C5CoveragePreflight")]
-        public IEnumerator SponzaPersistentSceneBindingRequiresExplicitOwnerCertification()
+        public IEnumerator SponzaPersistedInlineProfileRecoversAfterOwnerInvalidation()
         {
-            const string assetPath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset";
             const string missingProducers =
                 "RR coverage rejected: Missing RR producers: HitDistance visible=B1 unsupported=0 unknown=0 materials=0 required=5F ready=5B";
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
-            var profile = AssetDatabase.LoadAssetAtPath<DlssRRContentProfile>(assetPath);
-            Assert.IsNotNull(profile);
-            Assert.IsTrue(profile.certified);
             var production = (HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
             Assert.IsNotNull(production);
             Assert.IsFalse(production.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction);
@@ -1769,8 +1607,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
@@ -1802,11 +1640,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                var binding = camera.GetComponent<DlssRRCameraBinding>();
-                Assert.IsNotNull(binding);
-                Assert.AreSame(profile, binding.profile);
-                Debug.Log("[C-COV-01 persistent binding] phase=scene loaded without explicit certification");
-
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
                 Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var initial, out int beforeCode, out _));
                 Assert.AreEqual(0, beforeCode);
@@ -1817,7 +1650,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                     service.RequestRetry(cameraId);
                     camera.Render();
                     var snapshot = service.GetCameraSnapshot(cameraId);
-                    Debug.Log($"[C-COV-01 persistent binding] phase={phase} code={snapshot.FailureCode} reason={snapshot.FailureReason}");
+                    Debug.Log($"[C-COV-01 persisted inline profile] phase={phase} code={snapshot.FailureCode} reason={snapshot.FailureReason}");
                     Assert.AreEqual(DlssRRActiveMode.Off, snapshot.ActiveMode, phase);
                     Assert.AreEqual(DlssRRExecutionOutcome.NotSubmitted, snapshot.LastExecutionOutcome, phase);
                     Assert.AreEqual(expectCode, snapshot.FailureCode, phase);
@@ -1826,19 +1659,19 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                     return snapshot;
                 }
 
-                Render("persisted binding before explicit certification", -1, missingProducers);
+                Render("persisted inline profile", -1, missingProducers);
 
-                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
+                Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int code, out _));
                 Assert.AreEqual(0, code);
                 Assert.AreEqual(0xB1UL, (ulong)bound.SupportedClasses);
-                Render("persisted binding explicitly certified", -1, missingProducers);
+                Render("persisted inline profile explicitly certified", -1, missingProducers);
 
-                binding.InvalidateContent();
-                Render("persisted binding invalidated", -1, missingProducers);
+                service.InvalidateContent(cameraId);
+                Render("persisted inline profile invalidated", -1, missingProducers);
 
-                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
-                Render("persisted binding recertified", -1, missingProducers);
+                Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
+                Render("persisted inline profile recertified", -1, missingProducers);
             }
             finally
             {
@@ -1878,30 +1711,19 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
             settings.dlssRRPreset = DlssRRPreset.F;
+            ConfigureSignedProfile(ref settings);
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var backend = new FakeDlssRRBackend();
             var requirements = new DlssRRRequirements(1, 1, 16384, 16384, 1u << (int)DlssRRPreset.F);
             var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = SignedProfile;
             GameObject decalObject = null;
             Material decalMaterial = null;
             AsyncOperation unload;
             try
             {
-                profile.certified = true;
-                profile.profileId = 1;
-                profile.version = 1;
-                profile.producerVersion = 1;
-                profile.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                profile.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                profile.sssGuideExpected = true;
-                profile.rtSssGuideExpected = false;
-                profile.specularHitDistanceExpected = true;
-
                 QualitySettings.renderPipeline = asset;
                 SceneManager.SetActiveScene(scene);
                 var camera = scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<Camera>())
@@ -1921,7 +1743,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 camera.Render();
 
                 int cameraId = camera.GetInstanceID();
-                service.BindProfile(cameraId, profile);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.IsTrue(service.CertifyContent(cameraId, 1, 1, 1, Array.Empty<ulong>()));
                 service.RequestedMode = DlssRRRequestedMode.RayReconstruction;
 
@@ -1967,7 +1789,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPC
                 if (decalObject != null) UnityEngine.Object.DestroyImmediate(decalObject);
                 if (decalMaterial != null) UnityEngine.Object.DestroyImmediate(decalMaterial);
                 service.Dispose();
-                UnityEngine.Object.Destroy(profile);
                 if (oldService != null) DlssRRServiceRegistry.Register(oldService);
                 SceneManager.SetActiveScene(previous);
                 foreach (var root in scene.GetRootGameObjects()) root.SetActive(false);

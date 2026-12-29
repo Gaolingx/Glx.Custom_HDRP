@@ -199,31 +199,30 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             firstRenderer.sharedMaterial = secondRenderer.sharedMaterial = material;
             bool Register(ulong key, DlssRRRenderableClass classes, bool ready) =>
                 service.RegisterDynamic(1, key, key == 11 ? secondRenderer : firstRenderer, 0, classes, ready);
-            var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var supported = DlssRRRenderableClass.DeferredLit;
+            var invalid = new DlssRRContentProfileSnapshot(0, 0, 0, supported, DlssRRTransparencyPolicy.Unsupported, false, false, true);
+            var profile = new DlssRRContentProfileSnapshot(1, 1, 1, supported, DlssRRTransparencyPolicy.Unsupported, false, false, true);
             try
             {
                 Assert.True(Available(out var unbound));
                 Assert.AreEqual(DLSSRRRuntimeService.DefaultProfileId, unbound.ProfileId);
-                asset.supportedClasses = DlssRRRenderableClass.DeferredLit;
-                asset.specularHitDistanceExpected = true;
-                service.BindProfile(1, asset);
+                service.SetPipelineContentProfile(invalid, true);
                 Assert.False(Available(out _));
-                asset.profileId = asset.version = asset.producerVersion = 1;
-                service.BindProfile(1, asset);
+                service.SetPipelineContentProfile(profile, true);
                 Assert.True(Available(out var bound));
                 Assert.AreEqual(1UL, bound.ProfileId);
                 Assert.False(Certify(10));
-                service.DeclareDynamic(1, 10);
+                Assert.True(service.DeclareDynamic(1, 10));
                 Assert.False(Certify(10));
                 Register(10, DlssRRRenderableClass.Unlit, true);
                 Assert.False(Available(out _));
-                Register(10, asset.supportedClasses, false);
+                Register(10, supported, false);
                 Assert.False(Available(out _));
-                Register(10, asset.supportedClasses, true);
+                Register(10, supported, true);
                 Assert.True(Available(out _));
                 Assert.False(Certify(11));
                 Assert.True(Certify(10));
-                Register(11, asset.supportedClasses, true);
+                Register(11, supported, true);
                 Assert.True(Available(out _));
                 Assert.False(Certify(10, 10));
                 Assert.False(Certify(10));
@@ -236,20 +235,23 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 Assert.True(Available(out _));
                 Assert.True(Certify());
                 Assert.False(Certify(10));
-                Register(10, asset.supportedClasses, true);
+                Register(10, supported, true);
                 Assert.True(Certify(10));
-                service.BindProfile(1, asset);
+                var changed = new DlssRRContentProfileSnapshot(1, 2, 1, supported, DlssRRTransparencyPolicy.Unsupported, false, false, true);
+                service.SetPipelineContentProfile(changed, true);
                 Assert.True(Available(out _));
                 Assert.False(Certify(10));
-                Assert.True(Certify());
-                Assert.False(Register(0, asset.supportedClasses, true));
-                Assert.True(Certify());
-                asset.version++;
-                Assert.False(Available(out _));
-                asset.version--;
-                service.BindProfile(1, asset);
+                Assert.False(service.CertifyContent(1, 1, 2, 1, new ulong[] { 10 }));
+                Assert.True(service.CertifyContent(1, 1, 2, 1, Array.Empty<ulong>()));
+                Assert.False(Register(0, supported, true));
+                Assert.True(service.CertifyContent(1, 1, 2, 1, Array.Empty<ulong>()));
+                service.SetPipelineContentProfile(profile, true);
                 Assert.True(Available(out _));
-                service.UnbindProfile(1);
+                service.SetPipelineContentProfile(invalid, true);
+                Assert.False(Available(out _));
+                service.SetPipelineContentProfile(profile, true);
+                Assert.True(Available(out _));
+                service.SetPipelineContentProfile(default, false);
                 Assert.True(Available(out var fallback));
                 Assert.AreEqual(DLSSRRRuntimeService.DefaultProfileId, fallback.ProfileId);
             }
@@ -258,7 +260,6 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 UnityEngine.Object.DestroyImmediate(first);
                 UnityEngine.Object.DestroyImmediate(second);
                 UnityEngine.Object.DestroyImmediate(material);
-                UnityEngine.Object.DestroyImmediate(asset);
             }
         }
 
@@ -269,15 +270,12 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             var renderer = go.GetComponent<Renderer>();
             var first = new Material(Shader.Find("HDRP/Lit"));
             var second = new Material(first);
-            var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = new DlssRRContentProfileSnapshot(1, 1, 1, DlssRRRenderableClass.DeferredLit,
+                DlssRRTransparencyPolicy.Unsupported, false, false, true);
             try
             {
                 renderer.sharedMaterials = new[] { first, second };
-                asset.certified = asset.specularHitDistanceExpected = true;
-                asset.profileId = asset.version = asset.producerVersion = 1;
-                asset.supportedClasses = DlssRRRenderableClass.DeferredLit;
-                service.BindProfile(1, asset);
-                service.BindProfile(2, asset);
+                service.SetPipelineContentProfile(profile, true);
                 bool Register(ulong key, int slot, int camera = 1) =>
                     service.RegisterDynamic(camera, key, renderer, slot, DlssRRRenderableClass.DeferredLit, true);
                 bool Certify(ulong[] keys, int camera = 1) => service.CertifyContent(camera, 1, 1, 1, keys);
@@ -326,7 +324,6 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 UnityEngine.Object.DestroyImmediate(go);
                 UnityEngine.Object.DestroyImmediate(first);
                 UnityEngine.Object.DestroyImmediate(second);
-                UnityEngine.Object.DestroyImmediate(asset);
             }
         }
 
@@ -336,15 +333,13 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             var renderer = go.GetComponent<Renderer>();
             var material = new Material(Shader.Find("HDRP/Lit"));
-            var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
+            var profile = new DlssRRContentProfileSnapshot(1, 1, 1,
+                DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.Transparent,
+                DlssRRTransparencyPolicy.ColorBeforeTransparency, false, false, true);
             try
             {
                 renderer.sharedMaterial = material;
-                asset.certified = asset.specularHitDistanceExpected = true;
-                asset.profileId = asset.version = asset.producerVersion = 1;
-                asset.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.Transparent;
-                asset.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                service.BindProfile(1, asset);
+                service.SetPipelineContentProfile(profile, true);
                 const ulong key = 10;
                 var expected = new[] { key };
                 material.SetFloat("_SurfaceType", 1f);
@@ -371,56 +366,36 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             {
                 UnityEngine.Object.DestroyImmediate(go);
                 UnityEngine.Object.DestroyImmediate(material);
-                UnityEngine.Object.DestroyImmediate(asset);
             }
         }
 
         [Test]
-        public void CameraBindingRequiresMatchingOwnerInventoryAndCurrentAsset()
+        public void PipelineProfileRequiresMatchingIdentityAndCurrentContent()
         {
-            var previous = DlssRRServiceRegistry.Service;
-            var go = new GameObject("RR coverage camera", typeof(Camera));
-            var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
-            try
-            {
-                DlssRRServiceRegistry.Register(service);
-                int id = go.GetComponent<Camera>().GetInstanceID();
-                var binding = go.AddComponent<DlssRRCameraBinding>();
-                binding.profile = asset;
-                asset.certified = asset.specularHitDistanceExpected = asset.sssGuideExpected = true;
-                asset.profileId = 7;
-                asset.version = 3;
-                asset.producerVersion = 1;
-                asset.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.Sss;
-                binding.Rebind();
-                var empty = Array.Empty<ulong>();
-                Assert.False(service.CertifyContent(id, 8, 3, 1, empty));
-                Assert.False(service.CertifyContent(id, 7, 2, 1, empty));
-                Assert.False(service.CertifyContent(id, 7, 3, 2, empty));
-                Assert.True(service.CertifyContent(id, 7, 3, 1, empty));
-                Assert.True(service.TryGetCoverageProfile(id, out var p, out var code, out var reason));
-                Assert.AreEqual(0, code);
-                Assert.IsEmpty(reason);
-                Assert.AreEqual(new DlssRRContentProfileSnapshot(7, 3, 1, asset.supportedClasses,
-                    DlssRRTransparencyPolicy.Unsupported, true, false, true), p);
-                binding.profile = null;
-                binding.Rebind();
-                Assert.True(service.TryGetCoverageProfile(id, out var unbound, out code, out reason));
-                Assert.AreEqual(0, code);
-                Assert.AreEqual(DLSSRRRuntimeService.DefaultProfileId, unbound.ProfileId);
-                binding.profile = asset;
-                binding.Rebind();
-                Assert.True(service.CertifyContent(id, 7, 3, 1, empty));
-                binding.enabled = false;
-                Assert.False(service.TryGetCoverageProfile(id, out _, out _, out _));
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(go);
-                UnityEngine.Object.DestroyImmediate(asset);
-                DlssRRServiceRegistry.Unregister(service);
-                if (previous != null) DlssRRServiceRegistry.Register(previous);
-            }
+            var profile = new DlssRRContentProfileSnapshot(7, 3, 1,
+                DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.Sss,
+                DlssRRTransparencyPolicy.Unsupported, true, false, true);
+            var empty = Array.Empty<ulong>();
+            service.SetPipelineContentProfile(profile, true);
+            Assert.False(service.CertifyContent(1, 8, 3, 1, empty));
+            Assert.False(service.CertifyContent(1, 7, 2, 1, empty));
+            Assert.False(service.CertifyContent(1, 7, 3, 2, empty));
+            Assert.True(service.CertifyContent(1, 7, 3, 1, empty));
+            Assert.True(service.TryGetCoverageProfile(1, out var p, out var code, out var reason));
+            Assert.AreEqual(0, code);
+            Assert.IsEmpty(reason);
+            Assert.AreEqual(profile, p);
+            service.SetPipelineContentProfile(default, false);
+            Assert.True(service.TryGetCoverageProfile(1, out var unbound, out code, out reason));
+            Assert.AreEqual(0, code);
+            Assert.AreEqual(DLSSRRRuntimeService.DefaultProfileId, unbound.ProfileId);
+            service.SetPipelineContentProfile(profile, true);
+            Assert.True(service.CertifyContent(1, 7, 3, 1, empty));
+            var missingSss = new DlssRRContentProfileSnapshot(7, 3, 1,
+                DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.Sss,
+                DlssRRTransparencyPolicy.Unsupported, false, false, true);
+            service.SetPipelineContentProfile(missingSss, true);
+            Assert.False(service.TryGetCoverageProfile(1, out _, out _, out _));
         }
 
         [UnityTest, Explicit("Requires an isolated graphical Windows D3D12 Editor with authorized RR, an RR-enabled HDRP asset and scene, and Play Mode domain reload disabled")]
@@ -497,10 +472,8 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             var runtime = DlssRRServiceRegistry.Service as DLSSRRRuntimeService;
             Assert.IsNotNull(runtime);
             runtime.Register();
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
-            profile.certified = profile.specularHitDistanceExpected = true;
-            profile.profileId = profile.version = profile.producerVersion = 1;
-            profile.supportedClasses = DlssRRRenderableClass.DeferredLit;
+            var profile = new DlssRRContentProfileSnapshot(1, 1, 1, DlssRRRenderableClass.DeferredLit,
+                DlssRRTransparencyPolicy.Unsupported, false, false, true);
             const int first = 1, second = 2, provisional = 3;
             bool Certify(int id) => runtime.CertifyContent(id, 1, 1, 1, Array.Empty<ulong>());
             void Attest()
@@ -528,9 +501,7 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.False(SceneManager.GetSceneByPath(path).isLoaded);
             try
             {
-                runtime.BindProfile(first, profile);
-                runtime.BindProfile(second, profile);
-                runtime.BindProfile(provisional, profile);
+                runtime.SetPipelineContentProfile(profile, true);
                 Attest();
                 uint revision = runtime.Revision;
                 var load = EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Additive));
@@ -563,10 +534,7 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             }
             finally
             {
-                runtime.UnbindProfile(first);
-                runtime.UnbindProfile(second);
-                runtime.UnbindProfile(provisional);
-                UnityEngine.Object.Destroy(profile);
+                runtime.SetPipelineContentProfile(default, false);
             }
             yield return new ExitPlayMode();
         }
@@ -574,63 +542,49 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
         [Test]
         public void InvalidProfileDeclarationsCannotBeCertified()
         {
-            var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
-            try
+            void Reject(DlssRRContentProfileSnapshot profile)
             {
-                asset.certified = true;
-                asset.profileId = asset.version = asset.producerVersion = 1;
-                void Reject(DlssRRRenderableClass classes)
-                {
-                    asset.supportedClasses = classes;
-                    service.BindProfile(1, asset);
-                    Assert.False(service.CertifyContent(1, 1, 1, 1, Array.Empty<ulong>()));
-                    Assert.False(service.TryGetCoverageProfile(1, out _, out var code, out var reason));
-                    Assert.AreNotEqual(0, code);
-                    Assert.IsNotEmpty(reason);
-                }
-                Reject(DlssRRRenderableClass.DeferredLit);
-                asset.specularHitDistanceExpected = true;
-                Reject(0);
-                Reject((DlssRRRenderableClass)(1UL << 63));
-                Reject(DlssRRRenderableClass.Sss);
-                Reject(DlssRRRenderableClass.RtSss);
-                Reject(DlssRRRenderableClass.Transparent);
-                asset.transparencyPolicy = (DlssRRTransparencyPolicy)99;
-                Reject(DlssRRRenderableClass.DeferredLit);
+                service.SetPipelineContentProfile(profile, true);
+                Assert.False(service.CertifyContent(1, 1, 1, 1, Array.Empty<ulong>()));
+                Assert.False(service.TryGetCoverageProfile(1, out _, out var code, out var reason));
+                Assert.AreNotEqual(0, code);
+                Assert.IsNotEmpty(reason);
             }
-            finally { UnityEngine.Object.DestroyImmediate(asset); }
+            DlssRRContentProfileSnapshot P(DlssRRRenderableClass classes, bool hitDistance = true,
+                DlssRRTransparencyPolicy policy = DlssRRTransparencyPolicy.Unsupported) =>
+                new DlssRRContentProfileSnapshot(1, 1, 1, classes, policy, false, false, hitDistance);
+            Reject(P(DlssRRRenderableClass.DeferredLit, hitDistance: false));
+            Reject(P(0));
+            Reject(P((DlssRRRenderableClass)(1UL << 63)));
+            Reject(P(DlssRRRenderableClass.Sss));
+            Reject(P(DlssRRRenderableClass.RtSss));
+            Reject(P(DlssRRRenderableClass.Transparent));
+            Reject(P(DlssRRRenderableClass.DeferredLit, policy: (DlssRRTransparencyPolicy)99));
+            Reject(new DlssRRContentProfileSnapshot(0, 1, 1, DlssRRRenderableClass.DeferredLit,
+                DlssRRTransparencyPolicy.Unsupported, false, false, true));
         }
 
         [Test]
         public void SignedSponzaDeclarationBindsAndCertifiesStaticOnlyContent()
         {
-            var asset = ScriptableObject.CreateInstance<DlssRRContentProfile>();
-            try
-            {
-                asset.certified = true;
-                asset.profileId = 1;
-                asset.version = 1;
-                asset.producerVersion = 1;
-                asset.supportedClasses = DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
-                    DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss;
-                asset.transparencyPolicy = DlssRRTransparencyPolicy.ColorBeforeTransparency;
-                asset.sssGuideExpected = true;
-                asset.rtSssGuideExpected = false;
-                asset.specularHitDistanceExpected = true;
-                service.BindProfile(1, asset);
-                Assert.True(service.CertifyContent(1, 1, 1, 1, Array.Empty<ulong>()));
-                Assert.True(service.TryGetCoverageProfile(1, out var profile, out var code, out var reason));
-                Assert.AreEqual(0, code);
-                Assert.IsEmpty(reason);
-                Assert.AreEqual(0xB1UL, (ulong)profile.SupportedClasses);
-                Assert.AreEqual(DlssRRTransparencyPolicy.ColorBeforeTransparency, profile.TransparencyPolicy);
-                Assert.True(profile.SssGuideExpected);
-                Assert.False(profile.RtSssGuideExpected);
-                Assert.True(profile.SpecularHitDistanceExpected);
-                asset.rtSssGuideExpected = true;
-                Assert.False(service.CertifyContent(1, 1, 1, 1, Array.Empty<ulong>()));
-            }
-            finally { UnityEngine.Object.DestroyImmediate(asset); }
+            var profile = new DlssRRContentProfileSnapshot(1, 1, 1,
+                DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest |
+                DlssRRRenderableClass.Transparent | DlssRRRenderableClass.Sss,
+                DlssRRTransparencyPolicy.ColorBeforeTransparency, true, false, true);
+            service.SetPipelineContentProfile(profile, true);
+            Assert.True(service.CertifyContent(1, 1, 1, 1, Array.Empty<ulong>()));
+            Assert.True(service.TryGetCoverageProfile(1, out var bound, out var code, out var reason));
+            Assert.AreEqual(0, code);
+            Assert.IsEmpty(reason);
+            Assert.AreEqual(0xB1UL, (ulong)bound.SupportedClasses);
+            Assert.AreEqual(DlssRRTransparencyPolicy.ColorBeforeTransparency, bound.TransparencyPolicy);
+            Assert.True(bound.SssGuideExpected);
+            Assert.False(bound.RtSssGuideExpected);
+            Assert.True(bound.SpecularHitDistanceExpected);
+            var missingGuide = new DlssRRContentProfileSnapshot(1, 1, 1, profile.SupportedClasses,
+                profile.TransparencyPolicy, false, false, true);
+            service.SetPipelineContentProfile(missingGuide, true);
+            Assert.False(service.CertifyContent(1, 1, 1, 1, Array.Empty<ulong>()));
         }
 
         [Test]
@@ -1035,26 +989,6 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.False(service.TryQueueViewportCommand(DlssRRViewportCommand.Release, 1, default, out _, out code, out _));
             Assert.AreEqual((int)RRResult.Pending, code);
             Assert.AreEqual(2, fake.ViewportAttempts);
-        }
-
-        [Test]
-        public void UnbindingProfileStopsOnlyItsViewportIntake()
-        {
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
-            try
-            {
-                service.BindProfile(1, profile);
-                Assert.True(Create());
-                var other = new DlssRRViewportDesc(1, 1280, 720, 1920, 1080, default, default, false, true, false, null, null);
-                fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)RREvent.Create, 12, 9);
-                Assert.True(service.TryQueueViewportCommand(DlssRRViewportCommand.Create, 2, other, out _, out _, out _));
-                service.UnbindProfile(1);
-                fake.Ticket = new DlssRRRenderEventTicket(new IntPtr(1), (int)RREvent.Evaluate, 13, 10);
-                Assert.False(service.TryQueueFrame(new DlssRRFrameSubmission(0, 10, 1, 1, default, null, default, default), out _, out _, out _));
-                Assert.True(service.TryQueueFrame(new DlssRRFrameSubmission(1, 10, 1, 1, default, null, default, default), out _, out _, out _));
-                Assert.AreEqual(1, fake.FrameAttempts);
-            }
-            finally { UnityEngine.Object.DestroyImmediate(profile); }
         }
 
         [TestCase(false)]

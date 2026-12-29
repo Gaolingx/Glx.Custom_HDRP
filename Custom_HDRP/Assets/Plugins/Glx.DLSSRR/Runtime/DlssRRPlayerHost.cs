@@ -98,15 +98,8 @@ namespace Glx.DLSSRR.Runtime
         {
             var settings = ActivePipelineSettings();
             if (settings == null) return;
-            var type = settings.GetType();
-            float scale = type.GetField("dlssRRRenderScale",
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(settings) is float value ? value : 0f;
-            var preset = type.GetField("dlssRRPreset",
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(settings) is DlssRRPreset configured
-                ? configured : service.RequestedPreset;
-            service.SetPipelineRRSettings(ActivePipelineField("allowDLSSRayReconstruction"),
-                ActivePipelineField("allowDLSSRRPresent"),
-                scale > 0f ? DlssRRScale.QualityForScale(scale) : service.RequestedQuality, preset);
+            // Resolution, preset and content profile are pushed every frame by HDRP ApplyPipelineRRSettings.
+            service.SetPipelineAllowsRayReconstruction(ActivePipelineField("allowDLSSRayReconstruction"));
         }
 
         internal static string PluginDirectory => Path.Combine(Application.dataPath, "Plugins/x86_64");

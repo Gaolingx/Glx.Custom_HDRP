@@ -402,13 +402,20 @@ namespace UnityEngine.Rendering.HighDefinition
         internal HDRenderPipeline.StreamlineSRRejection streamlineSRRejection;
 
         [ExcludeCopy]
+        internal string streamlineSRRejectionDetail;
+
+        [ExcludeCopy]
         internal HDRenderPipeline.StreamlineSRRejection streamlineSRLastWarnedRejection;
+
+        [ExcludeCopy]
+        internal string streamlineSRLastWarnedDetail;
 
         [ExcludeCopy]
         internal bool streamlineSRRouteActive = false;
 
         public bool streamlineSRActive => streamlineSRRouteActive;
         public string streamlineSRRejectionName => streamlineSRRejection.ToString();
+        public string streamlineSRRejectionDetailText => streamlineSRRejectionDetail ?? string.Empty;
 
         [ExcludeCopy]
         internal Vector2Int streamlineSRPlannedInput;

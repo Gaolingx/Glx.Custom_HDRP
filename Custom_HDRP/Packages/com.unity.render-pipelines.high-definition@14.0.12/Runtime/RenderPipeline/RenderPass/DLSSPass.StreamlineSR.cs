@@ -444,15 +444,13 @@ namespace UnityEngine.Rendering.HighDefinition
             }
             if (rrRetirement != SrTransitionState.Ready)
                 return false;
-            var drs = HDRenderPipeline.currentAsset.effectiveDynamicResolutionSettings;
             var hdCam = hdCamera.additionalCameraData;
             var camera = hdCamera.camera;
             int cameraId = camera.GetInstanceID();
             ulong frameId = hdCamera.streamlineSRFrameId;
             var inputSize = new Vector2Int(hdCamera.actualWidth, hdCamera.actualHeight);
             var outputSize = new Vector2Int(hdCamera.camera.pixelWidth, hdCamera.camera.pixelHeight);
-            uint quality = hdCam.deepLearningSuperSamplingUseCustomQualitySettings
-                ? hdCam.deepLearningSuperSamplingQuality : drs.DLSSPerfQualitySetting;
+            uint quality = (uint)HDRenderPipeline.currentAsset.currentPlatformRenderPipelineSettings.dlssResolutionPreset;
             ulong revision = AdvanceStreamlineSROptionsRevision(hdCam, outputSize, quality, colorHdr, injectionPoint);
             if (revision != hdCam.streamlineSRPlannedRevision || inputSize != hdCam.streamlineSRPlannedInput)
                 return false;

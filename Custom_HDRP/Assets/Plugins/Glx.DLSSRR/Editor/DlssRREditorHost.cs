@@ -571,10 +571,14 @@ namespace Glx.DLSSRR.Editor
             }
             var pipelineSettings = pipeline.currentPlatformRenderPipelineSettings;
             service.SetPipelineRRSettings(true, true,
-                pipelineSettings.dlssRRRenderScale > 0f
-                    ? DlssRRScale.QualityForScale(pipelineSettings.dlssRRRenderScale)
-                    : service.RequestedQuality,
+                DlssResolutionRules.ToRrMode(pipelineSettings.dlssResolutionPreset),
                 pipelineSettings.dlssRRPreset);
+            service.SetPipelineContentProfile(new DlssRRContentProfileSnapshot(
+                pipelineSettings.dlssRRContentProfileId, pipelineSettings.dlssRRContentProfileVersion,
+                pipelineSettings.dlssRRContentProfileProducerVersion, pipelineSettings.dlssRRContentSupportedClasses,
+                pipelineSettings.dlssRRContentTransparencyPolicy, pipelineSettings.dlssRRContentSssGuideExpected,
+                pipelineSettings.dlssRRContentRtSssGuideExpected, pipelineSettings.dlssRRContentSpecularHitDistanceExpected),
+                pipelineSettings.dlssRRUseCustomContentProfile);
             if (service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
             {
                 Debug.LogWarning("[Glx.DLSSRR] Editor RR host not started: RR is not requested (a CLI mode lock or runtime override may block it).");
@@ -1348,7 +1352,7 @@ namespace Glx.DLSSRR.Editor
                 if (!settings.allowDLSSRayReconstruction || !settings.allowDLSSRRPresent || !settings.supportRayTracing || !settings.supportSSR || !settings.supportSSGI ||
                     settings.colorBufferFormat != initialSettings.colorBufferFormat ||
                     settings.postProcessSettings.bufferFormat != initialSettings.postProcessSettings.bufferFormat ||
-                    settings.dlssRRRenderScale != initialSettings.dlssRRRenderScale || settings.dlssRRPreset != initialSettings.dlssRRPreset)
+                    settings.dlssRRPreset != initialSettings.dlssRRPreset)
                 {
                     if (settings.allowDLSSRayReconstruction && settings.allowDLSSRRPresent) s_StartAfterStop = true;
                     return "HDRP RR settings changed";
@@ -1630,27 +1634,38 @@ namespace Glx.DLSSRR.Editor
                     $"RR SDK support query failed: {supportCode} {supportReason}");
                 Require(service.RequestedMode == DlssRRRequestedMode.RayReconstruction,
                     "RR is no longer requested before registration.");
+                // Resolution validation is per-frame routing (UR-HOST-01): never fail or stop the SDK session here.
                 var outputSize = new Vector2Int(TargetWidth, TargetHeight);
-                Require(service.TryGetInputSizeRange((uint)outputSize.x, (uint)outputSize.y, service.RequestedQuality,
+                if (service.TryGetInputSizeRange((uint)outputSize.x, (uint)outputSize.y, service.RequestedQuality,
                         out var optimalW, out var optimalH, out var minW, out var minH, out var maxW, out var maxH,
-                        out var rangeCode, out var rangeReason),
-                    $"RR input size range query failed for {outputSize.x}x{outputSize.y}: {rangeCode} {rangeReason}");
-                OptimalInputWidth = (int)optimalW;
-                OptimalInputHeight = (int)optimalH;
-                InputMinWidth = (int)minW;
-                InputMinHeight = (int)minH;
-                InputMaxWidth = (int)maxW;
-                InputMaxHeight = (int)maxH;
-                Require(service.TryGetOptimalSettings((uint)outputSize.x, (uint)outputSize.y, service.RequestedQuality,
-                        out var inputW, out var inputH, out var sizeCode, out var sizeReason),
-                    $"RR input size rejected for {outputSize.x}x{outputSize.y}: {sizeCode} {sizeReason}");
-                ActualInputWidth = (int)inputW;
-                ActualInputHeight = (int)inputH;
-                Debug.Log($"[Glx.DLSSRR] Editor RR config: display={displayMode} output={outputSize.x}x{outputSize.y} input={inputW}x{inputH} " +
-                    $"({outputSize.x / (float)inputW:F2}x linear) optimal={optimalW}x{optimalH} " +
-                    $"allowed={minW}x{minH}..{maxW}x{maxH} quality={service.RequestedQuality} preset={service.RequestedPreset}");
-                Require(DLSSRRRuntimeService.IsSoftwareDrsPinnable((uint)outputSize.x, (uint)outputSize.y, inputW, inputH),
-                    $"RR input {inputW}x{inputH} cannot be pinned with software DRS for output {outputSize.x}x{outputSize.y}; keep the input aspect close to the output.");
+                        out var rangeCode, out var rangeReason))
+                {
+                    OptimalInputWidth = (int)optimalW;
+                    OptimalInputHeight = (int)optimalH;
+                    InputMinWidth = (int)minW;
+                    InputMinHeight = (int)minH;
+                    InputMaxWidth = (int)maxW;
+                    InputMaxHeight = (int)maxH;
+                }
+                else
+                {
+                    Debug.Log($"[Glx.DLSSRR] Editor RR size range unavailable for {outputSize.x}x{outputSize.y}: {rangeCode} {rangeReason}");
+                }
+                if (service.TryGetOptimalSettings((uint)outputSize.x, (uint)outputSize.y, service.RequestedQuality,
+                        out var inputW, out var inputH, out var sizeCode, out var sizeReason))
+                {
+                    ActualInputWidth = (int)inputW;
+                    ActualInputHeight = (int)inputH;
+                    Debug.Log($"[Glx.DLSSRR] Editor RR config: display={displayMode} output={outputSize.x}x{outputSize.y} input={inputW}x{inputH} " +
+                        $"({outputSize.x / (float)inputW:F2}x linear) optimal={optimalW}x{optimalH} " +
+                        $"allowed={minW}x{minH}..{maxW}x{maxH} quality={service.RequestedQuality} preset={service.RequestedPreset}");
+                    if (!DLSSRRRuntimeService.IsSoftwareDrsPinnable((uint)outputSize.x, (uint)outputSize.y, inputW, inputH))
+                        Debug.Log($"[Glx.DLSSRR] Editor RR input {inputW}x{inputH} is not currently pinnable for output {outputSize.x}x{outputSize.y}; frames fall back to Classic until the configuration is valid.");
+                }
+                else
+                {
+                    Debug.Log($"[Glx.DLSSRR] Editor RR input size currently rejected for {outputSize.x}x{outputSize.y}: {sizeCode} {sizeReason}; frames fall back to Classic until the configuration is valid.");
+                }
 
                 cameraId = camera.GetInstanceID();
                 expectedCustomRenderingSettings = hd.customRenderingSettings;
@@ -2081,7 +2096,8 @@ namespace Glx.DLSSRR.Editor
             var settings = asset.currentPlatformRenderPipelineSettings;
             return $"Pipeline: RR {(settings.allowDLSSRayReconstruction ? "On" : "Off")} | " +
                 $"Present {(settings.allowDLSSRRPresent ? "On" : "Off")} | " +
-                $"Scale {(settings.dlssRRRenderScale > 0f ? settings.dlssRRRenderScale.ToString("F2") : "SDK")} | " +
+                $"Resolution {settings.dlssResolutionMode} {settings.dlssResolutionPreset}" +
+                (settings.dlssResolutionMode == DlssResolutionMode.CustomScale ? $" {settings.dlssResolutionCustomScale:F2}" : "") + " | " +
                 $"Preset {settings.dlssRRPreset}";
         }
 

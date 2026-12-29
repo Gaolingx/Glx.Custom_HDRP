@@ -83,8 +83,6 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
                         return "RR: runtime service unavailable";
                     var snapshot = service.GetCameraSnapshot(camera != null ? camera.GetInstanceID() : 0);
                     string reason = snapshot.ActiveMode == DlssRRActiveMode.Off ? snapshot.FailureReason : null;
-                    if (!string.IsNullOrEmpty(reason) && reason.Length > 96)
-                        reason = reason.Substring(0, 96) + "...";
                     return string.IsNullOrEmpty(reason)
                         ? $"RR: {snapshot.ActiveMode} ({snapshot.Availability})"
                         : $"RR: {snapshot.Availability} - {reason}";
@@ -93,7 +91,12 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
                 {
                     if (hdCam == null)
                         return "DLSS-SR: no game camera";
-                    return hdCam.streamlineSRActive ? "DLSS-SR: Active" : $"DLSS-SR: {hdCam.streamlineSRRejectionName}";
+                    string detail = hdCam.streamlineSRRejectionDetailText;
+                    return hdCam.streamlineSRActive
+                        ? "DLSS-SR: Active"
+                        : string.IsNullOrEmpty(detail)
+                            ? $"DLSS-SR: {hdCam.streamlineSRRejectionName}"
+                            : $"DLSS-SR: {hdCam.streamlineSRRejectionName} - {detail}";
                 }
                 if (mode == 2)
                 {
@@ -284,17 +287,6 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
 
             AddLiveBool(list, "dynamicRes.useMipBias", "Use Mip Bias", (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.useMipBias, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.useMipBias = Convert.ToBoolean(v); s.dynamicResolutionSettings = d; });
 
-            var qualityDesc = LiveDescriptor("dynamicRes.DLSSPerfQualitySetting", "DLSS-SR Quality", RpValueKind.Enum, 0, 0);
-            qualityDesc.EnumNames = new[] { "Performance", "Balanced", "Quality", "Ultra Performance" };
-            list.Add(new RpBinding
-            {
-                Descriptor = qualityDesc,
-                Get = (ref RenderPipelineSettings s) => (int)s.dynamicResolutionSettings.DLSSPerfQualitySetting,
-                Set = (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.DLSSPerfQualitySetting = (uint)Math.Max(0, Convert.ToInt32(v)); s.dynamicResolutionSettings = d; }
-            });
-
-            AddLiveBool(list, "dynamicRes.DLSSUseOptimalSettings", "DLSS-SR Use Optimal Settings", (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.DLSSUseOptimalSettings, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.DLSSUseOptimalSettings = Convert.ToBoolean(v); s.dynamicResolutionSettings = d; });
-
             var injectionDesc = LiveDescriptor("dynamicRes.DLSSInjectionPoint", "DLSS Injection Point", RpValueKind.Enum, 0, 0);
             injectionDesc.EnumNames = new[] { "Before Post Process", "After Depth Of Field", "After Post Process" };
             list.Add(new RpBinding
@@ -308,7 +300,23 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
             AddLiveBool(list, "dynamicRes.fsrOverrideSharpness", "FSR Override Sharpness", (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.fsrOverrideSharpness, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.fsrOverrideSharpness = Convert.ToBoolean(v); s.dynamicResolutionSettings = d; });
             AddLiveFloat(list, "dynamicRes.fsrSharpness", "FSR Sharpness", 0, 1, (ref RenderPipelineSettings s) => s.dynamicResolutionSettings.fsrSharpness, (ref RenderPipelineSettings s, object v) => { var d = s.dynamicResolutionSettings; d.fsrSharpness = Convert.ToSingle(v); s.dynamicResolutionSettings = d; });
 
-            AddLiveFloat(list, "dynamicRes.dlssRRRenderScale", "DLSS-RR Render Scale", 0, 1, (ref RenderPipelineSettings s) => s.dlssRRRenderScale, (ref RenderPipelineSettings s, object v) => s.dlssRRRenderScale = Convert.ToSingle(v));
+            var resolutionModeDesc = LiveDescriptor("dynamicRes.dlssResolutionMode", "DLSS Resolution Mode", RpValueKind.Enum, 0, 1);
+            resolutionModeDesc.EnumNames = new[] { "Preset", "Custom Scale" };
+            list.Add(new RpBinding
+            {
+                Descriptor = resolutionModeDesc,
+                Get = (ref RenderPipelineSettings s) => (int)s.dlssResolutionMode,
+                Set = (ref RenderPipelineSettings s, object v) => s.dlssResolutionMode = (DlssResolutionMode)Math.Max(0, Math.Min(1, Convert.ToInt32(v)))
+            });
+            var resolutionPresetDesc = LiveDescriptor("dynamicRes.dlssResolutionPreset", "DLSS Quality Preset", RpValueKind.Enum, 0, 4);
+            resolutionPresetDesc.EnumNames = new[] { "Performance", "Balanced", "Quality", "Ultra Performance", "DLAA" };
+            list.Add(new RpBinding
+            {
+                Descriptor = resolutionPresetDesc,
+                Get = (ref RenderPipelineSettings s) => (int)s.dlssResolutionPreset,
+                Set = (ref RenderPipelineSettings s, object v) => s.dlssResolutionPreset = (DlssResolutionPreset)Math.Max(0, Math.Min(4, Convert.ToInt32(v)))
+            });
+            AddLiveFloat(list, "dynamicRes.dlssResolutionCustomScale", "DLSS Custom Render Scale", 0, 1, (ref RenderPipelineSettings s) => s.dlssResolutionCustomScale, (ref RenderPipelineSettings s, object v) => s.dlssResolutionCustomScale = Convert.ToSingle(v));
             var presetDesc = LiveDescriptor("dynamicRes.dlssRRPreset", "DLSS-RR Preset", RpValueKind.Enum, 0, 0);
             presetDesc.EnumNames = new[] { "Default", "D", "E", "F" };
             list.Add(new RpBinding
@@ -317,6 +325,30 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
                 Get = (ref RenderPipelineSettings s) => (int)s.dlssRRPreset,
                 Set = (ref RenderPipelineSettings s, object v) => s.dlssRRPreset = (DlssRRPreset)Convert.ToInt32(v)
             });
+            AddLiveBool(list, "dynamicRes.dlssRRUseCustomContentProfile", "DLSS-RR Use Custom Content Profile", (ref RenderPipelineSettings s) => s.dlssRRUseCustomContentProfile, (ref RenderPipelineSettings s, object v) => s.dlssRRUseCustomContentProfile = Convert.ToBoolean(v));
+            AddLiveInt(list, "dynamicRes.dlssRRContentProfileId", "DLSS-RR Content Profile Id", 0, int.MaxValue,
+                (ref RenderPipelineSettings s) => (int)Math.Min(s.dlssRRContentProfileId, int.MaxValue),
+                (ref RenderPipelineSettings s, object v) => s.dlssRRContentProfileId = (ulong)Math.Max(0, Convert.ToInt32(v)));
+            AddLiveInt(list, "dynamicRes.dlssRRContentProfileVersion", "DLSS-RR Content Profile Version", 0, int.MaxValue,
+                (ref RenderPipelineSettings s) => (int)Math.Min(s.dlssRRContentProfileVersion, int.MaxValue),
+                (ref RenderPipelineSettings s, object v) => s.dlssRRContentProfileVersion = (uint)Math.Max(0, Convert.ToInt32(v)));
+            AddLiveInt(list, "dynamicRes.dlssRRContentProfileProducerVersion", "DLSS-RR Content Producer Version", 0, int.MaxValue,
+                (ref RenderPipelineSettings s) => (int)Math.Min(s.dlssRRContentProfileProducerVersion, int.MaxValue),
+                (ref RenderPipelineSettings s, object v) => s.dlssRRContentProfileProducerVersion = (uint)Math.Max(0, Convert.ToInt32(v)));
+            AddLiveInt(list, "dynamicRes.dlssRRContentSupportedClassMask", "DLSS-RR Content Class Mask", 0, int.MaxValue,
+                (ref RenderPipelineSettings s) => (int)Math.Min((ulong)s.dlssRRContentSupportedClasses, int.MaxValue),
+                (ref RenderPipelineSettings s, object v) => s.dlssRRContentSupportedClasses = (DlssRRRenderableClass)(ulong)Math.Max(0, Convert.ToInt32(v)));
+            var policyDesc = LiveDescriptor("dynamicRes.dlssRRContentTransparencyPolicy", "DLSS-RR Transparency Policy", RpValueKind.Enum, 0, 1);
+            policyDesc.EnumNames = new[] { "Unsupported", "Color Before Transparency" };
+            list.Add(new RpBinding
+            {
+                Descriptor = policyDesc,
+                Get = (ref RenderPipelineSettings s) => (int)s.dlssRRContentTransparencyPolicy,
+                Set = (ref RenderPipelineSettings s, object v) => s.dlssRRContentTransparencyPolicy = (DlssRRTransparencyPolicy)Math.Max(0, Math.Min(1, Convert.ToInt32(v)))
+            });
+            AddLiveBool(list, "dynamicRes.dlssRRContentSssGuideExpected", "DLSS-RR Content SSS Guide Expected", (ref RenderPipelineSettings s) => s.dlssRRContentSssGuideExpected, (ref RenderPipelineSettings s, object v) => s.dlssRRContentSssGuideExpected = Convert.ToBoolean(v));
+            AddLiveBool(list, "dynamicRes.dlssRRContentRtSssGuideExpected", "DLSS-RR Content RT SSS Guide Expected", (ref RenderPipelineSettings s) => s.dlssRRContentRtSssGuideExpected, (ref RenderPipelineSettings s, object v) => s.dlssRRContentRtSssGuideExpected = Convert.ToBoolean(v));
+            AddLiveBool(list, "dynamicRes.dlssRRContentSpecularHitDistanceExpected", "DLSS-RR Content Hit Distance Expected", (ref RenderPipelineSettings s) => s.dlssRRContentSpecularHitDistanceExpected, (ref RenderPipelineSettings s, object v) => s.dlssRRContentSpecularHitDistanceExpected = Convert.ToBoolean(v));
 
             list.Add(new RpBinding
             {
@@ -334,6 +366,11 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
         private static void AddLiveFloat(List<RpBinding> list, string id, string label, double min, double max, RpGetter getter, RpSetter setter)
         {
             list.Add(new RpBinding { Descriptor = LiveDescriptor(id, label, RpValueKind.Float, min, max), Get = getter, Set = setter });
+        }
+
+        private static void AddLiveInt(List<RpBinding> list, string id, string label, double min, double max, RpGetter getter, RpSetter setter)
+        {
+            list.Add(new RpBinding { Descriptor = LiveDescriptor(id, label, RpValueKind.Int, min, max), Get = getter, Set = setter });
         }
 
         private static RpFieldDescriptor LiveDescriptor(string id, string label, RpValueKind kind, double min, double max)

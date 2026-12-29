@@ -118,8 +118,10 @@ namespace Glx.DLSSRR.Editor
                     $"RR native ownership does not match the active viewport at {stage}.");
         }
         const string OriginalGameViewSizeKey = BaseKey + "OriginalGameViewSize";
-        const string OriginalRenderScaleKey = BaseKey + "OriginalRenderScale";
+        const string OriginalRenderScaleKey = BaseKey + "OriginalResolutionCustomScale";
         const string OriginalPresetKey = BaseKey + "OriginalPreset";
+        const string OriginalResolutionModeKey = BaseKey + "OriginalResolutionMode";
+        const string OriginalResolutionPresetKey = BaseKey + "OriginalResolutionPreset";
         const string OriginalRenderScaleSavedKey = BaseKey + "OriginalRenderScaleSaved";
 
         static EditorWindow GameView() => Array.Find(Resources.FindObjectsOfTypeAll<EditorWindow>(),
@@ -226,7 +228,9 @@ namespace Glx.DLSSRR.Editor
             s_Pipeline = pipeline;
             s_OriginalPipelineSettings = settings;
             s_HasOriginalPipelineSettings = true;
-            SessionState.SetFloat(OriginalRenderScaleKey, settings.dlssRRRenderScale);
+            SessionState.SetInt(OriginalResolutionModeKey, (int)settings.dlssResolutionMode);
+            SessionState.SetInt(OriginalResolutionPresetKey, (int)settings.dlssResolutionPreset);
+            SessionState.SetFloat(OriginalRenderScaleKey, settings.dlssResolutionCustomScale);
             SessionState.SetInt(OriginalPresetKey, (int)settings.dlssRRPreset);
             SessionState.SetBool(OriginalRenderScaleSavedKey, true);
 
@@ -257,26 +261,22 @@ namespace Glx.DLSSRR.Editor
                 int outputWidth = DlssRREditorHostSettings.OutputWidth;
                 int outputHeight = DlssRREditorHostSettings.OutputHeight;
                 float scale = inputWidth / (float)outputWidth;
-                Require(DlssRRScale.TryGetInputSize(outputWidth, outputHeight, scale,
-                        out uint actualWidth, out uint actualHeight) &&
+                Require(DlssResolutionRules.EvenRoundInput((uint)outputWidth, scale, out uint actualWidth) &&
+                    DlssResolutionRules.EvenRoundInput((uint)outputHeight, scale, out uint actualHeight) &&
                     actualWidth == (uint)inputWidth && actualHeight == (uint)inputHeight,
                     "GLX_RR_HOST_INPUT must match the output aspect ratio and even input dimensions.");
-                settings.dlssRRRenderScale = scale;
+                settings.dlssResolutionMode = DlssResolutionMode.CustomScale;
+                settings.dlssResolutionCustomScale = scale;
             }
             else if (!string.IsNullOrWhiteSpace(qualityText))
             {
                 Require(Enum.TryParse(qualityText, true, out DlssRRQualityMode quality), "GLX_RR_HOST_QUALITY is invalid.");
-                settings.dlssRRRenderScale = quality switch
-                {
-                    DlssRRQualityMode.DLAA => 1f,
-                    DlssRRQualityMode.Quality => 2f / 3f,
-                    DlssRRQualityMode.Balanced => 0.58f,
-                    DlssRRQualityMode.Performance => 0.5f,
-                    _ => 1f / 3f
-                };
+                Require(DlssResolutionRules.TryMapPreset(quality, out var canonical), "GLX_RR_HOST_QUALITY is invalid.");
+                settings.dlssResolutionMode = DlssResolutionMode.Preset;
+                settings.dlssResolutionPreset = canonical;
             }
             else if (optimalInput)
-                settings.dlssRRRenderScale = 0f;
+                settings.dlssResolutionMode = DlssResolutionMode.Preset;
         }
 
         static void ReapplyPipelineEnvOverridesInPlay()
@@ -297,11 +297,16 @@ namespace Glx.DLSSRR.Editor
             if (asset)
             {
                 var settings = asset.currentPlatformRenderPipelineSettings;
-                float scale = SessionState.GetFloat(OriginalRenderScaleKey, settings.dlssRRRenderScale);
+                var mode = (DlssResolutionMode)SessionState.GetInt(OriginalResolutionModeKey, (int)settings.dlssResolutionMode);
+                var resolutionPreset = (DlssResolutionPreset)SessionState.GetInt(OriginalResolutionPresetKey, (int)settings.dlssResolutionPreset);
+                float customScale = SessionState.GetFloat(OriginalRenderScaleKey, settings.dlssResolutionCustomScale);
                 var preset = (DlssRRPreset)SessionState.GetInt(OriginalPresetKey, (int)settings.dlssRRPreset);
-                if (settings.dlssRRRenderScale != scale || settings.dlssRRPreset != preset)
+                if (settings.dlssResolutionMode != mode || settings.dlssResolutionPreset != resolutionPreset ||
+                    settings.dlssResolutionCustomScale != customScale || settings.dlssRRPreset != preset)
                 {
-                    settings.dlssRRRenderScale = scale;
+                    settings.dlssResolutionMode = mode;
+                    settings.dlssResolutionPreset = resolutionPreset;
+                    settings.dlssResolutionCustomScale = customScale;
                     settings.dlssRRPreset = preset;
                     asset.currentPlatformRenderPipelineSettings = settings;
                 }
@@ -309,6 +314,8 @@ namespace Glx.DLSSRR.Editor
             SessionState.EraseBool(OriginalRenderScaleSavedKey);
             SessionState.EraseFloat(OriginalRenderScaleKey);
             SessionState.EraseInt(OriginalPresetKey);
+            SessionState.EraseInt(OriginalResolutionModeKey);
+            SessionState.EraseInt(OriginalResolutionPresetKey);
         }
 
         public static void Start()
@@ -354,7 +361,9 @@ namespace Glx.DLSSRR.Editor
                     $"pipelineAsset={PipelinePath}{Environment.NewLine}" +
                     $"followPipelineAsset={DlssRRUserSettings.FollowPipelineAsset}{Environment.NewLine}" +
                     $"hostOutput={DlssRREditorHostSettings.OutputWidth}x{DlssRREditorHostSettings.OutputHeight}{Environment.NewLine}" +
-                    $"pipelineRenderScale={appliedSettings.dlssRRRenderScale}{Environment.NewLine}" +
+                    $"pipelineResolutionMode={appliedSettings.dlssResolutionMode}{Environment.NewLine}" +
+                    $"pipelineResolutionPreset={appliedSettings.dlssResolutionPreset}{Environment.NewLine}" +
+                    $"pipelineResolutionCustomScale={appliedSettings.dlssResolutionCustomScale}{Environment.NewLine}" +
                     $"pipelinePreset={appliedSettings.dlssRRPreset}{Environment.NewLine}" +
                     $"hostDisplay={DlssRREditorHostSettings.Display}{Environment.NewLine}");
                 s_Finished = false;

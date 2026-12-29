@@ -40,7 +40,7 @@ namespace Glx.DLSSRR.Runtime
     }
 
     // Main thread only. No backend is installed by default in W1.
-    public sealed partial class DLSSRRRuntimeService : IDlssRRRuntimeService, IDisposable
+    public sealed partial class DLSSRRRuntimeService : IDlssRRRuntimeService, IDlssRRResolutionRangeService, IDisposable
     {
         sealed class State
         {
@@ -178,6 +178,7 @@ namespace Glx.DLSSRR.Runtime
             initialized = checkedSupport = hasSettings = deviceInvalidated = false;
             settingsCode = 0;
             settingsReason = null;
+            hasRange = false;
             ++revision;
             foreach (var state in cameras.Values) Invalidate(state);
             reason = string.Empty;
@@ -226,6 +227,7 @@ namespace Glx.DLSSRR.Runtime
         void Changed()
         {
             hasSettings = false;
+            hasRange = false;
             settingsCode = 0;
             ++revision;
             foreach (var state in cameras.Values) Invalidate(state);
@@ -254,6 +256,7 @@ namespace Glx.DLSSRR.Runtime
         public void RequestRetry(int cameraId)
         {
             checkedSupport = hasSettings = false;
+            hasRange = false;
             settingsCode = 0;
             Invalidate(Camera(cameraId));
         }
@@ -270,6 +273,7 @@ namespace Glx.DLSSRR.Runtime
             var current = Support;
             Support = new DlssRRSupport(current.Availability, current.Code, current.Reason, requirements);
             hasSettings = false;
+            hasRange = false;
             settingsCode = 0;
             ++revision;
             foreach (var state in cameras.Values) Invalidate(state);
@@ -327,37 +331,19 @@ namespace Glx.DLSSRR.Runtime
         int settingsCode;
         string settingsReason;
 
-        static bool TryNormalizeEvenOptimal(uint value, uint min, uint max, out uint even)
-        {
-            even = value;
-            if ((value & 1u) == 0u) return value >= min && value <= max;
-            if (value + 1u <= max)
-            {
-                even = value + 1u;
-                return true;
-            }
-            if (value > 0u && value - 1u >= min)
-            {
-                even = value - 1u;
-                return true;
-            }
-            return false;
-        }
+        bool hasRange;
+        uint rangeOutputW, rangeOutputH;
+        DlssRRQualityMode rangeMode;
+        DlssRRPreset rangePreset;
+        uint rangeOptimalW, rangeOptimalH, rangeMinW, rangeMinH, rangeMaxW, rangeMaxH;
+        int rangeCode;
+        string rangeReason;
+
+        void InvalidateRange() => hasRange = false;
 
         // HDRP pins RR input size through software DRS, which rounds both axes up to even.
-        public static bool IsSoftwareDrsPinnable(uint outputWidth, uint outputHeight, uint inputWidth, uint inputHeight)
-        {
-            if (outputWidth == 0 || outputHeight == 0 || inputWidth == 0 || inputHeight == 0 ||
-                inputWidth > outputWidth || inputHeight > outputHeight ||
-                (inputWidth & 1u) != 0u || (inputHeight & 1u) != 0u) return false;
-            if (inputWidth == outputWidth && inputHeight == outputHeight) return true;
-            float lower = Mathf.Max((inputWidth - 2f) / outputWidth, (inputHeight - 2f) / outputHeight);
-            float upper = Mathf.Min((float)inputWidth / outputWidth, (float)inputHeight / outputHeight);
-            float percentage = Mathf.Max(10f, (lower + upper) * 50f);
-            float scale = percentage / 100f;
-            int Scaled(uint size) => Mathf.Min((int)size, (Mathf.CeilToInt(size * scale) + 1) & ~1);
-            return (uint)Scaled(outputWidth) == inputWidth && (uint)Scaled(outputHeight) == inputHeight;
-        }
+        public static bool IsSoftwareDrsPinnable(uint outputWidth, uint outputHeight, uint inputWidth, uint inputHeight) =>
+            DlssResolutionRules.TrySoftwareDrsPin(outputWidth, outputHeight, inputWidth, inputHeight, out _);
 
         bool TryQueryInputSizeRange(uint outputWidth, uint outputHeight, DlssRRQualityMode mode,
             out uint optimalWidth, out uint optimalHeight, out uint minWidth, out uint minHeight,
@@ -432,8 +418,8 @@ namespace Glx.DLSSRR.Runtime
                 uint widthMax = Math.Min(maxWidth, Math.Min(outputWidth, limits.MaxWidth));
                 uint heightMin = Math.Max(minHeight, limits.MinHeight);
                 uint heightMax = Math.Min(maxHeight, Math.Min(outputHeight, limits.MaxHeight));
-                if (!TryNormalizeEvenOptimal(optimalWidth, widthMin, widthMax, out optimalWidth) ||
-                    !TryNormalizeEvenOptimal(optimalHeight, heightMin, heightMax, out optimalHeight))
+                if (!DlssResolutionRules.TryNormalizeEven(optimalWidth, widthMin, widthMax, out optimalWidth) ||
+                    !DlssResolutionRules.TryNormalizeEven(optimalHeight, heightMin, heightMax, out optimalHeight))
                 {
                     failureCode = (int)RRResult.InvalidArg;
                     reason = "RR optimal size has no even dimensions within the allowed range";
@@ -447,13 +433,40 @@ namespace Glx.DLSSRR.Runtime
             out uint optimalWidth, out uint optimalHeight, out uint minWidth, out uint minHeight,
             out uint maxWidth, out uint maxHeight, out int failureCode, out string reason)
         {
+            if (hasRange && outputWidth == rangeOutputW && outputHeight == rangeOutputH &&
+                mode == rangeMode && preset == rangePreset)
+            {
+                optimalWidth = rangeOptimalW;
+                optimalHeight = rangeOptimalH;
+                minWidth = rangeMinW;
+                minHeight = rangeMinH;
+                maxWidth = rangeMaxW;
+                maxHeight = rangeMaxH;
+                failureCode = rangeCode;
+                reason = rangeReason;
+                return failureCode == 0;
+            }
             if (!QuerySupport(out failureCode, out reason))
             {
                 optimalWidth = optimalHeight = minWidth = minHeight = maxWidth = maxHeight = 0;
                 return false;
             }
-            return TryQueryInputSizeRange(outputWidth, outputHeight, mode, out optimalWidth, out optimalHeight,
+            bool ok = TryQueryInputSizeRange(outputWidth, outputHeight, mode, out optimalWidth, out optimalHeight,
                 out minWidth, out minHeight, out maxWidth, out maxHeight, out failureCode, out reason);
+            hasRange = true;
+            rangeOutputW = outputWidth;
+            rangeOutputH = outputHeight;
+            rangeMode = mode;
+            rangePreset = preset;
+            rangeOptimalW = optimalWidth;
+            rangeOptimalH = optimalHeight;
+            rangeMinW = minWidth;
+            rangeMinH = minHeight;
+            rangeMaxW = maxWidth;
+            rangeMaxH = maxHeight;
+            rangeCode = failureCode;
+            rangeReason = reason;
+            return ok;
         }
 
         public bool TryGetOptimalSettings(uint outputWidth, uint outputHeight, DlssRRQualityMode mode,
@@ -471,7 +484,7 @@ namespace Glx.DLSSRR.Runtime
                 settingsCode = 0;
                 settingsReason = null;
                 uint minW = 0, minH = 0, maxW = 0, maxH = 0;
-                if (TryQueryInputSizeRange(outputW, outputH, mode, out var optimalW, out var optimalH,
+                if (TryGetInputSizeRange(outputW, outputH, mode, out var optimalW, out var optimalH,
                         out minW, out minH, out maxW, out maxH, out settingsCode, out settingsReason))
                 {
                     if (requestedInputWidth == 0 && requestedInputHeight == 0)
@@ -479,26 +492,22 @@ namespace Glx.DLSSRR.Runtime
                         inputW = optimalW;
                         inputH = optimalH;
                     }
-                    else if (requestedInputWidth == 0 || requestedInputHeight == 0)
+                    else if (!DlssResolutionRules.TryMapPreset(mode, out var canonicalPreset))
                     {
                         Error(ref settingsCode, ref settingsReason, RRResult.InvalidArg,
-                            $"Custom input requires both width and height; allowed {minW}x{minH}..{maxW}x{maxH}");
-                    }
-                    else if ((requestedInputWidth & 1) != 0 || (requestedInputHeight & 1) != 0)
-                    {
-                        Error(ref settingsCode, ref settingsReason, RRResult.InvalidArg,
-                            $"Custom input must use even dimensions; allowed {minW}x{minH}..{maxW}x{maxH}");
-                    }
-                    else if (requestedInputWidth < minW || requestedInputWidth > maxW ||
-                        requestedInputHeight < minH || requestedInputHeight > maxH)
-                    {
-                        Error(ref settingsCode, ref settingsReason, RRResult.InvalidArg,
-                            $"Custom input {requestedInputWidth}x{requestedInputHeight} outside allowed {minW}x{minH}..{maxW}x{maxH}");
+                            $"preset={(int)mode} is unsupported; {DlssResolutionRules.DescribeRange(new DlssResolutionRange(optimalW, optimalH, minW, minH, maxW, maxH))}");
                     }
                     else
                     {
-                        inputW = requestedInputWidth;
-                        inputH = requestedInputHeight;
+                        var range = new DlssResolutionRange(optimalW, optimalH, minW, minH, maxW, maxH);
+                        if (!DlssResolutionRules.TryValidateRange(outputW, outputH, requestedInputWidth, requestedInputHeight,
+                                in range, canonicalPreset, out var rejection))
+                            Error(ref settingsCode, ref settingsReason, RRResult.InvalidArg, rejection.Detail);
+                        else
+                        {
+                            inputW = requestedInputWidth;
+                            inputH = requestedInputHeight;
+                        }
                     }
                 }
                 hasSettings = true;
@@ -576,7 +585,7 @@ namespace Glx.DLSSRR.Runtime
 
         public void InvalidateAllContent()
         {
-            foreach (var pair in profiles)
+            foreach (var pair in content)
                 if (pair.Value.ContentCertified || pair.Value.Dynamic.Count != 0)
                     InvalidateContent(pair.Key);
         }
@@ -602,7 +611,7 @@ namespace Glx.DLSSRR.Runtime
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneUnloaded -= OnSceneUnloaded;
             SceneManager.activeSceneChanged -= OnActiveSceneChanged;
-            profiles.Clear();
+            content.Clear();
             DeviceChanged();
             cameras.Clear();
         }

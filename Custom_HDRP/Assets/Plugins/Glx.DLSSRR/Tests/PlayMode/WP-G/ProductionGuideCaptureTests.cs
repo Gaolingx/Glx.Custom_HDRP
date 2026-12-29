@@ -62,9 +62,23 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
+            settings.dlssResolutionMode = DlssResolutionMode.Preset;
+            settings.dlssResolutionPreset = DlssResolutionPreset.Quality;
             settings.dlssRRPreset = DlssRRPreset.F;
             settings.supportedLitShaderMode = RenderPipelineSettings.SupportedLitShaderMode.ForwardOnly;
+            const DlssRRRenderableClass forward = DlssRRRenderableClass.ForwardLit;
+            const DlssRRRenderableClass alpha = DlssRRRenderableClass.AlphaTest;
+            var profile = new DlssRRContentProfileSnapshot(77, 1, RRGuideCoverageBuilder.ProducerVersion,
+                cutout ? forward | alpha : forward, DlssRRTransparencyPolicy.Unsupported, false, false, true);
+            settings.dlssRRUseCustomContentProfile = true;
+            settings.dlssRRContentProfileId = profile.ProfileId;
+            settings.dlssRRContentProfileVersion = profile.Version;
+            settings.dlssRRContentProfileProducerVersion = profile.ProducerVersion;
+            settings.dlssRRContentSupportedClasses = profile.SupportedClasses;
+            settings.dlssRRContentTransparencyPolicy = profile.TransparencyPolicy;
+            settings.dlssRRContentSssGuideExpected = profile.SssGuideExpected;
+            settings.dlssRRContentRtSssGuideExpected = profile.RtSssGuideExpected;
+            settings.dlssRRContentSpecularHitDistanceExpected = profile.SpecularHitDistanceExpected;
             asset.currentPlatformRenderPipelineSettings = settings;
 
             var oldAsset = QualitySettings.renderPipeline;
@@ -74,7 +88,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             using var service = new DLSSRRRuntimeService(backend, requirements, Debug.Log) { RequestedPreset = DlssRRPreset.F };
             var previous = SceneManager.GetActiveScene();
             var fixture = SceneManager.CreateScene("RR certified Forward fixture");
-            var profile = ScriptableObject.CreateInstance<DlssRRContentProfile>();
             var target = new RenderTexture(320, 240, 24);
             var material = new Material(production.defaultMaterial);
             Texture2D opacity = null;
@@ -153,18 +166,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 reflections.fullResolution = true;
                 reflections.layerMask.Override(1 << layer);
 
-                profile.certified = true;
-                profile.profileId = 77;
-                profile.version = 1;
-                profile.producerVersion = RRGuideCoverageBuilder.ProducerVersion;
-                const DlssRRRenderableClass forward = DlssRRRenderableClass.ForwardLit;
-                const DlssRRRenderableClass alpha = DlssRRRenderableClass.AlphaTest;
-                profile.supportedClasses = cutout ? forward | alpha : forward;
-                profile.specularHitDistanceExpected = true;
-                var binding = rig.AddComponent<DlssRRCameraBinding>();
-                binding.profile = profile;
-                binding.Rebind();
                 int id = camera.GetInstanceID();
+                bool Certify(ulong[] currentKeys) =>
+                    service.CertifyContent(id, profile.ProfileId, profile.Version, profile.ProducerVersion, currentKeys);
                 RRGuideCapture capture = null;
                 int captureFrame = -1;
                 DlssRRGuideCoverageReport? report = null;
@@ -222,19 +226,19 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 mask = null;
                 capture = null;
                 var keys = new[] { 1UL };
-                bool Register() => service.RegisterDynamic(id, keys[0], renderer, 0, profile.supportedClasses, true);
+                bool Register() => service.RegisterDynamic(id, keys[0], renderer, 0, profile.SupportedClasses, true);
                 if (cutout)
                 {
                     foreach (var incomplete in new[] { forward, alpha })
                     {
                         Assert.IsTrue(service.RegisterDynamic(id, keys[0], renderer, 0, incomplete, true));
-                        Assert.IsFalse(binding.CertifyContent(keys), $"A Forward cutout cannot be declared as {incomplete} alone.");
+                        Assert.IsFalse(Certify(keys), $"A Forward cutout cannot be declared as {incomplete} alone.");
                         StringAssert.Contains("lacks a supported", Render().FailureReason);
                         Assert.IsNull(capture);
                     }
                 }
                 Assert.IsTrue(Register());
-                Assert.IsTrue(binding.CertifyContent(keys));
+                Assert.IsTrue(Certify(keys));
                 if (materialGate)
                 {
                     const string supported = "RR fallback copy/state restore not validated.";
@@ -273,7 +277,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                         UnityEngine.Object.Destroy(layered);
                     }
                     Assert.IsTrue(Register());
-                    Assert.IsTrue(binding.CertifyContent(keys));
+                    Assert.IsTrue(Certify(keys));
                     Assert.AreEqual(supported, Render().FailureReason);
                     Assert.IsNotNull(capture);
                     Debug.Log($"[C5 Forward material gate] restored frame={Time.frameCount} Off/NotSubmitted evaluate=0");
@@ -281,7 +285,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     void Reject(string phase)
                     {
                         Assert.IsTrue(Register(), phase);
-                        Assert.IsFalse(binding.CertifyContent(keys), phase);
+                        Assert.IsFalse(Certify(keys), phase);
                         capture = null;
                         var result = Render();
                         Assert.AreEqual(sameFrame, Time.frameCount, phase);
@@ -306,8 +310,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     {
                         Assert.IsTrue(report.HasValue);
                         var coverage = report.Value;
-                        Assert.AreEqual(profile.profileId, coverage.ProfileId);
-                        Assert.AreEqual(profile.version, coverage.ProfileVersion);
+                        Assert.AreEqual(profile.ProfileId, coverage.ProfileId);
+                        Assert.AreEqual(profile.Version, coverage.ProfileVersion);
                         Assert.AreEqual((uint)frame, coverage.FrameIndex);
                         Assert.AreEqual((ulong)(forward | alpha), coverage.VisibleClasses);
                         Assert.Zero(coverage.UnsupportedClasses);
@@ -371,10 +375,10 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "SurfaceMask.raw"), Array.ConvertAll(mask, value => checked((byte)value)));
                     Debug.Log($"[C5 Forward] frame={frame} scheduled={(uint)required:X} covered={litPixels} defaults={mask.Length - litPixels} evaluate=0 dir={dir}");
 
-                    binding.InvalidateContent();
+                    service.InvalidateContent(id);
                     material.SetShaderPassEnabled("RRForwardGuide", false);
                     Assert.IsTrue(Register());
-                    Assert.IsFalse(binding.CertifyContent(keys));
+                    Assert.IsFalse(Certify(keys));
                     capture = null;
                     var rejected = Render();
                     Assert.AreEqual(3, rejected.FailureCode);
@@ -395,7 +399,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 unload = SceneManager.UnloadSceneAsync(fixture);
                 QualitySettings.renderPipeline = oldAsset;
                 UnityEngine.Object.Destroy(asset);
-                UnityEngine.Object.Destroy(profile);
                 UnityEngine.Object.Destroy(material);
                 if (opacity != null) UnityEngine.Object.Destroy(opacity);
                 UnityEngine.Object.Destroy(target);
@@ -468,12 +471,8 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             Assert.Ignore("Production guide shader assets are loaded from the Editor package path in this wiring.");
             yield break;
 #else
-            const string assetPath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset";
             const float fixedEv2Multiplier = 1f / (1.2f * 4f);
             Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
-            var profile = AssetDatabase.LoadAssetAtPath<DlssRRContentProfile>(assetPath);
-            Assert.IsNotNull(profile);
-            Assert.IsTrue(profile.certified);
             var previous = SceneManager.GetActiveScene();
             var oldService = DlssRRServiceRegistry.Service;
             var oldQualityAsset = QualitySettings.renderPipeline;
@@ -487,8 +486,22 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             var settings = asset.currentPlatformRenderPipelineSettings;
             settings.allowDLSSRayReconstruction = true;
             settings.allowDLSSRRPresent = true;
-            settings.dlssRRRenderScale = 0f;
+            settings.dlssResolutionMode = DlssResolutionMode.Preset;
+            settings.dlssResolutionPreset = DlssResolutionPreset.Quality;
             settings.dlssRRPreset = DlssRRPreset.F;
+            var profile = new DlssRRContentProfileSnapshot(rtsssWitness ? 805UL : 1UL, 1, 1,
+                DlssRRRenderableClass.DeferredLit | DlssRRRenderableClass.AlphaTest | DlssRRRenderableClass.Transparent |
+                DlssRRRenderableClass.Sss | (rtsssWitness ? DlssRRRenderableClass.RtSss : 0),
+                DlssRRTransparencyPolicy.ColorBeforeTransparency, true, rtsssWitness, true);
+            settings.dlssRRUseCustomContentProfile = true;
+            settings.dlssRRContentProfileId = profile.ProfileId;
+            settings.dlssRRContentProfileVersion = profile.Version;
+            settings.dlssRRContentProfileProducerVersion = profile.ProducerVersion;
+            settings.dlssRRContentSupportedClasses = profile.SupportedClasses;
+            settings.dlssRRContentTransparencyPolicy = profile.TransparencyPolicy;
+            settings.dlssRRContentSssGuideExpected = profile.SssGuideExpected;
+            settings.dlssRRContentRtSssGuideExpected = profile.RtSssGuideExpected;
+            settings.dlssRRContentSpecularHitDistanceExpected = profile.SpecularHitDistanceExpected;
             if (wholeNoisyWitness)
             {
                 settings.colorBufferFormat = RenderPipelineSettings.ColorBufferFormat.R16G16B16A16;
@@ -504,7 +517,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             AsyncOperation unload = null;
             GameObject volumeObject = null;
             VolumeProfile volumeProfile = null;
-            DlssRRContentProfile rtsssProfile = null;
             RenderTexture wholeNoisyTarget = null;
             var raw = new Dictionary<Slot, byte[]>();
             var masks = new Dictionary<Slot, byte[]>();
@@ -673,26 +685,14 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     $"ssrField={offHd.frameSettings.IsEnabled(FrameSettingsField.SSR)} sssField={offHd.frameSettings.IsEnabled(FrameSettingsField.SubsurfaceScattering)}");
 
                 int cameraId = camera.GetInstanceID();
-                var binding = camera.GetComponent<DlssRRCameraBinding>();
-                Assert.IsNotNull(binding);
-                Assert.AreSame(profile, binding.profile);
-                if (rtsssWitness)
-                {
-                    rtsssProfile = UnityEngine.Object.Instantiate(profile);
-                    rtsssProfile.profileId = 805;
-                    rtsssProfile.supportedClasses |= DlssRRRenderableClass.RtSss;
-                    rtsssProfile.rtSssGuideExpected = true;
-                    binding.profile = rtsssProfile;
-                    binding.Rebind();
-                }
-                Assert.IsTrue(binding.CertifyContent(Array.Empty<ulong>()));
+                Assert.IsTrue(service.CertifyContent(cameraId, profile.ProfileId, profile.Version, profile.ProducerVersion, Array.Empty<ulong>()));
                 Assert.IsTrue(service.TryGetCoverageProfile(cameraId, out var bound, out int profileCode, out _));
                 Assert.AreEqual(0, profileCode);
                 Assert.AreEqual(rtsssWitness ? 0x1B1UL : 0xB1UL, (ulong)bound.SupportedClasses);
 
                 camera.enabled = false;
                 if (signedCoverageWitness)
-                    yield return VerifySignedCoverage(camera, binding, bound);
+                    yield return VerifySignedCoverage(camera, bound);
                 else if (ssgiWitness)
                     yield return VerifySsgiSource(camera, cameraId, data);
                 else if (alphaWitness)
@@ -747,7 +747,6 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                 }
                 UnityEngine.Object.Destroy(volumeObject);
                 if (volumeProfile != null) UnityEngine.Object.Destroy(volumeProfile);
-                if (rtsssProfile != null) UnityEngine.Object.Destroy(rtsssProfile);
                 if (wholeNoisyTarget != null) UnityEngine.Object.Destroy(wholeNoisyTarget);
                 QualitySettings.renderPipeline = oldQualityAsset;
                 UnityEngine.Object.Destroy(asset);
@@ -756,7 +755,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
             yield return unload;
             Assert.IsFalse(scene.isLoaded);
 
-            IEnumerator VerifySignedCoverage(Camera camera, DlssRRCameraBinding binding, DlssRRContentProfileSnapshot signedProfile)
+            IEnumerator VerifySignedCoverage(Camera camera, DlssRRContentProfileSnapshot signedProfile)
             {
                 const ulong signedClasses = 0xB1UL;
                 const uint signedProducers = 0x5Fu;
@@ -827,7 +826,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
 
                 // Invalidation clears tracked dynamic state but no longer gates a static profile.
                 yield return null;
-                binding.InvalidateContent();
+                service.InvalidateContent(id);
                 raw.Clear();
                 masks.Clear();
                 error = null;
