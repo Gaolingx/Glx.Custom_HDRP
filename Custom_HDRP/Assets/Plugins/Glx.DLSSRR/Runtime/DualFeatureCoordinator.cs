@@ -12,11 +12,39 @@ namespace Glx.DLSSRR.Runtime
     {
         static object s_Owner;
         static bool s_Faulted;
+        static bool s_EditorRecoveryActive;
         static int? s_ReleaseFrame;
 
 #if UNITY_EDITOR
         const string EditorSessionReservation = "Glx.DLSSRR.UnitySessionReserved";
+        const string EditorResidentNgx = "Glx.DLSSRR.RetiredWithResidentNgx";
         static bool EditorSessionMayBeLive => UnityEditor.SessionState.GetBool(EditorSessionReservation, false);
+
+        internal static bool EditorRecoveryActive => s_EditorRecoveryActive;
+        internal static bool HasOrphanedEditorReservation => s_Owner == null && EditorSessionMayBeLive;
+
+        internal static bool BeginEditorRecovery()
+        {
+            if (s_Owner != null || s_Faulted || s_EditorRecoveryActive)
+                return false;
+            s_EditorRecoveryActive = true;
+            return true;
+        }
+
+        internal static void CompleteEditorRecovery(bool verified, bool? editorResidentNgx = null)
+        {
+            s_EditorRecoveryActive = false;
+            if (!verified)
+            {
+                s_Faulted = true;
+                return;
+            }
+            s_Owner = null;
+            s_ReleaseFrame = UnityEngine.Time.frameCount;
+            if (editorResidentNgx.HasValue)
+                UnityEditor.SessionState.SetBool(EditorResidentNgx, editorResidentNgx.Value);
+            UnityEditor.SessionState.EraseBool(EditorSessionReservation);
+        }
 
         internal static void QuarantineEditorSession()
         {
@@ -46,7 +74,7 @@ namespace Glx.DLSSRR.Runtime
             return s_Owner = new object();
         }
 
-        internal static void Complete(object owner, bool verified)
+        internal static void Complete(object owner, bool verified, bool? editorResidentNgx = null)
         {
             if (owner == null || !ReferenceEquals(owner, s_Owner))
                 return;
@@ -58,6 +86,8 @@ namespace Glx.DLSSRR.Runtime
             s_Owner = null;
             s_ReleaseFrame = UnityEngine.Time.frameCount;
 #if UNITY_EDITOR
+            if (editorResidentNgx.HasValue)
+                UnityEditor.SessionState.SetBool(EditorResidentNgx, editorResidentNgx.Value);
             UnityEditor.SessionState.EraseBool(EditorSessionReservation);
 #endif
         }
@@ -66,12 +96,16 @@ namespace Glx.DLSSRR.Runtime
         {
             get
             {
-#if UNITY_EDITOR
-                if (s_Owner == null && EditorSessionMayBeLive)
-                    return SrTransitionState.UnknownOrFaulted;
-#endif
                 if (s_Faulted)
                     return SrTransitionState.UnknownOrFaulted;
+#if UNITY_EDITOR
+                if (s_EditorRecoveryActive)
+                    return SrTransitionState.DrainingSafe;
+                if (s_Owner == null && EditorSessionMayBeLive)
+                    return SrTransitionState.UnknownOrFaulted;
+                if (UnityEditor.SessionState.GetBool(EditorResidentNgx, false))
+                    return SrTransitionState.DrainingSafe;
+#endif
                 return s_Owner != null || s_ReleaseFrame == UnityEngine.Time.frameCount
                     ? SrTransitionState.DrainingSafe : SrTransitionState.Ready;
             }

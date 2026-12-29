@@ -81,7 +81,10 @@ namespace Glx.DLSSRR.Editor
         const string WarmSessionKey = "Glx.DLSSRR.WarmEditorHost";
         const string LeavingPlay = "leaving Play Mode";
         const string NativeSessionQuarantinedKey = "Glx.DLSSRR.NativeSessionQuarantined";
-        const string SrRetirementUnverifiedKey = "Glx.DLSSRR.SrRetirementUnverified";
+        const string RrRetirementUnverifiedKey = "Glx.DLSSRR.RrRetirementUnverified";
+        const string NativeLeaseTexturesKey = "Glx.DLSSRR.NativeLeaseRenderTextures";
+        const double RecoveryDeadlineSeconds = 30;
+        static EditorRecoveryContext s_Recovery;
         static object s_SrRetirementFence;
         static bool s_SrFenceSdkIssued;
 
@@ -250,9 +253,11 @@ namespace Glx.DLSSRR.Editor
         static void Initialize()
         {
             bool retirementUnverified = SessionState.GetBool(NativeSessionQuarantinedKey, false) ||
-                SessionState.GetBool(SrRetirementUnverifiedKey, false);
+                SessionState.GetBool(RrRetirementUnverifiedKey, false);
             if (retirementUnverified)
                 RrHostRetirementFence.QuarantineEditorSession();
+            else if (RrHostRetirementFence.HasOrphanedEditorReservation && RrHostRetirementFence.BeginEditorRecovery())
+                StartEditorRecovery();
             else if (HasWarmSession)
             {
                 s_SrRetirementFence = RrHostRetirementFence.ResumeEditorWarmSession();
@@ -509,6 +514,7 @@ namespace Glx.DLSSRR.Editor
         {
             if (!Application.isPlaying || !EditorApplication.isPlayingOrWillChangePlaymode ||
                 s_QuitRequested || s_ExitPlayRequested || s_ReloadRequested || EditorApplication.isCompiling) return;
+            if (s_Recovery != null || RrHostRetirementFence.EditorRecoveryActive) return;
             if (Active)
             {
                 if (s_StopReason != null) s_StartAfterStop = true;
@@ -583,7 +589,10 @@ namespace Glx.DLSSRR.Editor
             s_SrRetirementFence ??= RrHostRetirementFence.Begin();
             if (s_SrRetirementFence == null || RrHostRetirementFence.State == SrTransitionState.UnknownOrFaulted)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Editor RR host not started: the previous Streamline session has not retired.");
+                bool faulted = RrHostRetirementFence.State == SrTransitionState.UnknownOrFaulted;
+                Debug.LogWarning(faulted
+                    ? "[Glx.DLSSRR] Editor RR host not started: the previous RR Streamline session retirement is faulted or unverified. Restart the Editor before retrying."
+                    : "[Glx.DLSSRR] Editor RR host not started: the previous Streamline session is still draining or its reservation is held.");
                 return;
             }
             ApplyNativeInfoQueueLogging(true);
@@ -594,7 +603,7 @@ namespace Glx.DLSSRR.Editor
             catch (Exception cleanup)
             {
                 RrHostRetirementFence.Complete(s_SrRetirementFence, false);
-                SessionState.SetBool(SrRetirementUnverifiedKey, true);
+                SessionState.SetBool(RrRetirementUnverifiedKey, true);
                 Debug.LogWarning("[Glx.DLSSRR] Resetting stale native Editor RR host state failed: " + cleanup.Message);
                 return;
             }
@@ -692,11 +701,12 @@ namespace Glx.DLSSRR.Editor
                 bool hostRestored = HostResetStatus == 0 && PresentRestoreStatus == 0 && string.IsNullOrEmpty(CleanupError);
                 bool retired = hostRestored && (!s_SrFenceSdkIssued ||
                     (SdkStopStatus == 0 && SdkStopFenceTarget != 0 && (SdkUnloadStatus == 0 || SdkRetiredWithResidentNgx)));
-                RrHostRetirementFence.Complete(s_SrRetirementFence, retired);
+                RrHostRetirementFence.Complete(s_SrRetirementFence, retired,
+                    s_SrFenceSdkIssued ? (bool?)SdkRetiredWithResidentNgx : null);
                 if (!hostRestored)
                     SessionState.SetBool(NativeSessionQuarantinedKey, true);
                 if (!retired)
-                    SessionState.SetBool(SrRetirementUnverifiedKey, true);
+                    SessionState.SetBool(RrRetirementUnverifiedKey, true);
                 s_SrRetirementFence = null;
                 s_SrFenceSdkIssued = false;
             }
@@ -975,6 +985,315 @@ namespace Glx.DLSSRR.Editor
                 }
                 else CleanupError = $"SDK stop returned {status}: {LastNativeErrorText()}";
             }
+        }
+
+        sealed class EditorRecoveryContext
+        {
+            public double Deadline, NextIssueTime;
+            public bool LeaseDone, SdkDone, PresentStopped, HostResetDone, SdkStopStaged;
+            public bool CancelledPreparationAttempted, CancelledReleaseFallback, ResidentNgx;
+            public int ReleaseTicket, SdkStopEventId = -1, SdkStopTicket;
+        }
+
+        static void StartEditorRecovery()
+        {
+            s_Recovery = new EditorRecoveryContext { Deadline = EditorApplication.timeSinceStartup + RecoveryDeadlineSeconds };
+            EditorApplication.update += TickEditorRecovery;
+            EditorApplication.QueuePlayerLoopUpdate();
+        }
+
+        static void TickEditorRecovery()
+        {
+            var ctx = s_Recovery;
+            if (ctx == null)
+            {
+                EditorApplication.update -= TickEditorRecovery;
+                return;
+            }
+            bool finished = false;
+            try
+            {
+                finished = StepEditorRecovery(ctx);
+                if (!finished)
+                {
+                    if (EditorApplication.timeSinceStartup < ctx.Deadline)
+                    {
+                        EditorApplication.QueuePlayerLoopUpdate();
+                        return;
+                    }
+                    throw new TimeoutException("cross-domain retirement recovery timed out.");
+                }
+            }
+            catch (Exception error)
+            {
+                FailEditorRecovery(ctx, error.Message);
+                return;
+            }
+
+            s_Recovery = null;
+            EditorApplication.update -= TickEditorRecovery;
+            RrHostRetirementFence.CompleteEditorRecovery(true, ctx.SdkStopStaged ? (bool?)ctx.ResidentNgx : null);
+            UnlockReload();
+            s_LastPipelineAllowsRR = false;
+            Debug.Log("[Glx.DLSSRR] Completed the interrupted RR Streamline session retirement after domain reload; Editor session is safe to reuse.");
+        }
+
+        static void FailEditorRecovery(EditorRecoveryContext ctx, string reason)
+        {
+            if (s_Recovery != null)
+            {
+                s_Recovery = null;
+                EditorApplication.update -= TickEditorRecovery;
+            }
+            UnlockReload();
+            RrHostRetirementFence.CompleteEditorRecovery(false);
+            SessionState.SetBool(RrRetirementUnverifiedKey, true);
+            if (!ctx.HostResetDone)
+                SessionState.SetBool(NativeSessionQuarantinedKey, true);
+            CleanupError = string.IsNullOrEmpty(CleanupError) ? reason : CleanupError + " " + reason;
+            Error = CleanupError;
+            State = "Failed";
+            Debug.LogWarning($"[Glx.DLSSRR] Editor RR cross-domain retirement recovery failed: {reason} Restart the Editor before switching features.");
+        }
+
+        static NativeRREditorHost.RetirementSnapshot ReadRecoverySnapshot()
+        {
+            var snapshot = new NativeRREditorHost.RetirementSnapshot
+            {
+                structSize = (ulong)Marshal.SizeOf(typeof(NativeRREditorHost.RetirementSnapshot))
+            };
+            var result = NativeRREditorHost.glx_rr_editor_host_retirement_snapshot_v1(ref snapshot);
+            if (result != RRResult.Ok)
+                throw new InvalidOperationException($"retirement snapshot query returned {result}");
+            return snapshot;
+        }
+
+        static void IssueData(IntPtr callback, int eventId, IntPtr data)
+        {
+            Require(callback != IntPtr.Zero, "Invalid recovery render event callback.");
+            using var commands = new CommandBuffer { name = "GLX Editor RR cross-domain retirement" };
+            commands.IssuePluginEventAndData(callback, eventId, data);
+            Graphics.ExecuteCommandBuffer(commands);
+        }
+
+        static void IssueRecoveryHint(in NativeRREditorHost.RetirementSnapshot snap, ref double nextIssueTime)
+        {
+            if (snap.issueKind == 0 || snap.issueCallback == IntPtr.Zero)
+                return;
+            double now = EditorApplication.timeSinceStartup;
+            if (now < nextIssueTime)
+                return;
+            nextIssueTime = now + 0.1;
+            using (var commands = new CommandBuffer { name = "GLX Editor RR recovery fence progress" })
+            {
+                commands.IssuePluginEventAndData(snap.issueCallback, snap.issueEventId, snap.issuePayload);
+                Graphics.ExecuteCommandBuffer(commands);
+            }
+            // The boundary must be recorded on a different command list than the batch that set a.list.
+            if (snap.issueKind == 6 && snap.issueSecondaryEventId > 0 && (snap.allocFlags & 1) != 0)
+            {
+                using var boundary = new CommandBuffer { name = "GLX Editor RR recovery post boundary" };
+                boundary.IssuePluginEventAndData(snap.issueCallback, snap.issueSecondaryEventId, snap.issuePayload);
+                Graphics.ExecuteCommandBuffer(boundary);
+            }
+        }
+
+        static void DestroyLeaseRenderTextures()
+        {
+            string persisted = SessionState.GetString(NativeLeaseTexturesKey, "");
+            if (!string.IsNullOrEmpty(persisted))
+            {
+                foreach (var part in persisted.Split(','))
+                {
+                    if (!int.TryParse(part, out int instanceId) || instanceId == 0) continue;
+                    if (EditorUtility.InstanceIDToObject(instanceId) is RenderTexture texture &&
+                        texture.hideFlags == HideFlags.HideAndDontSave && texture.name != null &&
+                        texture.name.StartsWith("RR ", StringComparison.Ordinal))
+                        UnityEngine.Object.DestroyImmediate(texture);
+                }
+            }
+            SessionState.EraseString(NativeLeaseTexturesKey);
+        }
+
+        static bool StepEditorRecovery(EditorRecoveryContext ctx)
+        {
+            var snap = ReadRecoverySnapshot();
+            IssueRecoveryHint(snap, ref ctx.NextIssueTime);
+
+            if (!ctx.LeaseDone)
+            {
+                if ((snap.allocFlags & 16) != 0)
+                    throw new InvalidOperationException("native allocation entered an unsafe state and cannot be retired automatically.");
+                if (snap.regTicket == 0)
+                {
+                    if (snap.allocHandle != 0 || (snap.allocFlags & 1) != 0)
+                        throw new InvalidOperationException("registration ticket is gone while native allocation state is still active.");
+                    DestroyLeaseRenderTextures();
+                    ctx.LeaseDone = true;
+                    return false;
+                }
+
+                var key = new NativeRRGenerationKey
+                {
+                    deviceGeneration = snap.keyDeviceGeneration,
+                    resourceGeneration = snap.keyResourceGeneration,
+                    viewportId = snap.keyViewportId
+                };
+                bool cancelled = (snap.allocFlags & 2) != 0;
+                bool started = (snap.allocFlags & 1) != 0;
+
+                if (snap.allocHandle == 0)
+                {
+                    var discard = NativeRREditorHost.glx_rr_editor_host_discard_unpublished_registration(key, snap.regTicket);
+                    if (discard == RRResult.Pending) return false;
+                    if (discard != RRResult.Ok)
+                        throw new InvalidOperationException($"discard unused RR registration returned {discard}");
+                    DestroyLeaseRenderTextures();
+                    ctx.LeaseDone = true;
+                    RegistrationDiscarded = true;
+                    return false;
+                }
+
+                if (!started && !cancelled && !ctx.CancelledPreparationAttempted)
+                {
+                    ctx.CancelledPreparationAttempted = true;
+                    RRResult cancel = snap.regStorage == 5
+                        ? NativeRREditorHost.glx_rr_editor_host_cancel_unhanded_execution(key, snap.regTicket, snap.allocHandle,
+                            snap.allocCreate, snap.allocAllocate, snap.allocEvaluate)
+                        : snap.regStorage == 2
+                            ? NativeRREditorHost.glx_rr_editor_host_cancel_unhanded_allocation(key, snap.regTicket, snap.allocHandle,
+                                new NativeRRAllocationTickets { create = snap.allocCreate, allocate = snap.allocAllocate })
+                            : RRResult.Unavailable;
+                    if (cancel == RRResult.Pending) { ctx.CancelledPreparationAttempted = false; return false; }
+                    if (cancel == RRResult.Ok) return false;
+                }
+
+                if (cancelled && snap.allocBoundary == 0)
+                    return false;
+
+                if (cancelled && !ctx.CancelledReleaseFallback)
+                {
+                    var discard = NativeRREditorHost.glx_rr_editor_host_discard_unpublished_registration(key, snap.regTicket);
+                    if (discard == RRResult.Ok)
+                    {
+                        DestroyLeaseRenderTextures();
+                        ctx.LeaseDone = true;
+                        RegistrationDiscarded = true;
+                        return false;
+                    }
+                    if (discard == RRResult.Pending) return false;
+                    if (discard != RRResult.InvalidArg)
+                        throw new InvalidOperationException($"discard cancelled RR registration returned {discard}");
+                    ctx.CancelledReleaseFallback = true;
+                }
+
+                if (snap.allocRelease == 0 && ctx.ReleaseTicket == 0)
+                {
+                    var prepare = NativeRREditorHost.glx_rr_editor_host_prepare_allocation_release(key, snap.regTicket,
+                        snap.allocHandle, out int releaseTicket, out int releaseEvent, out IntPtr releaseCallback);
+                    if (prepare == RRResult.Pending) return false;
+                    if (prepare != RRResult.Ok)
+                        throw new InvalidOperationException($"prepare RR allocation release returned {prepare}");
+                    ctx.ReleaseTicket = releaseTicket;
+                    IssueData(releaseCallback, releaseEvent, new IntPtr(releaseTicket));
+                    return false;
+                }
+
+                int ticket = ctx.ReleaseTicket != 0 ? ctx.ReleaseTicket : snap.allocRelease;
+                ctx.ReleaseTicket = ticket;
+                var receiptStatus = NativeRREditorHost.glx_rr_editor_host_allocation_release_receipt(key, snap.regTicket,
+                    snap.allocHandle, ticket, out var receipt);
+                if (receiptStatus == RRResult.Pending) return false;
+                if (receiptStatus != RRResult.Ok)
+                    throw new InvalidOperationException($"RR release fence receipt returned {receiptStatus}");
+                Require(receipt.releaseTarget != 0 && receipt.completed >= receipt.releaseTarget && receipt.completed != ulong.MaxValue,
+                    "Invalid release fence receipt during cross-domain recovery.");
+
+                DestroyLeaseRenderTextures();
+                var ack = NativeRREditorHost.glx_rr_editor_host_ack_allocation_retired(key, snap.regTicket, snap.allocHandle, ticket);
+                if (ack == RRResult.Pending) return false;
+                if (ack != RRResult.Ok)
+                    throw new InvalidOperationException($"ack RR allocation retirement returned {ack}");
+
+                ReleaseSubmitted = true;
+                ReleaseTicket = ticket;
+                ReleaseLastWork = receipt.lastWorkTarget;
+                ReleaseTarget = receipt.releaseTarget;
+                ReleaseCompletedFence = receipt.completed;
+                ctx.LeaseDone = true;
+                return false;
+            }
+
+            if (!ctx.SdkDone)
+            {
+                if (snap.sdkEndId < 0)
+                {
+                    bool moduleLive = snap.sessionModule != 0 || snap.sessionInitialized != 0;
+                    if (!moduleLive)
+                    {
+                        ctx.SdkDone = true;
+                        return false;
+                    }
+                    if (snap.sdkStartId >= 0 && snap.sdkStartResult == PendingStatus)
+                        return false;
+                    if (snap.sdkStartFenceTarget != 0 && snap.completedFence < snap.sdkStartFenceTarget)
+                        return false;
+
+                    int stage = glx_rr_editor_host_stage_sdk_stop_v2(snap.sdkGeneration, snap.sdkStartTicket,
+                        out int stopEventId, out int stopTicket, out IntPtr stopCallback);
+                    if (stage == PendingStatus || stage == UnavailableStatus) return false;
+                    CheckNative(stage, "stage SDK stop during recovery");
+                    ctx.SdkStopStaged = true;
+                    ctx.SdkStopEventId = stopEventId;
+                    ctx.SdkStopTicket = stopTicket;
+                    IssueData(stopCallback, stopEventId, new IntPtr(stopTicket));
+                    return false;
+                }
+
+                int endTicket = snap.sdkEndTicket > 0 ? snap.sdkEndTicket : ctx.SdkStopTicket;
+                int stopStatus = glx_rr_editor_host_sdk_result_v2(snap.sdkGeneration, endTicket, out ulong stopTarget, out ulong stopCompleted);
+                if (stopStatus == PendingStatus) return false;
+                SdkStopStatus = stopStatus;
+                Require(stopStatus == 0 && stopTarget > snap.sdkStartFenceTarget && stopCompleted >= stopTarget &&
+                    stopCompleted != ulong.MaxValue, "Invalid SDK stop fence receipt during cross-domain recovery.");
+                SdkStopTarget = SdkStopFenceTarget = stopTarget;
+                SdkStopCompleted = SdkStopFenceCompleted = stopCompleted;
+
+                int unloadStatus = glx_rr_editor_host_sdk_unload_result_v2(snap.sdkGeneration, endTicket);
+                if (unloadStatus == PendingStatus) return false;
+                SdkUnloadStatus = unloadStatus;
+                SdkRetiredWithResidentNgx = unloadStatus == UnavailableStatus &&
+                    glx_rr_editor_host_rr_restart_with_resident_ngx_v2(snap.sdkGeneration, endTicket) == 1;
+                ctx.ResidentNgx = SdkRetiredWithResidentNgx;
+                if (!ctx.SdkStopStaged && snap.sdkEndId >= 0) ctx.SdkStopStaged = true;
+                if (SdkRetiredWithResidentNgx)
+                    Debug.Log("[Glx.DLSSRR] SDK stopped with only the verified RR-only NGX module still loaded; shared Streamline modules are no longer resident.");
+                Require(unloadStatus == 0 || SdkRetiredWithResidentNgx, $"SDK unload verification failed during recovery: {unloadStatus}");
+                ctx.SdkDone = true;
+                return false;
+            }
+
+            if (!ctx.PresentStopped)
+            {
+                PresentRestoreStatus = glx_rr_editor_host_present_stop();
+                if (PresentRestoreStatus == PendingStatus) return false;
+                CheckNative(PresentRestoreStatus, "restore native Present entrypoints during recovery");
+                ctx.PresentStopped = true;
+                return false;
+            }
+
+            if (!ctx.HostResetDone)
+            {
+                HostResetStatus = glx_rr_editor_host_reset();
+                if (HostResetStatus == PendingStatus) return false;
+                CheckNative(HostResetStatus, "reset retired Editor RR state during recovery");
+                ctx.HostResetDone = true;
+            }
+
+            var finalSnap = ReadRecoverySnapshot();
+            Require(finalSnap.regTicket == 0 && finalSnap.allocHandle == 0 && finalSnap.sessionModule == 0 &&
+                finalSnap.sessionInitialized == 0, "native RR state is not clean after host reset.");
+            return true;
         }
 
         static void RestoreHost()

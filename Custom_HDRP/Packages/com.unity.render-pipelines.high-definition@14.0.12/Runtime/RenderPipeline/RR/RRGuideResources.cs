@@ -99,6 +99,7 @@ namespace UnityEngine.Rendering.HighDefinition
         RRInputCapture m_Layout;
 #if UNITY_EDITOR_WIN
         const string GenerationKey = "Glx.DLSSRR.ResourceGeneration";
+        const string NativeLeaseTexturesKey = "Glx.DLSSRR.NativeLeaseRenderTextures";
         static ulong s_Generation = ulong.Parse(UnityEditor.SessionState.GetString(GenerationKey, "0"));
 #else
         static ulong s_Generation;
@@ -218,7 +219,13 @@ namespace UnityEngine.Rendering.HighDefinition
         {
             Check(lease);
             if (m_NativeGeneration != 0) throw new InvalidOperationException("RR Native lease already held");
-            return m_NativeGeneration = m_Generation;
+            m_NativeGeneration = m_Generation;
+#if UNITY_EDITOR_WIN
+            var ids = new string[Count];
+            for (int i = 0; i < Count; ++i) ids[i] = (m_Textures[i]?.rt != null ? m_Textures[i].rt.GetInstanceID() : 0).ToString();
+            UnityEditor.SessionState.SetString(NativeLeaseTexturesKey, string.Join(",", ids));
+#endif
+            return m_NativeGeneration;
         }
 
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
@@ -227,6 +234,9 @@ namespace UnityEngine.Rendering.HighDefinition
             if (!MatchesNativeLease(lease, generation) || m_ReleaseTicket != 0)
                 throw new InvalidOperationException("Stale or published RR lease");
             m_NativeGeneration = 0;
+#if UNITY_EDITOR_WIN
+            UnityEditor.SessionState.EraseString(NativeLeaseTexturesKey);
+#endif
             Retire(lease);
         }
 #endif
@@ -276,6 +286,9 @@ namespace UnityEngine.Rendering.HighDefinition
             m_RetiringTextures = new RenderTexture[Count];
             for (int i = 1; i < Count; ++i) m_RetiringTextures[i] = m_Textures[i]?.rt;
             Release();
+#if UNITY_EDITOR_WIN
+            UnityEditor.SessionState.EraseString(NativeLeaseTexturesKey);
+#endif
             return true;
         }
 
@@ -287,6 +300,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 if (texture != null) return false;
             m_AckAttempted = true;
             if (!acknowledge(generation, ticket)) return false;
+#if UNITY_EDITOR_WIN
+            UnityEditor.SessionState.EraseString(NativeLeaseTexturesKey);
+#endif
             m_NativeGeneration = m_Lease = 0;
             m_ReleaseTicket = 0;
             m_RetiringTextures = null;

@@ -47,12 +47,25 @@ namespace Glx.DLSSRR.Tests.EditMode
             yield return new UnityEngine.TestTools.WaitForDomainReload();
 
             Assert.AreEqual(0, s_DomainReloadWitness);
-            Assert.AreEqual(SrTransitionState.UnknownOrFaulted, RrHostRetirementFence.State);
-            Assert.IsNull(RrHostRetirementFence.Begin());
-            Assert.IsFalse((bool)typeof(NativeSR).GetMethod("TryReserveUnitySession", AnyStatic).Invoke(null, null));
-            UnityEngine.Debug.Log("[streamline-reload] RR lost its owner but kept its reservation, both new opens rejected");
-            UnityEditor.SessionState.EraseBool(rrKey);
+            if (UnityEditor.SessionState.GetBool(rrKey, false))
+            {
+                Assert.IsTrue(RrHostRetirementFence.EditorRecoveryActive,
+                    "An unclaimed orphan reservation must be claimed by Editor recovery or fail closed, never silently treated as Ready.");
+            }
+            double recoveryDeadline = UnityEditor.EditorApplication.timeSinceStartup + 10;
+            while (RrHostRetirementFence.EditorRecoveryActive && UnityEditor.EditorApplication.timeSinceStartup < recoveryDeadline)
+                yield return null;
+            Assert.IsFalse(RrHostRetirementFence.EditorRecoveryActive, "Cross-domain RR retirement recovery timed out.");
+            Assert.IsFalse(UnityEditor.SessionState.GetBool(rrKey, false), "Verified recovery did not clear the orphan reservation.");
+            double readyDeadline = UnityEditor.EditorApplication.timeSinceStartup + 5;
+            while (RrHostRetirementFence.State != SrTransitionState.Ready && UnityEditor.EditorApplication.timeSinceStartup < readyDeadline)
+                yield return null;
             Assert.AreEqual(SrTransitionState.Ready, RrHostRetirementFence.State);
+            Assert.IsFalse(NativeSR.BlocksRrHost);
+            var restarted = RrHostRetirementFence.Begin();
+            Assert.IsNotNull(restarted, "RR session cannot restart after verified cross-domain recovery.");
+            RrHostRetirementFence.Complete(restarted, true);
+            UnityEngine.Debug.Log("[streamline-reload] Orphan RR reservation was recovered across domain reload and RR restarted cleanly");
         }
 
         [Test]

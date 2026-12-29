@@ -283,6 +283,25 @@ namespace Glx.DLSSRR.Runtime
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_editor_host_ack_allocation_retired(in NativeRRGenerationKey key, int registrationTicket,
             uint handle, int releaseTicket);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_retirement_snapshot_v1(ref RetirementSnapshot snapshot);
+
+        [StructLayout(LayoutKind.Sequential, Pack = 8)]
+        internal struct RetirementSnapshot
+        {
+            public ulong structSize, completedFence, hostGeneration, sdkGeneration;
+            public ulong keyDeviceGeneration, keyResourceGeneration, regTarget, allocTarget, allocBoundary;
+            public ulong sdkStartFenceTarget, sdkEndFenceTarget;
+            public IntPtr registerCallback, allocCallback, sdkStartCallback, sdkEndCallback;
+            public int presentState, hostStopped, hostEventId, sessionModule, sessionBound, sessionInitialized;
+            public int sdkStartId, sdkStartTicket, sdkStartResult, sdkEndId, sdkEndTicket, sdkEndResult;
+            public int regTicket, regResult, regStorage;
+            public uint keyViewportId, allocHandle;
+            public int allocCreate, allocAllocate, allocEvaluate, allocRelease, allocFlags, sdkUnloadResult;
+            public int issueKind, issueEventId, issueSecondaryEventId, issueReserved;
+            public IntPtr issueCallback;
+            public IntPtr issuePayload;
+        }
     }
 #endif
 

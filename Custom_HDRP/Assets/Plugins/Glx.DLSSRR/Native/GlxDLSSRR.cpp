@@ -3536,6 +3536,151 @@ void UNITY_INTERFACE_API editorAllocationRenderEvent(int eventId, void* data) no
         safe ? GLX_RR_OUTCOME_SPATIAL_FALLBACK : GLX_RR_OUTCOME_NOT_SUBMITTED}, point) || !safe) a.unsafe = true;
 }
 
+#pragma pack(push, 8)
+struct GlxRREditorHostRetirementSnapshotV1 {
+    uint64_t structSize{};
+    uint64_t completedFence{};
+    uint64_t hostGeneration{};
+    uint64_t sdkGeneration{};
+    uint64_t keyDeviceGeneration{};
+    uint64_t keyResourceGeneration{};
+    uint64_t regTarget{};
+    uint64_t allocTarget{};
+    uint64_t allocBoundary{};
+    uint64_t sdkStartFenceTarget{};
+    uint64_t sdkEndFenceTarget{};
+    void* registerCallback{};
+    void* allocCallback{};
+    void* sdkStartCallback{};
+    void* sdkEndCallback{};
+    int32_t presentState{};
+    int32_t hostStopped{};
+    int32_t hostEventId{-1};
+    int32_t sessionModule{};
+    int32_t sessionBound{};
+    int32_t sessionInitialized{};
+    int32_t sdkStartId{-1};
+    int32_t sdkStartTicket{};
+    int32_t sdkStartResult{};
+    int32_t sdkEndId{-1};
+    int32_t sdkEndTicket{};
+    int32_t sdkEndResult{};
+    int32_t regTicket{};
+    int32_t regResult{};
+    int32_t regStorage{};
+    uint32_t keyViewportId{};
+    uint32_t allocHandle{};
+    int32_t allocCreate{};
+    int32_t allocAllocate{};
+    int32_t allocEvaluate{};
+    int32_t allocRelease{};
+    int32_t allocFlags{};
+    int32_t sdkUnloadResult{};
+    int32_t issueKind{};
+    int32_t issueEventId{-1};
+    int32_t issueSecondaryEventId{-1};
+    int32_t issueReserved{};
+    void* issueCallback{};
+    intptr_t issuePayload{};
+};
+#pragma pack(pop)
+
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_retirement_snapshot_v1(
+    GlxRREditorHostRetirementSnapshotV1* snapshot)
+{
+    Guard lock;
+    if (!snapshot || snapshot->structSize != sizeof(*snapshot)) return GLX_RR_E_INVALID_ARG;
+    const auto size = snapshot->structSize;
+    *snapshot = {};
+    snapshot->structSize = size;
+    snapshot->issueEventId = -1;
+    snapshot->issueSecondaryEventId = -1;
+
+    const auto& h = unityHost;
+    const auto& r = editorRegistration;
+    const auto& a = editorAllocation;
+    snapshot->completedFence = h.fence ? h.fence->GetCompletedValue() : 0;
+    snapshot->hostGeneration = h.generation;
+    snapshot->sdkGeneration = editorSdk.generation;
+    snapshot->keyDeviceGeneration = r.key.deviceGeneration;
+    snapshot->keyResourceGeneration = r.key.resourceGeneration;
+    snapshot->regTarget = r.target;
+    snapshot->allocTarget = a.target;
+    snapshot->allocBoundary = a.boundary;
+    snapshot->sdkStartFenceTarget = editorSdk.begin.fenceTarget;
+    snapshot->sdkEndFenceTarget = editorSdk.end.fenceTarget;
+    snapshot->registerCallback = reinterpret_cast<void*>(&registerEditorRenderBuffers);
+    snapshot->allocCallback = reinterpret_cast<void*>(&editorAllocationRenderEvent);
+    snapshot->sdkStartCallback = reinterpret_cast<void*>(&editorSdkRenderEvent);
+    snapshot->sdkEndCallback = reinterpret_cast<void*>(&editorSdkRenderEvent);
+
+    snapshot->presentState = editorPresent::state();
+    snapshot->hostStopped = h.stopped ? 1 : 0;
+    snapshot->hostEventId = h.eventId;
+    snapshot->sessionModule = session.module ? 1 : 0;
+    snapshot->sessionBound = session.bound ? 1 : 0;
+    snapshot->sessionInitialized = session.initialized ? 1 : 0;
+    snapshot->sdkStartId = editorSdk.begin.id;
+    snapshot->sdkStartTicket = editorSdk.begin.ticket;
+    snapshot->sdkStartResult = static_cast<int32_t>(editorSdk.begin.result);
+    snapshot->sdkEndId = editorSdk.end.id;
+    snapshot->sdkEndTicket = editorSdk.end.ticket;
+    snapshot->sdkEndResult = static_cast<int32_t>(editorSdk.end.result);
+    snapshot->regTicket = r.ticket;
+    snapshot->regResult = static_cast<int32_t>(r.result);
+    snapshot->regStorage = static_cast<int32_t>(r.storage);
+    snapshot->keyViewportId = r.key.viewportId;
+    snapshot->allocHandle = a.handle;
+    snapshot->allocCreate = a.tickets.create;
+    snapshot->allocAllocate = a.tickets.allocate;
+    snapshot->allocEvaluate = a.evaluate;
+    snapshot->allocRelease = a.release;
+    snapshot->allocFlags = (a.started ? 1 : 0) | (a.cancelled ? 2 : 0) | (a.retiring ? 4 : 0) |
+        (a.releaseStarted ? 8 : 0) | (a.unsafe ? 16 : 0);
+    snapshot->sdkUnloadResult = static_cast<int32_t>(editorSdk.unloadResult);
+
+    const bool frameExec = r.frameExecution();
+    const int batchTicket = frameExec ? a.evaluate : a.tickets.allocate;
+    if (r.ticket != 0 && r.result == GLX_RR_E_PENDING) {
+        snapshot->issueKind = 1;
+        snapshot->issueEventId = h.eventId + 3;
+        snapshot->issueCallback = snapshot->registerCallback;
+        snapshot->issuePayload = r.ticket;
+    } else if (a.handle != 0) {
+        if (a.cancelled && !a.boundary && batchTicket != 0) {
+            snapshot->issueKind = 3;
+            snapshot->issueEventId = h.eventId + editorPostBoundaryEvent;
+            snapshot->issueCallback = snapshot->allocCallback;
+            snapshot->issuePayload = -static_cast<intptr_t>(batchTicket);
+        } else if (!a.cancelled && a.started && !a.boundary && batchTicket != 0) {
+            snapshot->issueKind = 6;
+            snapshot->issueEventId = h.eventId + editorAllocationEvent;
+            snapshot->issueSecondaryEventId = h.eventId + editorPostBoundaryEvent;
+            snapshot->issueCallback = snapshot->allocCallback;
+            snapshot->issuePayload = batchTicket;
+        } else if (a.release != 0 && !a.releaseStarted) {
+            snapshot->issueKind = 2;
+            snapshot->issueEventId = h.eventId + editorReleaseEvent;
+            snapshot->issueCallback = snapshot->allocCallback;
+            snapshot->issuePayload = a.release;
+        }
+    }
+    if (snapshot->issueKind == 0) {
+        if (editorSdk.begin.id >= 0 && editorSdk.begin.result == GLX_RR_E_PENDING) {
+            snapshot->issueKind = 4;
+            snapshot->issueEventId = editorSdk.begin.id;
+            snapshot->issueCallback = snapshot->sdkStartCallback;
+            snapshot->issuePayload = editorSdk.begin.ticket;
+        } else if (editorSdk.end.id >= 0 && editorSdk.end.result == GLX_RR_E_PENDING) {
+            snapshot->issueKind = 5;
+            snapshot->issueEventId = editorSdk.end.id;
+            snapshot->issueCallback = snapshot->sdkEndCallback;
+            snapshot->issuePayload = editorSdk.end.ticket;
+        }
+    }
+    return GLX_RR_OK;
+}
+
 GlxRRResult stageEditorRegistration(const GlxRRGenerationKey* key,
     const GlxRRViewportDesc* viewport, const GlxRRResourceDesc* resources, const UnityRenderBuffer* buffers, uint32_t count,
     int32_t* eventId, int32_t* ticket, GlxRRRenderEventFunc* callback, n4::RegistrationStorage storage)
