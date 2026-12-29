@@ -1264,8 +1264,8 @@ Owner 于 2026-12-28 批准把 DLSS-RR 简化为一套 pipeline-asset 驱动的�
 
 - Play Mode 自动启动：进入 Play Mode 或播放中把活动 pipeline asset 的 RR 打开即启动；无自动弹出观察窗，退出 Play Mode 自动排空与恢复 Present。取消 `Follow Pipeline Asset` 时本机全局禁用并停止活动宿主，不改 Volume。
 - Present 接入目标为 Unity Editor 主窗口（`Process.MainWindowHandle`，回退为当前进程唯一可见且无 owner 的 `UnityWndClass` 窗口）；用隐藏 swapchain 收集 DXGI swapchain vtable 并挂接 Present/Present1/ResizeBuffers/ResizeBuffers1，仅路由根窗口匹配的交换链到 Streamline `sl.common` 回调。
-- 观察窗降级为独立 Debug EditorWindow：菜单 `Tools/DLSS-RR/Ray Reconstruction/Debug Window`，提供 Run/Stop、Display（GameView/OffscreenPreview）、Offscreen 输出尺寸、Apply Display 与预览；不参与 Play Mode 自动流程。GameView 使用真实输出尺寸；OffscreenPreview 的尺寸仅控制预览 target。SDK warm session 停用，每次启动新建会话，停止时完成 fence、释放、SDK 卸载与 Present 恢复。
-- 启动与清理沿用既有生命周期约束：每个渲染帧 Present common 仅一次、目标窗口/交换链/线程/设备世代失配停收、失败回退 Classic、未知交付不重发。
+- 观察窗降级为独立 Debug EditorWindow：菜单 `Tools/DLSS-RR/Ray Reconstruction/Debug Window`，提供 Run/Stop、Display（GameView/OffscreenPreview）、Offscreen 输出尺寸、Apply Display 与预览；不参与 Play Mode 自动流程。GameView 使用真实输出尺寸；OffscreenPreview 的尺寸仅控制预览 target。SDK warm session 停用，每次启动新建会话；同一会话内 Game View resize 按 C-LIFE-01 更替资源世代，不重开 SDK。
+- 停止依次验证实际 fence、RELEASE/Unity 退役/匹配 ACK、SDK stop 与 Present 恢复，再核对模块驻留。已确认退役且仅 RR 专用 `nvngx_dlssd.dll` 驻留，不计为干净卸载，但与共享会话仍占用不同。未确认交接、退役或 SDK stop，以及尚有在途 common 回调时，不得强制卸载或放行下一宿主。设备世代不能代替会话标识：SDK start/stop 回调匹配设备世代和不复用的操作票据；迟到的 Present/Resize 回调仅转发原 DXGI，不进入新会话的 Streamline common。仍要求每个渲染帧 Present common 仅一次、目标窗口/交换链/线程/设备世代失配停收、失败回退 Classic、未知交付不重发。
 
 ### Player 宿主
 

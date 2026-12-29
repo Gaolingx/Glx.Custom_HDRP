@@ -6,6 +6,21 @@
 
 **2026-12-28 口径更新：** 现行代码已按 owner 批准的简化方案改为 pipeline-asset 驱动的原生 Editor/Player 宿主，并移除 RR 生产门控、内容认证与签名前置（见 [DESIGN 2026-12-28 增补](../../docs/DESIGN.md#2026-12-28-owner-approved-production-host-simplification当前生效)）。本页以下 2026-12-27 及更早的运行均属旧专用/显式 opt-in 宿主证据；其中的“普通宿主保持关闭 / 生产默认、Player、Present 未放行 / 需要显式 flag / 认证签名前置”均为历史口径，不再作为当前实现门禁。历史 FAIL/NOT PASSED 判定保留；新宿主必须重新实跑真实 Editor/Player 验收，不能直接沿用旧宿主结果。
 
+## RR Lifecycle 2026-12-29
+
+**LocalPass，仅本机 Windows D3D12 Editor 的 RR 生命周期。** [Run04 XML](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/Run04/Acceptance.xml#L2)，进程退出码 `0`，[SHA-256 清单](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/Evidence.sha256) 8/8 一致。Unity `2022.3.62f1` / RTX 5060 Ti `595.97` / Streamline `2.14.16`；启用 D3D12 Debug Layer。隔离副本的 Editor Host DLL 与 `f7793c0` 一致；副本不是整个提交的逐文件快照，Player DLL 不同，本轮未验证 Player。Sponza `Camera_1` 通过测试内存中的 Performance RTR Volume 提供 `SpecularHitDistance`，保留屏幕空间 SSS；不修改源场景/Volume 资产，不跳过 RR 输入校验。
+
+| 本机验收项 | Run04 结果 |
+|---|---|
+| Active RR 两次连续 resize | [XML 两次 resize](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/Run04/Acceptance.xml#L13)：Game View `1366×768 → 1920×1080 → 2560×1440`，资源世代 `1→2→3`，同一 SDK 会话。每次重注册后恢复真实 RR 可见输出；旧世代 RELEASE 的目标/实测完成值分别为 [`119/119`](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/Run04/Editor.log#L624)、[`197/198`](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/Run04/Editor.log#L800)。 |
+| 在途退出与重进 Play | [两轮回执](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/Run04/Acceptance.xml#L4)：首轮在工作仍在途时退出 Play，退役后重进；同一 `deviceGeneration=1`，资源世代 `3→4`，新 SDK 会话，两轮各有 10、4 个成功 RR 帧。 |
+| 暂停中停止 RR 宿主 | [暂停前后采样](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/Run04/Acceptance.xml#L109)：第二轮实际发出宿主 Stop 请求，并在 `paused=true`、仍处于 Play Mode 时完成。两轮 RELEASE 目标/实测 `294/295`、`686/686`，SDK stop fence `299/300`、`690/690`，Present 恢复及 host reset 均为 `0`。不等于暂停时通过 Unity 工具栏退出 Play；不替代禁用 domain reload 的 Explicit 用例。 |
+| 停止后 RR 资源归还 | [采样](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/Run04/Acceptance.xml#L31)：运行时 Native `registered/active/pending=11/11/11`，两次 Stop 后均为 `0/0/0`；已创建且名称以 `RR ` 开头的 Unity RT 从 14–15 降至 0。Native 仅计 RR registry 和提交 ring 持有的纹理槽，三项可重叠；不含所有 Unity/SDK 分配，不证明全局无泄漏或 VRAM/GC 长期稳定。 |
+
+- [Editor.log](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/Run04/Editor.log#L536) 的 35 个 allocation/retirement InfoQueue 窗口均为 `Corruption/Error/708=0/0/0`。`sdkUnloadStatus=1` 仍是已知仅 RR 专用 `nvngx_dlssd.dll` 驻留；已验证 SDK 退役，不记干净卸载。
+- **独立回归：** [Native/WARP 13/13](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/NativeTests.log#L34)，[定向 EditMode 3/3](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/EditMode.xml#L2)、[定向 PlayMode 2/2](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/PlayMode.xml#L2)。[WARP 软移除](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/WarpDiagnostics.log#L56) 返回 `0x887A0005`、fence `UINT64_MAX`，锁存并阻止复用；DRED 接口及查询返回 `S_OK`，但 breadcrumbs/page fault 均为空。Run04 RTX 未移除，DRED 设置成功只对设置后创建的设备生效，不能证明 Unity 当时的设备已启用采集。
+- **仍开放：** 物理设备移除及可分析的非空 DRED 取证、双方都真实 evaluate 的 SR↔RR 往返、本轮版本的 Player 等价回归与长稳 VRAM/GC、禁用 domain reload 的 Explicit 用例。旧构建的 active resize 失败如实留档；本轮不改正式 Gate 7、R5b/D10 `FAIL` 或 B2/B3 `NOT PASSED`，不签收发布或再分发。
+
 ## 本机 Development Player RR 宿主 — Development Player 验证（2026-12-27，历史旧 opt-in 宿主口径）
 
 - **范围与授权：** 按 [DESIGN 2026-12-27 扩展裁决](../../docs/DESIGN.md)扩展本机 Present 偏离到本机 Windows x64 D3D12 Development Player。Player 本地开发宿主复用生产宿主 ABI，通过 `IUnityGraphicsD3D12v8::GetSwapChain()` 原交换链的 Present1/ResizeBuffers 接入锁版 dev Streamline 2.14.16 `sl.common`；默认关闭，需 `-glxRRPlayerHost` 与 RR 请求。开发 DLL/Player 输出均在本机外部证据目录并被本地 ignore，不提交入库、不进入 Release 或再分发。

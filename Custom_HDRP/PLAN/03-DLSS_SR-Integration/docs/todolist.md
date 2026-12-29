@@ -20,6 +20,8 @@
 | `SR-B4` | `SR-I` / `SR-H` / `SR-V` 联合验收，`SR-B` 审 RR 不变；`SR-H` 补 XR 处置与验证 | B3、对应宿主门、现有 RR 路径及授权 | 联合矩阵、Editor/Player 各自生产 smoke、互斥、切换、退出、性能；门见 DESIGN §9 |
 | `SR-RETIRE` | `SR-I` 创建独立退役候选，`SR-V` 审计复跑/回滚，发布 owner 审包 | B4、对应宿主和发布授权、项目 owner 候选批准 | 独立候选与发布审计；见 DESIGN §10 |
 
+**2026-12-29 状态：** `78f321c` 的 HDRP Play Mode 质量切换与 `f7793c0` 的回执/关闭隔离已进入基线，定向证据见 [HANDOFF](HANDOFF.md#验证索引)。`SR-HOST-E` / `SR-HOST-P` 的真实出帧及退役、`SR-FAIL-01` 和真机 SR↔RR 双向互切仍未签收；RR Editor 的本机验收不代签 SR。
+
 ## 验证执行索引（`SR-V`）
 
 - B0：快照、复跑 overlay、无图形导入与 D3D12 初始化探测分别归档，入口见 HANDOFF。旧 Explicit 测试及 NVUnityPlugin 画面对照留给授权阶段。

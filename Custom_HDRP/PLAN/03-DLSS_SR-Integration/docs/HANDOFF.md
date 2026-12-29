@@ -2,6 +2,8 @@
 
 **2026-12-29 · 实现基线 `153e367` 加 2026-12-28 生产宿主简化改造与 2026-12-29 Unity typeless backing / `mvecScale` 修复（未真机复跑）。SR-B0、SR-B1 离线范围已签收；B2–B4 未签收。旧 NVUnityPlugin SR 后端已退役。已按 Owner 批准移除 SR 生产门控，改为 pipeline-asset 驱动，并建立 Editor + Player 共用的真实 Native SR 宿主（`GLX_SR_HOST`）；托管侧已区分逻辑 typed 与底层 typeless 格式上报，原生移除多余的 backing 相等拒绝并改用实际 `GetDesc()` 格式填 tag，`mvecScale=(1,1)`；仅完成原生/托管编译核验与测试同步，修复后的真实 Play Mode / Player SR 出帧尚未执行。**
 
+**本轮基线：** `78f321c` 修复 SR Play Mode 切质量触发 HDRP 重建；`f7793c0` 拆分录制与 GPU 完成回执，关闭失败时保留会话所有权并隔离。定向回归已通过，仍不能把 RR 本机真机证据或 SDK-free 回归计作修复后 SR 真实出帧或双向热切换签收。
+
 本页记录现状、证据和下一跳，不新增验收契约。契约见 [DESIGN](DESIGN.md)，源码调查与厂商待确认项见 [research](research.md)，分工见 [todolist](todolist.md)。旧门控、早期候选与失败轮原始交接保留在 `153e367` 的本文件历史中。
 
 ## 主工程状态
@@ -11,8 +13,8 @@
 | 路由与开关 | 2026-12-28 起 SR 只跟随活动 HDRP Asset `dynamicResolutionSettings.enableDLSS`（默认 false），保留 Camera DRS/DLSS 许可、注入点、质量/preset、MV 帧设置与输出尺寸检查。已移除 Tools 用户请求菜单、PlayerPrefs 请求键、`allowDLSSSRPresent` 字段/序列化属性/Inspector 控件与 `PresentPermissionOff`，以及 `QueryStreamlineSRService` / `TryGetGraphCapability` 的 Admitted scope 相等门控；`dlss-sr-status` 仅打印状态，诊断 preset 保留。Editor Play Mode 与 Player AfterSceneLoad 在资产打开时自动启动真实 Native SR 宿主并注册 `DlssSRHostBackend`；评估失败或后端不可用时 Classic 回退。三注入点真实生产验证与 UI 人工验收仍未完成。 |
 | GPUCopy 与 DRS | HDRP 在相机更新前规划输入尺寸，构图和执行时核对实际尺寸、帧与设置版本。`KStageStreamlineSRInputs` 把纹理数组 slice 0 的有效 DRS 区域转为宿主持有的固定容量 2D 输入（颜色 `RGBA16F`、深度 `R32F`、运动矢量 `RG16F`）；深度绑定 depth aspect。普通整纹理复制不能同时匹配这些格式、切片和有效区域。原始颜色保留给 Classic。 |
 | AOV | AOV 会在主图之前重渲染同一相机帧，并与主图共享 SR 提交键。有 AOV 请求的相机帧先保留 Classic，防止重复提交或串用历史和输出；仅在插件端拒绝第二次调用无法撤销管线已选定的尺寸和消费者。 |
-| RenderGraph 与输出 | 三个注入点已接线。明确未交接且状态干净时，由 HDRP 从原色写同一全尺寸目标；真实 Native 宿主在图执行中把帧事件记录进 RenderGraph 主命令缓冲（staging → Classic 预填 native output → native evaluate → copy postOutput），下一帧准备前轮询上一帧结果，成功时消费 SR 输出，pending/失败/未知/不安全时回退 Classic 或不消费并在下一帧回退 Classic（宿主后端标记 runtime faulted）。受管侧把 Unity FLOAT 族 RenderTexture 的底层 typeless 存储作为 `BackingDxgi` 上报、`LogicalDxgi` 保留 typed 逻辑格式；native 按实际 `GetDesc()` 格式填 tag，不再以宿主声明 backing 相等拒绝帧。帧结果的成功判定仅基于外层 `slEvaluateFeature=eOk`（`SR-FAIL-01` 未闭合，详见 DESIGN 2026-12-28 增补）；SR 的 `mvecScale=(1,1)` 按 C-JIT-01 对齐 HDRP 归一化运动矢量。Release/ACK/Close 仍要求真实 end-of-frame fence 达标，CLOSE 通过 handoff 协议交接并在失败时强制重置恢复。三注入点均未完成真实生产验证。 |
-| SR↔RR | 双向共享会话保留：旧 feature 的匹配 CLOSE 未完成时，不放行另一 feature（包括 RR early pin）；退役完成后最早下一可用帧接管。Editor 实际 domain reload 持有未决保留；Player 停机未确认不会解锁。此处是托管所有权接线，不是跨 DLL 原生 SDK 互斥或真实 RR/SR 切换的证明；RR 正式验收状态不变。 |
+| RenderGraph 与输出 | 三个注入点已接线。明确未交接且状态干净时，由 HDRP 从原色写同一全尺寸目标；真实 Native 宿主在图执行中把帧事件记录进 RenderGraph 主命令缓冲（staging → Classic 预填 native output → native evaluate → copy postOutput），下一帧准备前轮询上一帧的录制回执，不同步等待 GPU；真实完成另查，不把命令已录制当作 GPU 完成。已知失败或未知交接保留既定 Classic 回退与隔离策略。受管侧把 Unity FLOAT 族 RenderTexture 的底层 typeless 存储作为 `BackingDxgi` 上报、`LogicalDxgi` 保留 typed 逻辑格式；native 按实际 `GetDesc()` 格式填 tag，不再以宿主声明 backing 相等拒绝帧。帧结果的成功判定仅基于外层 `slEvaluateFeature=eOk`（`SR-FAIL-01` 未闭合，详见 DESIGN 2026-12-28 增补）；SR 的 `mvecScale=(1,1)` 按 C-JIT-01 对齐 HDRP 归一化运动矢量。Release/ACK/Close 须满足 [DESIGN §12.3](DESIGN.md#123-导出调用方和交接) 的匹配真实 fence 回执；失败或未知时保留所有权，不强制卸载或解锁另一宿主。三注入点均未完成真实生产验证。 |
+| SR↔RR | 旧 feature 的匹配关闭未确认（SR CLOSE 或 RR 退役及 SDK stop）时，不放行另一 feature（包括 RR early pin）；确认后最早下一可用帧接管。已验证的 RR 专用 NGX 驻留不等于共享会话仍占用；未知状态则保持隔离。Editor 实际 domain reload 持有未决保留；Player 停机未确认不会解锁。托管所有权接线及注入回归不是双向真机切换的证据；RR 正式验收状态不变。 |
 
 ## 验证索引
 
@@ -27,6 +29,7 @@
 | 诊断 Present / 切换 / DRS | [2×M 直接 `presentCommon` 证据](file:///E:/DLSSSR-Evidence/SR-B2/Sponza1080p-68999ea/DirectPresent2xM-05/PresentTraceMatches.json) 31/31 命中对应窗口、0 未归属；仅此诊断臂，不推广到其它臂或生产宿主。[K→M](file:///E:/DLSSSR-Evidence/SR-B2/Sponza1080p-68999ea/HotSwitch/Real-03/manifest.json) 是诊断会话退役后切换，[DRS 50→75→50%](file:///E:/DLSSSR-Evidence/SR-B2/Sponza1080p-68999ea/DrsTrace/Evaluate-02/manifest.json) 保持相同宿主资源与 1080p 输出；两项分开验证，均不证明生产 HDRP 切换。 |
 | `153e367` 路由回归 | [D3D12 PlayMode](file:///E:/DLSSSR-Evidence/SR-B2/ProductionGuard-01/SrRuntimeAdmission-01/Results.xml#L2) 1/1：不修改待测管线路由来打开 Graph；夹具注册模拟执行后端，验证 Asset 开→关→开、超范围 Classic 与 DLAA，五阶段各对比 307,200 像素。[D3D12 EditMode](file:///E:/DLSSSR-Evidence/SR-B2/ProductionGuard-01/SrRuntimeAdmission-03/Results.xml#L2) 111/111；需单独冷态原生 DLL 的显式测试未纳入。两者均未加载 SDK，不能算真实 SR 出帧。 |
 | 会话互斥 | [实际 Editor domain reload](file:///E:/DLSSSR-Evidence/SR-B2/ProductionGuard-01/StreamlineSessionGate-02/manifest.json)、[Editor RR→SR](file:///E:/DLSSSR-Evidence/SR-B2/ProductionGuard-01/RrToSrGate-03/manifest.json)、[Windows Development Player 双向互斥和销毁](file:///E:/DLSSSR-Evidence/SR-B2/ProductionGuard-01/RrToSrPlayer-05/manifest.json)。注入回执/会话状态，不计真实 SDK 退役。 |
+| 质量与生命周期定向回归 | [PlayMode 2/2](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/PlayMode.xml#L2)：切质量后仍是同一 HDRP、未改序列化默认值；模拟已验证的 RR 退役后下一帧放行 SR。[EditMode 3/3](file:///E:/DLSSRR-Evidence/RR-Lifecycle-Live-VGRGOW/EditMode.xml#L2)：验证关闭回执（含无 GPU 工作会话）与安全拒绝/未知交接区分。不是双方真实 SDK 切换。 |
 
 ## 生产阻断与下一跳
 
