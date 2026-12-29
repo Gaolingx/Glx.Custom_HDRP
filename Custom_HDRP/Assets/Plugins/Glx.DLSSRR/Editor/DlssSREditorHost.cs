@@ -75,6 +75,10 @@ namespace Glx.DLSSRR.Editor
             return pipeline && pipeline.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enableDLSS;
         }
 
+        internal static SrTransitionState RrHandoffState => Active ? SrTransitionState.DrainingSafe :
+            SessionState.GetBool(QuarantinedKey, false) || NativeSR.HasStaleReservation ? SrTransitionState.UnknownOrFaulted :
+            NativeSR.BlocksRrHost ? SrTransitionState.DrainingSafe : SrTransitionState.Ready;
+
         static string PluginDirectory => Path.Combine(Application.dataPath, "Plugins/Glx.DLSSRR/x86_64");
 
         internal static bool TryProvide(out ISrExecutionBackend backend, out DlssSRRuntimeService service, out string reason)
@@ -161,39 +165,12 @@ namespace Glx.DLSSRR.Editor
                 Debug.LogWarning("[Glx.DLSSRR] Editor SR host requires D3D12; falling back to Classic.");
                 return;
             }
-            if (!ActivePipelineAllowsSR()) return;
-            if (SessionState.GetBool(QuarantinedKey, false) || NativeSR.BlocksRrHost)
-            {
-                bool quarantined = SessionState.GetBool(QuarantinedKey, false);
-                bool hadStale = NativeSR.HasStaleReservation;
-                if (RrHostRetirementFence.State != SrTransitionState.Ready || (!quarantined && !hadStale))
-                {
-                    Debug.LogWarning("[Glx.DLSSRR] Editor SR host not started: the previous Streamline session has not retired safely.");
-                    return;
-                }
-                var recovered = NativeSR.ForceReset();
-                if (recovered != SrApiResult.Ok && NativeSR.HasStaleReservation)
-                {
-                    Debug.LogWarning($"[Glx.DLSSRR] Editor SR host not started: stale session recovery failed ({recovered}).");
-                    return;
-                }
-                SessionState.EraseBool(QuarantinedKey);
-                Debug.Log("[Glx.DLSSRR] Recovered stale Streamline SR session state before starting the Editor host.");
-                if (SessionState.GetBool(QuarantinedKey, false) || NativeSR.BlocksRrHost)
-                {
-                    Debug.LogWarning("[Glx.DLSSRR] Editor SR host not started: the previous Streamline session has not retired safely.");
-                    return;
-                }
-            }
+            if (!ActivePipelineAllowsSR() || RrHostRetirementFence.State != SrTransitionState.Ready) return;
+            if (SessionState.GetBool(QuarantinedKey, false) || NativeSR.BlocksRrHost) return;
             foreach (var name in PluginFiles)
             {
                 if (File.Exists(Path.Combine(PluginDirectory, name))) continue;
                 Debug.LogWarning($"[Glx.DLSSRR] Missing {name} in the local SR plugin directory; falling back to Classic.");
-                return;
-            }
-            if (RrHostRetirementFence.State != SrTransitionState.Ready)
-            {
-                Debug.Log("[Glx.DLSSRR] Editor SR host skipped: another Streamline feature currently owns the session.");
                 return;
             }
             if (DlssSRServiceRegistry.Service != null)
@@ -244,6 +221,7 @@ namespace Glx.DLSSRR.Editor
                     }
                     else
                     {
+                        SessionState.SetBool(QuarantinedKey, true);
                         s_CleaningUp = false;
                         s_Running = false;
                         s_StopRequested = false;
@@ -369,9 +347,6 @@ namespace Glx.DLSSRR.Editor
             try { resetStatus = glx_rr_editor_host_reset(); }
             catch (Exception error) { throw new InvalidOperationException("Resetting stale native Editor SR host state failed: " + error.Message); }
             CheckNative(resetStatus, "reset Editor SR host state");
-            var staleReset = NativeSR.ForceReset();
-            if (staleReset != SrApiResult.Ok)
-                Debug.LogWarning($"[Glx.DLSSRR] Editor SR stale session reset returned {staleReset}.");
 
             State = "ObservingDevice";
             var observation = glx_rr_editor_host_observation_event(out var observationId, out s_Generation);
@@ -488,6 +463,7 @@ namespace Glx.DLSSRR.Editor
                         break;
                     }
                     if (!moved) break;
+                    EditorApplication.QueuePlayerLoopUpdate();
                     yield return shutdown.Current;
                 }
                 shutdownFailed |= !s_Backend.SessionClosed;
@@ -497,18 +473,12 @@ namespace Glx.DLSSRR.Editor
                 try { s_Backend.Dispose(); }
                 catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR] Editor SR backend dispose: " + error.Message); }
             }
-            if (shutdownFailed || !hadBackend)
+            shutdownFailed |= !hadBackend && NativeSR.HasStaleReservation;
+            if (shutdownFailed)
             {
-                bool hadStale = NativeSR.HasStaleReservation;
-                var forced = NativeSR.ForceReset();
-                if (forced != SrApiResult.Ok)
-                    Debug.LogWarning($"[Glx.DLSSRR] Editor SR forced session reset returned {forced}.");
-                else if (shutdownFailed || hadStale)
-                    Debug.LogWarning("[Glx.DLSSRR] Editor SR session was force-reset after incomplete retirement.");
-                if (NativeSR.HasStaleReservation)
-                    SessionState.SetBool(QuarantinedKey, true);
-                else if (forced == SrApiResult.Ok)
-                    SessionState.EraseBool(QuarantinedKey);
+                SessionState.SetBool(QuarantinedKey, true);
+                Error ??= "SR retirement could not be verified; the native session is quarantined until Editor restart.";
+                Debug.LogWarning("[Glx.DLSSRR] " + Error);
             }
             if (s_Service != null)
             {

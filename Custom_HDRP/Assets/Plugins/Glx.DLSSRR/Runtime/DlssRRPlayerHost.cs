@@ -388,6 +388,7 @@ namespace Glx.DLSSRR.Runtime
 
             state = "StartingSdk";
             var config = new NativeRRInitDesc { structSize = (uint)Marshal.SizeOf<NativeRRInitDesc>(), logLevel = 2 };
+            int startEventId;
             IntPtr startCallback;
             try
             {
@@ -395,7 +396,7 @@ namespace Glx.DLSSRR.Runtime
                 config.logDir = Marshal.StringToCoTaskMemUTF8(logDirectory);
                 config.appId = Marshal.StringToCoTaskMemUTF8("0");
                 config.engineVersion = Marshal.StringToCoTaskMemUTF8(Application.unityVersion);
-                CheckNative(NativeRREditorHost.glx_rr_editor_host_stage_sdk_start(generation, config, out sdkStartId, out startCallback),
+                CheckNative(NativeRREditorHost.glx_rr_editor_host_stage_sdk_start_v2(generation, config, out startEventId, out sdkStartId, out startCallback),
                     "stage SDK start");
             }
             finally
@@ -405,9 +406,9 @@ namespace Glx.DLSSRR.Runtime
                 Marshal.FreeCoTaskMem(config.appId);
                 Marshal.FreeCoTaskMem(config.engineVersion);
             }
-            Issue(startCallback, sdkStartId, generation);
+            Issue(startCallback, startEventId, (ulong)sdkStartId);
             ulong startTarget = 0, startCompleted = 0;
-            while ((status = NativeRREditorHost.glx_rr_editor_host_sdk_result(generation, sdkStartId,
+            while ((status = NativeRREditorHost.glx_rr_editor_host_sdk_result_v2(generation, sdkStartId,
                        out startTarget, out startCompleted)) == RRResult.Pending)
             {
                 if (Time.realtimeSinceStartup >= deadline) throw new TimeoutException("Player SDK start fence timed out.");
@@ -711,13 +712,13 @@ namespace Glx.DLSSRR.Runtime
             RRResult status;
             ulong startTarget;
             float deadline = Time.realtimeSinceStartup + ShutdownWaitSeconds;
-            while ((status = NativeRREditorHost.glx_rr_editor_host_sdk_result(deviceGeneration, startId, out startTarget, out _)) == RRResult.Pending &&
+            while ((status = NativeRREditorHost.glx_rr_editor_host_sdk_result_v2(deviceGeneration, startId, out startTarget, out _)) == RRResult.Pending &&
                    Time.realtimeSinceStartup < deadline)
                 yield return null;
             int startStatus = (int)status;
-            int stopId;
+            int stopEventId, stopTicket;
             IntPtr stopCallback;
-            while ((status = NativeRREditorHost.glx_rr_editor_host_stage_sdk_stop(deviceGeneration, out stopId, out stopCallback)) == RRResult.Pending &&
+            while ((status = NativeRREditorHost.glx_rr_editor_host_stage_sdk_stop_v2(deviceGeneration, startId, out stopEventId, out stopTicket, out stopCallback)) == RRResult.Pending &&
                    Time.realtimeSinceStartup < deadline)
                 yield return null;
             if (status != RRResult.Ok)
@@ -727,9 +728,9 @@ namespace Glx.DLSSRR.Runtime
             }
             if (startStatus != 0 && status == RRResult.Unavailable) yield break;
             CheckNative(status, "stage SDK stop");
-            Issue(stopCallback, stopId, deviceGeneration);
+            Issue(stopCallback, stopEventId, (ulong)stopTicket);
             ulong target, completed;
-            while ((status = NativeRREditorHost.glx_rr_editor_host_sdk_result(deviceGeneration, stopId, out target, out completed)) == RRResult.Pending &&
+            while ((status = NativeRREditorHost.glx_rr_editor_host_sdk_result_v2(deviceGeneration, stopTicket, out target, out completed)) == RRResult.Pending &&
                    Time.realtimeSinceStartup < deadline)
                 yield return null;
             if (status != RRResult.Ok || target <= startTarget || completed < target || completed == ulong.MaxValue)
@@ -737,7 +738,7 @@ namespace Glx.DLSSRR.Runtime
                 Debug.LogWarning($"[Glx.DLSSRR] Player RR SDK stop receipt invalid: status={(int)status} target={target} completed={completed}");
                 yield break;
             }
-            while ((status = NativeRREditorHost.glx_rr_editor_host_sdk_unload_result(deviceGeneration, stopId)) == RRResult.Pending &&
+            while ((status = NativeRREditorHost.glx_rr_editor_host_sdk_unload_result_v2(deviceGeneration, stopTicket)) == RRResult.Pending &&
                    Time.realtimeSinceStartup < deadline)
                 yield return null;
             sdkRetirementVerified = status == RRResult.Ok;

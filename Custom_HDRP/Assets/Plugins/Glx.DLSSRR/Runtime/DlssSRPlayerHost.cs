@@ -472,7 +472,7 @@ namespace Glx.DLSSRR.Runtime
                 if (!NativeSR.SameHeader(close.header, NativeSR.Header<SrCloseV1>()) ||
                     close.sessionGeneration != m_SessionGeneration || close.deviceGeneration != m_DeviceGeneration ||
                     close.closeTicket != closeTicket || close.stopStatus != (uint)SrApiResult.Ok ||
-                    close.fenceTarget == 0 || close.fenceObserved < close.fenceTarget || close.fenceObserved == ulong.MaxValue)
+                    close.fenceObserved < close.fenceTarget || close.fenceObserved == ulong.MaxValue)
                     throw new InvalidOperationException("Streamline SR session close receipt is invalid.");
                 NativeSR.ObserveUnitySessionClose(in close);
                 m_SessionClosed = true;
@@ -603,7 +603,7 @@ namespace Glx.DLSSRR.Runtime
         DlssSRHostBackend backend;
         DlssSRRuntimeService service;
         ulong generation;
-        bool observationIssued, sessionOpened, quitRequested, quitDrained, finished, failed;
+        bool observationIssued, quitRequested, quitDrained, finished, failed;
         string state = "Starting";
         string stopReason;
 
@@ -709,20 +709,10 @@ namespace Glx.DLSSRR.Runtime
             Directory.CreateDirectory(logDirectory);
             Debug.Log($"[Glx.DLSSRR] Player SR host log directory: {logDirectory}");
             float deadline = Time.realtimeSinceStartup + StartupWaitSeconds;
-            try
-            {
-                NativeRREditorHost.glx_rr_editor_host_present_stop();
-                NativeRREditorHost.glx_rr_editor_host_reset();
-            }
-            catch (Exception reset)
-            {
-                throw new InvalidOperationException("Resetting stale native Player host state failed: " + reset.Message);
-            }
-            var staleReset = NativeSR.ForceReset();
-            if (staleReset != SrApiResult.Ok)
-                Debug.LogWarning($"[Glx.DLSSRR] Player SR stale session reset returned {staleReset}.");
-            if (RrHostRetirementFence.State != SrTransitionState.Ready)
-                throw new InvalidOperationException("Player SR host not started: the Streamline session is owned by another feature.");
+            Require(RrHostRetirementFence.State == SrTransitionState.Ready && !NativeSR.BlocksRrHost,
+                "Player SR host not started: the previous Streamline session has not retired.");
+            Require(NativeRREditorHost.glx_rr_editor_host_present_stop() == RRResult.Ok &&
+                NativeRREditorHost.glx_rr_editor_host_reset() == RRResult.Ok, "Native Player host is not idle.");
 
             state = "ObservingDevice";
             var observation = NativeRREditorHost.glx_rr_editor_host_observation_event(out var observationId, out generation);
@@ -787,7 +777,6 @@ namespace Glx.DLSSRR.Runtime
             }
             Require(opened == SrApiResult.Ok && stateResult.sessionGeneration != 0,
                 $"SR session could not be opened: {opened}; falling back to Classic.");
-            sessionOpened = true;
             var support = new SrSupportV1 { header = NativeSR.Header<SrSupportV1>(), featureKind = 1 };
             var queried = NativeSR.glx_sr_query_support_v1(stateResult.sessionGeneration, 1, ref support);
             var availability = queried == SrApiResult.Ok && support.featureKind == 1
@@ -832,13 +821,10 @@ namespace Glx.DLSSRR.Runtime
                 }
                 shutdownFailed |= !backend.SessionClosed;
             }
-            if (shutdownFailed || backend == null)
+            if (shutdownFailed || (observationIssued && backend == null && NativeSR.HasStaleReservation))
             {
-                var forced = NativeSR.ForceReset();
-                if (forced != SrApiResult.Ok)
-                    Debug.LogWarning($"[Glx.DLSSRR] Player SR forced session reset returned {forced}.");
-                else if (shutdownFailed)
-                    Debug.LogWarning("[Glx.DLSSRR] Player SR session was force-reset after shutdown failure.");
+                failed = true;
+                Debug.LogWarning("[Glx.DLSSRR] Player SR retirement could not be verified; the native session remains quarantined.");
             }
             if (backend != null)
             {
@@ -853,10 +839,11 @@ namespace Glx.DLSSRR.Runtime
             }
             DlssSRPlayerHost.SetActive(null, null);
             backend = null;
+            if (!observationIssued) yield break;
             try
             {
-                NativeRREditorHost.glx_rr_editor_host_present_stop();
-                NativeRREditorHost.glx_rr_editor_host_reset();
+                Require(NativeRREditorHost.glx_rr_editor_host_present_stop() == RRResult.Ok &&
+                    NativeRREditorHost.glx_rr_editor_host_reset() == RRResult.Ok, "The native Player host was not restored.");
             }
             catch (Exception error)
             {

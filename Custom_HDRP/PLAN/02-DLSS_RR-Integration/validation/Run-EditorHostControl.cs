@@ -560,10 +560,10 @@ public sealed class GlxRREditorHostControl : EditorWindow
     [DllImport(Dll)] static extern int glx_rr_editor_host_present_observe(ulong generation, IntPtr window, [MarshalAs(UnmanagedType.LPWStr)] string path);
     [DllImport(Dll)] static extern int glx_rr_editor_host_present_candidate(ulong generation);
     [DllImport(Dll)] static extern int glx_rr_editor_host_present_stop();
-    [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_start(ulong generation, in InitDesc config, out int id, out IntPtr callback);
-    [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_stop(ulong generation, out int id, out IntPtr callback);
-    [DllImport(Dll)] static extern int glx_rr_editor_host_sdk_result(ulong generation, int id, out ulong target, out ulong completed);
-    [DllImport(Dll)] static extern int glx_rr_editor_host_sdk_unload_result(ulong generation, int id);
+    [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_start_v2(ulong generation, in InitDesc config, out int eventId, out int startTicket, out IntPtr callback);
+    [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_stop_v2(ulong generation, int startTicket, out int eventId, out int stopTicket, out IntPtr callback);
+    [DllImport(Dll)] static extern int glx_rr_editor_host_sdk_result_v2(ulong generation, int ticket, out ulong target, out ulong completed);
+    [DllImport(Dll)] static extern int glx_rr_editor_host_sdk_unload_result_v2(ulong generation, int stopTicket);
     [DllImport(Dll)] static extern int glx_rr_get_last_error([Out] byte[] buffer, uint size);
 
     public static void Start()
@@ -801,6 +801,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
         var modules = new XElement("dlssd-module-residency", new XAttribute("sdkDirectory", sdk));
         SnapshotDlssdModules(modules, "before-start", generation);
         var config = new InitDesc { size = (uint)Marshal.SizeOf<InitDesc>(), logLevel = 2 };
+        int startTicket;
         IntPtr start;
         try
         {
@@ -808,7 +809,7 @@ public sealed class GlxRREditorHostControl : EditorWindow
             config.logs = Marshal.StringToCoTaskMemUTF8(s_Dir);
             config.app = Marshal.StringToCoTaskMemUTF8("0");
             config.engine = Marshal.StringToCoTaskMemUTF8(Application.unityVersion);
-            Check(glx_rr_editor_host_stage_sdk_start(generation, config, out id, out start), "stage SDK start");
+            Check(glx_rr_editor_host_stage_sdk_start_v2(generation, config, out id, out startTicket, out start), "stage SDK start");
         }
         finally
         {
@@ -817,9 +818,9 @@ public sealed class GlxRREditorHostControl : EditorWindow
             Marshal.FreeCoTaskMem(config.app);
             Marshal.FreeCoTaskMem(config.engine);
         }
-        Issue(start, id, generation);
+        Issue(start, id, (ulong)startTicket);
         ulong target, completed;
-        while ((status = glx_rr_editor_host_sdk_result(generation, id, out target, out completed)) == Pending)
+        while ((status = glx_rr_editor_host_sdk_result_v2(generation, startTicket, out target, out completed)) == Pending)
         { Render(); yield return null; }
         Check(status, "SDK start fence");
         Require(target != 0 && completed >= target && completed != ulong.MaxValue, "Invalid SDK start fence.");
@@ -849,21 +850,22 @@ public sealed class GlxRREditorHostControl : EditorWindow
             }
         }
         var startTarget = target;
+        int stopTicket;
         IntPtr stop;
         for (int attempt = 0; ; ++attempt)
         {
-            status = glx_rr_editor_host_stage_sdk_stop(generation, out id, out stop);
+            status = glx_rr_editor_host_stage_sdk_stop_v2(generation, startTicket, out id, out stopTicket, out stop);
             if (status != Pending || !LiveScene || attempt == 59) break;
             yield return null;
         }
         if (status != 0 && guideError != null)
             throw new AggregateException(guideError, SdkError(status, "stage SDK stop; native lease retained"));
         Check(status, "stage SDK stop");
-        Issue(stop, id, generation);
+        Issue(stop, id, (ulong)stopTicket);
         var stopFenceObserved = false;
         while (true)
         {
-            status = glx_rr_editor_host_sdk_result(generation, id, out target, out completed);
+            status = glx_rr_editor_host_sdk_result_v2(generation, stopTicket, out target, out completed);
             if (!stopFenceObserved && target > startTarget && completed >= target && completed != ulong.MaxValue)
             {
                 Log("stop-fence", id, generation, target, completed);
@@ -877,9 +879,9 @@ public sealed class GlxRREditorHostControl : EditorWindow
         Check(status, "SDK shutdown and stop fence");
         Require(stopFenceObserved, "Invalid SDK stop fence.");
         var unload = new XElement("editor-sdk-stop", new XAttribute("deviceGeneration", generation),
-            new XAttribute("ticket", id), new XAttribute("shutdownResult", status),
+            new XAttribute("ticket", stopTicket), new XAttribute("shutdownResult", status),
             new XAttribute("target", target), new XAttribute("completed", completed));
-        while ((status = glx_rr_editor_host_sdk_unload_result(generation, id)) == Pending) yield return null;
+        while ((status = glx_rr_editor_host_sdk_unload_result_v2(generation, stopTicket)) == Pending) yield return null;
         var unloadError = status == 0 ? null : SdkError(status, "SDK module unload");
         if (status == 0) Log("close", id, generation, target, completed);
         var restore = glx_rr_editor_host_present_stop();

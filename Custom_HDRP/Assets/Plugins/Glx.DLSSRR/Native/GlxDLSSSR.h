@@ -182,13 +182,14 @@ GLX_SR_API uint32_t GLX_SR_CALL glx_sr_begin_handoff_v1(const SrDispatchV1* disp
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_complete_handoff_v1(const SrDispatchV1* dispatch, uint32_t handoff);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_cancel_unhanded_batch_v1(const SrBatchV1* batch);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_frame_result_v1(const SrBatchV1* batch, SrResultV1* result);
+GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_recorded_frame_v1(const SrBatchV1* batch, SrResultV1* result);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_begin_retirement_v1(const SrKeyV1* key);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_prepare_release_v1(const SrKeyV1* key, int32_t* releaseTicket);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_release_receipt_v1(const SrKeyV1* key, int32_t releaseTicket, SrReceiptV1* receipt);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_ack_host_retired_v1(const SrReceiptV1* receipt);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_prepare_close_v1(uint64_t sessionGeneration, uint64_t deviceGeneration, int32_t* closeTicket);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_close_result_v1(uint64_t sessionGeneration, uint64_t deviceGeneration, int32_t closeTicket, SrCloseV1* result);
-// Emergency recovery only: forcibly releases any prepared/handed session and unloads Streamline.
+// Idle check only; never retires or unloads an active or faulted session.
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_force_reset_v1(void);
 
 #ifdef __cplusplus

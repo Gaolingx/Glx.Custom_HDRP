@@ -188,15 +188,16 @@ namespace Glx.DLSSRR.Runtime
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_editor_host_end_user_execution(ulong generation);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_editor_host_stage_sdk_start(ulong generation, in NativeRRInitDesc config,
-            out int id, out IntPtr callback);
+        internal static extern RRResult glx_rr_editor_host_stage_sdk_start_v2(ulong generation, in NativeRRInitDesc config,
+            out int eventId, out int startTicket, out IntPtr callback);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_editor_host_stage_sdk_stop(ulong generation, out int id, out IntPtr callback);
+        internal static extern RRResult glx_rr_editor_host_stage_sdk_stop_v2(ulong generation, int startTicket,
+            out int eventId, out int stopTicket, out IntPtr callback);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_editor_host_sdk_result(ulong generation, int id,
+        internal static extern RRResult glx_rr_editor_host_sdk_result_v2(ulong generation, int ticket,
             out ulong target, out ulong completed);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_editor_host_sdk_unload_result(ulong generation, int id);
+        internal static extern RRResult glx_rr_editor_host_sdk_unload_result_v2(ulong generation, int stopTicket);
 
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_editor_host_query_support(ulong generation, ref NativeRRSupport support);

@@ -674,10 +674,6 @@ uint32_t sessionStatus(uint64_t sessionGeneration, uint64_t deviceGeneration) no
         h.faulted = true;
         return GLX_SR_DEVICE_LOST;
     }
-    if (h.d3d->GetDevice() != h.device.Get() || h.d3d->GetFrameFence() != h.fence.Get()) {
-        h.faulted = true;
-        return GLX_SR_DEVICE_LOST;
-    }
     return h.faulted ? GLX_SR_INVALID_STATE : GLX_SR_OK;
 }
 
@@ -718,22 +714,23 @@ void unloadSdk(Host& h) noexcept
 
 uint32_t shutdownSdk(Host& h) noexcept
 {
-    uint32_t stop = GLX_SR_OK;
     if (h.commonOpened) {
-        editorPresent::closeSdkCommon();
+        if (editorPresent::closeSdkCommon() > 2) {
+            h.faulted = true;
+            return GLX_SR_INVALID_STATE;
+        }
         h.commonOpened = false;
     }
-    if (h.sdkInitialized) {
-        sl::Result r = sl::Result::eOk;
-        try {
-            if (h.shutdown) r = h.shutdown();
-        } catch (...) {
-            r = sl::Result::eErrorExceptionHandler;
-        }
-        h.sdkInitialized = false;
-        stop = failureOf(r);
+    if (!h.sdkInitialized) return GLX_SR_OK;
+    sl::Result r = sl::Result::eErrorInvalidState;
+    try {
+        if (h.shutdown) r = h.shutdown();
+    } catch (...) {
+        r = sl::Result::eErrorExceptionHandler;
     }
-    unloadSdk(h);
+    const auto stop = failureOf(r);
+    if (stop != GLX_SR_OK) h.faulted = true;
+    else h.sdkInitialized = false;
     return stop;
 }
 
@@ -934,8 +931,8 @@ bool captureNextFence(Host& h, uint64_t& next, uint64_t& completed, uint32_t& fa
     if (completed == UINT64_MAX) { failure = GLX_SR_DEVICE_LOST; return false; }
     next = h.d3d->GetNextFrameFenceValue();
     if (!next || next == UINT64_MAX || next <= completed) {
-        if (completed >= UINT64_MAX - 1) { failure = GLX_SR_DEVICE_LOST; return false; }
-        next = completed + 1;
+        failure = GLX_SR_INVALID_STATE;
+        return false;
     }
     ComPtr<ID3D12Device> queueDevice;
     if (FAILED(queue->GetDevice(IID_PPV_ARGS(queueDevice.GetAddressOf()))) || queueDevice.Get() != actual) {
@@ -1069,7 +1066,6 @@ void handleFrameEventLocked(int32_t ticket) noexcept
     f.observation = GLX_SR_OBSERVATION_OUTER_RESULT_ONLY;
     f.failureCode = GLX_SR_INTERNAL;
     f.sdkResult = 0;
-    f.fenceTarget = 1;
 
     auto* viewState = findView(h, f.frame.key);
     ID3D12GraphicsCommandList* list{};
@@ -1081,13 +1077,14 @@ void handleFrameEventLocked(int32_t ticket) noexcept
         f.recorded = true;
         return;
     }
-    f.fenceTarget = completed ? completed : 1;
-    if (!viewState || viewState->draining || viewState->releasing || viewState->receiptReady || viewState->acked) {
+    if (!viewState || viewState->releasing || viewState->receiptReady || viewState->acked) {
         f.failureCode = GLX_SR_STALE_IDENTITY;
         f.recorded = true;
         return;
     }
 
+    f.fenceTarget = next;
+    if (next > viewState->lastWorkTarget) viewState->lastWorkTarget = next;
     constexpr sl::BufferType semantics[6] = {
         sl::kBufferTypeScalingInputColor, sl::kBufferTypeScalingOutputColor, sl::kBufferTypeDepth,
         sl::kBufferTypeMotionVectors, sl::kBufferTypeExposure, sl::kBufferTypeBiasCurrentColorHint
@@ -1119,7 +1116,7 @@ void handleFrameEventLocked(int32_t ticket) noexcept
     }
 
     sl::Result failure = sl::Result::eOk;
-    bool evaluateInvoked = false;
+    bool viewportTouched = false;
     {
         sl::DLSSOptions options{};
         sl::Constants constants{};
@@ -1143,14 +1140,13 @@ void handleFrameEventLocked(int32_t ticket) noexcept
                 failure = r == sl::Result::eOk ? sl::Result::eErrorInvalidState : r;
             } else if (static_cast<uint32_t>(*token) != index) {
                 failure = sl::Result::eErrorInvalidState;
-            } else if ((r = h.setOptions(viewport, options)) != sl::Result::eOk) {
+            } else if ((viewportTouched = true, r = h.setOptions(viewport, options)) != sl::Result::eOk) {
                 failure = r;
             } else if ((r = h.setConstants(constants, *token, viewport)) != sl::Result::eOk) {
                 failure = r;
             } else if ((r = h.setTag(*token, viewport, tags, tagCount, list)) != sl::Result::eOk) {
                 failure = r;
             } else {
-                evaluateInvoked = true;
                 const sl::BaseStructure* args[] = {&viewport};
                 failure = h.evaluate(kFeature, *token, args, 1, list);
             }
@@ -1160,10 +1156,7 @@ void handleFrameEventLocked(int32_t ticket) noexcept
         if (!nativeResources[i]) continue;
         h.d3d->NotifyResourceState(nativeResources[i], static_cast<D3D12_RESOURCE_STATES>(states[i]), i == 1);
     }
-    if (evaluateInvoked) {
-        viewState->needsFree = true;
-        if (next > viewState->lastWorkTarget) viewState->lastWorkTarget = next;
-    }
+    if (viewportTouched) viewState->needsFree = true;
     if (failure == sl::Result::eOk) {
         f.outcome = GLX_SR_OUTCOME_EVALUATED;
         f.disposition = GLX_SR_DISPOSITION_SR_OUTPUT;
@@ -1227,19 +1220,14 @@ void handleCloseEventLocked(int32_t ticket) noexcept
     auto& h = host;
     auto& c = h.close;
     if (!c.prepared || c.ticket != ticket || !c.entered || c.recorded) return;
-    c.fenceTarget = 1;
-    c.stopStatus = GLX_SR_INTERNAL;
-    uint64_t next{}, completed{};
-    uint32_t failure = GLX_SR_OK;
-    // Every view has already retired and its receipt has observed real GPU completion. Closing
-    // runs outside frame recording, where GetNextFrameFenceValue() names a frame that may never
-    // render, so anchor the close receipt to the completed fence value instead.
-    const bool fenceAvailable = captureNextFence(h, next, completed, failure);
-    if (fenceAvailable && completed)
-        c.fenceTarget = completed;
-    else if (h.maxRetireTarget)
-        c.fenceTarget = h.maxRetireTarget;
-    c.stopStatus = shutdownSdk(h);
+    c.stopStatus = sessionStatus(c.sessionGeneration, c.deviceGeneration);
+    if (c.stopStatus == GLX_SR_OK) {
+        const auto done = h.fence->GetCompletedValue();
+        if (done == UINT64_MAX) c.stopStatus = GLX_SR_DEVICE_LOST;
+        else if (done < c.fenceTarget) c.stopStatus = GLX_SR_INVALID_STATE;
+        else c.stopStatus = shutdownSdk(h);
+    }
+    if (c.stopStatus != GLX_SR_OK) h.faulted = true;
     c.recorded = true;
 }
 }
@@ -1249,9 +1237,11 @@ void GLX_SR_CALL srHostEvent(int32_t eventId, void* data)
     try {
         std::lock_guard<std::mutex> lock(hostGate);
         auto& h = host;
-        if (!h.initialized || h.eventBase < 0) return;
+        if (!h.initialized || h.eventBase < 0 || sessionStatus(h.sessionGeneration, h.sessionDeviceGeneration) != GLX_SR_OK) return;
         const int kind = eventId - h.eventBase;
-        const int32_t ticket = static_cast<int32_t>(reinterpret_cast<intptr_t>(data));
+        const auto payload = reinterpret_cast<uintptr_t>(data);
+        if (!payload || payload >= INT32_MAX) return;
+        const auto ticket = static_cast<int32_t>(payload);
         if (kind == GLX_SR_EVENT_FRAME) handleFrameEventLocked(ticket);
         else if (kind == GLX_SR_EVENT_RELEASE) handleReleaseEventLocked(ticket);
         else if (kind == GLX_SR_EVENT_CLOSE) handleCloseEventLocked(ticket);
@@ -1284,8 +1274,8 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_session_open_v1(const SrSessio
 
     std::lock_guard<std::mutex> lock(hostGate);
     auto& h = host;
-    if (h.initialized) return GLX_SR_UNAVAILABLE;
-    h.faulted = false;
+    if (h.initialized || h.faulted || h.module) return GLX_SR_INVALID_STATE;
+    if (sessionSerial == UINT64_MAX) return GLX_SR_UNAVAILABLE;
     h.closed = false;
     h.d3d = nullptr;
     h.device.Reset();
@@ -1318,7 +1308,9 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_session_open_v1(const SrSessio
     try { ok = openSdkLocked(h, d3d, *request, generation, failure); }
     catch (...) { ok = false; failure = GLX_SR_UNAVAILABLE; }
     if (!ok) {
-        shutdownSdk(h);
+        const auto stop = shutdownSdk(h);
+        if (stop != GLX_SR_OK) return GLX_SR_SDK_ERROR;
+        unloadSdk(h);
         h.d3d = nullptr;
         h.device.Reset();
         h.fence.Reset();
@@ -1327,10 +1319,7 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_session_open_v1(const SrSessio
         return failure == GLX_SR_INVALID_ARGUMENT ? GLX_SR_INVALID_ARGUMENT : GLX_SR_UNAVAILABLE;
     }
     h.eventBase = eventBase;
-    if (sessionSerial == 0) sessionSerial = 1;
-    else ++sessionSerial;
-    if (sessionSerial == 0) sessionSerial = 1;
-    h.sessionGeneration = sessionSerial;
+    h.sessionGeneration = ++sessionSerial;
     h.enabledMask = request->profileMask;
     h.hostScope = request->hostScope;
     h.initialized = true;
@@ -1416,7 +1405,7 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_prepare_frame_v1(const SrFrame
     if (h.frame.prepared && !h.frame.cancelled) {
         if (keysEqual(frame->key, h.frame.frame.key) && frame->hostFrameId == h.frame.frame.hostFrameId)
             return GLX_SR_BUSY;
-        if (!h.frame.handed) return GLX_SR_BUSY;
+        if (!h.frame.handed || !h.frame.recorded) return GLX_SR_BUSY;
     }
     uint32_t resourceFailure = GLX_SR_OK;
     if (!validateNativeResources(h, *frame, resourceFailure)) return resourceFailure;
@@ -1482,10 +1471,7 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_complete_handoff_v1(const SrDi
         *op.entered = false;
         return GLX_SR_OK;
     }
-    if (dispatch->eventKind == GLX_SR_EVENT_FRAME) {
-        h.frame.cancelled = true;
-        h.frame.entered = false;
-    }
+    h.faulted = true;
     return GLX_SR_OK;
 }
 
@@ -1507,7 +1493,7 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_cancel_unhanded_batch_v1(const
     return GLX_SR_OK;
 }
 
-extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_frame_result_v1(const SrBatchV1* batch, SrResultV1* result)
+static uint32_t readFrameResult(const SrBatchV1* batch, SrResultV1* result, bool requireCompletion)
 {
     if (!hasHeader(result) || !validBatch(batch)) return GLX_SR_INVALID_ARGUMENT;
     std::lock_guard<std::mutex> lock(hostGate);
@@ -1523,11 +1509,21 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_frame_result_v1(const SrBa
     if (!f.handed || !f.recorded) return GLX_SR_PENDING;
     const auto done = h.fence->GetCompletedValue();
     if (done == UINT64_MAX) { h.faulted = true; return GLX_SR_DEVICE_LOST; }
-    const uint64_t observed = done < f.fenceTarget ? f.fenceTarget : done;
+    if (requireCompletion && done < f.fenceTarget) return GLX_SR_PENDING;
     *result = {result->header, f.batch.batchId, f.batch.hostFrameId, f.batch.dispatchTicket,
         f.outcome, GLX_SR_HANDOFF_HANDED, f.disposition, f.sdkResult, f.observation, f.failureCode, 0,
-        f.fenceTarget, observed};
+        f.fenceTarget, done};
     return GLX_SR_OK;
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_frame_result_v1(const SrBatchV1* batch, SrResultV1* result)
+{
+    return readFrameResult(batch, result, true);
+}
+
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_recorded_frame_v1(const SrBatchV1* batch, SrResultV1* result)
+{
+    return readFrameResult(batch, result, false);
 }
 
 extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_begin_retirement_v1(const SrKeyV1* key)
@@ -1656,11 +1652,9 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_prepare_close_v1(uint64_t sess
     uint64_t floor = h.maxRetireTarget;
     for (const auto& v : h.views)
         if (v.lastWorkTarget > floor) floor = v.lastWorkTarget;
-    if (!h.d3d) return GLX_SR_DEVICE_LOST;
-    const uint64_t next = h.d3d->GetNextFrameFenceValue();
     const auto done = h.fence->GetCompletedValue();
     if (done == UINT64_MAX) { h.faulted = true; return GLX_SR_DEVICE_LOST; }
-    if (next && next != UINT64_MAX && next <= floor) return GLX_SR_PENDING;
+    if (done < floor) return GLX_SR_PENDING;
     if (h.nextTicket <= 0 || h.nextTicket == INT32_MAX) return GLX_SR_UNAVAILABLE;
     const int32_t ticket = h.nextTicket++;
     h.close = {};
@@ -1668,6 +1662,7 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_prepare_close_v1(uint64_t sess
     h.close.sessionGeneration = sessionGeneration;
     h.close.deviceGeneration = deviceGeneration;
     h.close.ticket = ticket;
+    h.close.fenceTarget = floor;
     *closeTicket = ticket;
     return GLX_SR_OK;
 }
@@ -1688,11 +1683,15 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_close_result_v1(uint64_t s
         return GLX_SR_STALE_IDENTITY;
     if (!h.close.prepared || h.close.ticket != closeTicket) return GLX_SR_STALE_IDENTITY;
     if (!h.close.recorded || !h.close.handed) return GLX_SR_PENDING;
+    if (h.close.stopStatus != GLX_SR_OK) return h.close.stopStatus;
+    const auto status = sessionStatus(sessionGeneration, deviceGeneration);
+    if (status != GLX_SR_OK) return status;
     const auto done = h.fence->GetCompletedValue();
     if (done == UINT64_MAX) { h.faulted = true; return GLX_SR_DEVICE_LOST; }
-    const uint64_t observed = done < h.close.fenceTarget ? h.close.fenceTarget : done;
+    if (done < h.close.fenceTarget) return GLX_SR_PENDING;
     const SrCloseV1 built{result->header, sessionGeneration, deviceGeneration, closeTicket,
-        h.close.stopStatus, h.close.fenceTarget, observed};
+        GLX_SR_OK, h.close.fenceTarget, done};
+    unloadSdk(h);
     h.closed = true;
     h.closedSession = sessionGeneration;
     h.closedDevice = deviceGeneration;
@@ -1713,31 +1712,7 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_close_result_v1(uint64_t s
 extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_force_reset_v1(void)
 {
     std::lock_guard<std::mutex> lock(hostGate);
-    auto& h = host;
-    const uint32_t stopStatus = shutdownSdk(h);
-    h.initialized = false;
-    h.faulted = false;
-    h.d3d = nullptr;
-    h.device.Reset();
-    h.fence.Reset();
-    h.deviceGeneration = h.sessionDeviceGeneration = h.sessionGeneration = 0;
-    h.hostScope = h.enabledMask = 0;
-    h.availability = GLX_SR_AVAILABILITY_UNKNOWN;
-    h.reasonCode = GLX_SR_UNAVAILABLE;
-    h.featureMajor = h.featureMinor = h.featurePatch = h.maxViewports = 0;
-    h.eventBase = -1;
-    h.maxRetireTarget = 0;
-    h.directory.clear();
-    h.engine.clear();
-    h.views.clear();
-    h.frame = {};
-    h.release = {};
-    h.close = {};
-    h.closed = false;
-    h.closedSession = h.closedDevice = 0;
-    h.closedTicket = 0;
-    h.closedResult = {};
-    return stopStatus;
+    return host.initialized || host.faulted || host.module ? GLX_SR_INVALID_STATE : GLX_SR_OK;
 }
 #else // GLX_SR_HOST
 uint32_t GLX_SR_CALL glx_sr_session_open_v1(const SrSessionOpenV1* request, SrSessionStateV1* state)
@@ -1863,6 +1838,11 @@ uint32_t GLX_SR_CALL glx_sr_get_frame_result_v1(const SrBatchV1* batch, SrResult
 #else
     return GLX_SR_NOT_INITIALIZED;
 #endif
+}
+
+uint32_t GLX_SR_CALL glx_sr_get_recorded_frame_v1(const SrBatchV1* batch, SrResultV1* result)
+{
+    return glx_sr_get_frame_result_v1(batch, result);
 }
 
 uint32_t GLX_SR_CALL glx_sr_begin_retirement_v1(const SrKeyV1* key)

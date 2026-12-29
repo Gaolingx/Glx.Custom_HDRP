@@ -565,7 +565,7 @@ namespace Glx.DLSSRR.Runtime
                     return FaultRetirement(SrApiResult.StaleIdentity);
                 if (closed.fenceObserved == ulong.MaxValue)
                     return FaultRetirement(SrApiResult.DeviceLost);
-                if (closed.stopStatus != (uint)SrApiResult.Ok || closed.fenceTarget <= m_Receipt.releaseTarget ||
+                if (closed.stopStatus != (uint)SrApiResult.Ok || closed.fenceTarget < m_Receipt.releaseTarget ||
                     closed.fenceObserved < closed.fenceTarget || m_Stopped || m_Disposed)
                     return FaultRetirement(SrApiResult.InvalidState);
                 if (m_CloseClock.Elapsed >= m_CloseTimeout)
@@ -629,7 +629,7 @@ namespace Glx.DLSSRR.Runtime
             return m_RetirementResult = failure == SrApiResult.Pending ? SrApiResult.InvalidState : failure;
         }
 
-        internal SrApiResult PollFrameResult(SrHostPreparedBatch batch, out SrOutcomeSnapshot outcome)
+        internal SrApiResult PollRecordedFrame(SrHostPreparedBatch batch, out SrOutcomeSnapshot outcome)
         {
             outcome = default;
             if (!Accepting || m_FrameHandoff || batch == null || batch.State != SrHostBatchState.Handed ||
@@ -640,7 +640,7 @@ namespace Glx.DLSSRR.Runtime
             SrApiResult status;
             try
             {
-                status = native.PollResult(in batch.Ticket, out outcome);
+                status = native.PollRecordedResult(in batch.Ticket, out outcome);
             }
             catch (Exception)
             {
@@ -671,7 +671,7 @@ namespace Glx.DLSSRR.Runtime
             if (m_PendingGraphBatch != null)
             {
                 var pending = m_PendingGraphBatch;
-                var polled = PollFrameResult(pending, out var completed);
+                var polled = PollRecordedFrame(pending, out var completed);
                 if (polled == SrApiResult.Pending)
                     return Reject(frame.FrameId, SrApiResult.Busy);
                 m_PendingGraphBatch = null;
@@ -753,7 +753,7 @@ namespace Glx.DLSSRR.Runtime
                 // The host executes the private command buffer synchronously during the handoff, so the
                 // native per-frame decision is available before this call returns. GPU completion stays
                 // a retirement/readback fence, not a same-frame consumption wait.
-                var polled = PollFrameResult(batch, out var completed);
+                var polled = PollRecordedFrame(batch, out var completed);
                 if (polled == SrApiResult.Ok)
                     return completed;
                 if (polled != SrApiResult.Pending)

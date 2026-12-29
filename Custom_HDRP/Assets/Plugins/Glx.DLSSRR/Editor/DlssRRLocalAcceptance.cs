@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Xml.Linq;
 using Glx.DLSSRR.Contracts;
 using Glx.DLSSRR.Runtime;
@@ -36,8 +37,86 @@ namespace Glx.DLSSRR.Editor
         const string FirstPlayReceiptKey = BaseKey + "FirstPlayReceipt";
         static bool ReenterPlay => Environment.GetEnvironmentVariable("GLX_RR_ACCEPTANCE_REENTER_PLAY") == "1";
         static bool ResizeGameView => Environment.GetEnvironmentVariable("GLX_RR_ACCEPTANCE_RESIZE") == "1";
+        static bool Lifecycle => Environment.GetEnvironmentVariable("GLX_RR_ACCEPTANCE_LIFECYCLE") == "1";
         static XElement s_BeforeResize;
+        static int s_ResizeCount;
+        static int s_ResizeFrame;
+        static Volume s_LifecycleVolume;
         const string ResizeReceiptKey = BaseKey + "ResizeReceipt";
+        const string ResourceReceiptKey = BaseKey + "ResourceReceipt";
+
+        static void ApplyLifecycleFixture()
+        {
+            if (!Lifecycle || s_LifecycleVolume) return;
+            var camera = Camera.main;
+            Require(camera && camera.name == "Camera_1", "Lifecycle acceptance requires Sponza Camera_1.");
+            var data = camera.GetComponent<HDAdditionalCameraData>();
+            data.customRenderingSettings = true;
+            data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing, true);
+            data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.RayTracing] = true;
+            var owner = new GameObject("RR lifecycle RTR fixture") { hideFlags = HideFlags.HideAndDontSave };
+            s_LifecycleVolume = owner.AddComponent<Volume>();
+            s_LifecycleVolume.isGlobal = true;
+            s_LifecycleVolume.priority = 10000f;
+            var reflection = s_LifecycleVolume.profile.Add<ScreenSpaceReflection>(true);
+            reflection.enabled.Override(true);
+            reflection.tracing.Override(RayCastingMode.RayTracing);
+            reflection.mode.Override(RayTracingMode.Performance);
+            reflection.quality.levelAndOverride = (0, true);
+            reflection.minSmoothness = 0f;
+            reflection.smoothnessFadeStart = .05f;
+            reflection.rayLength = 100f;
+            reflection.layerMask.Override(-1);
+            s_LifecycleVolume.profile.Add<SubSurfaceScattering>(true).rayTracing.Override(false);
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi, Pack = 8)]
+        struct NativeDiagnostics
+        {
+            public uint size, flags;
+            public ulong deviceGeneration;
+            public int removedReason, settingsHr, interfaceHr, breadcrumbHr, pageFaultHr;
+            public uint registered, active, pending;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string summary;
+        }
+
+        [DllImport("GlxDLSSRREditorHost", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        static extern int glx_rr_host_diagnostics_v1(ref NativeDiagnostics report);
+
+        static void RecordResources(string stage)
+        {
+            if (!Lifecycle) return;
+            var textures = Resources.FindObjectsOfTypeAll<RenderTexture>().Where(t => t.IsCreated()).ToArray();
+            var rr = textures.Where(t => t.name.StartsWith("RR ", StringComparison.Ordinal)).ToArray();
+            var sample = new XElement("sample", new XAttribute("stage", stage), new XAttribute("cycle", s_CycleNumber),
+                new XAttribute("paused", EditorApplication.isPaused), new XAttribute("renderTextures", textures.Length),
+                new XAttribute("rrNamedRenderTextures", rr.Length),
+                rr.GroupBy(t => (t.name, t.width, t.height)).OrderBy(g => g.Key.name).Select(g => new XElement("texture",
+                    new XAttribute("name", g.Key.name), new XAttribute("width", g.Key.width),
+                    new XAttribute("height", g.Key.height), new XAttribute("count", g.Count()))));
+            var native = new NativeDiagnostics { size = (uint)Marshal.SizeOf<NativeDiagnostics>() };
+            int status = glx_rr_host_diagnostics_v1(ref native);
+            sample.Add(new XElement("native", new XAttribute("status", status), new XAttribute("flags", $"0x{native.flags:X}"),
+                new XAttribute("deviceGeneration", native.deviceGeneration), new XAttribute("removedReason", $"0x{native.removedReason:X8}"),
+                new XAttribute("settingsHr", $"0x{native.settingsHr:X8}"), new XAttribute("interfaceHr", $"0x{native.interfaceHr:X8}"),
+                new XAttribute("breadcrumbHr", $"0x{native.breadcrumbHr:X8}"), new XAttribute("pageFaultHr", $"0x{native.pageFaultHr:X8}"),
+                new XAttribute("registered", native.registered), new XAttribute("active", native.active), new XAttribute("pending", native.pending),
+                native.summary ?? string.Empty));
+            var prior = SessionState.GetString(ResourceReceiptKey, string.Empty);
+            var samples = prior.Length == 0 ? new XElement("resources") : XElement.Parse(prior);
+            samples.Add(sample);
+            SessionState.SetString(ResourceReceiptKey, samples.ToString(SaveOptions.DisableFormatting));
+            uint requiredFlags = stage == "edit-baseline" ? 0x41u : 0x43u;
+            Require(status == 0 && (native.flags & requiredFlags) == requiredFlags && native.settingsHr == 0,
+                $"RR ownership, device status, or DRED configuration diagnostics unavailable at {stage}.");
+            Require((native.flags & 0x04) == 0, $"D3D12 device removed at {stage}: 0x{native.removedReason:X8}.");
+            if (stage == "first-stop" || stage == "stop")
+                Require(native.registered == 0 && native.active == 0 && native.pending == 0 && rr.Length == 0,
+                    $"RR native or Unity resources remained after {stage}.");
+            else if (stage != "edit-baseline")
+                Require(native.active > 0 && native.active == native.registered,
+                    $"RR native ownership does not match the active viewport at {stage}.");
+        }
         const string OriginalGameViewSizeKey = BaseKey + "OriginalGameViewSize";
         const string OriginalRenderScaleKey = BaseKey + "OriginalRenderScale";
         const string OriginalPresetKey = BaseKey + "OriginalPreset";
@@ -56,7 +135,8 @@ namespace Glx.DLSSRR.Editor
             var type = view.GetType();
             var selected = type.GetProperty("selectedSizeIndex", ViewMembers);
             int original = (int)selected.GetValue(view);
-            SessionState.SetInt(OriginalGameViewSizeKey, original);
+            if (SessionState.GetInt(OriginalGameViewSizeKey, -1) < 0)
+                SessionState.SetInt(OriginalGameViewSizeKey, original);
             var sizes = type.Assembly.GetType("UnityEditor.GameViewSizes", true);
             const System.Reflection.BindingFlags staticMembers = System.Reflection.BindingFlags.Static |
                 System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
@@ -257,9 +337,13 @@ namespace Glx.DLSSRR.Editor
                 ApplyAcceptanceHostSettings(asset);
                 Require(!(ReenterPlay || ResizeGameView) || DlssRREditorHostSettings.Display == DlssRRHostDisplayMode.GameView,
                     "Resize and Play re-entry acceptance require Game View.");
+                Require(!Lifecycle || ReenterPlay && ResizeGameView, "Lifecycle acceptance requires resize and Play re-entry.");
                 SessionState.EraseString(FirstPlayReceiptKey);
                 SessionState.EraseString(ResizeReceiptKey);
                 s_BeforeResize = null;
+                s_ResizeCount = s_ResizeFrame = 0;
+                SessionState.EraseString(ResourceReceiptKey);
+                RecordResources("edit-baseline");
                 Require(DlssRRUserSettings.SetFollowPipelineAsset(true),
                     "Follow Pipeline Asset could not be enabled.");
                 var appliedSettings = asset.currentPlatformRenderPipelineSettings;
@@ -347,6 +431,13 @@ namespace Glx.DLSSRR.Editor
         static void OnHostStopped()
         {
             if (!ReenterPlay || s_Finished || s_CycleNumber != 1 || !s_StopRequested) return;
+            try { RecordResources("first-stop"); }
+            catch (Exception error)
+            {
+                WriteReport(error);
+                RestoreAndExit(1);
+                return;
+            }
             var first = new XElement("cycle", new XAttribute("index", 1), HostState());
             s_CycleStates.Add(first);
             SessionState.SetString(FirstPlayReceiptKey, first.ToString(SaveOptions.DisableFormatting));
@@ -371,6 +462,7 @@ namespace Glx.DLSSRR.Editor
                 try
                 {
                     ReapplyPipelineEnvOverridesInPlay();
+                    ApplyLifecycleFixture();
                 }
                 catch (Exception error)
                 {
@@ -414,13 +506,19 @@ namespace Glx.DLSSRR.Editor
                 string previousLog = (string)s_CycleStates.LastOrDefault()?.Element("editor-rr-host")?.Attribute("logDirectory");
                 if (DlssRREditorHostRuntime.Completed && DlssRREditorHostRuntime.HostLogDirectory != previousLog)
                 {
-                    bool success = AcceptanceSucceeded();
+                    RecordResources("stop");
+                    bool success = AcceptanceSucceeded() && (!Lifecycle || EditorApplication.isPaused && EditorApplication.isPlaying);
                     if (ReenterPlay && success)
                     {
                         var first = s_CycleStates[0].Element("editor-rr-host");
                         success = (bool)first.Attribute("visibleProofVerified") && (bool)first.Attribute("releaseSubmitted") &&
                             (ulong)first.Attribute("releaseTarget") > (ulong)first.Attribute("lastBoundary") &&
                             (ulong)first.Attribute("releaseCompletedFence") >= (ulong)first.Attribute("releaseTarget");
+                        if (Lifecycle)
+                            success &= s_CycleNumber == 2 &&
+                                (ulong)first.Attribute("deviceGeneration") == DlssRREditorHostRuntime.DeviceGeneration &&
+                                (ulong)first.Attribute("resourceGeneration") < DlssRREditorHostRuntime.ResourceGeneration &&
+                                XElement.Parse(SessionState.GetString(ResizeReceiptKey, "<resizes/>")).Elements("resize").Count() == 2;
                     }
                     s_CycleStates.Add(new XElement("cycle", new XAttribute("index", s_CycleNumber), HostState()));
                     if (!success)
@@ -451,16 +549,19 @@ namespace Glx.DLSSRR.Editor
                     RestoreAndExit(1);
                     return;
                 }
-                if (ResizeGameView && s_CycleNumber == 1 && DlssRREditorHostRuntime.Active &&
-                    DlssRREditorHostRuntime.SuccessfulFrames >= 4 && DlssRREditorHostRuntime.VisibleProofVerified)
+                Require(EditorApplication.timeSinceStartup <= s_Deadline, "Local RR acceptance did not complete before its deadline.");
+                int resizeGoal = ResizeGameView ? (Lifecycle ? 2 : 1) : 0;
+                if (s_ResizeCount < resizeGoal && s_CycleNumber == 1 && DlssRREditorHostRuntime.Active &&
+                    DlssRREditorHostRuntime.SuccessfulFrames >= s_ResizeFrame + 4 && DlssRREditorHostRuntime.VisibleProofVerified)
                 {
                     if (s_BeforeResize == null)
                     {
                         s_BeforeResize = HostState();
+                        RecordResources($"before-resize-{s_ResizeCount + 1}");
                         ResizeView();
                         return;
                     }
-                    if (SessionState.GetString(ResizeReceiptKey, string.Empty).Length == 0)
+                    if (s_BeforeResize != null)
                     {
                         var after = HostState();
                         if ((ulong)after.Attribute("resourceGeneration") == (ulong)s_BeforeResize.Attribute("resourceGeneration"))
@@ -474,13 +575,23 @@ namespace Glx.DLSSRR.Editor
                             ((int)after.Attribute("targetWidth") != (int)s_BeforeResize.Attribute("targetWidth") ||
                              (int)after.Attribute("targetHeight") != (int)s_BeforeResize.Attribute("targetHeight")),
                             "Game View resize did not rebuild RR resources inside the same SDK session.");
-                        SessionState.SetString(ResizeReceiptKey, new XElement("resize",
-                            new XElement("before", s_BeforeResize), new XElement("after", after)).ToString(SaveOptions.DisableFormatting));
+                        if (Lifecycle && (!DlssRREditorHostRuntime.RegistrationCompleted ||
+                            DlssRREditorHostRuntime.SuccessfulFrames <= (int)s_BeforeResize.Attribute("successfulFrames")))
+                            return;
+                        var prior = SessionState.GetString(ResizeReceiptKey, string.Empty);
+                        var resizes = prior.Length == 0 ? new XElement("resizes") : XElement.Parse(prior);
+                        resizes.Add(new XElement("resize", new XElement("before", s_BeforeResize), new XElement("after", after)));
+                        SessionState.SetString(ResizeReceiptKey, resizes.ToString(SaveOptions.DisableFormatting));
+                        ++s_ResizeCount;
+                        RecordResources($"after-resize-{s_ResizeCount}");
+                        s_BeforeResize = null;
+                        s_ResizeFrame = DlssRREditorHostRuntime.SuccessfulFrames;
+                        if (s_ResizeCount < resizeGoal) return;
                     }
                 }
                 bool firstPlayStop = ReenterPlay && s_CycleNumber == 1;
                 if (!s_StopRequested && DlssRREditorHostRuntime.SuccessfulFrames >= 4 &&
-                    (!firstPlayStop || DlssRREditorHostRuntime.FrameInFlight))
+                    (!firstPlayStop || DlssRREditorHostRuntime.FrameInFlight && s_ResizeCount >= resizeGoal))
                 {
                     if (firstPlayStop)
                     {
@@ -492,15 +603,14 @@ namespace Glx.DLSSRR.Editor
                     {
                         s_StopRequested = true;
                         s_Deadline = EditorApplication.timeSinceStartup + 90;
+                        if (Lifecycle)
+                        {
+                            EditorApplication.isPaused = true;
+                            RecordResources("paused-before-stop");
+                        }
                         DlssRREditorHostRuntime.RequestStop();
                         DlssRRUserSettings.SetFollowPipelineAsset(false);
                     }
-                }
-                if (EditorApplication.timeSinceStartup > s_Deadline)
-                {
-                    DlssRREditorHostRuntime.RequestStop();
-                    DlssRRUserSettings.SetFollowPipelineAsset(false);
-                    throw new TimeoutException("Local RR acceptance did not complete before its deadline.");
                 }
             }
             catch (Exception error)
@@ -622,7 +732,13 @@ namespace Glx.DLSSRR.Editor
                 }
             }
             var resizeReceipt = SessionState.GetString(ResizeReceiptKey, string.Empty);
-            if (resizeReceipt.Length != 0) root.Add(XElement.Parse(resizeReceipt));
+            if (resizeReceipt.Length != 0)
+            {
+                var resizes = XElement.Parse(resizeReceipt);
+                root.Add(Lifecycle ? resizes : resizes.Element("resize"));
+            }
+            var resourceReceipt = SessionState.GetString(ResourceReceiptKey, string.Empty);
+            if (resourceReceipt.Length != 0) root.Add(XElement.Parse(resourceReceipt));
             if (error != null) root.SetAttributeValue("error", error.ToString());
             root.Save(Path.Combine(s_Dir, "Acceptance.xml"));
         }
@@ -637,6 +753,8 @@ namespace Glx.DLSSRR.Editor
             EditorApplication.delayCall -= EnterSecondPlay;
             SessionState.EraseString(FirstPlayReceiptKey);
             SessionState.EraseString(ResizeReceiptKey);
+            SessionState.EraseString(ResourceReceiptKey);
+            if (Lifecycle && EditorApplication.isPaused) EditorApplication.isPaused = false;
             try
             {
                 int originalViewSize = SessionState.GetInt(OriginalGameViewSizeKey, -1);

@@ -22,6 +22,24 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
 
 #if UNITY_EDITOR
         [UnityTest]
+        public IEnumerator VerifiedRrRetirementAllowsSrOnTheNextFrame()
+        {
+            var owner = RrHostRetirementFence.Begin();
+            Assert.IsNotNull(owner);
+            try
+            {
+                Assert.AreEqual(SrTransitionState.DrainingSafe, RrHostRetirementFence.State);
+            }
+            finally
+            {
+                RrHostRetirementFence.Complete(owner, true);
+            }
+            Assert.AreEqual(SrTransitionState.DrainingSafe, RrHostRetirementFence.State);
+            yield return null;
+            Assert.AreEqual(SrTransitionState.Ready, RrHostRetirementFence.State);
+        }
+
+        [UnityTest]
         public IEnumerator StreamlineSRPlayModeQualityKeepsPipelineAndAssetDefaults()
         {
             var asset = GraphicsSettings.currentRenderPipeline as HDRenderPipelineAsset;

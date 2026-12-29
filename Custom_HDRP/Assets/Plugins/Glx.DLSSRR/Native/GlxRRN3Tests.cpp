@@ -1301,14 +1301,27 @@ void warpGenerationHost()
     CHECK(!evidence.target && !evidence.sdkResult && unityWork.canShutdown(dg) && !session.module);
     std::puts("Unity typeless resources: three-ticket bootstrap, later evaluate/fallback, matched WARP receipts and release; SDK codes simulated, zero SDK calls");
 
-    n4::GenerationHost motion;
+    int32_t ticketHighWater{};
+    n4::GenerationHost motion(ticketHighWater);
     CHECK(motion.bind(dg, *device.Get(), *completion.Get()) == GLX_RR_OK);
+    const auto checkOwnership = [&](uint32_t registered, uint32_t active, uint32_t pending, uint64_t deviceEpoch = 0) {
+        auto snapshot = sampleDeviceDiagnostics(device.Get(), deviceEpoch ? deviceEpoch : dg, false, E_PENDING);
+        motion.writeOwnershipDiagnostics(snapshot);
+        CHECK(snapshot.flags == (GLX_RR_DIAG_DEVICE_SAMPLED | GLX_RR_DIAG_OWNERSHIP_AVAILABLE));
+        CHECK(snapshot.registeredResourceCount == registered && snapshot.activeResourceCount == active &&
+            snapshot.pendingResourceCount == pending);
+    };
+    constexpr uint32_t textureCount = 10; // Nine SDK slots plus fallback, no optional SSS.
+    checkOwnership(0, 0, 0);
     sdkInput->resourceState = 0x40;
     registerSet(9, 64, 36, 96, 54, GLX_RR_MODE_QUALITY, n4::RegistrationStorage::UnityExecution, &motion);
+    checkOwnership(textureCount, 0, textureCount);
     x.f.constants.reset = 1;
     const auto motionFirst = ++x.f.frameIndex;
     const GlxRRGenerationKey motionKey{dg, 9, view.viewportId};
     CHECK(motion.prepareFirst(dg, 9, view, x.f, handle, first) == GLX_RR_OK);
+    checkOwnership(textureCount, textureCount, textureCount); // Multiple tickets share these textures.
+    checkOwnership(textureCount, 0, textureCount, dg + 1);    // Stale owners are not hidden.
     CHECK(motion.claim(dg, GLX_RR_EVENT_VIEWPORT_CREATE, first.create));
     CHECK(motion.finish(dg, first.create, success, {completion, 13}));
     CHECK(motion.claim(dg, GLX_RR_EVENT_VIEWPORT_ALLOCATE, first.allocate));
@@ -1319,8 +1332,10 @@ void warpGenerationHost()
     signal(13);
     CHECK(motion.evaluationReceipt(motionKey, handle, motionFirst, first.evaluate, evidence) == GLX_RR_E_PENDING);
     drain(13);
+    checkOwnership(textureCount, textureCount, textureCount); // Completed but not yet reclaimed.
     CHECK(motion.evaluationReceipt(motionKey, handle, motionFirst, first.evaluate, evidence) == GLX_RR_OK &&
         evidence.result.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK && !evidence.sdkResult);
+    checkOwnership(textureCount, textureCount, 0);
     CHECK(motion.submit(dg, handle, 9, x.f, next) == GLX_RR_E_INVALID_ARG && !next);
     x.f.constants.reset = 0;
     const auto motionSecond = ++x.f.frameIndex;
@@ -1331,6 +1346,7 @@ void warpGenerationHost()
     CHECK(motion.finish(dg, motionTicket, dry, {completion, 14}, {}, true));
     CHECK(motion.evaluationReceipt(motionKey, handle, motionSecond, first.evaluate, evidence) == GLX_RR_E_INVALID_ARG);
     CHECK(motion.beginRetirement(dg, handle, 9) == GLX_RR_OK);
+    checkOwnership(textureCount, 0, textureCount);
     CHECK(motion.destroy(dg, handle, 9, next) == GLX_RR_E_PENDING && !next);
     signal(14);
     drain(14);
@@ -1341,8 +1357,72 @@ void warpGenerationHost()
     signal(15);
     CHECK(motion.finish(dg, next, success, {completion, 15}));
     drain(15);
-    CHECK(motion.receipt(dg, handle, 9, next) == GLX_RR_OK && motion.acknowledge(dg, handle, 9, next) && motion.canShutdown(dg));
+    checkOwnership(textureCount, 0, textureCount);
+    CHECK(motion.receipt(dg, handle, 9, next) == GLX_RR_OK);
+    checkOwnership(0, 0, 0); // Unity backing refs are dropped by the fenced receipt, not the ack.
+    CHECK(motion.acknowledge(dg, handle, 9, next) && motion.canShutdown(dg));
+    checkOwnership(0, 0, 0);
     std::puts("Motion dry reuse: ticket-only fallback, stale frame/ticket rejection, fenced retirement without SDK free");
+
+    // Resize twice on the same host, including a return to the original extent.
+    auto previousHandle = handle;
+    auto previousRelease = next;
+    uint64_t frameTarget = 16;
+    for (const uint64_t generation : {10u, 11u}) {
+        const bool larger = generation == 10;
+        const uint32_t width = larger ? 120 : 96;
+        registerSet(generation, larger ? 80 : 64, larger ? 48 : 36, width, larger ? 72 : 54,
+            GLX_RR_MODE_QUALITY, n4::RegistrationStorage::UnityExecution, &motion);
+        ++x.f.frameIndex;
+        x.f.constants.reset = 1;
+        CHECK(motion.prepareFirst(dg, generation, view, x.f, handle, first) == GLX_RR_OK);
+        CHECK(handle > previousHandle && first.create > previousRelease);
+        CHECK(!motion.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, previousRelease));
+        CHECK(motion.claim(dg, GLX_RR_EVENT_VIEWPORT_CREATE, first.create));
+        CHECK(motion.finish(dg, first.create, success, {completion, frameTarget}));
+        const auto* work = motion.claim(dg, GLX_RR_EVENT_VIEWPORT_ALLOCATE, first.allocate);
+        CHECK(work && std::get<n4::BootstrapWork>(*work).firstFrame.textures.slots[n3::output]->GetDesc().Width == width);
+        CHECK(motion.finish(dg, first.allocate, {GLX_RR_E_UNAVAILABLE, GLX_RR_OUTCOME_NOT_SUBMITTED},
+            {completion, frameTarget}, {}, true));
+        CHECK(motion.claim(dg, GLX_RR_EVENT_EVALUATE, first.evaluate));
+        CHECK(motion.finish(dg, first.evaluate, dry, {completion, frameTarget}, {}, true));
+        signal(frameTarget);
+        CHECK(motion.beginRetirement(dg, handle, generation) == GLX_RR_OK);
+        CHECK(motion.destroy(dg, handle, generation, next) == GLX_RR_E_PENDING && !next);
+        drain(frameTarget);
+        CHECK(motion.destroy(dg, handle, generation, next) == GLX_RR_OK && next > first.evaluate);
+        CHECK(motion.claim(dg, GLX_RR_EVENT_VIEWPORT_RELEASE, next) && !motion.needsSdkFree(dg, next));
+        signal(frameTarget + 1);
+        CHECK(motion.finish(dg, next, success, {completion, frameTarget + 1}));
+        CHECK(motion.receipt(dg, handle, generation, next) == GLX_RR_E_PENDING);
+        drain(frameTarget + 1);
+        CHECK(motion.receipt(dg, previousHandle, generation - 1, previousRelease) == GLX_RR_E_INVALID_ARG);
+        CHECK(!motion.acknowledge(dg, handle, generation, previousRelease));
+        n4::ReleaseFenceEvidence receipt{};
+        CHECK(motion.receipt(dg, handle, generation, next, &receipt) == GLX_RR_OK);
+        CHECK(receipt.lastWorkTarget == frameTarget && receipt.releaseTarget == frameTarget + 1 &&
+            receipt.completed == frameTarget + 1);
+        CHECK(motion.acknowledge(dg, handle, generation, next) && motion.canShutdown(dg));
+        previousHandle = handle;
+        previousRelease = next;
+        frameTarget += 2;
+    }
+    std::puts("Successive WARP resize generations retired in order; stale release tickets rejected; no SDK calls");
+
+    // Simulate a device epoch change without removing the physical WARP device.
+    int32_t oldStop{}, newStop{};
+    CHECK(motion.prepareShutdown(dg, oldStop) == GLX_RR_OK && motion.claimShutdown(dg, oldStop));
+    motion.markDeviceLost();
+    CHECK(!motion.finishShutdown(dg, oldStop, GLX_RR_OK) && !motion.canShutdown(dg));
+    CHECK(motion.result(dg, oldStop, outcome, failure) == GLX_RR_E_DEVICE && failure == GLX_RR_E_DEVICE);
+    n4::GenerationHost replacement(ticketHighWater);
+    CHECK(replacement.bind(dg + 1, *device.Get(), *completion.Get()) == GLX_RR_OK);
+    CHECK(replacement.prepareShutdown(dg + 1, newStop) == GLX_RR_OK && newStop > oldStop);
+    CHECK(!replacement.claimShutdown(dg, newStop) && !replacement.claimShutdown(dg + 1, oldStop));
+    CHECK(replacement.result(dg + 1, newStop, outcome, failure) == GLX_RR_E_PENDING);
+    CHECK(replacement.claimShutdown(dg + 1, newStop) && replacement.finishShutdown(dg + 1, newStop, GLX_RR_OK));
+    CHECK(replacement.result(dg + 1, newStop, outcome, failure) == GLX_RR_OK && !failure);
+    std::puts("Simulated device epoch invalidation rejects a late shutdown and stale callback tickets; no SDK calls");
 }
 
 void warpOrderedRelease()
@@ -1426,15 +1506,63 @@ void warpOrderedRelease()
 
 void warpDeviceRemoval()
 {
+    GlxRRHostDiagnosticsV1 cold{};
+    CHECK(glx_rr_host_diagnostics_v1(nullptr) == GLX_RR_E_INVALID_ARG);
+    CHECK(glx_rr_host_diagnostics_v1(&cold) == GLX_RR_E_INVALID_ARG);
+    cold.structSize = sizeof(cold);
+    CHECK(glx_rr_host_diagnostics_v1(&cold) == GLX_RR_OK && !cold.flags && !cold.deviceGeneration &&
+        cold.deviceRemovedReason == E_PENDING && cold.dredSettingsHr == E_PENDING &&
+        std::strstr(cold.summary, "device=unavailable"));
+
+    // This process has not created any D3D12 device; settings never touch the machine registry.
+    const auto settingsHr = enableDredForFutureDevices(D3D12GetDebugInterface);
     auto device = warpDevice();
+    constexpr uint64_t epoch = 1;
+    auto healthy = sampleDeviceDiagnostics(device.Get(), epoch, true, settingsHr);
+    formatDeviceDiagnostics(healthy);
+    CHECK(healthy.flags == (GLX_RR_DIAG_DRED_OPTED_IN | GLX_RR_DIAG_DEVICE_SAMPLED) &&
+        healthy.deviceGeneration == epoch && healthy.deviceRemovedReason == S_OK &&
+        healthy.dredSettingsHr == settingsHr && healthy.dredInterfaceHr == E_PENDING &&
+        healthy.breadcrumbHr == E_PENDING && healthy.pageFaultHr == E_PENDING &&
+        std::strstr(healthy.summary, "device=healthy"));
+    std::printf("WARP healthy: settings=0x%08lx; %s\n", static_cast<unsigned long>(settingsHr), healthy.summary);
     ComPtr<ID3D12Device5> removable;
-    CHECK(SUCCEEDED(device.As(&removable)));
+    const auto removalInterfaceHr = device.As(&removable);
+    if (removalInterfaceHr == E_NOINTERFACE) {
+        std::puts("WARP soft removal unavailable: ID3D12Device5 absent; no DRED payload evidence");
+        return;
+    }
+    CHECK(SUCCEEDED(removalInterfaceHr));
     ComPtr<ID3D12Fence> gate, completion;
     CHECK(SUCCEEDED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(gate.GetAddressOf()))));
     CHECK(SUCCEEDED(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(completion.GetAddressOf()))));
     ComPtr<ID3D12CommandQueue> queue;
     const D3D12_COMMAND_QUEUE_DESC desc{};
     CHECK(SUCCEEDED(device->CreateCommandQueue(&desc, IID_PPV_ARGS(queue.GetAddressOf()))));
+
+    // Send one valid copy to this test-local WARP device before queuing the gate. A queue
+    // that never got past its wait might not have submitted any breadcrumb-producing work.
+    constexpr uint64_t bytes = 256;
+    const D3D12_RESOURCE_DESC buffer{D3D12_RESOURCE_DIMENSION_BUFFER, 0, bytes, 1, 1, 1,
+        DXGI_FORMAT_UNKNOWN, {1, 0}, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE};
+    auto src = makeResource(*device.Get(), buffer, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_HEAP_TYPE_UPLOAD);
+    auto dst = makeResource(*device.Get(), buffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_HEAP_TYPE_READBACK);
+    ComPtr<ID3D12CommandAllocator> allocator;
+    CHECK(SUCCEEDED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(allocator.GetAddressOf()))));
+    ComPtr<ID3D12GraphicsCommandList> list;
+    CHECK(SUCCEEDED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr,
+        IID_PPV_ARGS(list.GetAddressOf()))));
+    CHECK(SUCCEEDED(list->SetName(L"GlxRR test-local WARP soft removal copy")));
+    list->CopyBufferRegion(dst.Get(), 0, src.Get(), 0, bytes);
+    CHECK(SUCCEEDED(list->Close()));
+    ID3D12CommandList* commands[]{list.Get()};
+    queue->ExecuteCommandLists(_countof(commands), commands);
+    CHECK(SUCCEEDED(queue->Signal(completion.Get(), 1)));
+    const auto copyDone = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    CHECK(copyDone && SUCCEEDED(completion->SetEventOnCompletion(1, copyDone)));
+    const auto waited = WaitForSingleObject(copyDone, 5000);
+    CloseHandle(copyDone);
+    CHECK(waited == WAIT_OBJECT_0 && completion->GetCompletedValue() == 1);
     CHECK(SUCCEEDED(queue->Wait(gate.Get(), 1)));
     CHECK(SUCCEEDED(queue->Signal(completion.Get(), 2)));
 
@@ -1446,18 +1574,42 @@ void warpDeviceRemoval()
     CHECK(ring.claim(GLX_RR_EVENT_EVALUATE, recorded) && ring.finish(recorded, success, {completion, 2}));
     CHECK(ring.enqueue(2, work, emitted) == GLX_RR_OK && ring.commitEmission(emitted));
     CHECK(ring.enqueue(2, work, reserved) == GLX_RR_OK);
-    CHECK(completion->GetCompletedValue() == 0 && ring.reclaim() == GLX_RR_OK && !ring.drained());
+    CHECK(completion->GetCompletedValue() == 1 && ring.reclaim() == GLX_RR_OK && !ring.drained());
     GlxRRExecutionOutcome outcome{};
     int32_t failure{};
     CHECK(ring.query(recorded, outcome, failure) == GLX_RR_OK && outcome == GLX_RR_OUTCOME_SUCCESS);
     CHECK(ring.query(emitted, outcome, failure) == GLX_RR_E_PENDING && outcome == GLX_RR_OUTCOME_QUEUED);
 
+    CHECK(device->GetDeviceRemovedReason() == S_OK);
     removable->RemoveDevice();
-    const auto reason = device->GetDeviceRemovedReason();
+    auto removed = sampleDeviceDiagnostics(device.Get(), epoch, true, settingsHr);
+    formatDeviceDiagnostics(removed);
     const auto completed = completion->GetCompletedValue();
-    std::printf("WARP removed device HRESULT=0x%08lx, fence target=2 completed=%llu\n",
-        static_cast<unsigned long>(reason), static_cast<unsigned long long>(completed));
-    CHECK(FAILED(reason) && completed == UINT64_MAX);
+    std::printf("WARP removed: reason=0x%08lx fence=%llu settings=0x%08lx interface=0x%08lx breadcrumbs=0x%08lx pageFault=0x%08lx; %s\n",
+        static_cast<unsigned long>(removed.deviceRemovedReason), static_cast<unsigned long long>(completed),
+        static_cast<unsigned long>(removed.dredSettingsHr), static_cast<unsigned long>(removed.dredInterfaceHr),
+        static_cast<unsigned long>(removed.breadcrumbHr), static_cast<unsigned long>(removed.pageFaultHr), removed.summary);
+    CHECK(FAILED(removed.deviceRemovedReason) && removed.deviceRemovedReason == device->GetDeviceRemovedReason() &&
+        completed == UINT64_MAX && removed.deviceGeneration == epoch &&
+        (removed.flags & healthy.flags) == healthy.flags && (removed.flags & GLX_RR_DIAG_DEVICE_REMOVED));
+    CHECK(!(removed.flags & GLX_RR_DIAG_PAGE_FAULT_PAYLOAD) || SUCCEEDED(removed.pageFaultHr));
+    if (removed.flags & GLX_RR_DIAG_BREADCRUMB_PAYLOAD) {
+        CHECK(SUCCEEDED(removed.dredInterfaceHr) && SUCCEEDED(removed.breadcrumbHr) &&
+            std::strstr(removed.summary, "breadcrumbs=present"));
+        std::puts("WARP DRED evidence: nonempty auto-breadcrumb output from the only submitted test-local command list");
+    } else if (FAILED(removed.dredInterfaceHr)) {
+        CHECK(removed.breadcrumbHr == E_PENDING && removed.pageFaultHr == E_PENDING);
+        std::puts("WARP DRED not evidenced: removal interface unavailable");
+    } else if (FAILED(removed.breadcrumbHr)) {
+        std::puts("WARP DRED breadcrumbs not evidenced: query rejected by the runtime");
+    } else {
+        CHECK(std::strstr(removed.summary, "breadcrumbs=empty"));
+        std::puts("WARP DRED breadcrumbs not evidenced: successful query returned an empty list");
+    }
+    const auto notOptedIn = sampleDeviceDiagnostics(device.Get(), epoch, false, E_PENDING);
+    CHECK(notOptedIn.flags == (GLX_RR_DIAG_DEVICE_SAMPLED | GLX_RR_DIAG_DEVICE_REMOVED) &&
+        notOptedIn.deviceRemovedReason == removed.deviceRemovedReason && notOptedIn.dredInterfaceHr == E_PENDING &&
+        notOptedIn.breadcrumbHr == E_PENDING && notOptedIn.pageFaultHr == E_PENDING);
     CHECK(ring.reclaim() == GLX_RR_E_DEVICE);
     CHECK(ring.enqueue(3, work, rejected) == GLX_RR_E_UNAVAILABLE && rejected == 0);
     CHECK(!ring.commitEmission(reserved) && !ring.claim(GLX_RR_EVENT_EVALUATE, emitted));

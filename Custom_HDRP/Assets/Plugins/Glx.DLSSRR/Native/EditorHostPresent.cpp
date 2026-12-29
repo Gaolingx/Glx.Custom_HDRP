@@ -4,9 +4,12 @@
 #include <wrl/client.h>
 #include <array>
 #include <atomic>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <exception>
 #include <mutex>
+#include <utility>
 #include <fcntl.h>
 #include <io.h>
 #include <share.h>
@@ -19,16 +22,32 @@
 // swapchain so the Editor does not depend on GetSwapChain().
 namespace {
 using Microsoft::WRL::ComPtr;
-IUnityInterfaces* unity{};
+// Lifecycle writers take lifecycleGate, then gate. Hook code never takes lifecycleGate.
+std::mutex lifecycleGate;
 std::mutex gate;
 FILE* logFile{};
 HWND target{};
-std::atomic<bool> armed{};
-std::atomic<unsigned long long> sequence{};
+unsigned long long sequence{};
 thread_local unsigned depth{};
 
-struct Patch { void** slot; void* original; void* hook; bool installed; };
-std::array<Patch, 24> patches{};
+// A caller may already have loaded an old hook address without entering it yet.
+// Never reuse an address for a later session, or discard its original dispatch.
+constexpr size_t BankCount = 256;
+constexpr size_t NoBank = BankCount;
+constexpr size_t MaxPatches = 9;
+std::atomic<size_t> activeBank{NoBank};
+size_t stateBank = NoBank; // Under gate; retained after SDK close for reopening.
+size_t nextBank{}; // Under lifecycleGate; never wraps.
+thread_local size_t outerBank = NoBank;
+
+struct Dispatch { void** slot; void* original; void* hook; unsigned index; };
+struct DispatchBank {
+    std::array<Dispatch, MaxPatches> entries{};
+    std::atomic<size_t> count{0};
+};
+std::array<DispatchBank, BankCount> dispatch{};
+struct Patch { void** slot; void* original; unsigned index; void* installedHook; };
+std::array<Patch, MaxPatches> patches{};
 size_t patchCount{};
 
 using Present = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
@@ -88,8 +107,8 @@ Snapshot snapshot(IDXGISwapChain* chain)
 void writeEvent(unsigned long long id, unsigned level, const char* api, const char* phase, void* chain,
     const Snapshot& s, UINT a, UINT b, UINT flags, HRESULT result)
 {
+    // Caller holds gate so a retired callback cannot write to a new log.
     const auto time = qpc();
-    std::lock_guard<std::mutex> lock(gate);
     if (!logFile) return;
     std::fprintf(logFile, "%llu,%lu,%lu,%llu,%u,%s,%s,0x%p,0x%p,0x%p,0x%p,0x%p,%u,%u,%u,%u,%u,%u,%u,%08lx,%08lx,%08lx\n",
         time, GetCurrentProcessId(), GetCurrentThreadId(), id, level, api, phase, chain, s.identity, s.table,
@@ -98,17 +117,22 @@ void writeEvent(unsigned long long id, unsigned level, const char* api, const ch
         static_cast<unsigned long>(s.count), static_cast<unsigned long>(result));
 }
 
-void* original(void* object, unsigned index)
+void* original(size_t bankIndex, void* object, unsigned index)
 {
     auto** slot = table(object) + index;
-    std::lock_guard<std::mutex> lock(gate);
-    for (size_t i = 0; i < patchCount; ++i) if (patches[i].slot == slot) return patches[i].original;
+    const auto& bank = dispatch[bankIndex];
+    const auto count = bank.count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < count; ++i) {
+        const auto& entry = bank.entries[i];
+        if (entry.slot == slot && entry.index == index) return entry.original;
+    }
     return nullptr;
 }
 
 struct ScopedDepth {
     unsigned value = ++depth;
-    ~ScopedDepth() { --depth; }
+    explicit ScopedDepth(size_t bank) { if (value == 1) outerBank = bank; }
+    ~ScopedDepth() { if (!--depth) outerBank = NoBank; }
 };
 
 struct Bridge {
@@ -121,7 +145,7 @@ struct Bridge {
     void* identity{};
     HWND hwnd{};
     DWORD thread{};
-    bool fault{};
+    bool fault{}, pending{}, closing{};
     unsigned frames{};
 };
 Bridge bridge;
@@ -134,7 +158,7 @@ struct Candidate
     unsigned presents{};
 };
 Candidate candidate;
-std::mutex commonGate;
+bool sdkInFlight{}; // Under gate; only the qualified outermost render-thread hook may enter SDK code.
 
 int openPresentLog(FILE** file, const wchar_t* path)
 {
@@ -148,10 +172,8 @@ int openPresentLog(FILE** file, const wchar_t* path)
     return EIO;
 }
 
-int openCommon()
+int resolveCommon(Bridge& callbacks)
 {
-    std::lock_guard<std::mutex> lock(commonGate);
-    if (!armed.load() || !bridge.identity || bridge.fault || bridge.present1) return 1;
     const auto module = GetModuleHandleW(L"sl.common.dll");
     if (!module) return 2;
     using Lookup = void* (*)(const char*);
@@ -166,36 +188,56 @@ int openCommon()
     const auto after = reinterpret_cast<Bridge::After>(inside("slHookAfterPresent"));
     const auto resize = reinterpret_cast<Bridge::BeforeResize>(inside("slHookResizeSwapChainPre"));
     if (!present || !after || !resize) return 4;
-    bridge.present1 = present;
-    bridge.after = after;
-    bridge.resize = resize;
-    writeEvent(0, 0, "Streamline", "sdk-open", nullptr, {}, 0, 0, 0, S_OK);
+    callbacks.present1 = present;
+    callbacks.after = after;
+    callbacks.resize = resize;
     return 0;
 }
 
 int closeCommon()
 {
-    std::lock_guard<std::mutex> lock(commonGate);
     if (!bridge.present1) return 1;
+    if (sdkInFlight || bridge.pending) {
+        bridge.closing = true;
+        return 3;
+    }
+    activeBank.store(NoBank, std::memory_order_release);
     bridge.present1 = nullptr;
     bridge.after = nullptr;
     bridge.resize = nullptr;
-    writeEvent(0, 0, "Streamline", "sdk-close", nullptr, {}, bridge.frames, 0, 0, bridge.fault ? E_FAIL : S_OK);
-    return bridge.fault || !bridge.frames ? 2 : 0;
+    const bool invalid = bridge.fault || bridge.pending || !bridge.frames;
+    bridge.closing = false;
+    writeEvent(0, 0, "Streamline", "sdk-close", nullptr, {}, bridge.frames, 0, 0, invalid ? E_FAIL : S_OK);
+    return invalid ? 2 : 0;
 }
 
-template<class F> HRESULT witness(IDXGISwapChain* chain, const char* api, UINT a, UINT b, UINT flags, F&& invoke,
+template<class F> HRESULT callCommon(std::unique_lock<std::mutex>& lock, F&& call)
+{
+    sdkInFlight = true;
+    lock.unlock();
+    HRESULT result = E_FAIL;
+    try { result = call(); } catch (...) {}
+    lock.lock();
+    sdkInFlight = false;
+    return result;
+}
+
+template<class F> HRESULT witness(size_t bank, IDXGISwapChain* chain, const char* api, UINT a, UINT b, UINT flags, F&& invoke,
     const DXGI_PRESENT_PARAMETERS* params = nullptr, UINT count = 0, DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN)
 {
-    if (!armed.load(std::memory_order_acquire)) return invoke();
-    ScopedDepth level;
-    const auto id = ++sequence;
+    ScopedDepth level(bank);
+    if (outerBank != bank || activeBank.load(std::memory_order_acquire) != bank) return invoke();
     const auto before = snapshot(chain);
+    std::unique_lock<std::mutex> guard(gate);
+    if (activeBank.load(std::memory_order_relaxed) != bank) {
+        guard.unlock();
+        return invoke();
+    }
+    const auto id = ++sequence;
     writeEvent(id, level.value, api, "begin", chain, before, a, b, flags, S_OK);
-    std::unique_lock<std::mutex> guard(commonGate, std::defer_lock);
+    bool forwarded = false;
     bool present = false;
     if (level.value == 1 && before.root == target) {
-        guard.lock();
         const bool present1 = std::strcmp(api, "Present1") == 0;
         const bool resize = std::strcmp(api, "ResizeBuffers") == 0 || std::strcmp(api, "ResizeBuffers1") == 0;
         if (!bridge.identity && present1 && before.identity) {
@@ -216,56 +258,119 @@ template<class F> HRESULT witness(IDXGISwapChain* chain, const char* api, UINT a
         const bool ours = bridge.identity && before.identity == bridge.identity && before.hwnd == bridge.hwnd;
         if (ours) {
             if ((!present1 && !resize) || GetCurrentThreadId() != bridge.thread) bridge.fault = true;
-            if (bridge.present1 && !bridge.fault && (!(flags & DXGI_PRESENT_TEST) || resize)) {
+            if (bridge.present1 && !bridge.fault && !bridge.closing && !sdkInFlight && !bridge.pending &&
+                (!(flags & DXGI_PRESENT_TEST) || resize)) {
                 bool skip = false;
-                const auto hr = present1 ? bridge.present1(chain, a, flags, const_cast<DXGI_PRESENT_PARAMETERS*>(params), skip) :
-                    bridge.resize(chain, count, a, b, format, flags, skip);
+                const auto prePresent = bridge.present1;
+                const auto preResize = bridge.resize;
+                const auto hr = callCommon(guard, [&] {
+                    return present1 ? prePresent(chain, a, flags, const_cast<DXGI_PRESENT_PARAMETERS*>(params), skip) :
+                        preResize(chain, count, a, b, format, flags, skip);
+                });
                 writeEvent(id, level.value, api, present1 ? "common-before" : "common-resize", chain, before, a, b, flags, hr);
                 if (FAILED(hr) || skip) bridge.fault = true;
-                else present = present1;
+                else {
+                    bridge.pending = forwarded = true;
+                    present = present1;
+                }
             }
         }
     }
+    guard.unlock();
     const auto result = invoke();
+    if (activeBank.load(std::memory_order_acquire) != bank) return result;
     const auto after = snapshot(chain);
+    guard.lock();
+    if (activeBank.load(std::memory_order_relaxed) != bank) return result;
     if (present) {
-        const auto hr = bridge.after(flags);
+        const auto postPresent = bridge.after;
+        const auto hr = callCommon(guard, [&] { return postPresent(flags); });
         ++bridge.frames;
         if (FAILED(hr) || result != S_OK || after.presentCount != before.presentCount + 1) bridge.fault = true;
         writeEvent(id, level.value, api, "common-after", chain, after, a, b, flags, hr);
     }
+    if (forwarded) bridge.pending = false;
     writeEvent(id, level.value, api, "end", chain, after, a, b, flags, result);
     return result;
 }
 
-HRESULT STDMETHODCALLTYPE onPresent(IDXGISwapChain* chain, UINT interval, UINT flags)
+HRESULT dispatchPresent(size_t bank, IDXGISwapChain* chain, UINT interval, UINT flags)
 {
-    auto fn = reinterpret_cast<Present>(original(chain, 8));
+    const auto fn = reinterpret_cast<Present>(original(bank, chain, 8));
     if (!fn) return E_UNEXPECTED;
-    return witness(chain, "Present", interval, 0, flags, [&] { return fn(chain, interval, flags); });
+    return witness(bank, chain, "Present", interval, 0, flags, [&] { return fn(chain, interval, flags); });
 }
 
-HRESULT STDMETHODCALLTYPE onPresent1(IDXGISwapChain1* chain, UINT interval, UINT flags, const DXGI_PRESENT_PARAMETERS* params)
+HRESULT dispatchPresent1(size_t bank, IDXGISwapChain1* chain, UINT interval, UINT flags, const DXGI_PRESENT_PARAMETERS* params)
 {
-    auto fn = reinterpret_cast<Present1>(original(chain, 22));
+    const auto fn = reinterpret_cast<Present1>(original(bank, chain, 22));
     if (!fn) return E_UNEXPECTED;
-    return witness(chain, "Present1", interval, 0, flags, [&] { return fn(chain, interval, flags, params); }, params);
+    return witness(bank, chain, "Present1", interval, 0, flags, [&] { return fn(chain, interval, flags, params); }, params);
 }
 
-HRESULT STDMETHODCALLTYPE onResize(IDXGISwapChain* chain, UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags)
+HRESULT dispatchResize(size_t bank, IDXGISwapChain* chain, UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags)
 {
-    auto fn = reinterpret_cast<Resize>(original(chain, 13));
+    const auto fn = reinterpret_cast<Resize>(original(bank, chain, 13));
     if (!fn) return E_UNEXPECTED;
-    return witness(chain, "ResizeBuffers", width, height, flags, [&] { return fn(chain, count, width, height, format, flags); }, nullptr, count, format);
+    return witness(bank, chain, "ResizeBuffers", width, height, flags, [&] { return fn(chain, count, width, height, format, flags); }, nullptr, count, format);
 }
 
-HRESULT STDMETHODCALLTYPE onResize1(IDXGISwapChain3* chain, UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags,
+HRESULT dispatchResize1(size_t bank, IDXGISwapChain3* chain, UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags,
     const UINT* masks, IUnknown* const* queues)
 {
-    auto fn = reinterpret_cast<Resize1>(original(chain, 39));
+    const auto fn = reinterpret_cast<Resize1>(original(bank, chain, 39));
     if (!fn) return E_UNEXPECTED;
-    return witness(chain, "ResizeBuffers1", width, height, flags,
+    return witness(bank, chain, "ResizeBuffers1", width, height, flags,
         [&] { return fn(chain, count, width, height, format, flags, masks, queues); }, nullptr, count, format);
+}
+
+template<size_t Bank> HRESULT STDMETHODCALLTYPE onPresent(IDXGISwapChain* chain, UINT interval, UINT flags)
+{
+    return dispatchPresent(Bank, chain, interval, flags);
+}
+
+template<size_t Bank> HRESULT STDMETHODCALLTYPE onPresent1(IDXGISwapChain1* chain, UINT interval, UINT flags, const DXGI_PRESENT_PARAMETERS* params)
+{
+    return dispatchPresent1(Bank, chain, interval, flags, params);
+}
+
+template<size_t Bank> HRESULT STDMETHODCALLTYPE onResize(IDXGISwapChain* chain, UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags)
+{
+    return dispatchResize(Bank, chain, count, width, height, format, flags);
+}
+
+template<size_t Bank> HRESULT STDMETHODCALLTYPE onResize1(IDXGISwapChain3* chain, UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags,
+    const UINT* masks, IUnknown* const* queues)
+{
+    return dispatchResize1(Bank, chain, count, width, height, format, flags, masks, queues);
+}
+
+struct Hooks { Present present; Present1 present1; Resize resize; Resize1 resize1; };
+template<size_t... Bank> constexpr auto makeHooks(std::index_sequence<Bank...>)
+{
+    return std::array<Hooks, sizeof...(Bank)>{{
+        Hooks{&onPresent<Bank>, &onPresent1<Bank>, &onResize<Bank>, &onResize1<Bank>}...
+    }};
+}
+constexpr auto hooks = makeHooks(std::make_index_sequence<BankCount>{});
+
+void* hookFor(size_t bank, unsigned index)
+{
+    const auto& h = hooks[bank];
+    switch (index) {
+    case 8: return reinterpret_cast<void*>(h.present);
+    case 13: return reinterpret_cast<void*>(h.resize);
+    case 22: return reinterpret_cast<void*>(h.present1);
+    case 39: return reinterpret_cast<void*>(h.resize1);
+    default: std::terminate();
+    }
+}
+
+void* readSlot(void** slot)
+{
+    // An aligned pointer load is atomic on Windows; an Interlocked RMW would
+    // require write access to the normally read-only DXGI vtable page.
+    return *static_cast<void* volatile*>(slot);
 }
 
 bool exchange(void** slot, void* expected, void* replacement)
@@ -278,15 +383,15 @@ bool exchange(void** slot, void* expected, void* replacement)
     return changed;
 }
 
-bool add(void* probe, unsigned index, void* hook)
+bool add(void* probe, unsigned index)
 {
     auto** slot = table(probe) + index;
-    for (size_t i = 0; i < patchCount; ++i) if (patches[i].slot == slot) return patches[i].hook == hook;
+    for (size_t i = 0; i < patchCount; ++i) if (patches[i].slot == slot) return patches[i].index == index;
     if (patchCount == patches.size()) return false;
-    const auto fn = *slot;
+    const auto fn = readSlot(slot);
     MEMORY_BASIC_INFORMATION mem{};
     if (!VirtualQuery(fn, &mem, sizeof(mem)) || mem.AllocationBase != GetModuleHandleW(L"dxgi.dll")) return false;
-    patches[patchCount++] = {slot, fn, hook, false};
+    patches[patchCount++] = {slot, fn, index, nullptr};
     return true;
 }
 
@@ -297,15 +402,15 @@ bool collect(IDXGISwapChain* chain)
     if (FAILED(chain->QueryInterface(IID_PPV_ARGS(modern.GetAddressOf()))) ||
         FAILED(chain->QueryInterface(IID_PPV_ARGS(latest.GetAddressOf())))) return false;
     for (void* face : {static_cast<void*>(chain), static_cast<void*>(modern.Get()), static_cast<void*>(latest.Get())})
-        if (!add(face, 8, reinterpret_cast<void*>(&onPresent)) || !add(face, 13, reinterpret_cast<void*>(&onResize))) return false;
+        if (!add(face, 8) || !add(face, 13)) return false;
     for (void* face : {static_cast<void*>(modern.Get()), static_cast<void*>(latest.Get())})
-        if (!add(face, 22, reinterpret_cast<void*>(&onPresent1))) return false;
-    return add(latest.Get(), 39, reinterpret_cast<void*>(&onResize1));
+        if (!add(face, 22)) return false;
+    return add(latest.Get(), 39);
 }
 
-int prepare()
+int prepare(IUnityInterfaces* interfaces)
 {
-    const auto v8 = unity ? unity->Get<IUnityGraphicsD3D12v8>() : nullptr;
+    const auto v8 = interfaces ? interfaces->Get<IUnityGraphicsD3D12v8>() : nullptr;
     auto* device = v8 ? v8->GetDevice() : nullptr;
     if (!device) return 11;
     ComPtr<ID3D12CommandQueue> queue;
@@ -335,16 +440,55 @@ int unpatch()
     int status = 0;
     for (size_t i = patchCount; i > 0; --i) {
         auto& p = patches[i - 1];
-        if (!p.installed) continue;
-        if (exchange(p.slot, p.hook, p.original)) p.installed = false;
+        if (!p.installedHook) continue;
+        if (exchange(p.slot, p.installedHook, p.original) || readSlot(p.slot) == p.original)
+            p.installedHook = nullptr;
         else status = 22;
     }
+    if (!status) patchCount = 0;
     return status;
 }
 
-int chainPresentReady()
+int installBank(size_t bank)
 {
-    if (!armed.load(std::memory_order_acquire) || bridge.fault) return -1;
+    auto& saved = dispatch[bank];
+    for (size_t i = 0; i < patchCount; ++i) {
+        const auto& p = patches[i];
+        saved.entries[i] = {p.slot, p.original, hookFor(bank, p.index), p.index};
+    }
+    // Publish before the first CAS, including on an installation that later rolls back.
+    saved.count.store(patchCount, std::memory_order_release);
+    for (size_t i = 0; i < patchCount; ++i) {
+        auto& p = patches[i];
+        const auto hook = saved.entries[i].hook;
+        if (!exchange(p.slot, p.installedHook ? p.installedHook : p.original, hook))
+            return unpatch() ? 22 : 21;
+        p.installedHook = hook;
+    }
+    return 0;
+}
+
+void resetWitness()
+{
+    if (logFile) std::fclose(logFile);
+    logFile = nullptr;
+    target = nullptr;
+    bridge = {};
+    candidate = {};
+    sequence = 0;
+}
+
+int stateLocked()
+{
+    DWORD pid{};
+    if (stateBank == NoBank || bridge.fault || !target || GetAncestor(target, GA_ROOT) != target ||
+        !GetWindowThreadProcessId(target, &pid) || pid != GetCurrentProcessId()) return -1;
+    const auto& saved = dispatch[stateBank];
+    const auto count = saved.count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < count; ++i) {
+        const auto& entry = saved.entries[i];
+        if (readSlot(entry.slot) != entry.hook) return -1;
+    }
     return bridge.identity && bridge.thread ? 1 : 0;
 }
 }
@@ -356,78 +500,93 @@ int arm(IUnityInterfaces* interfaces, const wchar_t* path, HWND window)
     window = GetAncestor(window, GA_ROOT);
     DWORD pid{};
     if (!window || !GetWindowThreadProcessId(window, &pid) || pid != GetCurrentProcessId()) return 10;
-    if (armed.load() || patchCount || logFile) return 16;
-    if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) return 16;
+    std::lock_guard<std::mutex> lifecycle(lifecycleGate);
+    if (patchCount || GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) return 16;
+    if (nextBank == BankCount) return 24;
     HMODULE self{};
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-        reinterpret_cast<const wchar_t*>(&armed), &self)) return 23;
-    unity = interfaces;
-    const int prepared = prepare();
+        reinterpret_cast<const wchar_t*>(&activeBank), &self)) return 23;
+    const int prepared = prepare(interfaces);
     if (prepared) {
         patchCount = 0;
         return prepared;
     }
-    if (openPresentLog(&logFile, path)) {
+    FILE* file{};
+    if (openPresentLog(&file, path)) {
         patchCount = 0;
         return 16;
     }
-    std::fputs("qpc,pid,tid,sequence,depth,api,phase,self,identity,vtable,hwnd,root,target,width,height,presentCount,a,b,flags,descHr,countHr,callHr\n", logFile);
-    for (size_t i = 0; i < patchCount; ++i) {
-        auto& p = patches[i];
-        if (!exchange(p.slot, p.original, p.hook)) {
-            unpatch();
-            std::fclose(logFile);
-            logFile = nullptr;
-            patchCount = 0;
-            return 21;
-        }
-        p.installed = true;
+    std::fputs("qpc,pid,tid,sequence,depth,api,phase,self,identity,vtable,hwnd,root,target,width,height,presentCount,a,b,flags,descHr,countHr,callHr\n", file);
+    const auto bank = nextBank++;
+    if (const int result = installBank(bank)) {
+        std::fclose(file);
+        return result;
     }
+    std::lock_guard<std::mutex> lock(gate);
+    logFile = file;
     target = window;
-    bridge = {};
-    candidate = {};
-    sequence.store(0, std::memory_order_relaxed);
-    armed.store(true, std::memory_order_release);
+    stateBank = bank;
+    activeBank.store(bank, std::memory_order_release);
     return 0;
 }
 
 int state()
 {
-    DWORD pid{};
-    if (!armed.load(std::memory_order_acquire) || !target || GetAncestor(target, GA_ROOT) != target ||
-        !GetWindowThreadProcessId(target, &pid) || pid != GetCurrentProcessId()) return -1;
-    {
-        std::lock_guard<std::mutex> lock(gate);
-        for (size_t i = 0; i < patchCount; ++i)
-            if (!patches[i].installed || *patches[i].slot != patches[i].hook) return -1;
-    }
-    return chainPresentReady();
+    std::lock_guard<std::mutex> lock(gate);
+    return stateLocked();
 }
 
-int openSdkCommon() { return openCommon(); }
-int closeSdkCommon() { return closeCommon(); }
+int openSdkCommon()
+{
+    std::lock_guard<std::mutex> lifecycle(lifecycleGate);
+    {
+        std::lock_guard<std::mutex> lock(gate);
+        if (stateLocked() != 1 || bridge.present1) return 1;
+    }
+    if (nextBank == BankCount) return 24;
+    Bridge callbacks;
+    if (const int result = resolveCommon(callbacks)) return result;
+    {
+        std::lock_guard<std::mutex> lock(gate);
+        if (stateLocked() != 1) return 1;
+        stateBank = NoBank;
+        activeBank.store(NoBank, std::memory_order_release);
+    }
+    // A delayed discovery or previous-SDK callback must not join this session.
+    const auto bank = nextBank++;
+    const int result = installBank(bank);
+    std::lock_guard<std::mutex> lock(gate);
+    if (result) {
+        resetWitness();
+        return result;
+    }
+    bridge.present1 = callbacks.present1;
+    bridge.after = callbacks.after;
+    bridge.resize = callbacks.resize;
+    bridge.frames = 0;
+    stateBank = bank;
+    writeEvent(0, 0, "Streamline", "sdk-open", nullptr, {}, 0, 0, 0, S_OK);
+    activeBank.store(bank, std::memory_order_release);
+    return 0;
+}
+
+int closeSdkCommon()
+{
+    std::lock_guard<std::mutex> lifecycle(lifecycleGate);
+    std::lock_guard<std::mutex> lock(gate);
+    return closeCommon();
+}
 
 int stop()
 {
-    if (!armed.load() && !patchCount && !logFile) return 0;
-    armed.store(false, std::memory_order_release);
-    closeCommon();
-    const int result = unpatch();
+    std::lock_guard<std::mutex> lifecycle(lifecycleGate);
     {
         std::lock_guard<std::mutex> lock(gate);
-        if (logFile) {
-            std::fclose(logFile);
-            logFile = nullptr;
-        }
+        if (const auto status = closeCommon(); status > 2) return status;
+        stateBank = NoBank;
+        activeBank.store(NoBank, std::memory_order_release);
+        resetWitness();
     }
-    if (result == 0) {
-        unity = nullptr;
-        target = nullptr;
-        patchCount = 0;
-        bridge = {};
-        candidate = {};
-        sequence.store(0, std::memory_order_relaxed);
-    }
-    return result;
+    return unpatch();
 }
 }

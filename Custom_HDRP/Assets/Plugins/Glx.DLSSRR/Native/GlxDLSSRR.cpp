@@ -12,6 +12,7 @@
 #include <cmath>
 #include <array>
 #include <atomic>
+#include <bitset>
 #include <optional>
 #include <utility>
 #include <variant>
@@ -62,6 +63,9 @@ static_assert(sizeof(GlxRRViewportDesc) == 172 && offsetof(GlxRRViewportDesc, vi
 #endif
 static_assert(SL_VERSION_MAJOR == 2 && SL_VERSION_MINOR == 14 && SL_VERSION_PATCH == 16);
 static_assert(sizeof(GlxRRResult) == 4 && sizeof(LUID) == 8);
+static_assert(sizeof(GlxRRHostDiagnosticsV1) == 304 && offsetof(GlxRRHostDiagnosticsV1, flags) == 4 &&
+    offsetof(GlxRRHostDiagnosticsV1, deviceGeneration) == 8 && offsetof(GlxRRHostDiagnosticsV1, deviceRemovedReason) == 16 &&
+    offsetof(GlxRRHostDiagnosticsV1, registeredResourceCount) == 36 && offsetof(GlxRRHostDiagnosticsV1, summary) == 48);
 static_assert(sizeof(GlxRRInitDesc) == 48 && offsetof(GlxRRInitDesc, pluginDir) == 8 &&
     offsetof(GlxRRInitDesc, logDir) == 16 && offsetof(GlxRRInitDesc, appId) == 24 &&
     offsetof(GlxRRInitDesc, engineVersion) == 32 && offsetof(GlxRRInitDesc, logLevel) == 40 &&
@@ -140,6 +144,68 @@ struct Session {
 };
 Session session;
 
+#if defined(GLX_RR_UNITY_HOST) || defined(GLX_RR_N3_WARP_TESTS)
+HRESULT enableDredForFutureDevices(decltype(&D3D12GetDebugInterface) getDebugInterface) noexcept
+{
+    Microsoft::WRL::ComPtr<ID3D12DeviceRemovedExtendedDataSettings> settings;
+    const auto hr = getDebugInterface(IID_PPV_ARGS(settings.GetAddressOf()));
+    if (FAILED(hr)) return hr;
+    settings->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+    settings->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
+    return hr;
+}
+#endif
+
+GlxRRHostDiagnosticsV1 sampleDeviceDiagnostics(ID3D12Device* device, uint64_t generation,
+    bool dredOptedIn, HRESULT dredSettingsHr) noexcept
+{
+    GlxRRHostDiagnosticsV1 result{};
+    result.structSize = sizeof(result);
+    result.deviceGeneration = generation;
+    result.deviceRemovedReason = result.dredInterfaceHr = result.breadcrumbHr = result.pageFaultHr = E_PENDING;
+    result.dredSettingsHr = dredSettingsHr;
+    if (dredOptedIn) result.flags |= GLX_RR_DIAG_DRED_OPTED_IN;
+    if (!device) return result;
+    result.flags |= GLX_RR_DIAG_DEVICE_SAMPLED;
+    result.deviceRemovedReason = device->GetDeviceRemovedReason();
+    if (SUCCEEDED(result.deviceRemovedReason)) return result;
+    result.flags |= GLX_RR_DIAG_DEVICE_REMOVED;
+    if (!dredOptedIn) return result;
+
+    Microsoft::WRL::ComPtr<ID3D12DeviceRemovedExtendedData> dred;
+    result.dredInterfaceHr = device->QueryInterface(IID_PPV_ARGS(dred.GetAddressOf()));
+    if (FAILED(result.dredInterfaceHr)) return result;
+    // DRED owns its lists. Only test the top-level output fields on success;
+    // never follow, copy out, or retain any node, object or string pointer.
+    D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT breadcrumbs{};
+    result.breadcrumbHr = dred->GetAutoBreadcrumbsOutput(&breadcrumbs);
+    if (SUCCEEDED(result.breadcrumbHr) && breadcrumbs.pHeadAutoBreadcrumbNode)
+        result.flags |= GLX_RR_DIAG_BREADCRUMB_PAYLOAD;
+    D3D12_DRED_PAGE_FAULT_OUTPUT fault{};
+    result.pageFaultHr = dred->GetPageFaultAllocationOutput(&fault);
+    if (SUCCEEDED(result.pageFaultHr) && (fault.PageFaultVA || fault.pHeadExistingAllocationNode || fault.pHeadRecentFreedAllocationNode))
+        result.flags |= GLX_RR_DIAG_PAGE_FAULT_PAYLOAD;
+    return result;
+}
+
+void formatDeviceDiagnostics(GlxRRHostDiagnosticsV1& s) noexcept
+{
+    const auto payloadState = [](int32_t hr, bool present) {
+        if (hr == E_PENDING) return "not-queried";
+        return FAILED(hr) ? "query-failed" : present ? "present" : "empty";
+    };
+    const char* device = !(s.flags & GLX_RR_DIAG_DEVICE_SAMPLED) ? "unavailable" :
+        (s.flags & GLX_RR_DIAG_DEVICE_REMOVED) ? "removed" : "healthy";
+    const char* dred = !(s.flags & GLX_RR_DIAG_DRED_OPTED_IN) ? "off" :
+        s.dredSettingsHr == E_PENDING ? "not-configured" : FAILED(s.dredSettingsHr) ? "settings-failed" : "future-devices-only";
+    const char* dredInterface = s.dredInterfaceHr == E_PENDING ? "not-queried" :
+        FAILED(s.dredInterfaceHr) ? "unavailable" : "available";
+    sprintf_s(s.summary, "device=%s; cached=%u; dred=%s; interface=%s; breadcrumbs=%s; pageFault=%s",
+        device, unsigned(bool(s.flags & GLX_RR_DIAG_CACHED_REMOVAL)), dred, dredInterface,
+        payloadState(s.breadcrumbHr, s.flags & GLX_RR_DIAG_BREADCRUMB_PAYLOAD),
+        payloadState(s.pageFaultHr, s.flags & GLX_RR_DIAG_PAGE_FAULT_PAYLOAD));
+}
+
 #ifdef GLX_RR_UNITY_HOST
 struct UnityDeviceHost {
     IUnityInterfaces* interfaces{};
@@ -155,9 +221,43 @@ struct UnityDeviceHost {
 #endif
     uint64_t target{}, adapterLuid{};
     uint32_t thread{}, accepted{}, rejected{};
+    Microsoft::WRL::ComPtr<ID3D12Device> diagnosticDevice; // Pinned only for the attached Unity device epoch.
+    GlxRRHostDiagnosticsV1 removedSnapshot{};
+    HMODULE dredRuntime{};
+    HRESULT dredSettingsHr{E_PENDING};
+    bool dredOptedIn{};
+
+    void configureDiagnostics() noexcept
+    {
+        wchar_t optIn[2]{};
+        dredOptedIn = GetEnvironmentVariableW(L"GLX_RR_DRED", optIn, _countof(optIn)) == 1 && optIn[0] == L'1';
+        dredSettingsHr = E_PENDING;
+        if (!dredOptedIn) return;
+        dredRuntime = LoadLibraryExW(L"d3d12.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!dredRuntime) {
+            dredSettingsHr = HRESULT_FROM_WIN32(GetLastError());
+            return;
+        }
+        const auto proc = reinterpret_cast<decltype(&D3D12GetDebugInterface)>(GetProcAddress(dredRuntime, "D3D12GetDebugInterface"));
+        dredSettingsHr = proc ? enableDredForFutureDevices(proc) : HRESULT_FROM_WIN32(GetLastError());
+    }
+
+    GlxRRHostDiagnosticsV1 diagnostics() const noexcept
+    {
+        if (removedSnapshot.flags & GLX_RR_DIAG_CACHED_REMOVAL) return removedSnapshot;
+        auto* actual = device ? device.Get() : diagnosticDevice.Get();
+        return sampleDeviceDiagnostics(actual, actual ? generation : 0, dredOptedIn, dredSettingsHr);
+    }
 
     void stop() noexcept
     {
+        if (!stopped) {
+            auto snapshot = diagnostics();
+            if (snapshot.flags & GLX_RR_DIAG_DEVICE_REMOVED) {
+                snapshot.flags |= GLX_RR_DIAG_CACHED_REMOVAL;
+                removedSnapshot = snapshot;
+            }
+        }
         stopped = true;
 #ifdef GLX_RR_DEV_HOST
         if (editorPresent::stop()) OutputDebugStringA("GlxRR Editor host: Present adapter restore failed\n");
@@ -165,6 +265,7 @@ struct UnityDeviceHost {
 #endif
         d3d = nullptr;
         device.Reset();
+        diagnosticDevice.Reset();
         fence.Reset();
         target = adapterLuid = thread = 0;
     }
@@ -190,6 +291,9 @@ struct UnityDeviceHost {
             return false;
         UnityGraphicsD3D12RecordingState state{};
         auto* actual = d3d->GetDevice();
+        // GetDevice is a render-thread Unity API. Pin even a removed device here so
+        // diagnostics can sample it without later calling Unity from a managed thread.
+        if (actual) diagnosticDevice = actual;
         auto* actualFence = d3d->GetFrameFence();
         auto* queue = d3d->GetCommandQueue();
         const auto next = d3d->GetNextFrameFenceValue();
@@ -347,6 +451,7 @@ void UNITY_INTERFACE_API unityHostEvent(UnityGfxDeviceEventType event) noexcept
 #endif
                     h.stopped = false;
                     ++h.generation;
+                    h.removedSnapshot = {};
 #ifdef GLX_SR_UNITY_RETIREMENT_WITNESS
                     srWitnessDevice(h.d3d, srWitnessEventBase, h.generation);
 #endif
@@ -605,6 +710,7 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnit
         h.interfaces = interfaces;
         h.graphics = graphics = interfaces->Get<IUnityGraphics>();
         if (!graphics) return;
+        h.configureDiagnostics(); // Best effort: a Unity device may already exist at plugin load.
 #ifdef GLX_RR_UNITY_HOST_WITNESS
         h.eventId = graphics->ReserveEventIDRange(1 + shutdownWitnessEvent);
 #elif defined(GLX_RR_DEV_HOST)
@@ -626,6 +732,7 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginLoad(IUnit
 extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginUnload()
 {
     IUnityGraphics* graphics{};
+    HMODULE dredRuntime{};
 #ifdef GLX_RR_DEV_HOST
     EditorInfoQueueReport retirementReport;
 #endif
@@ -649,8 +756,10 @@ extern "C" void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API UnityPluginUnload()
         h.graphics = nullptr;
         h.interfaces = nullptr;
         h.eventId = -1;
+        dredRuntime = std::exchange(h.dredRuntime, nullptr);
     }
     if (graphics) graphics->UnregisterDeviceEventCallback(unityHostEvent);
+    if (dredRuntime) FreeLibrary(dredRuntime);
 }
 
 #ifdef GLX_RR_DEV_HOST
@@ -680,6 +789,7 @@ static GlxRRResult editorPresentDevice(uint64_t generation)
 namespace {
 struct EditorSdkEvent {
     int id{-1};
+    int32_t ticket{};
     uint64_t fenceTarget{};
     GlxRRResult result{GLX_RR_E_PENDING};
 };
@@ -691,6 +801,9 @@ struct EditorSdkSession {
     std::string plugins, logs, app, engine;
     uint32_t logLevel{};
 } editorSdk;
+// Protected by Guard. Reserve both tickets at start so exhaustion cannot strand a live SDK.
+// The start ticket also names the session; neither ticket is recycled by host reset.
+int32_t lastEditorSdkTicket{};
 
 bool editorLeaseBusy();
 
@@ -761,12 +874,14 @@ Status openEditorSdk(ID3D12Device& device)
 void UNITY_INTERFACE_API editorSdkRenderEvent(int id, void* data) noexcept
 {
     Guard lock;
-    const auto generation = reinterpret_cast<uintptr_t>(data);
-    if (!generation || generation != editorSdk.generation || generation != unityHost.generation) return;
+    const auto ticket = reinterpret_cast<uintptr_t>(data);
+    const auto generation = editorSdk.generation;
+    const auto& h = unityHost;
+    if (!ticket || !generation || generation != h.generation) return;
     const bool isStart = id == editorSdk.begin.id;
     auto& operation = isStart ? editorSdk.begin : editorSdk.end;
-    if (id < 0 || id != operation.id || operation.result != GLX_RR_E_PENDING) return;
-    const auto& h = unityHost;
+    if (id < 0 || id != operation.id || ticket != static_cast<uintptr_t>(operation.ticket) ||
+        operation.result != GLX_RR_E_PENDING) return;
     Status result{GLX_RR_E_DEVICE, "Editor SDK render event has no matching Unity recording context"};
     if (editorPresentDevice(generation) == GLX_RR_OK && GetCurrentThreadId() == h.thread) {
         UnityGraphicsD3D12RecordingState state{};
@@ -781,8 +896,11 @@ void UNITY_INTERFACE_API editorSdkRenderEvent(int id, void* data) noexcept
                 if (isStart) result = openEditorSdk(*h.device.Get());
                 else {
                     const auto common = editorPresent::closeSdkCommon();
-                    result = closeEditorSdk();
-                    if (result.code == GLX_RR_OK && common) result = {GLX_RR_E_UNAVAILABLE, "Editor shutdown lacks valid common Present evidence", common};
+                    if (common > 2) result = {GLX_RR_E_INTERNAL, "Streamline callbacks did not drain; SDK retained", common};
+                    else {
+                        result = closeEditorSdk();
+                        if (result.code == GLX_RR_OK && common) result = {GLX_RR_E_UNAVAILABLE, "Editor shutdown lacks valid common Present evidence", common};
+                    }
                 }
             } catch (...) { result = {GLX_RR_E_INTERNAL, "Editor SDK lifecycle exception"}; }
         }
@@ -791,16 +909,19 @@ void UNITY_INTERFACE_API editorSdkRenderEvent(int id, void* data) noexcept
 }
 }
 
-extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_stage_sdk_start(uint64_t generation,
-    const GlxRRInitDesc* desc, int32_t* id, GlxRRRenderEventFunc* callback)
+// The event ID selects Unity's event configuration; the payload and polling use the operation ticket.
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_stage_sdk_start_v2(uint64_t generation,
+    const GlxRRInitDesc* desc, int32_t* id, int32_t* ticket, GlxRRRenderEventFunc* callback)
 {
     Guard lock;
     if (id) *id = -1;
+    if (ticket) *ticket = -1;
     if (callback) *callback = nullptr;
-    if (!generation || !desc || desc->structSize != sizeof(*desc) || !id || !callback) return GLX_RR_E_INVALID_ARG;
+    if (!generation || !desc || desc->structSize != sizeof(*desc) || !id || !ticket || !callback) return GLX_RR_E_INVALID_ARG;
     const auto device = editorPresentDevice(generation);
     if (device != GLX_RR_OK) return device;
-    if (editorSdk.generation || session.module || editorPresent::state() != 1) return GLX_RR_E_UNAVAILABLE;
+    if (editorSdk.generation || session.module || editorPresent::state() != 1 ||
+        lastEditorSdkTicket > INT32_MAX - 2) return GLX_RR_E_UNAVAILABLE;
     if (!desc->pluginDir || !*desc->pluginDir || !desc->appId || !desc->engineVersion || !*desc->engineVersion ||
         desc->logLevel > uint32_t(sl::LogLevel::eVerbose)) return GLX_RR_E_INVALID_ARG;
     try {
@@ -812,38 +933,43 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_stage_sdk_start
     editorSdk.logLevel = desc->logLevel;
     editorSdk.generation = generation;
     *id = editorSdk.begin.id = unityHost.eventId + 1;
+    *ticket = editorSdk.begin.ticket = lastEditorSdkTicket + 1;
+    lastEditorSdkTicket += 2;
     *callback = editorSdkRenderEvent;
     return GLX_RR_OK;
 }
 
-extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_stage_sdk_stop(uint64_t generation,
-    int32_t* id, GlxRRRenderEventFunc* callback)
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_stage_sdk_stop_v2(uint64_t generation,
+    int32_t startTicket, int32_t* id, int32_t* ticket, GlxRRRenderEventFunc* callback)
 {
     Guard lock;
     if (id) *id = -1;
+    if (ticket) *ticket = -1;
     if (callback) *callback = nullptr;
-    if (!generation || !id || !callback) return GLX_RR_E_INVALID_ARG;
+    if (!generation || startTicket <= 0 || !id || !ticket || !callback ||
+        generation != editorSdk.generation || startTicket != editorSdk.begin.ticket) return GLX_RR_E_INVALID_ARG;
     const auto device = editorPresentDevice(generation);
     if (device != GLX_RR_OK) return device;
-    if (generation != editorSdk.generation || editorSdk.end.id >= 0 || !session.initialized) return GLX_RR_E_UNAVAILABLE;
+    if (editorSdk.end.id >= 0 || !session.initialized) return GLX_RR_E_UNAVAILABLE;
     if (editorLeaseBusy() || !editorSdk.begin.fenceTarget || unityHost.fence->GetCompletedValue() < editorSdk.begin.fenceTarget)
         return GLX_RR_E_PENDING;
     *id = editorSdk.end.id = unityHost.eventId + 2;
+    *ticket = editorSdk.end.ticket = startTicket + 1;
     *callback = editorSdkRenderEvent;
     return GLX_RR_OK;
 }
 
-extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_sdk_result(uint64_t generation, int32_t id,
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_sdk_result_v2(uint64_t generation, int32_t ticket,
     uint64_t* fenceTarget, uint64_t* completed)
 {
     Guard lock;
     if (!fenceTarget || !completed) return GLX_RR_E_INVALID_ARG;
     *fenceTarget = *completed = 0;
-    if (!generation || id < 0) return GLX_RR_E_INVALID_ARG;
+    const auto& operation = ticket == editorSdk.begin.ticket ? editorSdk.begin : editorSdk.end;
+    if (!generation || generation != editorSdk.generation || ticket <= 0 || ticket != operation.ticket)
+        return GLX_RR_E_INVALID_ARG;
     const auto device = editorPresentDevice(generation);
     if (device != GLX_RR_OK) return device;
-    auto& operation = id == editorSdk.begin.id ? editorSdk.begin : editorSdk.end;
-    if (generation != editorSdk.generation || id != operation.id) return GLX_RR_E_INVALID_ARG;
     *fenceTarget = operation.fenceTarget;
     *completed = unityHost.fence->GetCompletedValue();
     if (*completed == UINT64_MAX) return GLX_RR_E_DEVICE;
@@ -852,11 +978,11 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_sdk_result(uint
     return *fenceTarget ? GLX_RR_OK : GLX_RR_E_PENDING;
 }
 
-extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_sdk_unload_result(uint64_t generation, int32_t id)
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_sdk_unload_result_v2(uint64_t generation, int32_t ticket)
 {
     Guard lock;
     const auto& stop = editorSdk.end;
-    if (!generation || generation != editorSdk.generation || id < 0 || id != stop.id) return GLX_RR_E_INVALID_ARG;
+    if (!generation || generation != editorSdk.generation || ticket <= 0 || ticket != stop.ticket) return GLX_RR_E_INVALID_ARG;
     const auto device = editorPresentDevice(generation);
     if (device != GLX_RR_OK) return device;
     if (stop.result != GLX_RR_OK) return stop.result;
@@ -874,10 +1000,10 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_sdk_unload_resu
 }
 
 #ifdef GLX_RR_EDITOR_DEV_HOST
-extern "C" GLX_RR_API uint32_t GLX_RR_CALL glx_rr_editor_host_rr_restart_with_resident_ngx(uint64_t generation, int32_t id)
+extern "C" GLX_RR_API uint32_t GLX_RR_CALL glx_rr_editor_host_rr_restart_with_resident_ngx_v2(uint64_t generation, int32_t ticket)
 {
     Guard lock;
-    if (!generation || generation != editorSdk.generation || id < 0 || id != editorSdk.end.id ||
+    if (!generation || generation != editorSdk.generation || ticket <= 0 || ticket != editorSdk.end.ticket ||
         editorSdk.unloadResult != GLX_RR_E_UNAVAILABLE || editorSdk.end.result != GLX_RR_OK ||
         editorPresentDevice(generation) != GLX_RR_OK || session.module || !editorRetiredNgx) return 0;
     for (size_t i = 0; i < _countof(binaries); ++i)
@@ -910,6 +1036,8 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_present_candida
     Guard lock;
     if (!generation) return GLX_RR_E_INVALID_ARG;
     const auto device = editorPresentDevice(generation);
+    // Only a query for the current generation may restore its Present bridge.
+    if (generation != unityHost.generation) return device;
     if (device != GLX_RR_OK && device != GLX_RR_E_DEVICE) return device;
     const int state = device == GLX_RR_OK ? editorPresent::state() : -1;
     if (state >= 0) return state ? GLX_RR_OK : GLX_RR_E_PENDING;
@@ -1423,6 +1551,14 @@ struct TextureSet {
     std::array<ComPtr<ID3D12Resource>, n3::fallback + 1> slots;
 };
 
+using TextureSlots = std::bitset<n3::fallback + 1>;
+TextureSlots ownedTextureSlots(const TextureSet& textures) noexcept
+{
+    TextureSlots owned;
+    for (unsigned i = 1; i <= n3::fallback; ++i) owned[i] = bool(textures.slots[i]);
+    return owned;
+}
+
 struct EvaluationIdentity {
     uint64_t generation{};
     uint32_t viewport{}, handle{}, frame{};
@@ -1684,6 +1820,7 @@ class SubmissionRing {
 public:
     static constexpr unsigned capacity = 16, resultCapacity = 32;
     SubmissionRing() = default;
+    explicit SubmissionRing(int32_t& ticketHighWater) : lastIssued(ticketHighWater), reservedReleaseTickets(1) {}
     SubmissionRing(const SubmissionRing&) = delete;
     SubmissionRing& operator=(const SubmissionRing&) = delete;
 
@@ -1694,7 +1831,7 @@ public:
         if (frameEpoch <= closedThrough || std::holds_alternative<BootstrapWork>(work) ||
             (command && command->event != GLX_RR_EVENT_VIEWPORT_CREATE))
             return GLX_RR_E_INVALID_ARG;
-        if (!accepting || lastIssued == INT32_MAX) return GLX_RR_E_UNAVAILABLE;
+        if (!accepting || lastIssued >= INT32_MAX - reservedReleaseTickets) return GLX_RR_E_UNAVAILABLE;
         for (auto& slot : slots) {
             if (slot.ticket) continue;
             outId = ++lastIssued;
@@ -1724,7 +1861,7 @@ public:
             create->viewport.desc.viewportId != v.desc.viewportId)) return GLX_RR_E_INVALID_ARG;
         if (allocationOnly && !create) return GLX_RR_E_INVALID_ARG;
         const int count = (create ? 2 : 1) + (allocationOnly ? 0 : 1);
-        if (!accepting || lastIssued > INT32_MAX - count) return GLX_RR_E_UNAVAILABLE;
+        if (!accepting || lastIssued > INT32_MAX - count - reservedReleaseTickets) return GLX_RR_E_UNAVAILABLE;
         std::array<Slot*, 3> free{};
         int found = 0;
         for (auto& slot : slots) {
@@ -1975,6 +2112,19 @@ public:
         stop();
     }
 
+    TextureSlots retainedTextureSlots() const noexcept
+    {
+        TextureSlots retained;
+        for (const auto& slot : slots) {
+            if (!slot.ticket) continue;
+            const auto& work = slot.ticket->work;
+            if (const auto* frame = std::get_if<FrameWork>(&work)) retained |= ownedTextureSlots(frame->textures);
+            else if (const auto* bootstrap = std::get_if<BootstrapWork>(&work))
+                retained |= ownedTextureSlots(bootstrap->firstFrame.textures);
+        }
+        return retained;
+    }
+
     bool drained() const
     {
         for (const auto& slot : slots)
@@ -2005,7 +2155,9 @@ private:
     std::array<Completed, resultCapacity> results;
     uint64_t closedThrough{};
     unsigned nextResult{};
-    int32_t lastIssued{}, releaseId{};
+    int32_t localLastIssued{}, releaseId{};
+    int32_t& lastIssued = localLastIssued;
+    const int32_t reservedReleaseTickets{};
     uint64_t retiringGeneration{}, retiredGeneration{};
     uint32_t retiringHandle{}, retiringViewport{};
     n3::Result releaseResult{};
@@ -2091,6 +2243,8 @@ public:
         return true;
     }
 
+    TextureSlots retainedTextureSlots() const noexcept { return ownedTextureSlots(textures); }
+
     void releaseUnityBackingReferences()
     {
         // Unity must be the last owner when it destroys the backing textures; generation ownership survives until ack.
@@ -2135,6 +2289,9 @@ static_assert(sizeof(GlxRRReleaseReceipt) == 24 && offsetof(GlxRRReleaseReceipt,
 // Callers serialize this host through the Native gate.
 class GenerationHost {
 public:
+    GenerationHost() = default;
+    explicit GenerationHost(int32_t& ticketHighWater) : ring(ticketHighWater) {}
+
     GlxRRResult bind(uint64_t deviceGeneration, ID3D12Device& source, ID3D12Fence& frameFence)
     {
         if (device || !deviceGeneration) return GLX_RR_E_INVALID_ARG;
@@ -2462,6 +2619,23 @@ public:
         shutdownFinished = true;
         shutdownCode = result;
         return true;
+    }
+
+    void writeOwnershipDiagnostics(GlxRRHostDiagnosticsV1& snapshot) const noexcept
+    {
+        snapshot.flags |= GLX_RR_DIAG_OWNERSHIP_AVAILABLE;
+        const auto registered = registry.retainedTextureSlots();
+        const bool current = (snapshot.flags & GLX_RR_DIAG_DEVICE_SAMPLED) &&
+            !(snapshot.flags & GLX_RR_DIAG_DEVICE_REMOVED) && snapshot.deviceGeneration == deviceEpoch;
+        const bool active = current && published && intake && !retiring && !lost &&
+            fence && fence->GetCompletedValue() != UINT64_MAX;
+        // A GenerationHost cannot install a new registry until its single generation's ring
+        // drains. Union by semantic counts one texture even if several tickets still retain it.
+        auto pending = ring.retainedTextureSlots();
+        if (!active) pending |= registered;
+        snapshot.registeredResourceCount = static_cast<uint32_t>(registered.count());
+        snapshot.activeResourceCount = active ? snapshot.registeredResourceCount : 0;
+        snapshot.pendingResourceCount = static_cast<uint32_t>(pending.count());
     }
 
     void markDeviceLost()
@@ -2956,10 +3130,20 @@ struct EditorAllocation {
     Status sdk{GLX_RR_E_PENDING, "allocation pending"};
     bool started{}, cancelled{}, retiring{}, releaseStarted{}, unsafe{};
 } editorAllocation;
+// Dispatch payloads must remain unique when a retired generation host is recreated.
+int32_t lastEditorDispatchTicket{};
 std::optional<n4::GenerationHost> editorGenerations;
 int32_t lastEditorRegistration{};
 n4::EditorRunBudget editorExecutionBudget;
 uint64_t editorExecutionDevice{};
+
+struct EditorExposureFence {
+    uint64_t generation{}, target{};
+    int32_t ticket{};
+    GlxRRResult result{GLX_RR_E_PENDING};
+};
+std::array<EditorExposureFence, 32> editorExposureFences;
+int32_t lastEditorExposureTicket{};
 
 extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_set_info_queue_logging(uint32_t enabled)
 {
@@ -2977,6 +3161,7 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_reset()
     if (editorLeaseBusy() || editorAllocation.handle || editorAllocation.started) return GLX_RR_E_PENDING;
     if (editorGenerations && !editorGenerations->canShutdown(h.generation)) return GLX_RR_E_PENDING;
     editorGenerations.reset();
+    editorExposureFences = {};
     h.accepted = h.rejected = 0;
     h.device.Reset();
     h.fence.Reset();
@@ -2990,37 +3175,8 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_reset()
 
 extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_force_reset()
 {
-    Guard lock;
-    auto& h = unityHost;
-    if (!h.graphics) return GLX_RR_E_NOT_INITIALIZED;
-    GlxRRResult result = GLX_RR_OK;
-    editorAllocationInfoQueue.stop();
-    editorReleaseInfoQueue.stop();
-    if (session.initialized || session.module) {
-        editorPresent::closeSdkCommon();
-        if (session.initialized) {
-            session.bound = false;
-            session.bind = nullptr;
-            const auto shutdown = classify(session.shutdown());
-            if (shutdown.code != GLX_RR_OK) result = shutdown.code;
-        }
-        release();
-    }
-    if (editorPresent::stop() != 0 && result == GLX_RR_OK) result = GLX_RR_E_INTERNAL;
-    editorAllocation = {};
-    editorRegistration = {};
-    editorGenerations.reset();
-    editorReleaseInfoQueueWindow = {};
-    editorSdk = {};
-    editorExecutionBudget.reset();
-    editorExecutionDevice = 0;
-    h.accepted = h.rejected = 0;
-    h.device.Reset();
-    h.fence.Reset();
-    h.queue.Reset();
-    h.target = h.adapterLuid = h.thread = 0;
-    if (result != GLX_RR_OK) record({result, "Editor host force reset completed with SDK shutdown error"});
-    return result;
+    // Keep the legacy symbol, but never bypass render-thread shutdown and retirement.
+    return GLX_RR_E_UNAVAILABLE;
 }
 
 bool editorLeaseBusy() { return editorRegistration.ticket != 0; }
@@ -3050,14 +3206,6 @@ ID3D12GraphicsCommandList* editorRecording(uint64_t generation, uint64_t& target
     target = next;
     return state.commandList;
 }
-
-struct EditorExposureFence {
-    uint64_t generation{}, target{};
-    int32_t ticket{};
-    GlxRRResult result{GLX_RR_E_PENDING};
-};
-std::array<EditorExposureFence, 32> editorExposureFences;
-int32_t lastEditorExposureTicket{};
 
 EditorExposureFence& editorExposureSlot(int32_t ticket) noexcept
 {
@@ -3091,7 +3239,7 @@ void UNITY_INTERFACE_API registerEditorRenderBuffers(int id, void* data) noexcep
         if (!trusted[i] || reinterpret_cast<uintptr_t>(trusted[i]) != r.slots[i].nativeResource) return;
     }
     if (!editorGenerations) {
-        editorGenerations.emplace();
+        editorGenerations.emplace(lastEditorDispatchTicket);
         r.result = editorGenerations->bind(h.generation, *h.device.Get(), *h.fence.Get());
         if (r.result != GLX_RR_OK) { editorGenerations.reset(); return; }
     }
@@ -3321,6 +3469,7 @@ void UNITY_INTERFACE_API editorAllocationRenderEvent(int eventId, void* data) no
     const auto id = reinterpret_cast<intptr_t>(data);
     const int event = eventId - unityHost.eventId;
     const auto batchTicket = r.frameExecution() ? a.evaluate : a.tickets.allocate;
+    if (event != editorReleaseEvent && !batchTicket) return;
     if (a.cancelled && event != editorReleaseEvent) {
         if (event != editorPostBoundaryEvent || id != -static_cast<intptr_t>(batchTicket) || a.boundary) return;
         uint64_t target{};
@@ -4321,6 +4470,29 @@ extern "C" GLX_RR_API int32_t GLX_RR_CALL glx_rr_test_generation_ack(uint32_t ha
     return w.host->acknowledge(unityHost.generation, handle, generation, id) && w.host->canShutdown(unityHost.generation);
 }
 #endif
+
+extern "C" GlxRRResult __cdecl glx_rr_host_diagnostics_v1(GlxRRHostDiagnosticsV1* out)
+{
+    if (!out || out->structSize != sizeof(*out)) return GLX_RR_E_INVALID_ARG;
+    Guard lock;
+#ifdef GLX_RR_UNITY_HOST
+    auto snapshot = unityHost.diagnostics();
+#else
+    auto snapshot = sampleDeviceDiagnostics(nullptr, 0, false, E_PENDING);
+#endif
+    // Report actual texture owners even if they belong to an interrupted/older device epoch.
+    // Unlike normal host queries, diagnostics never poll/reclaim or advance a lease.
+#if defined(GLX_RR_DEV_HOST)
+    snapshot.flags |= GLX_RR_DIAG_OWNERSHIP_AVAILABLE;
+    if (editorGenerations) editorGenerations->writeOwnershipDiagnostics(snapshot);
+#elif defined(GLX_RR_UNITY_HOST_WITNESS)
+    snapshot.flags |= GLX_RR_DIAG_OWNERSHIP_AVAILABLE;
+    if (witness.host) witness.host->writeOwnershipDiagnostics(snapshot);
+#endif
+    formatDeviceDiagnostics(snapshot);
+    *out = snapshot;
+    return GLX_RR_OK;
+}
 
 extern "C" GlxRRResult GLX_RR_CALL glx_rr_get_host_device_generation(uint64_t* outGeneration)
 {

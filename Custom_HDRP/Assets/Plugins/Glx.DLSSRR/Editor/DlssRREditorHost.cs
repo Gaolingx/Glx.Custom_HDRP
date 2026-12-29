@@ -111,13 +111,14 @@ namespace Glx.DLSSRR.Editor
         [DllImport(Dll)] static extern int glx_rr_editor_host_set_info_queue_logging(uint enabled);
         [DllImport(Dll)] static extern int glx_rr_editor_host_end_user_execution(ulong generation);
         [DllImport("user32.dll")] static extern bool IsWindow(IntPtr window);
-        [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_start(ulong generation, in InitDesc config,
-            out int id, out IntPtr callback);
-        [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_stop(ulong generation, out int id, out IntPtr callback);
-        [DllImport(Dll)] static extern int glx_rr_editor_host_sdk_result(ulong generation, int id,
+        [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_start_v2(ulong generation, in InitDesc config,
+            out int eventId, out int startTicket, out IntPtr callback);
+        [DllImport(Dll)] static extern int glx_rr_editor_host_stage_sdk_stop_v2(ulong generation, int startTicket,
+            out int eventId, out int stopTicket, out IntPtr callback);
+        [DllImport(Dll)] static extern int glx_rr_editor_host_sdk_result_v2(ulong generation, int ticket,
             out ulong target, out ulong completed);
-        [DllImport(Dll)] static extern int glx_rr_editor_host_sdk_unload_result(ulong generation, int id);
-        [DllImport(Dll)] static extern uint glx_rr_editor_host_rr_restart_with_resident_ngx(ulong generation, int id);
+        [DllImport(Dll)] static extern int glx_rr_editor_host_sdk_unload_result_v2(ulong generation, int stopTicket);
+        [DllImport(Dll)] static extern uint glx_rr_editor_host_rr_restart_with_resident_ngx_v2(ulong generation, int stopTicket);
         [DllImport(Dll)] static extern int glx_rr_get_last_error([Out] byte[] buffer, uint size);
 
         sealed class DeferredBackend : IDlssRRBackend
@@ -299,38 +300,34 @@ namespace Glx.DLSSRR.Editor
                 reason = "RR Editor host requires Windows D3D12.";
                 return false;
             }
-            if (!PipelineAllowsRR())
-            {
-                reason = "Active HDRP pipeline asset does not allow DLSS Ray Reconstruction Present.";
-                return false;
-            }
-            if (!DlssRRUserSettings.ResolveRayReconstructionRequested(true))
-            {
-                reason = "RR is globally disabled (Tools > DLSS-RR > Ray Reconstruction > Follow Pipeline Asset is unchecked).";
-                return false;
-            }
+            // The service persists across asset switches; only the host start checks the current RR permission.
             backend = new DeferredBackend();
             return true;
         }
 
-        static bool s_LastPipelineAllowsRR;
+        static bool s_LastPipelineAllowsRR, s_WaitingForSrRetirement;
 
         static void WatchPipeline()
         {
-            var allows = PipelineAllowsRR() && DlssRRUserSettings.FollowPipelineAsset;
-            if (Application.isPlaying && EditorApplication.isPlayingOrWillChangePlaymode &&
-                allows && !s_LastPipelineAllowsRR && !Active && s_StopReason == null)
+            bool allows = Application.isPlaying && EditorApplication.isPlayingOrWillChangePlaymode &&
+                PipelineAllowsRR() && DlssRRUserSettings.FollowPipelineAsset;
+            if (!allows)
+            {
+                s_WaitingForSrRetirement = false;
+                if (s_LastPipelineAllowsRR)
+                    RequestStop("RR is no longer requested");
+            }
+            else if (!s_LastPipelineAllowsRR ||
+                (s_WaitingForSrRetirement && DlssSREditorHost.RrHandoffState != SrTransitionState.DrainingSafe))
                 StartIfAllowed();
             s_LastPipelineAllowsRR = allows;
         }
 
         static void OnPlayModeChanged(PlayModeStateChange state)
         {
-            if (state == PlayModeStateChange.EnteredPlayMode &&
-                PipelineAllowsRR() && DlssRRUserSettings.FollowPipelineAsset)
-                StartIfAllowed();
-            else if (state == PlayModeStateChange.ExitingPlayMode)
+            if (state == PlayModeStateChange.ExitingPlayMode)
             {
+                s_LastPipelineAllowsRR = s_WaitingForSrRetirement = false;
                 s_StartAfterStop = false;
                 RequestStop(LeavingPlay);
             }
@@ -517,7 +514,8 @@ namespace Glx.DLSSRR.Editor
                 if (s_StopReason != null) s_StartAfterStop = true;
                 return;
             }
-            if (!DlssRRUserSettings.FollowPipelineAsset) return;
+            s_WaitingForSrRetirement = false;
+            if (!DlssRRUserSettings.FollowPipelineAsset || !PipelineAllowsRR()) return;
             if (SessionState.GetBool(NativeSessionQuarantinedKey, false))
             {
                 Debug.LogWarning("[Glx.DLSSRR] Restart the Editor before using RR again: the previous native session did not retire safely.");
@@ -526,6 +524,17 @@ namespace Glx.DLSSRR.Editor
             if (Application.isBatchMode || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12)
             {
                 Debug.LogWarning("[Glx.DLSSRR] Editor RR requires a graphical Windows D3D12 session (set Windows Graphics API to D3D12 or launch the Editor with -force-d3d12); falling back to Classic.");
+                return;
+            }
+            var srHandoff = DlssSREditorHost.RrHandoffState;
+            if (srHandoff == SrTransitionState.DrainingSafe)
+            {
+                s_WaitingForSrRetirement = true;
+                return;
+            }
+            if (srHandoff == SrTransitionState.UnknownOrFaulted)
+            {
+                Debug.LogWarning("[Glx.DLSSRR] Editor RR host not started: SR retirement could not be verified. Restart the Editor before switching features.");
                 return;
             }
             var plugins = Path.Combine(Application.dataPath, "Plugins/Glx.DLSSRR/x86_64");
@@ -683,8 +692,7 @@ namespace Glx.DLSSRR.Editor
                 bool hostRestored = HostResetStatus == 0 && PresentRestoreStatus == 0 && string.IsNullOrEmpty(CleanupError);
                 bool retired = hostRestored && (!s_SrFenceSdkIssued ||
                     (SdkStopStatus == 0 && SdkStopFenceTarget != 0 && (SdkUnloadStatus == 0 || SdkRetiredWithResidentNgx)));
-                RrHostRetirementFence.Complete(s_SrRetirementFence, retired,
-                    s_SrFenceSdkIssued ? (bool?)SdkRetiredWithResidentNgx : null);
+                RrHostRetirementFence.Complete(s_SrRetirementFence, retired);
                 if (!hostRestored)
                     SessionState.SetBool(NativeSessionQuarantinedKey, true);
                 if (!retired)
@@ -935,19 +943,19 @@ namespace Glx.DLSSRR.Editor
             State = "StoppingSdk";
             int status;
             ulong startTarget;
-            while ((status = glx_rr_editor_host_sdk_result(generation, sdkStartId, out startTarget, out _)) == PendingStatus)
+            while ((status = glx_rr_editor_host_sdk_result_v2(generation, sdkStartId, out startTarget, out _)) == PendingStatus)
                 yield return null;
             int startStatus = status;
-            int stopId;
+            int stopEventId, stopTicket;
             IntPtr stopCallback;
-            while ((status = glx_rr_editor_host_stage_sdk_stop(generation, out stopId, out stopCallback)) == PendingStatus)
+            while ((status = glx_rr_editor_host_stage_sdk_stop_v2(generation, sdkStartId, out stopEventId, out stopTicket, out stopCallback)) == PendingStatus)
                 yield return null;
             if (startStatus == 0 || status != UnavailableStatus)
             {
                 CheckNative(status, "stage SDK stop");
-                Issue(stopCallback, stopId, generation);
+                Issue(stopCallback, stopEventId, (ulong)stopTicket);
                 ulong target, completed;
-                while ((status = glx_rr_editor_host_sdk_result(generation, stopId, out target, out completed)) == PendingStatus)
+                while ((status = glx_rr_editor_host_sdk_result_v2(generation, stopTicket, out target, out completed)) == PendingStatus)
                     yield return null;
                 SdkStopStatus = status;
                 Require(target > startTarget && completed >= target && completed != ulong.MaxValue, "Invalid SDK stop fence receipt.");
@@ -955,13 +963,13 @@ namespace Glx.DLSSRR.Editor
                 SdkStopCompleted = SdkStopFenceCompleted = completed;
                 if (status == 0)
                 {
-                    while ((status = glx_rr_editor_host_sdk_unload_result(generation, stopId)) == PendingStatus)
+                    while ((status = glx_rr_editor_host_sdk_unload_result_v2(generation, stopTicket)) == PendingStatus)
                         yield return null;
                     SdkUnloadStatus = status;
                     SdkRetiredWithResidentNgx = status == UnavailableStatus &&
-                        glx_rr_editor_host_rr_restart_with_resident_ngx(generation, stopId) == 1;
+                        glx_rr_editor_host_rr_restart_with_resident_ngx_v2(generation, stopTicket) == 1;
                     if (SdkRetiredWithResidentNgx)
-                        Debug.Log("[Glx.DLSSRR] SDK stopped with only the verified RR NGX module still loaded; RR may restart after host reset, SR remains blocked.");
+                        Debug.Log("[Glx.DLSSRR] SDK stopped with only the verified RR-only NGX module still loaded; shared Streamline modules are no longer resident.");
                     else if (status != 0)
                         CleanupError = $"SDK unload verification returned {status}: {LastNativeErrorText()}";
                 }
@@ -1225,6 +1233,7 @@ namespace Glx.DLSSRR.Editor
 
                     State = "StartingSdk";
                     var config = new InitDesc { size = (uint)Marshal.SizeOf<InitDesc>(), logLevel = 2 };
+                    int startEventId;
                     IntPtr startCallback;
                     try
                     {
@@ -1232,7 +1241,7 @@ namespace Glx.DLSSRR.Editor
                         config.logs = Marshal.StringToCoTaskMemUTF8(s_HostLogDirectory);
                         config.app = Marshal.StringToCoTaskMemUTF8("0");
                         config.engine = Marshal.StringToCoTaskMemUTF8(Application.unityVersion);
-                        CheckNative(glx_rr_editor_host_stage_sdk_start(generation, config, out sdkStartId, out startCallback), "stage SDK start");
+                        CheckNative(glx_rr_editor_host_stage_sdk_start_v2(generation, config, out startEventId, out sdkStartId, out startCallback), "stage SDK start");
                     }
                     finally
                     {
@@ -1242,9 +1251,9 @@ namespace Glx.DLSSRR.Editor
                         Marshal.FreeCoTaskMem(config.engine);
                     }
                     s_SrFenceSdkIssued = true;
-                    Issue(startCallback, sdkStartId, generation);
+                    Issue(startCallback, startEventId, (ulong)sdkStartId);
                     ulong startTarget, startCompleted;
-                    while ((status = glx_rr_editor_host_sdk_result(generation, sdkStartId, out startTarget, out startCompleted)) == PendingStatus)
+                    while ((status = glx_rr_editor_host_sdk_result_v2(generation, sdkStartId, out startTarget, out startCompleted)) == PendingStatus)
                     {
                         if (gameView) SyncGameViewSize();
                         else RenderRaw(camera);
@@ -1267,7 +1276,7 @@ namespace Glx.DLSSRR.Editor
                 {
                     Require(FindUnityMainWindow() == hwnd, "The warm RR Present window changed.");
                     CheckNative(glx_rr_editor_host_present_candidate(generation), "warm Present candidate");
-                    CheckNative(glx_rr_editor_host_sdk_result(generation, sdkStartId, out var target, out var completed), "warm SDK fence");
+                    CheckNative(glx_rr_editor_host_sdk_result_v2(generation, sdkStartId, out var target, out var completed), "warm SDK fence");
                     Require(target != 0 && completed >= target && completed != ulong.MaxValue, "Invalid warm SDK fence receipt.");
                     DeviceGeneration = generation;
                     SdkStartTarget = target;

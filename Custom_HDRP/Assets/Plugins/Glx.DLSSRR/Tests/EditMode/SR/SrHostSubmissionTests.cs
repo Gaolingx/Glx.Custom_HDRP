@@ -56,6 +56,31 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
+        public void EditorSrHandoffWaitsForHostCleanupAndRejectsUnverifiedRetirement()
+        {
+            const string quarantineKey = "Glx.DLSSRR.SrRetirementUnverified";
+            var host = Type.GetType("Glx.DLSSRR.Editor.DlssSREditorHost, Assembly-CSharp-Editor-firstpass", true);
+            var state = host.GetProperty("RrHandoffState", AnyStatic);
+            var cleaning = host.GetField("s_CleaningUp", AnyStatic);
+            Assert.That(state.GetValue(null), Is.EqualTo(SrTransitionState.Ready));
+            try
+            {
+                cleaning.SetValue(null, true);
+                Assert.That(state.GetValue(null), Is.EqualTo(SrTransitionState.DrainingSafe));
+                UnityEditor.SessionState.SetBool(quarantineKey, true);
+                cleaning.SetValue(null, false);
+                Assert.That(state.GetValue(null), Is.EqualTo(SrTransitionState.UnknownOrFaulted));
+                UnityEditor.SessionState.EraseBool(quarantineKey);
+                Assert.That(state.GetValue(null), Is.EqualTo(SrTransitionState.Ready));
+            }
+            finally
+            {
+                cleaning.SetValue(null, false);
+                UnityEditor.SessionState.EraseBool(quarantineKey);
+            }
+        }
+
+        [Test]
         public void StreamlineSessionRequiresMatchingNativeCloseBeforeAnotherHost()
         {
             var owner = new SrUnitySessionOwnership();
@@ -97,6 +122,38 @@ namespace Glx.DLSSRR.Tests.EditMode
             Assert.AreEqual(SrApiResult.Ok, owner.ObserveOpen(in request, SrApiResult.Ok, in session));
             owner.ObserveClose(in close, 24);
             Assert.IsTrue(owner.BlocksRrHost(25));
+        }
+
+        [Test]
+        public void StreamlineNoWorkCloseStillRequiresVerifiedReceipt()
+        {
+            var owner = new SrUnitySessionOwnership();
+            var scope = (uint)SrHostScope.AdmittedEditor;
+            var request = new SrSessionOpenV1 { deviceGeneration = 8, profileMask = 1, hostScope = scope };
+            var session = new SrSessionStateV1 { header = NativeSR.Header<SrSessionStateV1>(), sessionGeneration = 7,
+                deviceGeneration = 8, enabledMask = 1, hostScope = scope };
+            Assert.IsTrue(owner.TryReserve(20));
+            Assert.AreEqual(SrApiResult.Ok, owner.ObserveOpen(in request, SrApiResult.Ok, in session));
+
+            // Unit-test receipt data only: native close is responsible for proving the session had no work.
+            var close = new SrCloseV1 { header = NativeSR.Header<SrCloseV1>(), sessionGeneration = 7,
+                deviceGeneration = 8, closeTicket = 13, fenceTarget = 0, fenceObserved = 0,
+                stopStatus = (uint)SrApiResult.Ok };
+            var unverified = close;
+            unverified.stopStatus = (uint)SrApiResult.Pending;
+            Assert.IsFalse(owner.ObserveClose(in unverified, 21));
+            unverified = close;
+            unverified.fenceObserved = ulong.MaxValue;
+            Assert.IsFalse(owner.ObserveClose(in unverified, 21));
+            unverified = close;
+            ++unverified.deviceGeneration;
+            Assert.IsFalse(owner.ObserveClose(in unverified, 21));
+            Assert.IsTrue(owner.BlocksRrHost(22));
+
+            Assert.IsTrue(owner.ObserveClose(in close, 22));
+            Assert.IsFalse(owner.TryReserve(22));
+            Assert.IsFalse(owner.BlocksRrHost(23));
+            Assert.IsTrue(owner.TryReserve(23));
         }
 
         [TestCase(SrApiResult.Unavailable, false)]

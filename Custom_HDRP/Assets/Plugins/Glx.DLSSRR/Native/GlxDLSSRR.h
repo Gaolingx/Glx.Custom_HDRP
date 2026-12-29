@@ -38,7 +38,35 @@ typedef enum GlxRRResult {
     GLX_RR_E_PENDING = 8
 } GlxRRResult;
 
+typedef enum GlxRRHostDiagnosticFlags {
+    GLX_RR_DIAG_DRED_OPTED_IN = 0x01,
+    GLX_RR_DIAG_DEVICE_SAMPLED = 0x02,
+    GLX_RR_DIAG_DEVICE_REMOVED = 0x04,
+    GLX_RR_DIAG_BREADCRUMB_PAYLOAD = 0x08,
+    GLX_RR_DIAG_PAGE_FAULT_PAYLOAD = 0x10,
+    GLX_RR_DIAG_CACHED_REMOVAL = 0x20,
+    GLX_RR_DIAG_OWNERSHIP_AVAILABLE = 0x40
+} GlxRRHostDiagnosticFlags;
+
 #pragma pack(push, 8)
+// Process opt-in: GLX_RR_DRED=1 before UnityPluginLoad. Settings apply only to devices
+// created after the setters run. S_OK for settings is not proof of per-device capture.
+// The host samples only after a Unity render-thread device observation. A new device epoch
+// supersedes the cached removal snapshot. HRESULTs are E_PENDING when not attempted;
+// a successful DRED query alone does not imply nonempty payload.
+typedef struct GlxRRHostDiagnosticsV1 {
+    uint32_t structSize, flags;
+    uint64_t deviceGeneration;
+    int32_t deviceRemovedReason, dredSettingsHr, dredInterfaceHr, breadcrumbHr, pageFaultHr;
+    // Host registry + render submission ring only; never counts borrowed addresses,
+    // Unity/SDK ownership, or other COM objects. Unique texture slots within each count.
+    uint32_t registeredResourceCount; // Native registry COM references, including retirement.
+    uint32_t activeResourceCount;     // Registered, published and accepting on the live device.
+    uint32_t pendingResourceCount;    // Inactive registered slots or retained by any unreclaimed
+                                     // submission. Can overlap registered and active counts.
+    char summary[256];                // NUL-terminated ASCII; never contains transient pointers.
+} GlxRRHostDiagnosticsV1;
+
 typedef struct GlxRRInitDesc {
     uint32_t structSize;
     const char* pluginDir;
@@ -119,6 +147,9 @@ typedef struct GlxRRReleaseReceipt {
 } GlxRRReleaseReceipt;
 #pragma pack(pop)
 
+// Caller sets structSize to sizeof(GlxRRHostDiagnosticsV1). GLX_RR_OK means the snapshot
+// was copied, not that a device exists, is healthy, or has DRED payload.
+GLX_RR_API GlxRRResult __cdecl glx_rr_host_diagnostics_v1(GlxRRHostDiagnosticsV1* out);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_host_device_generation(uint64_t* outGeneration);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_register_resource_generation(const GlxRRGenerationKey* key,
     const GlxRRViewportDesc* viewport, const GlxRRResourceDesc* resources, uint32_t count);

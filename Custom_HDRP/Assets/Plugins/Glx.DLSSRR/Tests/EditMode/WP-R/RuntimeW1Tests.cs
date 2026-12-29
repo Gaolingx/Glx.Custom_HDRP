@@ -423,6 +423,72 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             }
         }
 
+        [UnityTest, Explicit("Requires an isolated graphical Windows D3D12 Editor with authorized RR, an RR-enabled HDRP asset and scene, and Play Mode domain reload disabled")]
+        public IEnumerator UserStopWhilePausedRetiresRrAcrossTwoPlaySessions()
+        {
+            Assert.IsFalse(Application.isBatchMode);
+            Assert.AreEqual(UnityEngine.Rendering.GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            Assert.IsTrue(UnityEditor.EditorSettings.enterPlayModeOptionsEnabled &&
+                (UnityEditor.EditorSettings.enterPlayModeOptions & UnityEditor.EnterPlayModeOptions.DisableDomainReload) != 0);
+            Assert.IsFalse(UnityEditor.EditorApplication.isPaused);
+
+            var host = Type.GetType("Glx.DLSSRR.Editor.DlssRREditorHostRuntime, Assembly-CSharp-Editor-firstpass", true);
+            const BindingFlags members = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            T Read<T>(string name) => (T)host.GetProperty(name, members).GetValue(null);
+            var stop = host.GetMethod("RequestStop", members, null, Type.EmptyTypes, null);
+            Assert.IsNotNull(stop);
+            Assert.IsFalse(Read<bool>("Active"), "Start in Edit Mode without an active RR host.");
+
+            string previousLogDirectory = null;
+            for (int cycle = 1; cycle <= 2; ++cycle)
+            {
+                yield return new EnterPlayMode(expectDomainReload: false);
+                try
+                {
+                    double deadline = UnityEditor.EditorApplication.timeSinceStartup + 90;
+                    while (!Read<bool>("Active") || !Read<bool>("VisibleProofVerified"))
+                    {
+                        Assert.IsNull(Read<string>("Error"));
+                        Assert.Less(UnityEditor.EditorApplication.timeSinceStartup, deadline,
+                            $"Play session {cycle}: no live RR frame; host is {Read<string>("State")}.");
+                        yield return null;
+                    }
+                    Assert.Greater(Read<int>("SuccessfulFrames"), 0);
+                    var logDirectory = Read<string>("HostLogDirectory");
+                    Assert.That(logDirectory, Is.Not.Null.And.Not.Empty.And.Not.EqualTo(previousLogDirectory));
+                    previousLogDirectory = logDirectory;
+
+                    UnityEditor.EditorApplication.isPaused = true;
+                    yield return null;
+                    Assert.IsTrue(UnityEditor.EditorApplication.isPaused && Read<bool>("Active"));
+                    stop.Invoke(null, null); // Same Stop action as the RR Debug window; do not exit Play Mode yet.
+                    deadline = UnityEditor.EditorApplication.timeSinceStartup + 30;
+                    while (Read<bool>("Active"))
+                    {
+                        Assert.IsTrue(UnityEditor.EditorApplication.isPaused && UnityEditor.EditorApplication.isPlaying);
+                        Assert.Less(UnityEditor.EditorApplication.timeSinceStartup, deadline,
+                            $"Play session {cycle}: RR Stop stalled while paused in {Read<string>("State")}.");
+                        yield return null;
+                    }
+                    Assert.IsTrue(UnityEditor.EditorApplication.isPaused && UnityEditor.EditorApplication.isPlaying);
+                    Assert.IsNull(Read<string>("Error"));
+                    Assert.AreEqual("Stopped", Read<string>("State"));
+                    Assert.Zero(Read<int>("SdkStopStatus"));
+                    ulong target = Read<ulong>("SdkStopFenceTarget");
+                    Assert.Greater(target, Read<ulong>("SdkStartTarget"));
+                    Assert.That(Read<ulong>("SdkStopFenceCompleted"), Is.GreaterThanOrEqualTo(target).And.Not.EqualTo(ulong.MaxValue));
+                    Assert.Zero(Read<int>("PresentRestoreStatus"));
+                    Assert.Zero(Read<int>("HostResetStatus"));
+                }
+                finally
+                {
+                    UnityEditor.EditorApplication.isPaused = false;
+                    if (Read<bool>("Active")) stop.Invoke(null, null);
+                }
+                yield return new ExitPlayMode();
+            }
+        }
+
         [UnityTest]
         public IEnumerator LoadedSceneChangesRevokeCoverageUntilReattested()
         {

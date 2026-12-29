@@ -268,17 +268,20 @@ namespace Glx.DLSSRR.Runtime
         public bool TryCancelUnhanded(in SrHostDispatchTicket dispatch) => Matches(in dispatch) &&
             NativeSR.glx_sr_cancel_unhanded_batch_v1(in dispatch.NativeBatch) == SrApiResult.Ok;
 
-        internal SrApiResult PollResult(in SrHostDispatchTicket dispatch, out SrOutcomeSnapshot outcome)
+        internal SrApiResult PollRecordedResult(in SrHostDispatchTicket dispatch, out SrOutcomeSnapshot outcome)
         {
             outcome = default;
             if (!Matches(in dispatch))
                 return SrApiResult.StaleIdentity;
             var result = new SrResultV1 { header = NativeSR.Header<SrResultV1>() };
-            var status = NativeSR.glx_sr_get_frame_result_v1(in dispatch.NativeBatch, ref result);
-            return status == SrApiResult.Ok ? DecodeCompletedResult(in dispatch.NativeBatch, in result, out outcome) : status;
+            var status = NativeSR.glx_sr_get_recorded_frame_v1(in dispatch.NativeBatch, ref result);
+            return status == SrApiResult.Ok ? DecodeResult(in dispatch.NativeBatch, in result, false, out outcome) : status;
         }
 
-        internal static SrApiResult DecodeCompletedResult(in SrBatchV1 batch, in SrResultV1 result, out SrOutcomeSnapshot outcome)
+        internal static SrApiResult DecodeCompletedResult(in SrBatchV1 batch, in SrResultV1 result, out SrOutcomeSnapshot outcome) =>
+            DecodeResult(in batch, in result, true, out outcome);
+
+        static SrApiResult DecodeResult(in SrBatchV1 batch, in SrResultV1 result, bool requireCompletion, out SrOutcomeSnapshot outcome)
         {
             outcome = default;
             if (!NativeSR.SameHeader(result.header, NativeSR.Header<SrResultV1>()) || result.batchId != batch.batchId ||
@@ -303,7 +306,7 @@ namespace Glx.DLSSRR.Runtime
                 observation == SrSdkObservation.CorrelatedFailure && failure != SrApiResult.Ok && failure != SrApiResult.Pending;
             if ((!sr && !spatial) || result.fenceTarget == 0 || result.fenceTarget == ulong.MaxValue)
                 return SrApiResult.InvalidState;
-            if (result.fenceObserved < result.fenceTarget)
+            if (requireCompletion && result.fenceObserved < result.fenceTarget)
                 return SrApiResult.Pending;
 
             outcome = new SrOutcomeSnapshot(true, batch.hostFrameId, batch.batchId, SrHandoff.Handed, kind,
@@ -333,13 +336,6 @@ namespace Glx.DLSSRR.Runtime
 
         internal bool BlocksRrHost(int unityFrame) => m_Reserved || m_CloseObservedFrame == unityFrame;
         internal bool Reserved => m_Reserved;
-
-        internal void Reset()
-        {
-            m_Session = default;
-            m_Reserved = false;
-            m_CloseObservedFrame = null;
-        }
 
         internal bool TryReserve(int unityFrame)
         {
@@ -371,7 +367,7 @@ namespace Glx.DLSSRR.Runtime
             if (m_Session.sessionGeneration == 0 || receipt.sessionGeneration != m_Session.sessionGeneration ||
                 receipt.deviceGeneration != m_Session.deviceGeneration || receipt.closeTicket <= 0 ||
                 !NativeSR.SameHeader(receipt.header, NativeSR.Header<SrCloseV1>()) || receipt.stopStatus != (uint)SrApiResult.Ok ||
-                receipt.fenceTarget == 0 || receipt.fenceObserved < receipt.fenceTarget || receipt.fenceObserved == ulong.MaxValue)
+                receipt.fenceObserved < receipt.fenceTarget || receipt.fenceObserved == ulong.MaxValue)
                 return false;
             m_Session = default;
             m_Reserved = false;
@@ -405,17 +401,6 @@ namespace Glx.DLSSRR.Runtime
             || UnityEditor.SessionState.GetBool(EditorSessionReservation, false)
 #endif
             ;
-
-        internal static SrApiResult ForceReset()
-        {
-            SrApiResult status;
-            try { status = ForceResetNative(); }
-            catch (DllNotFoundException) { return SrApiResult.Unavailable; }
-            catch (EntryPointNotFoundException) { return SrApiResult.Unavailable; }
-            s_SessionOwnership.Reset();
-            ClearEditorSessionReservation();
-            return status;
-        }
 
         static bool TryReserveUnitySession()
         {
@@ -630,7 +615,7 @@ namespace Glx.DLSSRR.Runtime
         internal static extern SrApiResult glx_sr_prepare_close_v1(ulong sessionGeneration, ulong deviceGeneration, out int closeTicket);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern SrApiResult glx_sr_get_close_result_v1(ulong sessionGeneration, ulong deviceGeneration, int closeTicket, ref SrCloseV1 result);
-        [DllImport(Library, EntryPoint = "glx_sr_force_reset_v1", CallingConvention = Call, ExactSpelling = true)]
-        static extern SrApiResult ForceResetNative();
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern SrApiResult glx_sr_get_recorded_frame_v1(in SrBatchV1 batch, ref SrResultV1 result);
     }
 }

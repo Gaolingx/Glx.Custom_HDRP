@@ -1244,7 +1244,7 @@ namespace UnityEngine.Rendering.HighDefinition
             if (!pipeline.allowDLSSRayReconstruction || !pipeline.allowDLSSRRPresent)
                 return default;
 
-            if (service?.RequestedMode != DlssRRRequestedMode.RayReconstruction)
+            if (service?.RequestedMode != DlssRRRequestedMode.RayReconstruction || NativeSR.BlocksRrHost)
                 return default;
 
             int id = camera.GetInstanceID();
