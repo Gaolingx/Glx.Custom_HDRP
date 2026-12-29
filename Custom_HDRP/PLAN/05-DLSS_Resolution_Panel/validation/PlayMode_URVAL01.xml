@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.8311604">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="227" result="Passed" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.831160" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1084" name="Glx.DLSSRR.PlayModeTests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Glx.DLSSRR.PlayModeTests.dll" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.820788" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45788" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1085" name="Glx" fullname="Glx" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.819053" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1086" name="DLSSRR" fullname="Glx.DLSSRR" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.817528" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1087" name="Tests" fullname="Glx.DLSSRR.Tests" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.815955" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1088" name="PlayMode" fullname="Glx.DLSSRR.Tests.PlayMode" runstate="Runnable" testcasecount="74" result="Passed" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.814388" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1089" name="WPV" fullname="Glx.DLSSRR.Tests.PlayMode.WPV" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.812942" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestFixture" id="1028" name="DlssResolutionPlayModeTests" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.DlssResolutionPlayModeTests" classname="Glx.DLSSRR.Tests.PlayMode.WPV.DlssResolutionPlayModeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.811578" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1029" name="RrResolutionPresetCustom049RejectRecoverAndInlineProfileLive" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.DlssResolutionPlayModeTests.RrResolutionPresetCustom049RejectRecoverAndInlineProfileLive" methodname="RrResolutionPresetCustom049RejectRecoverAndInlineProfileLive" classname="Glx.DLSSRR.Tests.PlayMode.WPV.DlssResolutionPlayModeTests" runstate="Runnable" seed="1365588160" result="Passed" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.661331" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="URVAL01" />
+                    </properties>
+                    <output><![CDATA[[Glx.DLSSRR] camera=-2634 -1: RR coverage rejected: Missing RR guide declaration visible=1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=-2634 -1: RR coverage rejected: Missing RR guide declaration visible=1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[UR-VAL-01] rr preset performance: candidate=True input=1280x720 requested=RayReconstruction reason=RR coverage rejected: Missing RR guide declaration visible=1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=-2634 -1: output=2560x1440 scale=0.49 input=1254x706 optimal=1280x720 allowed=1280x720..2560x1440
+[UR-VAL-01] rr custom 0.49 reject: candidate=False input=1920x1080 availability=Unsupported code=-1 detail=output=2560x1440 scale=0.49 input=1254x706 optimal=1280x720 allowed=1280x720..2560x1440
+[Glx.DLSSRR] camera=-2634 -1: RR coverage rejected: Missing RR guide declaration visible=1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[UR-VAL-01] rr custom 0.5 recover: candidate=True input=1280x720 reason=RR coverage rejected: Missing RR guide declaration visible=1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+[Glx.DLSSRR] camera=-2634 -1: RR coverage rejected: Missing RR guide declaration visible=1 unsupported=0 unknown=0 materials=0 required=5F ready=5B
+]]></output>
+                  </test-case>
+                  <test-case id="1030" name="SrPresetThreeXCustom049RejectRecoveryAndRetirementFence" fullname="Glx.DLSSRR.Tests.PlayMode.WPV.DlssResolutionPlayModeTests.SrPresetThreeXCustom049RejectRecoveryAndRetirementFence" methodname="SrPresetThreeXCustom049RejectRecoveryAndRetirementFence" classname="Glx.DLSSRR.Tests.PlayMode.WPV.DlssResolutionPlayModeTests" runstate="Runnable" seed="1855891605" result="Passed" start-time="2026-12-29 20:46:33Z" end-time="2026-12-29 20:46:33Z" duration="0.139158" asserts="0">
+                    <properties>
+                      <property name="_JOINTYPE" value="UnityCombinatorial" />
+                      <property name="Category" value="URVAL01" />
+                    </properties>
+                    <output><![CDATA[[UR-VAL-01] sr 3x preset: rejection=None active=True input=642x362 planned=(642, 362) quality=UltraPerformance queries=2
+[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera 'UR-VAL-01 SR camera' (InputExtentOutOfRange): The resolved input size is outside the Streamline SR backend's supported range. [output=1920x1080 scale=0.49 input=940x530 optimal=1280x720 allowed=1280x720..1920x1080]
+[UR-VAL-01] sr custom 0.49 reject: rejection=InputExtentOutOfRange active=False input=1440x810 detail=output=1920x1080 scale=0.49 input=940x530 optimal=1280x720 allowed=1280x720..1920x1080
+[UR-VAL-01] sr custom 0.5 recover: rejection=None active=True input=960x540 planned=(960, 540)
+[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera 'UR-VAL-01 SR camera' (RetirementPending): Switching requires the previous Streamline session or viewport to retire.
+[UR-VAL-01] sr after retirement fence: rejection=None active=True input=960x540
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
