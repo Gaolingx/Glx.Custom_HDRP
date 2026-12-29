@@ -155,5 +155,71 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
             Assert.AreEqual(original.dlssRRRenderScale, restored.dlssRRRenderScale);
             Assert.AreEqual(original.dlssRRPreset, restored.dlssRRPreset);
         }
+
+        [Test]
+        public void RenderingEnumsExposeEditableDraftBindingsWithEnumValueMapping()
+        {
+            string[] ids =
+            {
+                "rendering.supportedLitShaderMode",
+                "rendering.msaaSampleCount",
+                "rendering.colorBufferFormat",
+                "rendering.customBufferFormat"
+            };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                RpBinding binding = RpTunableCatalog.Find(ids[i]);
+                Assert.IsNotNull(binding, ids[i]);
+                Assert.IsTrue(binding.Descriptor.Editable, ids[i]);
+                Assert.IsTrue(binding.Descriptor.RebuildRequired, ids[i]);
+                Assert.AreEqual(CommandPhase.Pipeline, binding.Descriptor.EditPhase, ids[i]);
+                Assert.IsNotNull(binding.Descriptor.EnumValues, ids[i]);
+                Assert.AreEqual(binding.Descriptor.EnumNames.Length, binding.Descriptor.EnumValues.Length, ids[i]);
+            }
+
+            RpFieldDescriptor msaa = RpTunableCatalog.Find("rendering.msaaSampleCount").Descriptor;
+            Assert.AreEqual(1, msaa.GetValueForOption(0));
+            Assert.AreEqual(2, msaa.GetValueForOption(1));
+            Assert.AreEqual(4, msaa.GetValueForOption(2));
+            Assert.AreEqual(8, msaa.GetValueForOption(3));
+            Assert.AreEqual(2, msaa.GetOptionForValue(4));
+
+            RpFieldDescriptor litMode = RpTunableCatalog.Find("rendering.supportedLitShaderMode").Descriptor;
+            Assert.AreEqual(1, litMode.GetValueForOption(0));
+            Assert.AreEqual(2, litMode.GetValueForOption(1));
+            Assert.AreEqual(3, litMode.GetValueForOption(2));
+
+            RpFieldDescriptor colorFormat = RpTunableCatalog.Find("rendering.colorBufferFormat").Descriptor;
+            Assert.AreEqual(2, colorFormat.EnumNames.Length);
+            Assert.IsTrue(System.Array.IndexOf(colorFormat.EnumValues, (int)RenderPipelineSettings.ColorBufferFormat.R11G11B10) >= 0);
+            Assert.IsTrue(System.Array.IndexOf(colorFormat.EnumValues, (int)RenderPipelineSettings.ColorBufferFormat.R16G16B16A16) >= 0);
+
+            var asset = ScriptableObject.CreateInstance<HDRenderPipelineAsset>();
+            var backend = new HdrpPipelineBackend(null, null, null, () => asset);
+            try
+            {
+                RenderPipelineSettings settings = asset.currentPlatformRenderPipelineSettings;
+                RenderPipelineSettings original = settings;
+                backend.ApplyBatch(new[]
+                {
+                    new DebugCommand(CommandKind.EditRpField, CommandPhase.Pipeline, "rp:rendering.msaaSampleCount", 4)
+                });
+
+                Assert.AreEqual(original.msaaSampleCount, asset.currentPlatformRenderPipelineSettings.msaaSampleCount);
+                Assert.IsTrue(backend.TryGetDraft("rendering.msaaSampleCount", out object draft));
+                Assert.AreEqual(4, draft);
+
+                RpBinding msaaBinding = RpTunableCatalog.Find("rendering.msaaSampleCount");
+                Assert.IsTrue(msaaBinding.Write(ref settings, draft));
+                Assert.AreEqual(MSAASamples.MSAA4x, settings.msaaSampleCount);
+                Assert.IsTrue(msaaBinding.Write(ref settings, 1));
+                Assert.AreEqual(MSAASamples.None, settings.msaaSampleCount);
+            }
+            finally
+            {
+                backend.ClearDrafts(asset.GetInstanceID());
+                ScriptableObject.DestroyImmediate(asset);
+            }
+        }
     }
 }

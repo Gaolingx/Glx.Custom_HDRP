@@ -190,10 +190,10 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
             AddFeature(list, "features.supportProbeVolumeStreaming", "Support Probe Volume Streaming", "ProbeVolumeStreaming", (ref RenderPipelineSettings s) => s.supportProbeVolumeStreaming, (ref RenderPipelineSettings s, object v) => s.supportProbeVolumeStreaming = Convert.ToBoolean(v));
 
             AddDynamicResolution(list);
-            AddReadOnly(list, "rendering.supportedLitShaderMode", "Rendering", "Supported Lit Shader Mode", RpValueKind.Enum, (ref RenderPipelineSettings s) => s.supportedLitShaderMode);
-            AddReadOnly(list, "rendering.msaaSampleCount", "Rendering", "MSAA Sample Count", RpValueKind.Enum, (ref RenderPipelineSettings s) => s.msaaSampleCount);
-            AddReadOnly(list, "rendering.colorBufferFormat", "Rendering", "Color Buffer Format", RpValueKind.Enum, (ref RenderPipelineSettings s) => s.colorBufferFormat);
-            AddReadOnly(list, "rendering.customBufferFormat", "Rendering", "Custom Buffer Format", RpValueKind.Enum, (ref RenderPipelineSettings s) => s.customBufferFormat);
+            AddEnum(list, "rendering.supportedLitShaderMode", "Rendering", "Supported Lit Shader Mode", typeof(RenderPipelineSettings.SupportedLitShaderMode), (ref RenderPipelineSettings s) => (int)s.supportedLitShaderMode, (ref RenderPipelineSettings s, object v) => s.supportedLitShaderMode = (RenderPipelineSettings.SupportedLitShaderMode)Convert.ToInt32(v));
+            AddEnum(list, "rendering.msaaSampleCount", "Rendering", "MSAA Sample Count", typeof(MSAASamples), (ref RenderPipelineSettings s) => (int)s.msaaSampleCount, (ref RenderPipelineSettings s, object v) => s.msaaSampleCount = (MSAASamples)Convert.ToInt32(v));
+            AddEnum(list, "rendering.colorBufferFormat", "Rendering", "Color Buffer Format", typeof(RenderPipelineSettings.ColorBufferFormat), (ref RenderPipelineSettings s) => (int)s.colorBufferFormat, (ref RenderPipelineSettings s, object v) => s.colorBufferFormat = (RenderPipelineSettings.ColorBufferFormat)Convert.ToInt32(v));
+            AddEnum(list, "rendering.customBufferFormat", "Rendering", "Custom Buffer Format", typeof(RenderPipelineSettings.CustomBufferFormat), (ref RenderPipelineSettings s) => (int)s.customBufferFormat, (ref RenderPipelineSettings s, object v) => s.customBufferFormat = (RenderPipelineSettings.CustomBufferFormat)Convert.ToInt32(v));
             AddReadOnly(list, "scalable.lodBias", "Scalable", "LOD Bias", RpValueKind.FloatScalable, (ref RenderPipelineSettings s) => s.lodBias);
             AddReadOnly(list, "scalable.maximumLODLevel", "Scalable", "Maximum LOD Level", RpValueKind.IntScalable, (ref RenderPipelineSettings s) => s.maximumLODLevel);
             AddReadOnly(list, "scalable.sssSampleBudget", "Scalable", "SSS Sample Budget", RpValueKind.IntScalable, (ref RenderPipelineSettings s) => s.sssSampleBudget);
@@ -219,7 +219,19 @@ namespace Glx.GraphicsDebug.Runtime.Catalog
         {
             RpFieldDescriptor descriptor = Descriptor(id, group, label, RpValueKind.Enum, null, true, 0, 0);
             if (enumType != null)
-                descriptor.EnumNames = Enum.GetNames(enumType);
+            {
+                Array values = Enum.GetValues(enumType);
+                string[] names = new string[values.Length];
+                int[] enumValues = new int[values.Length];
+                for (int i = 0; i < values.Length; i++)
+                {
+                    object raw = values.GetValue(i);
+                    names[i] = Enum.GetName(enumType, raw);
+                    enumValues[i] = Convert.ToInt32(raw);
+                }
+                descriptor.EnumNames = names;
+                descriptor.EnumValues = enumValues;
+            }
             list.Add(new RpBinding { Descriptor = descriptor, Get = getter, Set = setter });
         }
 
