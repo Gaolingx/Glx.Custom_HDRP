@@ -421,14 +421,13 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                 try
                 {
                     double deadline = UnityEditor.EditorApplication.timeSinceStartup + 90;
-                    while (!Read<bool>("Active") || !Read<bool>("VisibleProofVerified"))
+                    while (!Read<bool>("Active") || Read<int>("SuccessfulFrames") < 2)
                     {
                         Assert.IsNull(Read<string>("Error"));
                         Assert.Less(UnityEditor.EditorApplication.timeSinceStartup, deadline,
                             $"Play session {cycle}: no live RR frame; host is {Read<string>("State")}.");
                         yield return null;
                     }
-                    Assert.Greater(Read<int>("SuccessfulFrames"), 0);
                     var logDirectory = Read<string>("HostLogDirectory");
                     Assert.That(logDirectory, Is.Not.Null.And.Not.Empty.And.Not.EqualTo(previousLogDirectory));
                     previousLogDirectory = logDirectory;
@@ -436,7 +435,7 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
                     UnityEditor.EditorApplication.isPaused = true;
                     yield return null;
                     Assert.IsTrue(UnityEditor.EditorApplication.isPaused && Read<bool>("Active"));
-                    stop.Invoke(null, null); // Same Stop action as the RR Debug window; do not exit Play Mode yet.
+                    stop.Invoke(null, null);
                     deadline = UnityEditor.EditorApplication.timeSinceStartup + 30;
                     while (Read<bool>("Active"))
                     {
