@@ -16,14 +16,6 @@ namespace Glx.DLSSRR.Runtime
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativeRRAdapterInfo
-    {
-        public uint structSize;
-        public fixed byte deviceLuid[8];
-        public uint luidSize;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeRRSupport
     {
         public uint structSize;
@@ -97,68 +89,8 @@ namespace Glx.DLSSRR.Runtime
         public int create, allocate;
     }
 
-    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    internal delegate void NativeRRRenderEventFunc(int eventId, IntPtr data);
-
     internal enum RRResult { Ok, Unavailable, NotInitialized, Unsupported, InvalidArg, Device, Streamline, Internal, Pending }
     internal enum RREvent { Create = 1, Update, Allocate, Release, Evaluate }
-
-    // Declarations only. No loader, static initializer or invocation in W1.
-    internal static class NativeRR
-    {
-        const string Library = "GlxDLSSRR";
-        const CallingConvention Call = CallingConvention.StdCall;
-
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_init(in NativeRRInitDesc desc);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_shutdown();
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_set_d3d12_device(IntPtr device);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_query_support(in NativeRRAdapterInfo adapter, ref NativeRRSupport support);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_create_viewport(in NativeRRViewportDesc desc, out uint handle, out int submissionId);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_allocate_viewport(uint handle, out int submissionId);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_update_viewport(uint handle, in NativeRRViewportDesc desc, out int submissionId);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_destroy_viewport(uint handle, out int submissionId);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_get_optimal_settings(in NativeRRViewportDesc desc, out uint width, out uint height);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_get_state(uint handle, out ulong bytes);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_submit_frame(in NativeRRFrameDesc frame, out int submissionId);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_get_submission_result(int id, out DlssRRExecutionOutcome outcome, out int failureCode);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_get_last_error(IntPtr buffer, uint size);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_get_host_device_generation(out ulong generation);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern unsafe RRResult glx_rr_register_resource_generation(in NativeRRGenerationKey key,
-            in NativeRRViewportDesc viewport, NativeRRResourceDesc* resources, uint count);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern unsafe RRResult glx_rr_cancel_unhanded_batch(in NativeRRGenerationKey key, int* ids, uint count);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern unsafe RRResult glx_rr_prepare_allocation_only(in NativeRRGenerationKey key,
-            in NativeRRFrameDesc frame, out uint handle, out NativeRRAllocationTickets tickets);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_prepare_shutdown(ulong deviceGeneration, out int ticket);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_begin_retirement(in NativeRRGenerationKey key, uint handle);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_prepare_release(in NativeRRGenerationKey key, uint handle, out int releaseTicket);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_get_release_receipt(in NativeRRGenerationKey key, uint handle, int releaseTicket, out NativeRRReleaseReceipt receipt);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        internal static extern RRResult glx_rr_ack_host_retired(in NativeRRGenerationKey key, uint handle, int releaseTicket);
-        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
-        [return: MarshalAs(UnmanagedType.FunctionPtr)]
-        internal static extern NativeRRRenderEventFunc glx_rr_get_render_event_func();
-    }
 
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
     internal static class NativeRREditorHost
@@ -174,6 +106,12 @@ namespace Glx.DLSSRR.Runtime
         internal static extern IntPtr glx_rr_editor_host_observation_event(out int id, out ulong generation);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_get_host_device_generation(out ulong generation);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_get_last_error(IntPtr buffer, uint size);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_joint_status(out ulong outDeviceGeneration, out ulong outBeginFenceTarget);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_editor_host_joint_stop_feature(ulong generation);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_editor_host_present_observe(ulong generation, IntPtr window,
             [MarshalAs(UnmanagedType.LPWStr)] string path);
@@ -307,8 +245,6 @@ namespace Glx.DLSSRR.Runtime
 
     internal static unsafe class NativeRRConvert
     {
-        internal static NativeRRInitDesc Init() => new NativeRRInitDesc { structSize = (uint)sizeof(NativeRRInitDesc) };
-        internal static NativeRRAdapterInfo Adapter() => new NativeRRAdapterInfo { structSize = (uint)sizeof(NativeRRAdapterInfo) };
         internal static NativeRRSupport Support() => new NativeRRSupport { structSize = (uint)sizeof(NativeRRSupport) };
 
         static bool Copy(float[] values, float* destination, int count)

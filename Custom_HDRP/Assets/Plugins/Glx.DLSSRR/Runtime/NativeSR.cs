@@ -617,5 +617,7 @@ namespace Glx.DLSSRR.Runtime
         internal static extern SrApiResult glx_sr_get_close_result_v1(ulong sessionGeneration, ulong deviceGeneration, int closeTicket, ref SrCloseV1 result);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern SrApiResult glx_sr_get_recorded_frame_v1(in SrBatchV1 batch, ref SrResultV1 result);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern SrApiResult glx_sr_joint_active_session_v1(out ulong session, out ulong device);
     }
 }

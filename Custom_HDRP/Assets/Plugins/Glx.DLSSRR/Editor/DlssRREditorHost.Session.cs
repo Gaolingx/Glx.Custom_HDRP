@@ -343,8 +343,7 @@ namespace Glx.DLSSRR.Editor
             IEnumerator<object> ExecuteSegment()
             {
                 State = "InstallingBackend";
-                var backend = DlssRREditorRegistrationBackend.BeginExecution(m_Generation,
-                    DlssRREditorRegistrationBackend.ExecutionStage.User);
+                var backend = DlssRREditorRegistrationBackend.BeginExecution(m_Generation);
                 m_Backend = s_Backend = backend;
                 m_RegistrationCompleted = false;
                 m_LastTarget = m_LastBoundary = 0;

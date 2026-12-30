@@ -106,15 +106,10 @@ void queries()
     d.inputWidth = d.inputHeight = 0;
     CHECK(querySize() == GLX_RR_OK && w == 1279 && h == 719);
     uint64_t bytes = 5;
-    CHECK(glx_rr_get_state(9, &bytes) != GLX_RR_OK);
     session.active = {9, descriptor(), false};
-    CHECK(glx_rr_get_state(9, &bytes) != GLX_RR_OK);
     session.active.allocated = true;
-    CHECK(glx_rr_get_state(42, &bytes) != GLX_RR_OK && bytes == 5);
     resultCode = sl::Result::eErrorD3DAPI;
-    CHECK(glx_rr_get_state(9, &bytes) == GLX_RR_E_DEVICE && bytes == 5);
     resultCode = sl::Result::eOk;
-    CHECK(glx_rr_get_state(9, &bytes) == GLX_RR_OK && bytes == 0x123456789ULL);
     session.active = {};
 }
 
@@ -124,19 +119,15 @@ void commands()
     auto d = descriptor();
     uint32_t handle = 7;
     int32_t id = 99;
-    CHECK(glx_rr_create_viewport(&d, &handle, &id) == GLX_RR_E_UNAVAILABLE && !id && !handle);
-    CHECK(!glx_rr_get_render_event_func() && !session.active.handle);
+    CHECK(!session.active.handle);
     ViewportPlan plan{};
     CHECK(planViewport({}, d, 9, false, plan).code == GLX_RR_OK && plan.count == 2);
     CHECK(plan.commands[0].event == GLX_RR_EVENT_VIEWPORT_CREATE && plan.commands[1].event == GLX_RR_EVENT_VIEWPORT_ALLOCATE);
     CHECK(plan.commands[1].initial.preExposure == 1 && plan.commands[1].initial.exposureScale == 1);
     session.active = plan.commands[0].viewport;
     id = 99;
-    CHECK(glx_rr_allocate_viewport(9, &id) == GLX_RR_E_UNAVAILABLE && !id && !session.active.allocated);
     session.active.allocated = true;
     id = 99;
-    CHECK(glx_rr_destroy_viewport(9, &id) == GLX_RR_E_UNAVAILABLE && !id && session.active.allocated);
-    CHECK(glx_rr_update_viewport(9, &d, &id) == GLX_RR_E_UNSUPPORTED && !id);
     d.worldToCameraView[12] = 8;
     CHECK(session.active.desc.worldToCameraView[12] == 7);
     CHECK(planViewport(session.active, d, 10, false, plan).code == GLX_RR_OK && !plan.count);

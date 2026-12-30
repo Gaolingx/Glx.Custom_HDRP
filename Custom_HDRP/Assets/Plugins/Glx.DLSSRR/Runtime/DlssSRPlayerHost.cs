@@ -351,6 +351,8 @@ namespace Glx.DLSSRR.Runtime
         }
 
         internal bool SessionClosed => m_SessionClosed;
+        internal bool SessionOpen => !m_SessionClosed;
+        internal bool MarkedClosing => m_Closing;
 
         internal void MarkClosing() => m_Closing = true;
 
@@ -495,8 +497,25 @@ namespace Glx.DLSSRR.Runtime
         const string PluginTag = "SR-HOST-P";
         static DlssSRHostBackend s_Backend;
         static DlssSRRuntimeService s_Service;
+        static MonoBehaviour s_Runner;
 
         internal static string PluginDirectory => Path.Combine(Application.dataPath, "Plugins/x86_64");
+
+        internal static bool PlatformSupported => Application.platform == RuntimePlatform.WindowsPlayer &&
+            SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12;
+
+        internal static bool IsLogicalSessionActive => s_Backend != null && !s_Backend.MarkedClosing && s_Backend.SessionOpen;
+
+        internal static bool EvaluatePipelineAllowsSr(bool enableDlss, bool allowRr, bool allowRrPresent) =>
+            enableDlss && !(allowRr && allowRrPresent);
+
+        static bool ReadBoolField(object instance, string fieldName)
+        {
+            if (instance == null) return false;
+            var field = instance.GetType().GetField(fieldName,
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            return field != null && field.GetValue(instance) is bool value && value;
+        }
 
         internal static bool ActivePipelineAllowsSR()
         {
@@ -510,14 +529,15 @@ namespace Glx.DLSSRR.Runtime
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             var drs = field?.GetValue(settings);
             if (drs == null) return false;
-            var enable = drs.GetType().GetField("enableDLSS", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            return enable != null && enable.GetValue(drs) is bool allowed && allowed;
+            return EvaluatePipelineAllowsSr(ReadBoolField(drs, "enableDLSS"),
+                ReadBoolField(settings, "allowDLSSRayReconstruction"),
+                ReadBoolField(settings, "allowDLSSRRPresent"));
         }
 
         internal static bool PluginsPresent(out string missing)
         {
             foreach (var name in new[] { "GlxDLSSRR.dll", "sl.interposer.dll", "sl.common.dll",
-                "sl.dlss.dll", "nvngx_dlss.dll", "NvLowLatencyVk.dll" })
+                "sl.dlss.dll", "sl.dlss_d.dll", "nvngx_dlss.dll", "nvngx_dlssd.dll", "NvLowLatencyVk.dll" })
             {
                 if (File.Exists(Path.Combine(PluginDirectory, name))) continue;
                 missing = name;
@@ -570,24 +590,26 @@ namespace Glx.DLSSRR.Runtime
         {
             s_Backend = null;
             s_Service = null;
+            s_Runner = null;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void StartAfterSceneLoad()
         {
-            if (!ActivePipelineAllowsSR())
+            if (s_Runner != null) return;
+            if (!PlatformSupported)
             {
-                Debug.Log("[Glx.DLSSRR] SR Player host not started: the active HDRP pipeline asset does not enable DLSS Super Resolution.");
+                Debug.Log("[Glx.DLSSRR] SR Player supervisor not started: requires Windows Player on D3D12.");
                 return;
             }
             if (!PluginsPresent(out var missing))
             {
-                Debug.LogWarning($"[Glx.DLSSRR] SR Player host not started: missing {missing} in the Player plugin directory; falling back to Classic.");
+                Debug.Log($"[Glx.DLSSRR] SR Player supervisor not started: missing {missing}; falling back to Classic.");
                 return;
             }
             var host = new GameObject("Glx DLSS-SR Player Host") { hideFlags = HideFlags.HideAndDontSave };
             UnityEngine.Object.DontDestroyOnLoad(host);
-            host.AddComponent<DlssSRPlayerHostRunner>();
+            s_Runner = host.AddComponent<DlssSRPlayerHostRunner>();
         }
 #endif
     }
@@ -595,17 +617,10 @@ namespace Glx.DLSSRR.Runtime
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
     public sealed class DlssSRPlayerHostRunner : MonoBehaviour
     {
-        const float StartupWaitSeconds = 45f;
-        const float ShutdownWaitSeconds = 20f;
-        const int Pending = (int)RRResult.Pending;
-        const int NotInitialized = (int)RRResult.NotInitialized;
-
         DlssSRHostBackend backend;
         DlssSRRuntimeService service;
-        ulong generation;
-        bool observationIssued, quitRequested, quitDrained, finished, failed;
-        string state = "Starting";
-        string stopReason;
+        bool quitRequested, quitDrained, s_SrFaulted;
+        string state = "Idle";
 
         void Awake()
         {
@@ -614,251 +629,337 @@ namespace Glx.DLSSRR.Runtime
 
         bool OnWantsToQuit()
         {
-            if (quitDrained || finished) return true;
+            if (quitDrained) return true;
             quitRequested = true;
-            Stop("application quit");
-            return false;
-        }
-
-        void Stop(string reason)
-        {
-            if (stopReason == null) stopReason = reason;
             backend?.MarkClosing();
+            return false;
         }
 
         void Update()
         {
-            if (finished || stopReason != null || state != "Running") return;
-            if (!Application.isPlaying) Stop("player stopped");
-            else if (!DlssSRPlayerHost.ActivePipelineAllowsSR()) Stop("active HDRP pipeline asset disabled DLSS Super Resolution");
-            else if (service == null || !ReferenceEquals(DlssSRServiceRegistry.Service, service)) Stop("SR runtime service changed");
-            backend?.Pump();
+            if (backend != null) backend.Pump();
         }
 
-        void Complete()
+        bool WantsSrNow()
         {
-            if (finished) return;
-            finished = true;
-            Application.wantsToQuit -= OnWantsToQuit;
-            if (quitRequested)
+            if (s_SrFaulted || quitRequested) return false;
+            var rrService = DlssRRServiceRegistry.Service as DLSSRRRuntimeService;
+            bool rrRequested = (rrService != null && rrService.RequestedMode == DlssRRRequestedMode.RayReconstruction) ||
+                DlssRRPlayerHost.ActivePipelineAllowsRR();
+            var inputs = new PlayerJointHandoffInputs
             {
-                quitDrained = true;
-                Application.Quit();
-            }
-            else if (this && gameObject) Destroy(gameObject);
+                PipelineAllowsSr = DlssSRPlayerHost.ActivePipelineAllowsSR(),
+                JointFaulted = PlayerStreamlineJointSession.Faulted,
+                RrRequested = rrRequested,
+                RrActiveOrAttaching = DlssRRPlayerHost.IsLogicalSessionActiveOrAttaching,
+                FenceReady = RrHostRetirementFence.State == SrTransitionState.Ready,
+                BlocksRrHost = NativeSR.BlocksRrHost
+            };
+            return PlayerJointHandoffPolicy.WantsSr(inputs);
         }
 
-        static void Require(bool condition, string message)
+        // Keep-running check once SR itself holds m_Reserved (NativeSR.BlocksRrHost is true by design while SR is open).
+        bool WantsSrKeepAlive()
         {
-            if (!condition) throw new InvalidOperationException(message);
-        }
-
-        static void Issue(IntPtr function, int id, ulong data)
-        {
-            Require(function != IntPtr.Zero && id >= 0, "Invalid SR Player host render event.");
-            using var commands = new CommandBuffer { name = "GLX Player SR host lifecycle" };
-            commands.IssuePluginEventAndData(function, id, new IntPtr(checked((long)data)));
-            Graphics.ExecuteCommandBuffer(commands);
-        }
-
-        static string LastNativeError()
-        {
-            IntPtr buffer = IntPtr.Zero;
-            try
-            {
-                buffer = Marshal.AllocHGlobal(512);
-                Marshal.Copy(new byte[512], 0, buffer, 512);
-                NativeRR.glx_rr_get_last_error(buffer, 512);
-                return Marshal.PtrToStringUTF8(buffer) ?? string.Empty;
-            }
-            catch (Exception error) { return error.Message; }
-            finally { if (buffer != IntPtr.Zero) Marshal.FreeHGlobal(buffer); }
+            if (s_SrFaulted || quitRequested) return false;
+            var rrService = DlssRRServiceRegistry.Service as DLSSRRRuntimeService;
+            bool rrRequested = (rrService != null && rrService.RequestedMode == DlssRRRequestedMode.RayReconstruction) ||
+                DlssRRPlayerHost.ActivePipelineAllowsRR();
+            return DlssSRPlayerHost.ActivePipelineAllowsSR() && !PlayerStreamlineJointSession.Faulted &&
+                !rrRequested && !DlssRRPlayerHost.IsLogicalSessionActiveOrAttaching &&
+                RrHostRetirementFence.State == SrTransitionState.Ready;
         }
 
         IEnumerator Start()
         {
-            var work = Run();
-            Exception failure = null;
-            while (true)
+            while (!s_SrFaulted)
             {
-                bool moved;
-                try { moved = work.MoveNext(); }
-                catch (Exception error) { failure = error; break; }
-                if (!moved) break;
-                yield return work.Current;
-            }
-            if (failure != null)
-            {
-                failed = true;
-                if (stopReason == null) stopReason = "failure";
-                Debug.LogError("[Glx.DLSSRR] Player SR host failed: " + failure);
-            }
-            var cleanup = Cleanup();
-            while (cleanup.MoveNext()) yield return cleanup.Current;
-            if (!failed && stopReason == null)
-                Debug.Log("[Glx.DLSSRR] Player SR host stopped.");
-            else
-                Debug.Log($"[Glx.DLSSRR] Player SR host stopped ({stopReason ?? "complete"}).");
-            Complete();
-        }
-
-        IEnumerator Run()
-        {
-            string logDirectory = Path.Combine(Application.temporaryCachePath, "GlxDLSSRR",
-                $"PlayerSRHost-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(logDirectory);
-            Debug.Log($"[Glx.DLSSRR] Player SR host log directory: {logDirectory}");
-            float deadline = Time.realtimeSinceStartup + StartupWaitSeconds;
-            Require(RrHostRetirementFence.State == SrTransitionState.Ready && !NativeSR.BlocksRrHost,
-                "Player SR host not started: the previous Streamline session has not retired.");
-            Require(NativeRREditorHost.glx_rr_editor_host_present_stop() == RRResult.Ok &&
-                NativeRREditorHost.glx_rr_editor_host_reset() == RRResult.Ok, "Native Player host is not idle.");
-
-            state = "ObservingDevice";
-            var observation = NativeRREditorHost.glx_rr_editor_host_observation_event(out var observationId, out generation);
-            Require(observation != IntPtr.Zero && generation != 0 && observationId >= 0,
-                "Native Player device observation is unavailable.");
-            observationIssued = true;
-            Issue(observation, observationId, generation);
-            RRResult status;
-            ulong observed;
-            while ((status = NativeRREditorHost.glx_rr_get_host_device_generation(out observed)) == RRResult.Pending ||
-                   status == RRResult.NotInitialized)
-            {
-                if (Time.realtimeSinceStartup >= deadline) throw new TimeoutException("Player device observation fence timed out.");
-                yield return null;
-            }
-            Require(status == RRResult.Ok && observed == generation,
-                $"Player device observation failed: {status} (observed={observed}, expected={generation})");
-
-            state = "ArmingPresent";
-            for (int attempt = 1; ; ++attempt)
-            {
-                var logName = attempt == 1 ? "Dxgi.csv" : $"Dxgi-{attempt}.csv";
-                var armed = NativeRREditorHost.glx_rr_editor_host_present_observe(generation, IntPtr.Zero,
-                    Path.Combine(logDirectory, logName));
-                Require(armed == RRResult.Ok, $"arm Player Present observation: {armed} {LastNativeError()}");
-                while ((status = NativeRREditorHost.glx_rr_editor_host_present_candidate(generation)) == RRResult.Pending)
+                if (quitRequested)
                 {
-                    if (Time.realtimeSinceStartup >= deadline) throw new TimeoutException("Player Present candidate timed out.");
-                    if (stopReason != null) yield break;
-                    yield return null;
+                    if (backend != null || service != null)
+                    {
+                        var quitClose = CloseLogicalSession();
+                        while (quitClose.MoveNext()) yield return quitClose.Current;
+                        (quitClose as IDisposable)?.Dispose();
+                    }
+                    FinishQuit();
+                    yield break;
                 }
-                if (status == RRResult.Unavailable && attempt < 3)
+                if (!WantsSrNow())
                 {
+                    state = "Idle";
                     yield return null;
                     continue;
                 }
-                Require(status == RRResult.Ok, $"Player Present candidate: {status} {LastNativeError()}");
-                break;
-            }
 
-            state = "OpeningSession";
-            SrApiResult opened;
-            var stateResult = new SrSessionStateV1 { header = NativeSR.Header<SrSessionStateV1>() };
-            IntPtr root = Marshal.StringToCoTaskMemUTF8(DlssSRPlayerHost.PluginDirectory);
-            IntPtr engine = Marshal.StringToCoTaskMemUTF8(Application.unityVersion);
+                state = "EnsuringJointSdk";
+                Exception ensureError = null;
+                var ensure = PlayerStreamlineJointSession.EnsureStarted(DlssSRPlayerHost.PluginDirectory);
+                try
+                {
+                    while (true)
+                    {
+                        bool moved;
+                        try { moved = ensure.MoveNext(); }
+                        catch (Exception error) { ensureError = error; break; }
+                        if (!moved) break;
+                        yield return ensure.Current;
+                    }
+                }
+                finally { (ensure as IDisposable)?.Dispose(); }
+
+                if (ensureError != null || PlayerStreamlineJointSession.Faulted ||
+                    !PlayerStreamlineJointSession.IsReady(out ulong deviceGen))
+                {
+                    Debug.LogWarning("[Glx.DLSSRR] Player SR joint session not ready: " + (ensureError?.Message ?? "unavailable"));
+                    yield return new WaitForSecondsRealtime((float)PlayerJointConstants.HostRetryBackoffSeconds);
+                    continue;
+                }
+
+                state = "OpeningSession";
+                bool openedAndRegistered = false;
+                while (!openedAndRegistered && !s_SrFaulted && !quitRequested)
+                {
+                    if (!WantsSrNow() || !PlayerStreamlineJointSession.IsReady(out deviceGen))
+                        break;
+                    if (RrHostRetirementFence.State != SrTransitionState.Ready || NativeSR.BlocksRrHost)
+                    {
+                        yield return null;
+                        continue;
+                    }
+                    SrSessionStateV1 sessionState;
+                    SrApiResult opened = OpenNativeSession(deviceGen, out sessionState);
+                    if (opened == SrApiResult.Ok && sessionState.sessionGeneration != 0)
+                    {
+                        if (TryRegisterSession(sessionState, out backend, out service))
+                        {
+                            DlssSRPlayerHost.SetActive(backend, service);
+                            openedAndRegistered = true;
+                            state = "Running";
+                            Debug.Log("[Glx.DLSSRR] Player SR logical session registered on joint Streamline session.");
+                        }
+                        else
+                        {
+                            DlssSRHostBackend orphan = backend;
+                            DlssSRRuntimeService orphanService = service;
+                            backend = null;
+                            service = null;
+                            DlssSRPlayerHost.SetActive(null, null);
+                            var orphanResult = new bool[1];
+                            var orphanClose = CloseBackend(orphan, orphanResult);
+                            while (orphanClose.MoveNext()) yield return orphanClose.Current;
+                            (orphanClose as IDisposable)?.Dispose();
+                            if (orphanService != null) { try { orphanService.Dispose(); } catch (Exception) { } }
+                            if (!orphanResult[0])
+                            {
+                                EnterSrQuarantine("Failed to close an SR logical session after registry handoff failure.");
+                                yield break;
+                            }
+                            yield return new WaitForSecondsRealtime((float)PlayerJointConstants.HostRetryBackoffSeconds);
+                        }
+                    }
+                    else if (opened == SrApiResult.Unavailable || opened == SrApiResult.Busy || opened == SrApiResult.Pending)
+                    {
+                        yield return new WaitForSecondsRealtime((float)PlayerJointConstants.HostRetryBackoffSeconds);
+                    }
+                    else
+                    {
+                        if (NativeSR.BlocksRrHost || NativeSR.HasStaleReservation)
+                        {
+                            EnterSrQuarantine($"SR session open returned {opened} with an unreleased native reservation.");
+                            yield break;
+                        }
+                        Debug.LogWarning($"[Glx.DLSSRR] Player SR session open returned {opened}; backing off.");
+                        yield return new WaitForSecondsRealtime((float)PlayerJointConstants.HostRetryBackoffSeconds);
+                    }
+                }
+
+                if (s_SrFaulted) break;
+                if (!openedAndRegistered)
+                {
+                    if (quitRequested) { FinishQuit(); yield break; }
+                    yield return null;
+                    continue;
+                }
+
+                state = "Running";
+                while (!quitRequested && !s_SrFaulted && WantsSrKeepAlive())
+                {
+                    if (service == null || !ReferenceEquals(DlssSRServiceRegistry.Service, service)) break;
+                    yield return null;
+                }
+                backend?.MarkClosing();
+                var runningClose = CloseLogicalSession();
+                while (runningClose.MoveNext()) yield return runningClose.Current;
+                (runningClose as IDisposable)?.Dispose();
+                if (s_SrFaulted) break;
+                Debug.Log("[Glx.DLSSRR] Player SR logical session stopped on joint session.");
+                if (quitRequested)
+                {
+                    FinishQuit();
+                    yield break;
+                }
+                yield return null;
+            }
+        }
+
+        static SrApiResult OpenNativeSession(ulong deviceGen, out SrSessionStateV1 stateResult)
+        {
+            stateResult = new SrSessionStateV1 { header = NativeSR.Header<SrSessionStateV1>() };
+            string rootText = DlssSRPlayerHost.PluginDirectory;
+            string engineText = Application.unityVersion;
+            IntPtr root = Marshal.StringToCoTaskMemUTF8(rootText);
+            IntPtr engine = Marshal.StringToCoTaskMemUTF8(engineText);
             try
             {
                 var open = new SrSessionOpenV1
                 {
                     header = NativeSR.Header<SrSessionOpenV1>(), profileMask = 1,
-                    hostScope = (uint)SrHostScope.AdmittedPlayer, adapterLuid = 0, deviceGeneration = generation,
-                    runtimeRoot = root, runtimeRootBytes = (uint)Encoding.UTF8.GetByteCount(DlssSRPlayerHost.PluginDirectory),
-                    authorizationRefBytes = (uint)Encoding.UTF8.GetByteCount(Application.unityVersion),
+                    hostScope = (uint)SrHostScope.AdmittedPlayer, adapterLuid = 0, deviceGeneration = deviceGen,
+                    runtimeRoot = root, runtimeRootBytes = (uint)Encoding.UTF8.GetByteCount(rootText),
+                    authorizationRefBytes = (uint)Encoding.UTF8.GetByteCount(engineText),
                     authorizationRef = engine, appId = 0, reserved = 0
                 };
-                opened = NativeSR.glx_sr_session_open_v1(in open, ref stateResult);
+                return NativeSR.glx_sr_session_open_v1(in open, ref stateResult);
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning("[Glx.DLSSRR] Player SR session open threw: " + error.Message);
+                return SrApiResult.Internal;
             }
             finally
             {
                 Marshal.FreeCoTaskMem(root);
                 Marshal.FreeCoTaskMem(engine);
             }
-            Require(opened == SrApiResult.Ok && stateResult.sessionGeneration != 0,
-                $"SR session could not be opened: {opened}; falling back to Classic.");
+        }
+
+        static bool TryRegisterSession(in SrSessionStateV1 sessionState, out DlssSRHostBackend createdBackend,
+            out DlssSRRuntimeService createdService)
+        {
+            createdBackend = null;
+            createdService = null;
             var support = new SrSupportV1 { header = NativeSR.Header<SrSupportV1>(), featureKind = 1 };
-            var queried = NativeSR.glx_sr_query_support_v1(stateResult.sessionGeneration, 1, ref support);
+            var queried = NativeSR.glx_sr_query_support_v1(sessionState.sessionGeneration, 1, ref support);
             var availability = queried == SrApiResult.Ok && support.featureKind == 1
                 ? (SrAvailability)support.availability : SrAvailability.Unavailable;
             var reason = queried == SrApiResult.Ok ? (SrApiResult)support.reasonCode : queried;
-            Debug.Log($"[Glx.DLSSRR] Player SR session opened: session={stateResult.sessionGeneration} device={stateResult.deviceGeneration} " +
-                $"availability={availability} sdk={support.sdkMajor}.{support.sdkMinor}.{support.sdkPatch}");
-
-            state = "Registering";
-            backend = new DlssSRHostBackend(stateResult.sessionGeneration, stateResult.deviceGeneration,
+            Debug.Log($"[Glx.DLSSRR] Player SR session opened: session={sessionState.sessionGeneration} " +
+                $"device={sessionState.deviceGeneration} availability={availability} " +
+                $"sdk={support.sdkMajor}.{support.sdkMinor}.{support.sdkPatch}");
+            createdBackend = new DlssSRHostBackend(sessionState.sessionGeneration, sessionState.deviceGeneration,
                 SrHostScope.AdmittedPlayer, availability, reason, support.sdkMajor, support.sdkMinor, support.sdkPatch,
                 message => Debug.LogWarning("[Glx.DLSSRR] " + message));
-            Require(DlssSRBackendRegistry.TryRegister(backend, out service),
-                "Streamline SR runtime service is already registered.");
-            DlssSRPlayerHost.SetActive(backend, service);
-            state = "Running";
-            Debug.Log("[Glx.DLSSRR] Player SR host registered; SR follows the active HDRP pipeline asset enableDLSS.");
-            while (stopReason == null)
-                yield return null;
+            if (!DlssSRBackendRegistry.TryRegister(createdBackend, out createdService))
+            {
+                createdService = null;
+                return false;
+            }
+            return true;
         }
 
-        IEnumerator Cleanup()
+        static IEnumerator CloseBackend(DlssSRHostBackend target, bool[] resultBox)
         {
-            state = "Stopping";
-            bool shutdownFailed = false;
-            if (backend != null)
+            if (target == null) { resultBox[0] = true; yield break; }
+            resultBox[0] = false;
+            target.MarkClosing();
+            var shutdown = target.Shutdown((float)PlayerJointConstants.LogicalAttachTimeoutSeconds);
+            bool failed = false;
+            try
             {
-                backend.MarkClosing();
-                var shutdown = backend.Shutdown(ShutdownWaitSeconds);
                 while (true)
                 {
                     bool moved;
                     try { moved = shutdown.MoveNext(); }
-                    catch (Exception error)
-                    {
-                        shutdownFailed = true;
-                        Debug.LogError("[Glx.DLSSRR] Player SR host shutdown failed: " + error.Message);
-                        break;
-                    }
+                    catch (Exception) { failed = true; break; }
                     if (!moved) break;
                     yield return shutdown.Current;
                 }
-                shutdownFailed |= !backend.SessionClosed;
+                resultBox[0] = !failed && target.SessionClosed;
             }
-            if (shutdownFailed || (observationIssued && backend == null && NativeSR.HasStaleReservation))
+            finally
             {
-                failed = true;
-                Debug.LogWarning("[Glx.DLSSRR] Player SR retirement could not be verified; the native session remains quarantined.");
+                (shutdown as IDisposable)?.Dispose();
+                try { target.Dispose(); } catch (Exception) { }
             }
-            if (backend != null)
+        }
+
+        IEnumerator CloseLogicalSession()
+        {
+            var closingBackend = backend;
+            var closingService = service;
+            backend = null;
+            service = null;
+            bool verified = true;
+            bool sessionClosed = closingBackend == null || closingBackend.SessionClosed;
+            if (closingBackend != null)
             {
-                try { backend.Dispose(); }
-                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR] Player SR backend dispose: " + error.Message); }
+                closingBackend.MarkClosing();
+                var shutdown = closingBackend.Shutdown((float)PlayerJointConstants.LogicalAttachTimeoutSeconds);
+                bool shutdownFailed = false;
+                try
+                {
+                    while (true)
+                    {
+                        bool moved;
+                        try { moved = shutdown.MoveNext(); }
+                        catch (Exception error)
+                        {
+                            shutdownFailed = true;
+                            Debug.LogWarning("[Glx.DLSSRR] Player SR close exception: " + error.Message);
+                            break;
+                        }
+                        if (!moved) break;
+                        yield return shutdown.Current;
+                    }
+                }
+                finally { (shutdown as IDisposable)?.Dispose(); }
+                shutdownFailed |= !closingBackend.SessionClosed;
+                sessionClosed = closingBackend.SessionClosed;
+                verified = !shutdownFailed;
+                try { closingBackend.Dispose(); } catch (Exception) { }
             }
-            if (service != null)
+            if (closingService != null)
             {
-                try { service.Dispose(); }
-                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR] Player SR service dispose: " + error.Message); }
-                service = null;
+                try { closingService.Dispose(); } catch (Exception) { }
             }
             DlssSRPlayerHost.SetActive(null, null);
+            state = "Idle";
+            if (!verified)
+            {
+                s_SrFaulted = true;
+                Debug.LogError("[Glx.DLSSRR] Player SR session quarantined (restart Player required): " +
+                    $"close receipt not verified (sessionClosed={sessionClosed}).");
+            }
+        }
+
+        void EnterSrQuarantine(string reason)
+        {
+            s_SrFaulted = true;
+            state = "Quarantined";
+            DlssSRPlayerHost.SetActive(null, null);
             backend = null;
-            if (!observationIssued) yield break;
-            try
-            {
-                Require(NativeRREditorHost.glx_rr_editor_host_present_stop() == RRResult.Ok &&
-                    NativeRREditorHost.glx_rr_editor_host_reset() == RRResult.Ok, "The native Player host was not restored.");
-            }
-            catch (Exception error)
-            {
-                Debug.LogWarning("[Glx.DLSSRR] Player SR Present restore: " + error.Message);
-            }
+            service = null;
+            Debug.LogError($"[Glx.DLSSRR] Player SR session quarantined (restart Player required): {reason}");
+        }
+
+        void FinishQuit()
+        {
+            if (quitDrained) return;
+            quitDrained = true;
+            Application.wantsToQuit -= OnWantsToQuit;
+            Application.Quit();
         }
 
         void OnDisable()
         {
-            if (!finished && Application.isPlaying) Stop("host disabled");
+            if (Application.isPlaying && !quitDrained && !s_SrFaulted)
+                backend?.MarkClosing();
         }
 
         void OnDestroy()
         {
-            if (!finished) backend?.MarkClosing();
+            backend?.MarkClosing();
             Application.wantsToQuit -= OnWantsToQuit;
         }
     }

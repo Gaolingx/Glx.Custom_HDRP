@@ -13,7 +13,7 @@
 extern "C" {
 #endif
 
-// DESIGN §12, SR-ABI-01. ABI fields and return values use fixed-width types,
+// DESIGN Section 12, SR-ABI-01. ABI fields and return values use fixed-width types,
 // never a C enum's underlying type. Pointers are borrowed for the call only.
 typedef enum SrApiResult {
     GLX_SR_OK = 0, GLX_SR_UNAVAILABLE = 1, GLX_SR_NOT_INITIALIZED = 2,
@@ -189,8 +189,7 @@ GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_release_receipt_v1(const SrKeyV1* key
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_ack_host_retired_v1(const SrReceiptV1* receipt);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_prepare_close_v1(uint64_t sessionGeneration, uint64_t deviceGeneration, int32_t* closeTicket);
 GLX_SR_API uint32_t GLX_SR_CALL glx_sr_get_close_result_v1(uint64_t sessionGeneration, uint64_t deviceGeneration, int32_t closeTicket, SrCloseV1* result);
-// Idle check only; never retires or unloads an active or faulted session.
-GLX_SR_API uint32_t GLX_SR_CALL glx_sr_force_reset_v1(void);
+GLX_SR_API uint32_t GLX_SR_CALL glx_sr_joint_active_session_v1(uint64_t* outSession, uint64_t* outDevice);
 
 #ifdef __cplusplus
 }

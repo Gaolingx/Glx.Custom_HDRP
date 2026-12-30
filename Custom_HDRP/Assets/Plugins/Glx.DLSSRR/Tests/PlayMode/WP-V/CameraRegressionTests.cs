@@ -633,4 +633,37 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
             Debug.Log($"[WPV] Sponza unloaded frame={Time.frameCount}");
         }
     }
+
+
+    public sealed class CameraColorFormatProbePass : CustomPass
+    {
+        public static bool Executed { get; private set; }
+        public static bool Captured { get; private set; }
+        public static UnityEngine.Experimental.Rendering.GraphicsFormat Format { get; private set; }
+        public static int CameraId { get; private set; }
+        public static int HandleId { get; private set; }
+
+        public static void Reset()
+        {
+            Executed = false;
+            Captured = false;
+            Format = UnityEngine.Experimental.Rendering.GraphicsFormat.None;
+            CameraId = 0;
+            HandleId = 0;
+        }
+
+        protected override void Execute(CustomPassContext ctx)
+        {
+            Executed = true;
+            CameraId = ctx.hdCamera.camera.GetInstanceID();
+            HandleId = ctx.cameraColorBuffer?.GetInstanceID() ?? 0;
+
+            var renderTexture = ctx.cameraColorBuffer?.rt;
+            if (renderTexture == null)
+                return;
+
+            Captured = true;
+            Format = renderTexture.graphicsFormat;
+        }
+    }
 }

@@ -147,40 +147,16 @@ typedef struct GlxRRReleaseReceipt {
 } GlxRRReleaseReceipt;
 #pragma pack(pop)
 
-// Caller sets structSize to sizeof(GlxRRHostDiagnosticsV1). GLX_RR_OK means the snapshot
-// was copied, not that a device exists, is healthy, or has DRED payload.
-GLX_RR_API GlxRRResult __cdecl glx_rr_host_diagnostics_v1(GlxRRHostDiagnosticsV1* out);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_host_device_generation(uint64_t* outGeneration);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_register_resource_generation(const GlxRRGenerationKey* key,
-    const GlxRRViewportDesc* viewport, const GlxRRResourceDesc* resources, uint32_t count);
-typedef struct GlxRRAllocationTickets { int32_t create, allocate; } GlxRRAllocationTickets;
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_prepare_allocation_only(const GlxRRGenerationKey* key,
-    const GlxRRFrameDesc* frame, uint32_t* outHandle, GlxRRAllocationTickets* outTickets);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_prepare_shutdown(uint64_t deviceGeneration, int32_t* outTicket);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_cancel_unhanded_batch(const GlxRRGenerationKey* key, const int32_t* ids, uint32_t count);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_begin_retirement(const GlxRRGenerationKey* key, uint32_t handle);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_prepare_release(const GlxRRGenerationKey* key, uint32_t handle, int32_t* outReleaseTicket);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_release_receipt(const GlxRRGenerationKey* key, uint32_t handle,
-    int32_t releaseTicket, GlxRRReleaseReceipt* outReceipt);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_ack_host_retired(const GlxRRGenerationKey* key, uint32_t handle, int32_t releaseTicket);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_joint_status(uint64_t* outDeviceGeneration, uint64_t* outBeginFenceTarget);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_joint_stop_feature(uint64_t generation);
 
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_submit_frame(const GlxRRFrameDesc* frame, int32_t* outSubmissionId);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_submission_result(int32_t submissionId, GlxRRExecutionOutcome* outOutcome, int32_t* outFailureCode);
+typedef struct GlxRRAllocationTickets { int32_t create, allocate; } GlxRRAllocationTickets;
+
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_last_error(char* buffer, uint32_t bufferSize);
 
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_create_viewport(const GlxRRViewportDesc* desc, uint32_t* outHandle, int32_t* outSubmissionId);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_allocate_viewport(uint32_t handle, int32_t* outSubmissionId);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_update_viewport(uint32_t handle, const GlxRRViewportDesc* desc, int32_t* outSubmissionId);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_destroy_viewport(uint32_t handle, int32_t* outSubmissionId);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_optimal_settings(const GlxRRViewportDesc* desc, uint32_t* outW, uint32_t* outH);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_optimal_settings_range(const GlxRRViewportDesc* desc, uint32_t* outW, uint32_t* outH, uint32_t* outMinW, uint32_t* outMinH, uint32_t* outMaxW, uint32_t* outMaxH);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_state(uint32_t handle, uint64_t* outEstimatedVramBytes);
-GLX_RR_API GlxRRRenderEventFunc GLX_RR_CALL glx_rr_get_render_event_func(void);
-
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_init(const GlxRRInitDesc* desc);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_shutdown(void);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_set_d3d12_device(void* d3d12Device);
-GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_query_support(const GlxRRAdapterInfo* adapter, GlxRRSupport* out);
 
 #ifdef __cplusplus
 }
