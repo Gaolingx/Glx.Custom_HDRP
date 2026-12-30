@@ -38,7 +38,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
             for (int frame = 0; frame < 32; ++frame)
             {
                 var settings = new GlobalDynamicResolutionSettings { forcedPercentage = frame + 20 };
-                Assert.IsTrue(HDRenderPipeline.TryPinRRSize(output, target, ref settings));
+                Assert.IsTrue(HDRenderPipeline.TryPinSoftwareDrsSize(output, target, ref settings));
                 Assert.IsTrue(settings.enabled && settings.forceResolution);
                 Assert.AreEqual(DynamicResolutionType.Software, settings.dynResType);
                 if (frame == 0) first = settings.forcedPercentage;
@@ -57,7 +57,7 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
         {
             var settings = new GlobalDynamicResolutionSettings { forcedPercentage = 87f };
             var original = settings;
-            Assert.IsFalse(HDRenderPipeline.TryPinRRSize(new Vector2Int(1920, 1080), new Vector2Int(x, y), ref settings));
+            Assert.IsFalse(HDRenderPipeline.TryPinSoftwareDrsSize(new Vector2Int(1920, 1080), new Vector2Int(x, y), ref settings));
             Assert.AreEqual(original, settings);
         }
 

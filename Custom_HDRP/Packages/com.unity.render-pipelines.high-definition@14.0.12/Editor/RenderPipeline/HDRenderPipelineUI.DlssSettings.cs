@@ -348,39 +348,10 @@ namespace UnityEditor.Rendering.HighDefinition
                 return true;
             }
 
-            if (mode == DlssResolutionMode.CustomScale)
-            {
-                if (!DlssResolutionRules.IsValidScale(scale))
-                {
-                    rejection = new DlssResolutionRejection(DlssResolutionRejectionCode.InvalidScale,
-                        $"scale={scale} output={outputWidth}x{outputHeight}");
-                    return false;
-                }
-                if (!DlssResolutionRules.EvenRoundInput(outputWidth, scale, out inputWidth) ||
-                    !DlssResolutionRules.EvenRoundInput(outputHeight, scale, out inputHeight))
-                {
-                    rejection = new DlssResolutionRejection(DlssResolutionRejectionCode.InputOutOfRange,
-                        $"output={outputWidth}x{outputHeight} scale={scale} input=0x0 {DlssResolutionRules.DescribeRange(in range)}");
-                    return false;
-                }
-                if (!DlssResolutionRules.TryValidateRange(outputWidth, outputHeight, inputWidth, inputHeight,
-                        in range, preset, out rejection, scale))
-                    return false;
-            }
-            else
-            {
-                if (!DlssResolutionRules.TryNormalizeEven(range.OptimalWidth, range.MinWidth, range.MaxWidth, out inputWidth) ||
-                    !DlssResolutionRules.TryNormalizeEven(range.OptimalHeight, range.MinHeight, range.MaxHeight, out inputHeight))
-                {
-                    rejection = new DlssResolutionRejection(DlssResolutionRejectionCode.InputOutOfRange,
-                        $"output={outputWidth}x{outputHeight} input={range.OptimalWidth}x{range.OptimalHeight} {DlssResolutionRules.DescribeRange(in range)}");
-                    return false;
-                }
-                if (!DlssResolutionRules.TryValidateRange(outputWidth, outputHeight, inputWidth, inputHeight,
-                        in range, preset, out rejection))
-                    return false;
-            }
-            rejection = DlssResolutionRejection.None;
+            var selection = new DlssResolutionSelection(mode, preset, scale);
+            if (!DLSSResolutionPlanner.TryResolveInput(in selection, outputWidth, outputHeight, in range,
+                    rr ? "RR" : "SR", out inputWidth, out inputHeight, out rejection))
+                return false;
             return true;
         }
     }

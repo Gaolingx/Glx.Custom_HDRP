@@ -55,18 +55,6 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
         }
 
         [Test]
-        public void SR_AutomaticDRS_UsesIntersectionAndSmallerSuggestedRatio()
-        {
-            var settings = new GlobalDynamicResolutionSettings { DLSSSharpness = 0.4f };
-            var viewport = new Rect(20, 30, 2000, 1000);
-            DLSSPass.ApplySRLimits(ref settings, viewport, 800, 500, 1600, 900);
-            Assert.AreEqual(50f, settings.minPercentage, 0.001f);
-            Assert.AreEqual(80f, settings.maxPercentage, 0.001f);
-            Assert.AreEqual(60f, DLSSPass.GetSRScale(1400, 600, viewport), 0.001f);
-            Assert.AreEqual(0.4f, settings.DLSSSharpness);
-        }
-
-        [Test]
         public void ClassicToSRAndBack_PreservesConfiguredInjection()
         {
             if (HDRenderPipeline.currentAsset == null)

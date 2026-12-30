@@ -274,40 +274,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 : RejectedStreamlineSRFrame(frame.FrameId, SrApiResult.Unavailable);
         }
 
-        internal static float GetSRScale(float width, float height, Rect viewport)
-            => Mathf.Min(width / viewport.width, height / viewport.height) * 100f;
-
-        internal static void ApplySRLimits(ref GlobalDynamicResolutionSettings settings, Rect viewport,
-            float minWidth, float minHeight, float maxWidth, float maxHeight)
-        {
-            settings.maxPercentage = GetSRScale(maxWidth, maxHeight, viewport);
-            settings.minPercentage = Mathf.Max(minWidth / viewport.width, minHeight / viewport.height) * 100f;
-        }
-
-        // DESIGN §4.3: SR DRS consumes service optimal settings; invalid ranges keep the Classic scale.
-        internal static float GetStreamlineSRScale(in SrOptimalSize optimal, Rect viewport)
-        {
-            if (optimal.Reason != SrApiResult.Ok || optimal.Width == 0 || optimal.Height == 0 ||
-                viewport.width <= 0f || viewport.height <= 0f ||
-                optimal.Width > viewport.width || optimal.Height > viewport.height)
-                return 100.0f;
-            return GetSRScale(optimal.Width, optimal.Height, viewport);
-        }
-
-        internal static bool TryApplyStreamlineSRLimits(in SrOptimalSize optimal, Rect viewport,
-            ref GlobalDynamicResolutionSettings dynamicResolutionSettings)
-        {
-            if (optimal.Reason != SrApiResult.Ok || viewport.width <= 0f || viewport.height <= 0f ||
-                optimal.MinWidth == 0 || optimal.MinHeight == 0 ||
-                optimal.MinWidth > optimal.Width || optimal.Width > optimal.MaxWidth ||
-                optimal.MinHeight > optimal.Height || optimal.Height > optimal.MaxHeight ||
-                optimal.MaxWidth > viewport.width || optimal.MaxHeight > viewport.height)
-                return false;
-            ApplySRLimits(ref dynamicResolutionSettings, viewport, optimal.MinWidth, optimal.MinHeight,
-                optimal.MaxWidth, optimal.MaxHeight);
-            return true;
-        }
-
         sealed class StreamlineSRStageData
         {
             internal ComputeShader shader;

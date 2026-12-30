@@ -1196,16 +1196,21 @@ namespace UnityEngine.Rendering.HighDefinition
             }
         }
 
-        internal static bool TryPinRRSize(Vector2Int output, Vector2Int target, ref GlobalDynamicResolutionSettings settings)
+        static void ApplySoftwareDrsPin(ref GlobalDynamicResolutionSettings settings, float percentage)
+        {
+            settings.enabled = true;
+            settings.dynResType = DynamicResolutionType.Software;
+            settings.forceResolution = true;
+            settings.forcedPercentage = percentage;
+        }
+
+        internal static bool TryPinSoftwareDrsSize(Vector2Int output, Vector2Int target, ref GlobalDynamicResolutionSettings settings)
         {
             if (!DlssResolutionRules.TrySoftwareDrsPin((uint)Mathf.Max(0, output.x), (uint)Mathf.Max(0, output.y),
                     (uint)Mathf.Max(0, target.x), (uint)Mathf.Max(0, target.y), out float percentage))
                 return false;
 
-            settings.enabled = true;
-            settings.dynResType = DynamicResolutionType.Software;
-            settings.forceResolution = true;
-            settings.forcedPercentage = percentage;
+            ApplySoftwareDrsPin(ref settings, percentage);
             return true;
         }
 
@@ -1271,7 +1276,7 @@ namespace UnityEngine.Rendering.HighDefinition
                     return default;
                 var genericTarget = new Vector2Int((int)genericWidth, (int)genericHeight);
                 var genericPinned = settings;
-                if (TryPinRRSize(output, genericTarget, ref genericPinned))
+                if (TryPinSoftwareDrsSize(output, genericTarget, ref genericPinned))
                 {
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
                     if ((service as Glx.DLSSRR.Runtime.DLSSRRRuntimeService)?.EditorRegistration?.AdmitPipelineFrame is { } admitGeneric && !admitGeneric(camera))
@@ -1309,23 +1314,16 @@ namespace UnityEngine.Rendering.HighDefinition
 
             var target = new Vector2Int((int)width, (int)height);
             var pinned = settings;
-            if (TryPinRRSize(output, target, ref pinned))
-            {
+            ApplySoftwareDrsPin(ref pinned, plan.ForcedPercentage);
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
-                if (scaledRR.EditorRegistration?.AdmitPipelineFrame is { } admit && !admit(camera))
-                    return default;
+            if (scaledRR.EditorRegistration?.AdmitPipelineFrame is { } admit && !admit(camera))
+                return default;
 #endif
-                // A plan that passes again clears the previous per-camera resolution rejection.
-                service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Ready,
-                    DlssRRExecutionOutcome.NotSubmitted, 0, string.Empty);
-                settings = pinned;
-                return target;
-            }
-
-            service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Unsupported,
-                DlssRRExecutionOutcome.NotSubmitted, -1,
-                $"output={output.x}x{output.y} input={target.x}x{target.y} cannot be pinned with software DRS.");
-            return default;
+            // A plan that passes again clears the previous per-camera resolution rejection.
+            service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Ready,
+                DlssRRExecutionOutcome.NotSubmitted, 0, string.Empty);
+            settings = pinned;
+            return target;
         }
 
         internal static bool StreamlineSRRequested => currentAsset != null &&
@@ -1430,7 +1428,6 @@ namespace UnityEngine.Rendering.HighDefinition
             var pipeline = m_Asset.currentPlatformRenderPipelineSettings;
             var selection = DLSSResolutionPlanner.ResolveSelection(in pipeline);
             var output = new Vector2Int(camera.pixelWidth, camera.pixelHeight);
-            var viewport = new Rect(Vector2.zero, output);
             if (!DlssResolutionRules.TryMapSrQuality(selection.Preset, out var quality))
                 return RejectStreamlineSRResolution(hdCam, new DlssResolutionRejection(
                     DlssResolutionRejectionCode.UnsupportedPreset,
@@ -1458,46 +1455,14 @@ namespace UnityEngine.Rendering.HighDefinition
                     in range, out var plan))
                 return RejectStreamlineSRResolution(hdCam, plan.Rejection);
 
+            // Pin the planned input through software DRS so the resolved extent equals the SDK size exactly.
             var resolved = drs;
+            ApplySoftwareDrsPin(ref resolved, plan.ForcedPercentage);
             var handler = DynamicResolutionHandler.instance;
-            if (selection.Source == DlssResolutionMode.CustomScale)
-            {
-                if (!DlssResolutionRules.TrySoftwareDrsPin((uint)output.x, (uint)output.y, plan.InputWidth, plan.InputHeight,
-                        out float percentage))
-                    return RejectStreamlineSRResolution(hdCam, new DlssResolutionRejection(
-                        DlssResolutionRejectionCode.NotPinnable,
-                        $"output={output.x}x{output.y} input={plan.InputWidth}x{plan.InputHeight}"));
-                resolved.enabled = true;
-                resolved.dynResType = DynamicResolutionType.Software;
-                resolved.forceResolution = true;
-                resolved.forcedPercentage = percentage;
-                handler.Update(resolved);
-                var pinnedInput = handler.ApplyScalesOnSize(output);
-                if ((uint)pinnedInput.x != plan.InputWidth || (uint)pinnedInput.y != plan.InputHeight ||
-                    !DLSSPass.StreamlineSRInputInRange(pinnedInput, in optimal))
-                {
-                    DynamicResolutionHandler.ClearSelectedCamera();
-                    DynamicResolutionHandler.UpdateAndUseCamera(camera, drs);
-                    return RejectStreamlineSRResolution(hdCam, new DlssResolutionRejection(
-                        DlssResolutionRejectionCode.InputOutOfRange,
-                        $"output={output.x}x{output.y} scale={selection.Scale} input={pinnedInput.x}x{pinnedInput.y} {DlssResolutionRules.DescribeRange(in range)}"));
-                }
-            }
-            else
-            {
-                // Preset keeps the SR-DRS-01 automatic baseline: min/max from the SDK optimal range.
-                if (!DLSSPass.TryApplyStreamlineSRLimits(in optimal, viewport, ref resolved) || resolved.minPercentage > resolved.maxPercentage)
-                    return RejectStreamlineSRResolution(hdCam, new DlssResolutionRejection(
-                        DlssResolutionRejectionCode.InputOutOfRange,
-                        $"output={output.x}x{output.y} input={plan.InputWidth}x{plan.InputHeight} {DlssResolutionRules.DescribeRange(in range)}"));
-                resolved.forcedPercentage = Mathf.Clamp(DLSSPass.GetStreamlineSRScale(in optimal, viewport), resolved.minPercentage, resolved.maxPercentage);
-            }
-
-            // Keep the verified camera extent when RenderGraph reselects this camera after other render requests.
-            resolved.forceResolution = true;
             handler.Update(resolved);
             var input = handler.ApplyScalesOnSize(output);
-            if (!DLSSPass.StreamlineSRInputInRange(input, in optimal))
+            if ((uint)input.x != plan.InputWidth || (uint)input.y != plan.InputHeight ||
+                !DLSSPass.StreamlineSRInputInRange(input, in optimal))
             {
                 DynamicResolutionHandler.ClearSelectedCamera();
                 DynamicResolutionHandler.UpdateAndUseCamera(camera, drs);

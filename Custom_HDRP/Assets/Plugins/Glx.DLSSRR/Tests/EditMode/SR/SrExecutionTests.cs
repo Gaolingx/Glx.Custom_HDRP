@@ -537,40 +537,5 @@ namespace Glx.DLSSRR.Tests.EditMode
             }
         }
 
-        [Test]
-        public void HdrpPassDrsHelpersConsumeValidatedOptimalSettings()
-        {
-            var pass = HdrpPass();
-            var scale = HdrpPassMethod("GetStreamlineSRScale", 2);
-            var rect = new UnityEngine.Rect(0f, 0f, 1920f, 1080f);
-            var optimal = new SrOptimalSize(1280, 720, 960, 540, 1600, 900, 7, SrApiResult.Ok);
-            Assert.That((float)scale.Invoke(null, new object[] { optimal, rect }), Is.EqualTo(66.66667f).Within(0.001f));
-            Assert.That((float)scale.Invoke(null, new object[] { new SrOptimalSize(0, 0, 0, 0, 0, 0, 7, SrApiResult.SdkError), rect }),
-                Is.EqualTo(100f));
-            Assert.That((float)scale.Invoke(null, new object[] { new SrOptimalSize(2000, 720, 960, 540, 2000, 900, 7, SrApiResult.Ok), rect }),
-                Is.EqualTo(100f));
-            Assert.That((float)scale.Invoke(null, new object[] { optimal, new UnityEngine.Rect(0f, 0f, 0f, 1080f) }),
-                Is.EqualTo(100f));
-
-            var apply = HdrpPassMethod("TryApplyStreamlineSRLimits", 3);
-            var drsType = apply.GetParameters()[2].ParameterType.GetElementType();
-            var minField = drsType.GetField("minPercentage");
-            var maxField = drsType.GetField("maxPercentage");
-            var args = new object[] { optimal, rect, Activator.CreateInstance(drsType) };
-            Assert.IsTrue((bool)apply.Invoke(null, args));
-            Assert.That((float)minField.GetValue(args[2]), Is.EqualTo(50f).Within(0.001f));
-            Assert.That((float)maxField.GetValue(args[2]), Is.EqualTo(83.33333f).Within(0.001f));
-
-            var untouched = Activator.CreateInstance(drsType);
-            float beforeMin = (float)minField.GetValue(untouched);
-            float beforeMax = (float)maxField.GetValue(untouched);
-            var invalid = new object[] { new SrOptimalSize(1280, 720, 960, 540, 1921, 900, 7, SrApiResult.Ok), rect, untouched };
-            Assert.IsFalse((bool)apply.Invoke(null, invalid));
-            Assert.That((float)minField.GetValue(invalid[2]), Is.EqualTo(beforeMin));
-            Assert.That((float)maxField.GetValue(invalid[2]), Is.EqualTo(beforeMax));
-
-            var rejected = new object[] { new SrOptimalSize(0, 0, 0, 0, 0, 0, 7, SrApiResult.SdkError), rect, untouched };
-            Assert.IsFalse((bool)apply.Invoke(null, rejected));
-        }
     }
 }

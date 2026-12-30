@@ -203,16 +203,27 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             Assert.AreEqual(DlssRRQualityMode.DLAA, backend.LastMode);
         }
 
+        static void AssertPinnedSize(int outputWidth, int outputHeight, in DlssResolutionPlan plan)
+        {
+            // Mirrors DynamicResolutionHandler software DRS: clamp the forced fraction, ceil, then round up to even.
+            float scale = Mathf.Clamp(plan.ForcedPercentage / 100f, 0.1f, 1.5f);
+            uint width = (uint)Mathf.Min(outputWidth, (Mathf.CeilToInt(outputWidth * scale) + 1) & ~1);
+            uint height = (uint)Mathf.Min(outputHeight, (Mathf.CeilToInt(outputHeight * scale) + 1) & ~1);
+            Assert.AreEqual(plan.InputWidth, width);
+            Assert.AreEqual(plan.InputHeight, height);
+        }
+
         [Test]
-        public void SrPresetPlansSdkOptimalWithoutPinAndCustomPinsWithSoftwareDrs()
+        public void SrPresetAndCustomBothPinSdkOptimalWithSoftwareDrs()
         {
             var preset = new DlssResolutionSelection(DlssResolutionMode.Preset, DlssResolutionPreset.UltraPerformance, 0f);
-            var range = new DlssResolutionRange(640, 360, 640, 360, 1920, 1080);
+            var range = new DlssResolutionRange(640, 360, 640, 360, 640, 360);
             Assert.IsTrue(DLSSResolutionPlanner.TryPlanSR(in preset, 1920, 1080, in range, out var presetPlan),
                 presetPlan.Rejection.Detail);
             Assert.AreEqual(640u, presetPlan.InputWidth);
             Assert.AreEqual(360u, presetPlan.InputHeight);
-            Assert.AreEqual(0f, presetPlan.ForcedPercentage);
+            Assert.Greater(presetPlan.ForcedPercentage, 10f);
+            AssertPinnedSize(1920, 1080, presetPlan);
 
             var custom = new DlssResolutionSelection(DlssResolutionMode.CustomScale, DlssResolutionPreset.Quality, 0.5f);
             var customRange = new DlssResolutionRange(1280, 720, 960, 540, 1920, 1080);
@@ -221,6 +232,18 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             Assert.AreEqual(960u, customPlan.InputWidth);
             Assert.AreEqual(540u, customPlan.InputHeight);
             Assert.Greater(customPlan.ForcedPercentage, 10f);
+            AssertPinnedSize(1920, 1080, customPlan);
+        }
+
+        [Test]
+        public void SrPresetQualityPinsExact1280x720InsteadOfCeilOvershoot()
+        {
+            var preset = new DlssResolutionSelection(DlssResolutionMode.Preset, DlssResolutionPreset.Quality, 0f);
+            var range = new DlssResolutionRange(1280, 720, 960, 540, 1920, 1080);
+            Assert.IsTrue(DLSSResolutionPlanner.TryPlanSR(in preset, 1920, 1080, in range, out var plan), plan.Rejection.Detail);
+            Assert.AreEqual(1280u, plan.InputWidth);
+            Assert.AreEqual(720u, plan.InputHeight);
+            AssertPinnedSize(1920, 1080, plan);
         }
 
         [Test]
