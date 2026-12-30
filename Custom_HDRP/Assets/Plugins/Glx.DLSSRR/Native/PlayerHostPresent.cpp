@@ -16,6 +16,7 @@
 #include <sys/stat.h>
 #include "IUnityInterface.h"
 #include "IUnityGraphicsD3D12.h"
+#include "PresentTargetSelector.h"
 
 // Local development Player only: route Unity's own swapchain Present1/ResizeBuffers
 // through the pinned Streamline common callbacks. No extra Present, no proxy handoff.
@@ -60,6 +61,7 @@ struct Bridge {
     DWORD thread{};
     bool fault{}, busy{}, closing{};
     UINT frames{};
+    unsigned long long lastCommonBefore{}, lastTargetPresent{};
 };
 
 // Never held across Unity/DXGI calls or Streamline code. A reservation, rather
@@ -208,6 +210,7 @@ int openCommon()
     if (status) return status;
     ++bridge.epoch;
     bridge.frames = 0;
+    bridge.lastCommonBefore = 0;
     bridge.callbacks = callbacks;
     writeEvent(0, 0, "Streamline", "sdk-open", nullptr, {}, 0, 0, 0, S_OK);
     return 0;
@@ -294,6 +297,7 @@ HRESULT witness(Api api, size_t thunk, const DxgiCall& call)
                     bridge.fault = true;
                 } else {
                     bridge.thread = thread;
+                    if (present1 && !test) bridge.lastTargetPresent = qpc();
                     if (sdkOpen && !test && !bridge.busy) {
                         use.callbacks = bridge.callbacks;
                         bridge.busy = true;
@@ -314,6 +318,7 @@ HRESULT witness(Api api, size_t thunk, const DxgiCall& call)
         callAfter = present1 && SUCCEEDED(hr) && !skip;
         std::lock_guard<std::mutex> lock(gate);
         if (FAILED(hr) || skip) bridge.fault = true;
+        if (callAfter) bridge.lastCommonBefore = qpc();
         writeEvent(id, level.value, name, present1 ? "common-before" : "common-resize", chain, before, a, b, flags, hr);
     }
 
@@ -519,6 +524,19 @@ int state()
     std::lock_guard<std::mutex> lock(gate);
     if (!activeArm || bridge.fault || !localWindow(target) || !intact()) return -1;
     return bridge.identity && bridge.thread ? 1 : 0;
+}
+
+int health(uint32_t* outFrames, uint64_t* outLastCommonQpc, uint32_t* outHealthy)
+{
+    if (!outFrames || !outLastCommonQpc || !outHealthy) return 1;
+    std::lock_guard<std::mutex> lock(gate);
+    *outFrames = bridge.frames;
+    *outLastCommonQpc = bridge.lastCommonBefore;
+    static const unsigned long long freq = [] { LARGE_INTEGER v{}; QueryPerformanceFrequency(&v); return static_cast<unsigned long long>(v.QuadPart); }();
+    const auto now = qpc();
+    const bool active = presentSelect::IsHealthyActivity(bridge.lastTargetPresent, bridge.lastCommonBefore, now, freq);
+    *outHealthy = bridge.callbacks.present1 && !bridge.fault && !bridge.closing && bridge.identity && bridge.thread && active ? 1u : 0u;
+    return 0;
 }
 
 int openSdkCommon() { return openCommon(); }

@@ -16,6 +16,7 @@
 #include <sys/stat.h>
 #include "IUnityInterface.h"
 #include "IUnityGraphicsD3D12.h"
+#include "PresentTargetSelector.h"
 
 // Routes the Unity Editor main-window swapchain Present1/ResizeBuffers through
 // Streamline's common callbacks. The vtable is discovered through a hidden
@@ -147,17 +148,10 @@ struct Bridge {
     DWORD thread{};
     bool fault{}, pending{}, closing{};
     unsigned frames{};
+    unsigned long long lastCommonBefore{}, lastTargetPresent{}, boundSince{};
 };
 Bridge bridge;
-struct Candidate
-{
-    void* identity{};
-    HWND hwnd{};
-    DWORD thread{};
-    unsigned long long last{};
-    unsigned presents{};
-};
-Candidate candidate;
+presentSelect::Candidate candidate;
 bool sdkInFlight{}; // Under gate; only the qualified outermost render-thread hook may enter SDK code.
 
 int openPresentLog(FILE** file, const wchar_t* path)
@@ -240,22 +234,23 @@ template<class F> HRESULT witness(size_t bank, IDXGISwapChain* chain, const char
     if (level.value == 1 && before.root == target) {
         const bool present1 = std::strcmp(api, "Present1") == 0;
         const bool resize = std::strcmp(api, "ResizeBuffers") == 0 || std::strcmp(api, "ResizeBuffers1") == 0;
-        if (!bridge.identity && present1 && before.identity) {
+        if (present1 && before.identity && !(flags & DXGI_PRESENT_TEST)) {
             const auto now = qpc();
-            const auto window = qpcFrequency() * 150 / 1000;
-            if (before.identity == candidate.identity && before.hwnd == candidate.hwnd &&
-                GetCurrentThreadId() == candidate.thread && now - candidate.last <= window) {
-                candidate.last = now;
-                if (++candidate.presents >= 32) {
-                    bridge.identity = candidate.identity;
-                    bridge.hwnd = candidate.hwnd;
-                    bridge.thread = candidate.thread;
-                }
-            } else {
-                candidate = {before.identity, before.hwnd, GetCurrentThreadId(), now, 1};
+            candidate = presentSelect::ObserveCandidate(candidate, reinterpret_cast<unsigned long long>(before.identity),
+                reinterpret_cast<unsigned long long>(before.hwnd), GetCurrentThreadId(), now, qpcFrequency());
+            const auto lastActivity = bridge.lastTargetPresent ? bridge.lastTargetPresent : bridge.boundSince;
+            if (presentSelect::ShouldSwitch(reinterpret_cast<unsigned long long>(bridge.identity),
+                reinterpret_cast<unsigned long long>(bridge.hwnd), lastActivity, candidate, now, qpcFrequency())) {
+                bridge.identity = reinterpret_cast<void*>(candidate.identity);
+                bridge.hwnd = reinterpret_cast<HWND>(candidate.hwnd);
+                bridge.thread = candidate.thread;
+                bridge.boundSince = now;
+                bridge.lastTargetPresent = candidate.identity == reinterpret_cast<unsigned long long>(before.identity) ? now : 0;
             }
         }
         const bool ours = bridge.identity && before.identity == bridge.identity && before.hwnd == bridge.hwnd;
+        if (ours && present1 && !(flags & DXGI_PRESENT_TEST))
+            bridge.lastTargetPresent = qpc();
         if (ours) {
             if ((!present1 && !resize) || GetCurrentThreadId() != bridge.thread) bridge.fault = true;
             if (bridge.present1 && !bridge.fault && !bridge.closing && !sdkInFlight && !bridge.pending &&
@@ -272,6 +267,7 @@ template<class F> HRESULT witness(size_t bank, IDXGISwapChain* chain, const char
                 else {
                     bridge.pending = forwarded = true;
                     present = present1;
+                    if (present1) bridge.lastCommonBefore = qpc();
                 }
             }
         }
@@ -536,6 +532,18 @@ int state()
     return stateLocked();
 }
 
+int health(uint32_t* outFrames, uint64_t* outLastCommonQpc, uint32_t* outHealthy)
+{
+    if (!outFrames || !outLastCommonQpc || !outHealthy) return 1;
+    std::lock_guard<std::mutex> lock(gate);
+    *outFrames = bridge.frames;
+    *outLastCommonQpc = bridge.lastCommonBefore;
+    const bool active = presentSelect::IsHealthyActivity(bridge.lastTargetPresent, bridge.lastCommonBefore,
+        qpc(), qpcFrequency());
+    *outHealthy = bridge.present1 && !bridge.fault && !bridge.closing && bridge.identity && bridge.thread && active ? 1u : 0u;
+    return 0;
+}
+
 int openSdkCommon()
 {
     std::lock_guard<std::mutex> lifecycle(lifecycleGate);
@@ -564,6 +572,7 @@ int openSdkCommon()
     bridge.after = callbacks.after;
     bridge.resize = callbacks.resize;
     bridge.frames = 0;
+    bridge.lastCommonBefore = 0;
     stateBank = bank;
     writeEvent(0, 0, "Streamline", "sdk-open", nullptr, {}, 0, 0, 0, S_OK);
     activeBank.store(bank, std::memory_order_release);

@@ -65,6 +65,11 @@ target_include_directories(GlxSRB1Tests PRIVATE "${STREAMLINE_INCLUDE_DIR}")
 target_link_libraries(GlxSRB1Tests PRIVATE Glx.DLSSRR.Native)
 add_test(NAME SRB1Offline COMMAND GlxSRB1Tests)
 
+add_executable(GlxPresentSelectorTests PresentSelectorTests.cpp)
+target_compile_features(GlxPresentSelectorTests PRIVATE cxx_std_17)
+target_compile_options(GlxPresentSelectorTests PRIVATE /utf-8 /EHsc /Zc:__cplusplus)
+add_test(NAME PresentSelectorOffline COMMAND GlxPresentSelectorTests)
+
 add_executable(GlxRRN2Tests GlxRRN2Tests.cpp)
 configure_bridge(GlxRRN2Tests)
 add_test(NAME N2Offline COMMAND GlxRRN2Tests)

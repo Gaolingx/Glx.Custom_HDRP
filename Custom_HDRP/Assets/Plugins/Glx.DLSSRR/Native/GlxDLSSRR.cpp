@@ -43,6 +43,7 @@ int state();
 int openSdkCommon();
 int closeSdkCommon();
 int stop();
+int health(uint32_t*, uint64_t*, uint32_t*);
 }
 #endif
 
@@ -1020,6 +1021,14 @@ extern "C" bool glx_editor_joint_sdk_table(void** outTable)
     outTable[9] = options;
     return outTable[0] && outTable[1] && outTable[2] && outTable[3] && outTable[4] && outTable[5] && outTable[6] &&
         outTable[7] && outTable[8] && outTable[9];
+}
+
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_present_common_health_v1(uint32_t* outFrames,
+    uint64_t* outLastCommonQpc, uint32_t* outHealthy)
+{
+    if (!outFrames || !outLastCommonQpc || !outHealthy) return GLX_RR_E_INVALID_ARG;
+    if (editorPresent::health(outFrames, outLastCommonQpc, outHealthy)) return GLX_RR_E_INVALID_ARG;
+    return GLX_RR_OK;
 }
 #endif
 #endif

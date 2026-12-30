@@ -150,6 +150,7 @@ typedef struct GlxRRReleaseReceipt {
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_get_host_device_generation(uint64_t* outGeneration);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_joint_status(uint64_t* outDeviceGeneration, uint64_t* outBeginFenceTarget);
 GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_joint_stop_feature(uint64_t generation);
+GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_present_common_health_v1(uint32_t* outFrames, uint64_t* outLastCommonQpc, uint32_t* outHealthy);
 
 typedef struct GlxRRAllocationTickets { int32_t create, allocate; } GlxRRAllocationTickets;
 

@@ -111,6 +111,8 @@ namespace Glx.DLSSRR.Runtime
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_editor_host_joint_status(out ulong outDeviceGeneration, out ulong outBeginFenceTarget);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
+        internal static extern RRResult glx_rr_present_common_health_v1(out uint outFrames, out ulong outLastCommonQpc, out uint outHealthy);
+        [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_editor_host_joint_stop_feature(ulong generation);
         [DllImport(Library, CallingConvention = Call, ExactSpelling = true)]
         internal static extern RRResult glx_rr_editor_host_present_observe(ulong generation, IntPtr window,
