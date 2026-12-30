@@ -71,7 +71,6 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             public bool AllowDynamicResolution;
             public bool CameraAllowDynamicResolution;
             public bool AllowDeepLearningSuperSampling;
-            public bool UseCustomDlssQualitySettings;
         }
 
         private sealed class DrLiveBaseline
@@ -413,11 +412,8 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                 rrService?.SetPipelineAllowsRayReconstruction(settings.allowDLSSRayReconstruction);
             }
 
-            bool srResolutionField = string.Equals(fieldId, "dynamicRes.dlssResolutionMode", StringComparison.Ordinal) ||
-                string.Equals(fieldId, "dynamicRes.dlssResolutionPreset", StringComparison.Ordinal) ||
-                string.Equals(fieldId, "dynamicRes.dlssResolutionCustomScale", StringComparison.Ordinal);
             if (settings.dynamicResolutionSettings.enabled || mode == 4)
-                EnsureCameraDrPermissions(baseline, mode == 3 && srResolutionField);
+                EnsureCameraDrPermissions(baseline);
 
             current.Asset.ApplyRuntimeDynamicResolutionSettings(
                 settings.dynamicResolutionSettings,
@@ -473,7 +469,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
             return baseline;
         }
 
-        private static void EnsureCameraDrPermissions(DrLiveBaseline baseline, bool useGlobalSrQuality)
+        private static void EnsureCameraDrPermissions(DrLiveBaseline baseline)
         {
             Camera[] cameras = Camera.allCameras;
             for (int i = 0; i < cameras.Length; i++)
@@ -493,8 +489,7 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                         HdCam = hdCam,
                         AllowDynamicResolution = hdCam.allowDynamicResolution,
                         CameraAllowDynamicResolution = camera.allowDynamicResolution,
-                        AllowDeepLearningSuperSampling = hdCam.allowDeepLearningSuperSampling,
-                        UseCustomDlssQualitySettings = hdCam.deepLearningSuperSamplingUseCustomQualitySettings
+                        AllowDeepLearningSuperSampling = hdCam.allowDeepLearningSuperSampling
                     };
                     baseline.Cameras.Add(id, record);
                 }
@@ -502,8 +497,6 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                 hdCam.allowDynamicResolution = true;
                 camera.allowDynamicResolution = true;
                 hdCam.allowDeepLearningSuperSampling = true;
-                if (useGlobalSrQuality)
-                    hdCam.deepLearningSuperSamplingUseCustomQualitySettings = false;
             }
         }
 
@@ -553,7 +546,6 @@ namespace Glx.GraphicsDebug.Runtime.Backends
                 {
                     record.HdCam.allowDynamicResolution = record.AllowDynamicResolution;
                     record.HdCam.allowDeepLearningSuperSampling = record.AllowDeepLearningSuperSampling;
-                    record.HdCam.deepLearningSuperSamplingUseCustomQualitySettings = record.UseCustomDlssQualitySettings;
                 }
                 if (record.Camera != null)
                     record.Camera.allowDynamicResolution = record.CameraAllowDynamicResolution;

@@ -16,6 +16,8 @@ namespace Glx.GraphicsDebug.Tests.EditMode.WP_B
         public void CatalogExposesLiveDrsBindingsWithNonContiguousFilterMapping()
         {
             Assert.IsNull(RpTunableCatalog.Find("dynamicRes.dynamicResolutionSettings"));
+            Assert.IsNull(RpTunableCatalog.Find("dynamicRes.DLSSPerfQualitySetting"));
+            Assert.IsNull(RpTunableCatalog.Find("dynamicRes.dlssRRRenderScale"));
 
             string[] liveIds =
             {
