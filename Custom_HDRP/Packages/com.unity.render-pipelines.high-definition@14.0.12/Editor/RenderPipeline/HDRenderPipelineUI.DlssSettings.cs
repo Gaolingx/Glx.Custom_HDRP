@@ -19,8 +19,6 @@ namespace UnityEditor.Rendering.HighDefinition
             "Canonical DLSS quality preset shared by DLSS-SR and DLSS-RR. Custom Scale still uses this preset for the SDK model and allowed range.");
         static readonly GUIContent s_DlssCustomScale = EditorGUIUtility.TrTextContent("Render Scale",
             "Explicit render scale in (0, 1] used in Custom Scale mode.");
-        static readonly GUIContent s_DlssCustomScaleNumber = EditorGUIUtility.TrTextContent("Scale Value",
-            "Explicit render scale value in (0, 1].");
         static readonly GUIContent s_DlssInjectionPoint = EditorGUIUtility.TrTextContent("Injection Point",
             "The injection point at which to apply DLSS Super Resolution upscaling.");
         static readonly GUIContent s_DlssRRPreset = EditorGUIUtility.TrTextContent("RR Model Preset",
@@ -88,14 +86,12 @@ namespace UnityEditor.Rendering.HighDefinition
                     using (new EditorGUI.IndentLevelScope())
                     {
                         float custom = pipeline.dlssResolutionCustomScale.floatValue;
+                        float clamped = Mathf.Clamp(custom, 0.01f, 1f);
                         EditorGUI.showMixedValue = pipeline.dlssResolutionCustomScale.hasMultipleDifferentValues;
-                        float slider = EditorGUILayout.Slider(s_DlssCustomScale, Mathf.Clamp(custom, 0.01f, 1f), 0.01f, 1f);
+                        float slider = EditorGUILayout.Slider(s_DlssCustomScale, clamped, 0.01f, 1f);
                         EditorGUI.showMixedValue = false;
-                        if (!Mathf.Approximately(slider, Mathf.Clamp(custom, 0.01f, 1f)))
-                            pipeline.dlssResolutionCustomScale.floatValue = Mathf.Round(slider * 100f) / 100f;
-                        float typed = EditorGUILayout.DelayedFloatField(s_DlssCustomScaleNumber, pipeline.dlssResolutionCustomScale.floatValue);
-                        if (!Mathf.Approximately(typed, pipeline.dlssResolutionCustomScale.floatValue))
-                            pipeline.dlssResolutionCustomScale.floatValue = typed;
+                        if (!Mathf.Approximately(slider, clamped))
+                            pipeline.dlssResolutionCustomScale.floatValue = slider;
                     }
                 }
 
