@@ -611,10 +611,6 @@ namespace UnityEditor.Rendering.HighDefinition
                             serialized.Apply();
                         }
                     }
-                    else
-                    {
-                        EditorGUILayout.HelpBox(L10n.Tr("DLSS Ray Reconstruction requires Windows D3D12, Ray Tracing with SSR and SSGI, and an eligible primary Game camera with post-processing. If any requirement or backend is missing, rendering falls back to Classic."), MessageType.Info);
-                    }
                 }
                 else
                 {

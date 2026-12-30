@@ -192,12 +192,12 @@ namespace UnityEditor.Rendering.HighDefinition
             if (ok)
             {
                 string multiplier = inputW > 0 ? (output.x / (float)inputW).ToString("F2") : "0";
-                string preview = $"output={output.x}x{output.y} -> input={inputW}x{inputH} ({multiplier}x)";
+                string preview = $"{output.x}x{output.y} -> {inputW}x{inputH} ({multiplier}x)";
                 if (hasRange)
-                    preview += $" | allowed={range.MinWidth}x{range.MinHeight}..{range.MaxWidth}x{range.MaxHeight}";
-                else
-                    preview += " | SDK allowed range estimated";
-                EditorGUILayout.HelpBox(preview + (estimated ? " | " + rangeText : string.Empty), MessageType.Info);
+                    preview += $", allowed {range.MinWidth}x{range.MinHeight}..{range.MaxWidth}x{range.MaxHeight}";
+                else if (estimated)
+                    preview += " (estimated)";
+                EditorGUILayout.HelpBox(preview, MessageType.Info);
             }
             else
             {
@@ -219,9 +219,6 @@ namespace UnityEditor.Rendering.HighDefinition
                     !defaultService.TryGetCoverageProfile(0, out _, out int defaultCode, out string defaultReason))
                     EditorGUILayout.HelpBox($"RR coverage rejected ({defaultCode}): {defaultReason}", MessageType.Error);
             }
-            if (estimated && ok)
-                EditorGUILayout.HelpBox("Edit Mode status only reports structural errors and nominal sizes; the runtime SDK query is authoritative.",
-                    MessageType.None);
         }
 
         static string ValidateInlineProfile(SerializedRenderPipelineSettings pipeline)
