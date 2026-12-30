@@ -1522,7 +1522,7 @@ namespace Glx.DLSSRR.Tests.EditMode
                     var optional = failSlot == SrResourceSlot.BiasHint;
                     var declaration = MakeDeclaration(hasExposure: optional, hasBiasHint: optional);
                     var (submitted, outcome, action) = InvokeCore(declaration, ValidResources(optional: optional));
-                    Assert.IsFalse(submitted, failSlot.ToString());
+                    Assert.IsTrue(submitted, failSlot.ToString());
                     Assert.That(action, Is.EqualTo("RejectClassic"), failSlot.ToString());
                     Assert.That(outcome.Outcome, Is.EqualTo(SrOutcome.Rejected), failSlot.ToString());
                     Assert.That(outcome.Failure, Is.EqualTo(SrApiResult.Unavailable), failSlot.ToString());

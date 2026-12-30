@@ -265,11 +265,11 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPV
                 Check("classic baseline", DlssRRRequestedMode.Off, DlssResolutionPreset.Quality, 0, 0, 1440, 810, false);
                 Check("measured Quality size replay", DlssRRRequestedMode.RayReconstruction, DlssResolutionPreset.Quality, 1280, 720, 1280, 720, true);
                 Check("DLAA size replay", DlssRRRequestedMode.RayReconstruction, DlssResolutionPreset.DLAA, 1920, 1080, 1920, 1080, true);
-                Check("unrepresentable size", DlssRRRequestedMode.RayReconstruction, DlssResolutionPreset.Quality, 1279, 720, 1440, 810, false);
+                Check("unpinnable size", DlssRRRequestedMode.RayReconstruction, DlssResolutionPreset.Quality, 1280, 600, 1440, 810, false);
                 var rejected = service.GetCameraSnapshot(camera.GetInstanceID());
                 Assert.AreEqual(DlssRRAvailability.Unsupported, rejected.Availability);
                 Assert.AreEqual(-1, rejected.FailureCode);
-                StringAssert.Contains("output=1920x1080 input=1279x720", rejected.FailureReason);
+                StringAssert.Contains("output=1920x1080 input=1280x600", rejected.FailureReason);
                 Check("RR retry", DlssRRRequestedMode.RayReconstruction, DlssResolutionPreset.DLAA, 1920, 1080, 1920, 1080, true);
                 Check("Off restored", DlssRRRequestedMode.Off, DlssResolutionPreset.DLAA, 0, 0, 1440, 810, false);
             }
