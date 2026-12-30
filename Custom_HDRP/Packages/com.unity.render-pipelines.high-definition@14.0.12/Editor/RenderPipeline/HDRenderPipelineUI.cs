@@ -623,8 +623,6 @@ namespace UnityEditor.Rendering.HighDefinition
                             serialized.Apply();
                         }
                     }
-                    if (!drs.enableDLSS.hasMultipleDifferentValues && !HDRenderPipeline.StreamlineSRBackendReady)
-                        EditorGUILayout.HelpBox(L10n.Tr("DLSS Super Resolution is enabled on this asset, but this host has no usable Streamline SR execution backend. HDRP keeps its configured upscaler."), MessageType.Info);
                 }
                 return;
             }
