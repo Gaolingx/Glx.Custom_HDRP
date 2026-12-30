@@ -242,6 +242,22 @@ namespace Glx.DLSSRR.Editor
                 return false;
             }
 
+            if (EditorStreamlineJointSession.IsReady(out ulong jointGen))
+            {
+                if (!ctx.HostResetDone)
+                {
+                    int stopFeature = EditorStreamlineJointSession.StopFeatureOnce(jointGen);
+                    if (stopFeature == PendingStatus) return false;
+                    CheckNative(stopFeature, "stop RR feature on joint session during recovery");
+                    ctx.SdkDone = ctx.PresentStopped = ctx.HostResetDone = true;
+                    ctx.SdkStopStaged = false;
+                }
+                var jointSnap = ReadRecoverySnapshot();
+                Require(jointSnap.regTicket == 0 && jointSnap.allocHandle == 0,
+                    "native RR feature state is not clean after joint stop_feature.");
+                return true;
+            }
+
             if (!ctx.SdkDone)
             {
                 if (snap.sdkEndId < 0)

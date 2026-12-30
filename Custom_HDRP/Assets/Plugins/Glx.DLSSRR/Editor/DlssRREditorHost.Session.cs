@@ -54,9 +54,7 @@ namespace Glx.DLSSRR.Editor
             readonly Scene m_ActiveScene;
 
             ulong m_Generation;
-            int m_SdkStartId = -1;
             IntPtr m_Hwnd;
-            bool m_ObservationIssued;
             Camera m_Camera;
             HDAdditionalCameraData m_Hd;
             int m_CameraId;
@@ -226,6 +224,18 @@ namespace Glx.DLSSRR.Editor
                     s_Backend = null;
                     m_RestoreCamera?.Invoke();
                     m_RestoreCamera = null;
+                    try
+                    {
+                        var release = EditorStreamlineJointSession.StopFeature(m_Generation);
+                        try { while (release.MoveNext()) { } }
+                        finally { (release as IDisposable)?.Dispose(); }
+                        HostResetStatus = 0;
+                        PresentRestoreStatus = 0;
+                    }
+                    catch (Exception cleanup)
+                    {
+                        s_CleanupError = (s_CleanupError ?? string.Empty) + " Joint feature release: " + cleanup.Message;
+                    }
                     if (HostResetStatus == 0)
                         m_Service.TryInstallBackend(new DeferredBackend(), out _);
                 }
@@ -291,83 +301,19 @@ namespace Glx.DLSSRR.Editor
                 m_RenderedPipeline = RenderPipelineManager.currentPipeline;
                 Require(m_RenderedPipeline is HDRenderPipeline, "The scene did not render through HDRP.");
 
-                State = "ObservingDevice";
-                var observation = glx_rr_editor_host_observation_event(out var observationId, out m_Generation);
-                Require(observation != IntPtr.Zero && m_Generation != 0 && observationId >= 0,
-                    "Native Editor device observation is unavailable.");
-                m_ObservationIssued = true;
-                Issue(observation, observationId, m_Generation);
-                int status;
-                ulong observed;
-                while ((status = glx_rr_get_host_device_generation(out observed)) == PendingStatus || status == 2)
-                {
-                    SyncTargetSize();
-                    yield return null;
-                }
-                CheckNative(status, "device observation fence");
-                Require(observed == m_Generation, "Unity changed its D3D12 device generation.");
-
-                for (int attempt = 1; ; ++attempt)
-                {
-                    while ((m_Hwnd = FindUnityMainWindow()) == IntPtr.Zero)
-                    {
-                        SyncTargetSize();
-                        yield return null;
-                    }
-                    SyncTargetSize();
-                    var logName = attempt == 1 ? "Dxgi.csv" : $"Dxgi-{attempt}.csv";
-                    CheckNative(glx_rr_editor_host_present_observe(m_Generation, m_Hwnd,
-                        Path.Combine(HostLogDirectory, logName)), "arm Present observation");
-                    while ((status = glx_rr_editor_host_present_candidate(m_Generation)) == PendingStatus)
-                    {
-                        SyncTargetSize();
-                        yield return null;
-                    }
-                    if (status == UnavailableStatus && attempt < 3)
-                    {
-                        yield return null;
-                        continue;
-                    }
-                    CheckNative(status, "Present candidate");
-                    break;
-                }
-
-                State = "StartingSdk";
-                var config = new InitDesc { size = (uint)Marshal.SizeOf<InitDesc>(), logLevel = 2 };
-                IntPtr startCallback;
-                int sdkStartId;
+                State = "EnsuringJointSdk";
+                var joint = EditorStreamlineJointSession.EnsureStarted(m_Plugins);
                 try
                 {
-                    config.plugins = Marshal.StringToCoTaskMemUTF8(m_Plugins);
-                    config.logs = Marshal.StringToCoTaskMemUTF8(HostLogDirectory);
-                    config.app = Marshal.StringToCoTaskMemUTF8("0");
-                    config.engine = Marshal.StringToCoTaskMemUTF8(Application.unityVersion);
-                    CheckNative(glx_rr_editor_host_stage_sdk_start_v2(m_Generation, config, out var startEventId,
-                        out sdkStartId, out startCallback), "stage SDK start");
-                    s_SrFenceSdkIssued = true;
-                    Issue(startCallback, startEventId, (ulong)sdkStartId);
+                    while (joint.MoveNext())
+                    {
+                        SyncTargetSize();
+                        yield return null;
+                    }
                 }
-                finally
-                {
-                    Marshal.FreeCoTaskMem(config.plugins);
-                    Marshal.FreeCoTaskMem(config.logs);
-                    Marshal.FreeCoTaskMem(config.app);
-                    Marshal.FreeCoTaskMem(config.engine);
-                }
-                m_SdkStartId = sdkStartId;
-                ulong startTarget, startCompleted;
-                while ((status = glx_rr_editor_host_sdk_result_v2(m_Generation, sdkStartId, out startTarget, out startCompleted)) == PendingStatus)
-                {
-                    SyncTargetSize();
-                    yield return null;
-                }
-                CheckNative(status, "SDK start fence");
-                Require(startTarget != 0 && startCompleted >= startTarget && startCompleted != ulong.MaxValue,
-                    "Invalid SDK start fence receipt.");
-                SdkStartTarget = startTarget;
-                SyncTargetSize();
-                CheckNative(glx_rr_editor_host_present_candidate(m_Generation), "Present candidate after resize");
-                Require(FindUnityMainWindow() == m_Hwnd, "Unity Editor main window changed.");
+                finally { (joint as IDisposable)?.Dispose(); }
+                m_Generation = EditorStreamlineJointSession.DeviceGeneration;
+                m_Hwnd = FindUnityMainWindow();
             }
 
             const double BackpressureTimeoutSeconds = 0.1;
@@ -610,18 +556,20 @@ namespace Glx.DLSSRR.Editor
                 State = "Stopping";
                 using (var resources = DrainResources(m_Backend))
                     while (resources.MoveNext()) yield return null;
-                if (m_ObservationIssued)
+                State = "ReleasingFeature";
+                var stop = EditorStreamlineJointSession.StopFeature(m_Generation);
+                try
                 {
-                    int status;
-                    ulong observed;
-                    while ((status = glx_rr_get_host_device_generation(out observed)) == PendingStatus || status == 2)
+                    while (stop.MoveNext())
+                    {
+                        EditorApplication.QueuePlayerLoopUpdate();
                         yield return null;
-                    CheckNative(status, "drain device observation");
-                    Require(observed == m_Generation, "Unity changed its D3D12 device generation during retirement.");
+                    }
                 }
-                using (var stop = ShutdownSdk(m_Generation, m_SdkStartId))
-                    while (stop.MoveNext()) yield return null;
-                RestoreHost();
+                finally { (stop as IDisposable)?.Dispose(); }
+                HostResetStatus = 0;
+                PresentRestoreStatus = 0;
+                m_Service.SetPipelineRRSettings(false, false, m_Service.RequestedQuality, m_Service.RequestedPreset);
             }
         }
     }

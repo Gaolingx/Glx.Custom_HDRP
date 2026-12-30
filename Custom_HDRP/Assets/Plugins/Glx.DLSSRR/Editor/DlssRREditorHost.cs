@@ -140,7 +140,8 @@ namespace Glx.DLSSRR.Editor
                     RequestStop("RR is no longer requested");
             }
             else if (!s_LastPipelineAllowsRR ||
-                (s_WaitingForSrRetirement && DlssSREditorHost.RrHandoffState != SrTransitionState.DrainingSafe))
+                (s_WaitingForSrRetirement && DlssSREditorHost.RrHandoffState != SrTransitionState.DrainingSafe &&
+                 RrHostRetirementFence.State == SrTransitionState.Ready))
                 StartIfAllowed();
             s_LastPipelineAllowsRR = allows;
         }
@@ -350,24 +351,14 @@ namespace Glx.DLSSRR.Editor
             if (s_SrRetirementFence == null || RrHostRetirementFence.State == SrTransitionState.UnknownOrFaulted)
             {
                 bool faulted = RrHostRetirementFence.State == SrTransitionState.UnknownOrFaulted;
+                s_WaitingForSrRetirement = !faulted;
                 Debug.LogWarning(faulted
                     ? "[Glx.DLSSRR] Editor RR host not started: the previous RR Streamline session retirement is faulted or unverified. Restart the Editor before retrying."
                     : "[Glx.DLSSRR] Editor RR host not started: the previous Streamline session is still draining or its reservation is held.");
                 return;
             }
             ApplyNativeInfoQueueLogging(true);
-            try
-            {
-                RestoreHost();
-            }
-            catch (Exception cleanup)
-            {
-                RrHostRetirementFence.Complete(s_SrRetirementFence, false);
-                s_SrRetirementFence = null;
-                SessionState.SetBool(RrRetirementUnverifiedKey, true);
-                Debug.LogWarning("[Glx.DLSSRR] Resetting stale native Editor RR host state failed: " + cleanup.Message);
-                return;
-            }
+            HostResetStatus = PresentRestoreStatus = 0;
 
             Error = s_CleanupError = null;
             State = "Starting";

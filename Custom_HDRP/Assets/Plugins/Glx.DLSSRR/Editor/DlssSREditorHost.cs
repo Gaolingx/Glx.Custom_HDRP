@@ -44,14 +44,15 @@ namespace Glx.DLSSRR.Editor
         [DllImport(Dll)] static extern int glx_rr_get_last_error([Out] byte[] buffer, uint size);
 
         static IEnumerator s_Run;
+        static IEnumerator s_OrphanCleanup;
         static DlssSRHostBackend s_Backend;
         static DlssSRRuntimeService s_Service;
-        static bool s_ReloadLocked, s_QuitRequested, s_StopRequested, s_Running, s_CleaningUp, s_ObservationIssued, s_RunIsCleanup;
+        static bool s_ReloadLocked, s_QuitRequested, s_StopRequested, s_Running, s_CleaningUp, s_RunIsCleanup;
         static string s_StopReason;
         static ulong s_Generation;
         static double s_RetryNotBefore;
 
-        public static bool Active => s_Running || s_Run != null || s_CleaningUp;
+        public static bool Active => s_Running || s_Run != null || s_CleaningUp || s_OrphanCleanup != null;
         public static string State { get; private set; } = "Idle";
         public static string Error { get; private set; }
 
@@ -64,7 +65,11 @@ namespace Glx.DLSSRR.Editor
             EditorApplication.wantsToQuit += OnWantsToQuit;
             if (SessionState.GetBool(QuarantinedKey, false))
                 Debug.LogWarning("[Glx.DLSSRR] SR Editor host is disabled until the Editor restarts: the previous Streamline SR session did not retire safely.");
+            if (glx_sr_joint_active_session_v1(out ulong orphanSession, out ulong orphanDevice) == 0 && orphanSession != 0)
+                s_OrphanCleanup = CleanupOrphanedNativeSession(orphanSession, orphanDevice);
         }
+
+        [DllImport(Dll)] static extern int glx_sr_joint_active_session_v1(out ulong sessionGeneration, out ulong deviceGeneration);
 
         static HDRenderPipelineAsset ActivePipeline() =>
             (QualitySettings.renderPipeline ?? GraphicsSettings.currentRenderPipeline) as HDRenderPipelineAsset;
@@ -72,7 +77,10 @@ namespace Glx.DLSSRR.Editor
         internal static bool ActivePipelineAllowsSR()
         {
             var pipeline = ActivePipeline();
-            return pipeline && pipeline.currentPlatformRenderPipelineSettings.dynamicResolutionSettings.enableDLSS;
+            if (!pipeline) return false;
+            var settings = pipeline.currentPlatformRenderPipelineSettings;
+            return settings.dynamicResolutionSettings.enableDLSS &&
+                !(settings.allowDLSSRayReconstruction && settings.allowDLSSRRPresent);
         }
 
         internal static SrTransitionState RrHandoffState => Active ? SrTransitionState.DrainingSafe :
@@ -157,7 +165,7 @@ namespace Glx.DLSSRR.Editor
         static void StartIfAllowed()
         {
             if (!Application.isPlaying || !EditorApplication.isPlayingOrWillChangePlaymode) return;
-            if (s_Run != null || s_Running || s_CleaningUp || s_StopRequested || s_QuitRequested) return;
+            if (s_Run != null || s_OrphanCleanup != null || s_Running || s_CleaningUp || s_StopRequested || s_QuitRequested) return;
             if (EditorApplication.timeSinceStartup < s_RetryNotBefore) return;
             if (Application.isBatchMode) return;
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12)
@@ -186,7 +194,6 @@ namespace Glx.DLSSRR.Editor
             Error = null;
             s_StopReason = null;
             s_StopRequested = false;
-            s_ObservationIssued = false;
             s_Generation = 0;
             EditorApplication.LockReloadAssemblies();
             s_ReloadLocked = true;
@@ -203,6 +210,19 @@ namespace Glx.DLSSRR.Editor
 
         static void Tick()
         {
+            if (s_OrphanCleanup != null)
+            {
+                bool moved;
+                try { moved = s_OrphanCleanup.MoveNext(); }
+                catch (Exception error)
+                {
+                    Debug.LogWarning("[Glx.DLSSRR] Orphan SR session cleanup after domain reload failed: " + error.Message);
+                    s_OrphanCleanup = null;
+                    return;
+                }
+                if (moved) return;
+                s_OrphanCleanup = null;
+            }
             if (s_Run != null)
             {
                 bool cleanupRun = s_RunIsCleanup;
@@ -334,71 +354,48 @@ namespace Glx.DLSSRR.Editor
             Graphics.ExecuteCommandBuffer(commands);
         }
 
+        static IEnumerator CleanupOrphanedNativeSession(ulong sessionGeneration, ulong deviceGeneration)
+        {
+            var support = new SrSupportV1 { header = NativeSR.Header<SrSupportV1>(), featureKind = 1 };
+            NativeSR.glx_sr_query_support_v1(sessionGeneration, 1, ref support);
+            var backend = new DlssSRHostBackend(sessionGeneration, deviceGeneration, SrHostScope.AdmittedEditor,
+                (SrAvailability)support.availability, (SrApiResult)support.reasonCode, support.sdkMajor, support.sdkMinor, support.sdkPatch,
+                message => Debug.LogWarning("[Glx.DLSSRR] " + message));
+            var shutdown = backend.Shutdown((float)StopDeadlineSeconds);
+            while (true)
+            {
+                bool moved = shutdown.MoveNext();
+                if (!moved) break;
+                EditorApplication.QueuePlayerLoopUpdate();
+                yield return shutdown.Current;
+            }
+            if (!backend.SessionClosed) throw new InvalidOperationException("Orphan SR logical session did not close cleanly.");
+            backend.Dispose();
+            SessionState.EraseBool("Glx.DLSSSR.UnitySessionReserved");
+            Debug.Log("[Glx.DLSSRR] Closed the interrupted SR logical session after domain reload; joint Streamline session retained.");
+        }
+
         static IEnumerator Run()
         {
-            State = "Preparing";
-            string logDirectory = Path.Combine(Application.temporaryCachePath, "GlxDLSSRR",
-                $"EditorSRHost-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(logDirectory);
-            Debug.Log($"[Glx.DLSSRR] Editor SR host log directory: {logDirectory}");
-            try { glx_rr_editor_host_present_stop(); }
-            catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR] Editor SR stale Present stop: " + error.Message); }
-            int resetStatus;
-            try { resetStatus = glx_rr_editor_host_reset(); }
-            catch (Exception error) { throw new InvalidOperationException("Resetting stale native Editor SR host state failed: " + error.Message); }
-            CheckNative(resetStatus, "reset Editor SR host state");
-
-            State = "ObservingDevice";
-            var observation = glx_rr_editor_host_observation_event(out var observationId, out s_Generation);
-            Require(observation != IntPtr.Zero && s_Generation != 0 && observationId >= 0,
-                "Native Editor device observation is unavailable.");
-            s_ObservationIssued = true;
-            Issue(observation, observationId, s_Generation);
-            double deadline = EditorApplication.timeSinceStartup + StartupDeadlineSeconds;
-            int status;
-            ulong observed;
-            while ((status = glx_rr_get_host_device_generation(out observed)) == PendingStatus || status == 2)
+            State = "EnsuringJointSdk";
+            string plugins = PluginDirectory;
+            var joint = EditorStreamlineJointSession.EnsureStarted(plugins);
+            try
             {
-                if (EditorApplication.timeSinceStartup >= deadline)
-                    throw new TimeoutException("Editor device observation timed out.");
-                if (s_StopRequested) yield break;
-                yield return null;
-            }
-            CheckNative(status, "device observation fence");
-            Require(observed == s_Generation, "Unity changed its D3D12 device generation during observation.");
-
-            State = "ArmingPresent";
-            IntPtr window;
-            while ((window = FindUnityMainWindow()) == IntPtr.Zero)
-            {
-                if (EditorApplication.timeSinceStartup >= deadline)
-                    throw new TimeoutException("Unity Editor main window unavailable for SR Present observation.");
-                if (s_StopRequested) yield break;
-                yield return null;
-            }
-            for (int attempt = 1; ; ++attempt)
-            {
-                var logName = attempt == 1 ? "Dxgi.csv" : $"Dxgi-{attempt}.csv";
-                CheckNative(glx_rr_editor_host_present_observe(s_Generation, window, Path.Combine(logDirectory, logName)),
-                    "arm Present observation");
-                while ((status = glx_rr_editor_host_present_candidate(s_Generation)) == PendingStatus)
+                double deadline = EditorApplication.timeSinceStartup + StartupDeadlineSeconds;
+                while (joint.MoveNext())
                 {
                     if (EditorApplication.timeSinceStartup >= deadline)
-                        throw new TimeoutException("Editor Present candidate timed out.");
+                        throw new TimeoutException("Joint Streamline session startup timed out.");
                     if (s_StopRequested) yield break;
                     yield return null;
                 }
-                if (status == UnavailableStatus && attempt < 3)
-                {
-                    yield return null;
-                    continue;
-                }
-                CheckNative(status, "Present candidate");
-                break;
             }
+            finally { (joint as IDisposable)?.Dispose(); }
+            s_Generation = EditorStreamlineJointSession.DeviceGeneration;
+            Debug.Log($"[Glx.DLSSRR] Editor SR opening logical session on joint Streamline session (device={s_Generation}).");
 
             State = "OpeningSession";
-            string plugins = PluginDirectory;
             string engineVersion = Application.unityVersion;
             IntPtr root = Marshal.StringToCoTaskMemUTF8(plugins);
             IntPtr engine = Marshal.StringToCoTaskMemUTF8(engineVersion);
@@ -487,20 +484,6 @@ namespace Glx.DLSSRR.Editor
                 s_Service = null;
             }
             s_Backend = null;
-            try { CheckNative(glx_rr_editor_host_present_stop(), "restore native Present entrypoints"); }
-            catch (Exception error)
-            {
-                Error = (Error ?? string.Empty) + " " + error.Message;
-                Debug.LogError("[Glx.DLSSRR] Editor SR Present restore failed: " + error.Message);
-                SessionState.SetBool(QuarantinedKey, true);
-            }
-            try { CheckNative(glx_rr_editor_host_reset(), "reset Editor SR host state"); }
-            catch (Exception error)
-            {
-                Error = (Error ?? string.Empty) + " " + error.Message;
-                Debug.LogError("[Glx.DLSSRR] Editor SR host reset failed: " + error.Message);
-                SessionState.SetBool(QuarantinedKey, true);
-            }
             State = string.IsNullOrEmpty(Error) ? "Stopped" : "Failed";
             if (string.IsNullOrEmpty(Error))
                 Debug.Log("[Glx.DLSSRR] Editor SR host stopped.");
@@ -508,7 +491,6 @@ namespace Glx.DLSSRR.Editor
                 s_RetryNotBefore = EditorApplication.timeSinceStartup + 2.0;
             s_StopRequested = false;
             s_StopReason = null;
-            s_ObservationIssued = false;
             s_Generation = 0;
             s_CleaningUp = false;
             if (s_QuitRequested)

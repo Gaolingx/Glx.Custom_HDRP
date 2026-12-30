@@ -505,6 +505,9 @@ int stop();
 }
 extern "C" bool glx_sr_host_unity_snapshot(IUnityGraphicsD3D12v8** d3d, uint64_t* generation, int* eventBase);
 extern "C" void srHostBridgeDevice(IUnityGraphicsD3D12v8* api, int base, uint64_t generation) noexcept;
+#ifdef GLX_RR_EDITOR_DEV_HOST
+extern "C" bool glx_editor_joint_sdk_table(void** outTable);
+#endif
 
 namespace {
 using Microsoft::WRL::ComPtr;
@@ -593,7 +596,7 @@ struct Host {
     PFun_slSetTagForFrame* setTag{};
     PFun_slEvaluateFeature* evaluate{};
     PFun_slFreeResources* freeResources{};
-    bool sdkInitialized{}, commonOpened{};
+    bool sdkInitialized{}, commonOpened{}, jointSession{};
 };
 
 std::mutex hostGate;
@@ -710,10 +713,17 @@ void unloadSdk(Host& h) noexcept
     h.freeResources = nullptr;
     h.sdkInitialized = false;
     h.commonOpened = false;
+    h.jointSession = false;
 }
 
 uint32_t shutdownSdk(Host& h) noexcept
 {
+#ifdef GLX_RR_EDITOR_DEV_HOST
+    if (h.jointSession) {
+        h.sdkInitialized = false;
+        return GLX_SR_OK;
+    }
+#endif
     if (h.commonOpened) {
         if (editorPresent::closeSdkCommon() > 2) {
             h.faulted = true;
@@ -785,6 +795,27 @@ bool openSdkLocked(Host& h, IUnityGraphicsD3D12v8* d3d, const SrSessionOpenV1& r
         h.deviceGeneration = generation;
         h.sessionDeviceGeneration = generation;
 
+        sl::Result r = sl::Result::eOk;
+#ifdef GLX_RR_EDITOR_DEV_HOST
+        void* table[10]{};
+        if (!glx_editor_joint_sdk_table(table)) {
+            failure = GLX_SR_UNAVAILABLE;
+            return false;
+        }
+        h.getToken = reinterpret_cast<PFun_slGetNewFrameToken*>(table[0]);
+        h.setConstants = reinterpret_cast<PFun_slSetConstants*>(table[1]);
+        h.setTag = reinterpret_cast<PFun_slSetTagForFrame*>(table[2]);
+        h.evaluate = reinterpret_cast<PFun_slEvaluateFeature*>(table[3]);
+        h.freeResources = reinterpret_cast<PFun_slFreeResources*>(table[4]);
+        h.requirements = reinterpret_cast<PFun_slGetFeatureRequirements*>(table[5]);
+        h.support = reinterpret_cast<PFun_slIsFeatureSupported*>(table[6]);
+        h.version = reinterpret_cast<PFun_slGetFeatureVersion*>(table[7]);
+        h.optimal = reinterpret_cast<PFun_slDLSSGetOptimalSettings*>(table[8]);
+        h.setOptions = reinterpret_cast<PFun_slDLSSSetOptions*>(table[9]);
+        h.jointSession = true;
+        h.sdkInitialized = true;
+        h.commonOpened = false;
+#else
         wchar_t path[MAX_PATH]{};
         for (size_t i = 0; i < binaryCount; ++i) {
             const int written = swprintf_s(path, L"%s\\%s", h.directory.c_str(), binaries[i].name);
@@ -837,7 +868,7 @@ bool openSdkLocked(Host& h, IUnityGraphicsD3D12v8* d3d, const SrSessionOpenV1& r
         prefs.renderAPI = sl::RenderAPI::eD3D12;
         prefs.flags = sl::PreferenceFlags::eDisableCLStateTracking | sl::PreferenceFlags::eUseManualHooking |
             sl::PreferenceFlags::eUseFrameBasedResourceTagging;
-        sl::Result r = h.init(prefs, sl::kSDKVersion);
+        r = h.init(prefs, sl::kSDKVersion);
         if (r != sl::Result::eOk) {
             failure = GLX_SR_UNAVAILABLE;
             return false;
@@ -857,6 +888,7 @@ bool openSdkLocked(Host& h, IUnityGraphicsD3D12v8* d3d, const SrSessionOpenV1& r
         r = h.resolve(kFeature, "slDLSSSetOptions", address);
         if (r != sl::Result::eOk || !address) { failure = GLX_SR_UNAVAILABLE; return false; }
         h.setOptions = reinterpret_cast<PFun_slDLSSSetOptions*>(address);
+#endif
 
         sl::FeatureRequirements reqs{};
         r = h.requirements(kFeature, reqs);
@@ -899,7 +931,7 @@ bool openSdkLocked(Host& h, IUnityGraphicsD3D12v8* d3d, const SrSessionOpenV1& r
         h.availability = availability;
         h.reasonCode = reason;
 
-        if (availability == GLX_SR_AVAILABILITY_AVAILABLE) {
+        if (availability == GLX_SR_AVAILABILITY_AVAILABLE && !h.jointSession) {
             const int common = editorPresent::openSdkCommon();
             if (common != 0) {
                 failure = GLX_SR_UNAVAILABLE;
@@ -1293,6 +1325,7 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_session_open_v1(const SrSessio
     h.frame = {};
     h.release = {};
     h.close = {};
+    h.jointSession = false;
     h.closedSession = h.closedDevice = 0;
     h.closedTicket = 0;
     h.closedResult = {};
@@ -1714,6 +1747,17 @@ extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_force_reset_v1(void)
     std::lock_guard<std::mutex> lock(hostGate);
     return host.initialized || host.faulted || host.module ? GLX_SR_INVALID_STATE : GLX_SR_OK;
 }
+
+#ifdef GLX_RR_EDITOR_DEV_HOST
+extern "C" GLX_SR_API uint32_t GLX_SR_CALL glx_sr_joint_active_session_v1(uint64_t* outSession, uint64_t* outDevice)
+{
+    if (!outSession || !outDevice) return GLX_SR_INVALID_ARGUMENT;
+    std::lock_guard<std::mutex> lock(hostGate);
+    *outSession = host.initialized ? host.sessionGeneration : 0;
+    *outDevice = host.initialized ? host.deviceGeneration : 0;
+    return host.initialized ? GLX_SR_OK : GLX_SR_NOT_INITIALIZED;
+}
+#endif
 #else // GLX_SR_HOST
 uint32_t GLX_SR_CALL glx_sr_session_open_v1(const SrSessionOpenV1* request, SrSessionStateV1* state)
 {

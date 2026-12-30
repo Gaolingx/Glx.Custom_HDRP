@@ -576,7 +576,7 @@ bool matchesRetiredNgx(HMODULE module)
 }
 #endif
 
-Status start(const GlxRRInitDesc& d)
+Status start(const GlxRRInitDesc& d, bool joint = false)
 {
     auto& s = session;
     uint32_t appId{};
@@ -631,8 +631,14 @@ Status start(const GlxRRInitDesc& d)
     p.numPathsToPlugins = 1;
     p.pathToLogsAndData = *s.logs ? s.logs : s.directory;
     p.logLevel = static_cast<sl::LogLevel>(d.logLevel);
-    p.featuresToLoad = &feature;
-    p.numFeaturesToLoad = 1;
+    static const sl::Feature jointFeatures[] = { sl::kFeatureDLSS, sl::kFeatureDLSS_RR };
+    if (joint) {
+        p.featuresToLoad = jointFeatures;
+        p.numFeaturesToLoad = _countof(jointFeatures);
+    } else {
+        p.featuresToLoad = &feature;
+        p.numFeaturesToLoad = 1;
+    }
     p.applicationId = appId;
     p.engine = sl::EngineType::eUnity;
     p.engineVersion = s.engine;
@@ -800,7 +806,12 @@ struct EditorSdkSession {
     EditorSdkEvent begin, end;
     std::string plugins, logs, app, engine;
     uint32_t logLevel{};
+    bool joint{};
 } editorSdk;
+#ifdef GLX_RR_EDITOR_DEV_HOST
+bool g_JointSdkStarted{};
+uint64_t g_JointSdkDeviceGen{};
+#endif
 // Protected by Guard. Reserve both tickets at start so exhaustion cannot strand a live SDK.
 // The start ticket also names the session; neither ticket is recycled by host reset.
 int32_t lastEditorSdkTicket{};
@@ -848,7 +859,7 @@ Status openEditorSdk(ID3D12Device& device)
     GlxRRInitDesc desc{sizeof(GlxRRInitDesc), editorSdk.plugins.c_str(), editorSdk.logs.c_str(),
         editorSdk.app.c_str(), editorSdk.engine.c_str(), editorSdk.logLevel, 0};
     if (editorPresent::state() != 1) return {GLX_RR_E_UNAVAILABLE, "Editor Present candidate lost before SDK initialization"};
-    auto result = start(desc);
+    auto result = start(desc, editorSdk.joint);
     if (result.code == GLX_RR_OK) {
         session.luid = device.GetAdapterLuid();
         result = classify(session.bind(&device));
@@ -893,8 +904,15 @@ void UNITY_INTERFACE_API editorSdkRenderEvent(int id, void* data) noexcept
             SUCCEEDED(state.commandList->GetDevice(IID_PPV_ARGS(owner.GetAddressOf()))) && owner.Get() == h.device.Get()) {
             operation.fenceTarget = next;
             try {
-                if (isStart) result = openEditorSdk(*h.device.Get());
-                else {
+                if (isStart) {
+                    result = openEditorSdk(*h.device.Get());
+#ifdef GLX_RR_EDITOR_DEV_HOST
+                    if (result.code == GLX_RR_OK && editorSdk.joint) {
+                        g_JointSdkStarted = true;
+                        g_JointSdkDeviceGen = generation;
+                    }
+#endif
+                } else {
                     const auto common = editorPresent::closeSdkCommon();
                     if (common > 2) result = {GLX_RR_E_INTERNAL, "Streamline callbacks did not drain; SDK retained", common};
                     else {
@@ -931,6 +949,7 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_stage_sdk_start
         editorSdk.engine = desc->engineVersion;
     } catch (...) { return GLX_RR_E_INTERNAL; }
     editorSdk.logLevel = desc->logLevel;
+    editorSdk.joint = (desc->flags & 1u) != 0;
     editorSdk.generation = generation;
     *id = editorSdk.begin.id = unityHost.eventId + 1;
     *ticket = editorSdk.begin.ticket = lastEditorSdkTicket + 1;
@@ -1052,6 +1071,45 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_present_stop()
     if (session.module || (editorSdk.begin.id >= 0 && editorSdk.begin.result == GLX_RR_E_PENDING)) return GLX_RR_E_PENDING;
     return editorPresent::stop() ? record({GLX_RR_E_INTERNAL, "Editor Present adapter restore failed"}) : GLX_RR_OK;
 }
+
+#ifdef GLX_RR_EDITOR_DEV_HOST
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_joint_status(uint64_t* outDeviceGeneration,
+    uint64_t* outBeginFenceTarget)
+{
+    Guard lock;
+    if (!outDeviceGeneration || !outBeginFenceTarget) return GLX_RR_E_INVALID_ARG;
+    *outDeviceGeneration = g_JointSdkStarted ? unityHost.generation : 0;
+    *outBeginFenceTarget = editorSdk.begin.fenceTarget;
+    if (!g_JointSdkStarted || !session.module || !session.initialized || !session.bound ||
+        editorPresent::state() != 1 || editorSdk.end.id >= 0) return GLX_RR_E_UNAVAILABLE;
+    return editorPresentDevice(unityHost.generation);
+}
+
+extern "C" bool glx_editor_joint_sdk_table(void** outTable)
+{
+    if (!outTable) return false;
+    Guard lock;
+    if (!g_JointSdkStarted || !session.module || !session.initialized || !session.bound) return false;
+    outTable[0] = reinterpret_cast<void*>(GetProcAddress(session.module, "slGetNewFrameToken"));
+    outTable[1] = reinterpret_cast<void*>(GetProcAddress(session.module, "slSetConstants"));
+    outTable[2] = reinterpret_cast<void*>(GetProcAddress(session.module, "slSetTagForFrame"));
+    outTable[3] = reinterpret_cast<void*>(GetProcAddress(session.module, "slEvaluateFeature"));
+    outTable[4] = reinterpret_cast<void*>(GetProcAddress(session.module, "slFreeResources"));
+    outTable[5] = reinterpret_cast<void*>(session.requirements);
+    outTable[6] = reinterpret_cast<void*>(session.support);
+    outTable[7] = reinterpret_cast<void*>(session.version);
+    void* optimal{};
+    void* options{};
+    if (session.resolve) {
+        session.resolve(sl::kFeatureDLSS, "slDLSSGetOptimalSettings", optimal);
+        session.resolve(sl::kFeatureDLSS, "slDLSSSetOptions", options);
+    }
+    outTable[8] = optimal;
+    outTable[9] = options;
+    return outTable[0] && outTable[1] && outTable[2] && outTable[3] && outTable[4] && outTable[5] && outTable[6] &&
+        outTable[7] && outTable[8] && outTable[9];
+}
+#endif
 #endif
 
 #ifdef GLX_RR_UNITY_HOST_WITNESS
@@ -4045,6 +4103,28 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_end_user_execut
     editorExecutionDevice = 0;
     return GLX_RR_OK;
 }
+
+#ifdef GLX_RR_EDITOR_DEV_HOST
+extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_joint_stop_feature(uint64_t generation)
+{
+    Guard lock;
+    if (!g_JointSdkStarted || !session.module || !session.bound || !session.initialized ||
+        editorPresent::state() != 1) return GLX_RR_E_NOT_INITIALIZED;
+    const auto device = editorPresentDevice(generation);
+    if (device != GLX_RR_OK) return device;
+    if (editorLeaseBusy() || editorAllocation.handle || editorAllocation.started || editorExecSlotsPending() ||
+        (editorGenerations && !editorGenerations->canShutdown(generation))) return GLX_RR_E_PENDING;
+    editorExecutionBudget.reset();
+    editorExecutionDevice = 0;
+    clearEditorExecutionSlots();
+    editorGenerations.reset();
+    editorExposureFences = {};
+    editorRegistration = {};
+    editorAllocation = {};
+    editorSdk.end = {};
+    return GLX_RR_OK;
+}
+#endif
 
 extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_admit_execution_render(uint64_t generation,
     uint32_t ordinal, uint32_t unityFrame, uint32_t rrViewport)
