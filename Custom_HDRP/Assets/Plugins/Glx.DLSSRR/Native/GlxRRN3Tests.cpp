@@ -504,6 +504,24 @@ void editorRunBudget()
     };
     exactLimits(Budget::Stage::R5b, 128, 16);
     exactLimits(Budget::Stage::B2, 2100, 700);
+
+    Budget user;
+    CHECK(!user.admitFrame(1, 1, viewport));
+    CHECK(user.begin(Budget::Stage::User) && user.userOptIn());
+    CHECK(!user.admitFrame(2, 2, viewport));
+    CHECK(user.admitFrame(1, 100, viewport) && user.admitFrame(2, 101, viewport));
+    CHECK(!user.admitFrame(2, 102, viewport) && !user.admitFrame(3, 101, viewport));
+    CHECK(user.permitsFrame(1, 100, viewport) && user.permitsFrame(2, 101, viewport));
+    CHECK(!user.permitsFrame(1, 101, viewport) && !user.permitsFrame(3, 102, viewport));
+    invocations = 0;
+    CHECK(user.evaluate(2, 102, {1, viewport, 3, 101}, sdk) == sl::Result::eErrorInvalidParameter);
+    CHECK(invocations == 1 && user.evaluateCalls() == 1);
+    CHECK(user.permitsFrame(1, 100, viewport) && !user.permitsFrame(2, 101, viewport));
+    CHECK(!user.evaluate(1, 101, {1, viewport, 3, 100}, sdk));
+    CHECK(user.evaluate(1, 103, {1, viewport, 3, 100}, sdk) == sl::Result::eErrorInvalidParameter);
+    CHECK(invocations == 2 && user.evaluateCalls() == 2);
+    CHECK(!user.evaluate(1, 103, {1, viewport, 3, 100}, sdk) && invocations == 2);
+    CHECK(user.admitFrame(3, 102, viewport) && user.permitsFrame(3, 102, viewport));
     std::puts("Editor budget: exact limits, failing callbacks counted, no dry/duplicate/replayed/out-of-lane SDK invocation");
 }
 

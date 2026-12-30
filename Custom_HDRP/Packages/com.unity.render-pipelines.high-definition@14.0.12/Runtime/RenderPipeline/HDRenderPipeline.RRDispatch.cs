@@ -26,9 +26,7 @@ namespace UnityEngine.Rendering.HighDefinition
             var camera = hdCamera.camera;
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
             m_RREditorRegistrationViewport = default;
-            m_RREditorBeforePostAllocation = null;
-            m_RREditorAllocationReadback = null;
-            m_RREditorExecutionReadback = null;
+            m_RREditorStageRequest = default;
             m_RREditorExposureProof = null;
 #endif
             if (m_RRGuideProductionCamera == camera.GetInstanceID())
@@ -40,10 +38,9 @@ namespace UnityEngine.Rendering.HighDefinition
             var editor = (service as DLSSRRRuntimeService)?.EditorRegistration;
             uint viewportId = unchecked((uint)camera.GetInstanceID());
             uint frameIndex = unchecked((uint)Time.frameCount);
-            if (editor != null && ((editor.UsesPipelineScheduling && !editor.IsPipelineFrameAdmitted(viewportId, frameIndex)) ||
-                editor.OwnsAllocationLeaseWithoutCapture(viewportId, frameIndex) ||
-                (editor.BoundExecutionStage == DlssRREditorRegistrationBackend.ExecutionStage.User &&
-                    !editor.OwnsExecutionViewport(viewportId))))
+            if (editor != null && (editor.UsesPipelineScheduling
+                    ? !editor.IsPipelineFrameAdmitted(viewportId, frameIndex)
+                    : editor.OwnsAllocationLeaseWithoutCapture(viewportId, frameIndex)))
                 return DlssRRActiveMode.Off;
 #endif
 
@@ -139,13 +136,17 @@ namespace UnityEngine.Rendering.HighDefinition
                 }
                 if (editor.MatchesAllocation(inputs.viewport.ViewportId, m_RREditorAllocationGeneration, inputs.frameIndex))
                 {
+                    RREditorStageRequest stageRequest = default;
                     bool Stage() => StageRREditorBeforePost(hdCamera, inputs,
-                        (RRProducer)coverage.RequiredProducerMask, editor, exposureProof);
-                    return editor.BoundExecutionStage == DlssRREditorRegistrationBackend.ExecutionStage.User
+                        (RRProducer)coverage.RequiredProducerMask, editor, exposureProof, out stageRequest);
+                    var mode = editor.BoundExecutionStage == DlssRREditorRegistrationBackend.ExecutionStage.User
                         ? RRPreflight.Evaluate(service, inputs, coverage, keepFallbackCandidate: true,
                             retryExposure: editorExposureControl, stageEditorExecution: Stage)
                         : RRPreflight.Evaluate(service, inputs, coverage, () => Stage(),
                             keepFallbackCandidate: true, retryExposure: editorExposureControl);
+                    m_RREditorStageRequest = stageRequest;
+                    m_RREditorExposureProof = stageRequest.exposureProof;
+                    return mode;
                 }
             }
 #endif

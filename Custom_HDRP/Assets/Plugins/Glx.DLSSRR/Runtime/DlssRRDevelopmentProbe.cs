@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -209,7 +210,6 @@ namespace Glx.DLSSRR.Runtime
         enum AllocationHandoff { NotEntered, Unknown, Accepted, Fenced }
         AllocationHandoff allocationHandoff;
         bool attempted, handed, registered, allocationAttempted, allocationCancelled, destroyed, retired;
-        int allocationHandoffEntries;
         int cancellationBoundaryEvent;
         IntPtr cancellationCallback;
         int ticket, releaseTicket;
@@ -217,12 +217,26 @@ namespace Glx.DLSSRR.Runtime
         NativeRRAllocationTickets allocationTickets;
         NativeRRReleaseReceipt releaseReceipt;
         uint admittedOrdinal, admittedFrame, admittedViewport, executionOrdinal, executionFrame;
-        int executionHandoffEntriesBefore;
+        uint nextAdmissionOrdinal;
         ulong executionBoundary;
         int executionTicket;
         bool executionStopped, executionReset;
         float executionPreExposure, executionExposureScale;
         ulong requestedReset, recordedReset, submittedReset;
+
+        public const int MaxInFlight = 2;
+
+        sealed class ExecutionTicket
+        {
+            public bool submitted, handoffAccepted, reset;
+            public uint ordinal, frame, viewport;
+            public int create, allocate, evaluate;
+            public float preExposure, exposureScale;
+        }
+        readonly List<ExecutionTicket> inFlight = new List<ExecutionTicket>();
+        bool UsesExecutionWindow => BoundExecutionStage == ExecutionStage.User && UsesPipelineScheduling;
+        public int InFlightWindowCount => UsesExecutionWindow ? inFlight.Count : (ExecutionAwaitingReceipt ? 1 : 0);
+        public bool InFlightWindowFull => InFlightWindowCount >= MaxInFlight;
 
         public enum ExecutionStage : uint { R5b = 1, B2 = 2, BeforeEvaluate = 3, User = 4 }
 
@@ -236,20 +250,44 @@ namespace Glx.DLSSRR.Runtime
         public void AdmitExecutionRender(uint ordinal, uint unityFrame, uint rrViewport)
         {
             if (!LiveExecution) throw new InvalidOperationException("No live Editor execution session.");
-            Require(NativeRREditorHost.glx_rr_editor_host_admit_execution_render(deviceGeneration, ordinal, unityFrame, rrViewport),
-                "admit camera render");
+            if (UsesExecutionWindow)
+            {
+                inFlight.RemoveAll(e => !e.submitted && e.frame < unityFrame);
+                Require(NativeRREditorHost.glx_rr_editor_host_admit_execution_render(deviceGeneration, ordinal, unityFrame, rrViewport),
+                    "admit camera render");
+                inFlight.Add(new ExecutionTicket { ordinal = ordinal, frame = unityFrame, viewport = rrViewport });
+            }
+            else
+            {
+                Require(NativeRREditorHost.glx_rr_editor_host_admit_execution_render(deviceGeneration, ordinal, unityFrame, rrViewport),
+                    "admit camera render");
+            }
+            if (ordinal > nextAdmissionOrdinal) nextAdmissionOrdinal = ordinal;
             admittedOrdinal = ordinal;
             admittedFrame = unityFrame;
             admittedViewport = rrViewport;
         }
 
+        public void PruneExpiredAdmissions(uint unityFrame)
+        {
+            if (UsesExecutionWindow) inFlight.RemoveAll(e => !e.submitted && e.frame < unityFrame);
+        }
+
+        public void AdmitNextPipelineFrame(uint unityFrame, uint viewport) =>
+            AdmitExecutionRender(nextAdmissionOrdinal + 1, unityFrame, viewport);
+
         public Func<UnityEngine.Camera, bool> AdmitPipelineFrame { get; set; }
-        public Func<UnityEngine.Camera, bool> DeferPipelineRender { get; set; }
         public bool UsesPipelineScheduling => AdmitPipelineFrame != null;
         public bool IsPipelineFrameAdmitted(uint viewport, uint frame) =>
-            !executionStopped && viewport == admittedViewport && frame == admittedFrame;
+            !executionStopped && (UsesExecutionWindow
+                ? inFlight.Exists(e => !e.submitted && e.viewport == viewport && e.frame == frame)
+                : viewport == admittedViewport && frame == admittedFrame);
 
-        public void StopExecutionAdmission() => executionStopped = true;
+        public void StopExecutionAdmission()
+        {
+            executionStopped = true;
+            if (UsesExecutionWindow) inFlight.RemoveAll(e => !e.submitted);
+        }
 
         public (uint frames, uint evaluates) ExecutionCounts()
         {
@@ -278,13 +316,15 @@ namespace Glx.DLSSRR.Runtime
         public ulong DeviceGeneration => deviceGeneration;
         public ExecutionStage? BoundExecutionStage { get; private set; }
         public bool LiveExecution => BoundExecutionStage.HasValue;
-        public bool ExecutionAwaitingReceipt => LiveExecution && executionTicket != 0 && allocationHandoff != AllocationHandoff.Fenced;
+        public bool ExecutionAwaitingReceipt => LiveExecution && (UsesExecutionWindow
+            ? inFlight.Exists(e => e.submitted)
+            : executionTicket != 0 && allocationHandoff != AllocationHandoff.Fenced);
         public bool ExecutionAwaitingReadbacks => ExecutionAwaitingReceipt &&
             (allocationHandoff == AllocationHandoff.Accepted || BoundExecutionStage == ExecutionStage.BeforeEvaluate &&
                 (allocationCancelled || allocationHandoff == AllocationHandoff.Unknown));
         public bool HoldsExecutionLease => AllocationOnly || LiveExecution;
         public bool HasActiveRegistration => ticket != 0 || registered || s_PinnedUnresolvedLease == this;
-        public bool HasPendingExecutionReset => requestedReset != recordedReset;
+        public bool HasPendingExecutionReset => requestedReset != (UsesExecutionWindow ? submittedReset : recordedReset);
         public bool RequiresExecutionReset => handle == 0 || HasPendingExecutionReset;
         public bool OwnsExecutionViewport(uint viewport) => LiveExecution && !executionStopped && viewport != 0 &&
             (viewport == admittedViewport || (registered && viewport == key.viewportId));
@@ -298,7 +338,6 @@ namespace Glx.DLSSRR.Runtime
         public uint FrameControlIndex { get; private set; }
         public (float multiplier, float scale) FrameControlMarshalledExposure { get; private set; }
         public bool AllocationHandoffUnknown => allocationHandoff == AllocationHandoff.Unknown;
-        public int AllocationHandoffEntries => allocationHandoffEntries;
         public (uint handle, int create, int allocate) AllocationHandoffIdentity =>
             (handle, allocationTickets.create, allocationTickets.allocate);
         public Action<string, byte[]> AllocationReadback { get; set; }
@@ -320,8 +359,10 @@ namespace Glx.DLSSRR.Runtime
         public bool WantsAllocation => AllocationOnly && registered && !allocationAttempted;
 
         bool WantsExecutionFrame(uint viewport, uint frame) => LiveExecution && registered && !executionStopped &&
-            !allocationCancelled && releaseTicket == 0 && viewport != 0 && viewport == admittedViewport && frame == admittedFrame &&
-            admittedOrdinal != executionOrdinal && (allocationHandoff == AllocationHandoff.NotEntered || allocationHandoff == AllocationHandoff.Fenced);
+            !allocationCancelled && releaseTicket == 0 && viewport != 0 && (UsesExecutionWindow
+                ? inFlight.Exists(e => !e.submitted && e.viewport == viewport && e.frame == frame)
+                : viewport == admittedViewport && frame == admittedFrame &&
+                  admittedOrdinal != executionOrdinal && (allocationHandoff == AllocationHandoff.NotEntered || allocationHandoff == AllocationHandoff.Fenced));
 
         bool WantsAllocationFrame(uint frame) => WantsAllocation && (!motionControl || (frame != 0 && frame == motionControlFrame));
 
@@ -374,6 +415,7 @@ namespace Glx.DLSSRR.Runtime
                 throw new InvalidOperationException("Editor registration intake closed.");
             if (LiveExecution)
             {
+                inFlight.Clear();
                 handle = 0;
                 executionTicket = releaseTicket = 0;
                 allocationTickets = default;
@@ -503,7 +545,6 @@ namespace Glx.DLSSRR.Runtime
                 context.ExecuteCommandBuffer(producers);
                 producers.Clear();
                 allocationHandoff = AllocationHandoff.Unknown;
-                ++allocationHandoffEntries;
                 context.ExecuteCommandBuffer(batch);
                 if (!suppressAllocationAcknowledgment) allocationHandoff = AllocationHandoff.Accepted;
                 return true;
@@ -525,6 +566,7 @@ namespace Glx.DLSSRR.Runtime
         public unsafe bool TrySubmitExecution(UnityEngine.Rendering.ScriptableRenderContext context,
             UnityEngine.Rendering.CommandBuffer producers, in DlssRRFrameSubmission frame)
         {
+            if (UsesExecutionWindow) return TrySubmitWindowExecution(context, producers, in frame);
             if (!LiveExecution || !MatchesAllocation(frame.ViewportId, frame.RrOutput.ResourceGeneration, frame.FrameIndex) ||
                 (RequiresExecutionReset && !frame.Constants.Reset)) return false;
             NativeRRResourceDesc* scratch = stackalloc NativeRRResourceDesc[9];
@@ -539,7 +581,6 @@ namespace Glx.DLSSRR.Runtime
             executionTicket = evaluate;
             executionOrdinal = admittedOrdinal;
             executionFrame = frame.FrameIndex;
-            executionHandoffEntriesBefore = allocationHandoffEntries;
             executionReset = frame.Constants.Reset;
             executionPreExposure = native.preExposure;
             executionExposureScale = native.exposureScale;
@@ -563,7 +604,6 @@ namespace Glx.DLSSRR.Runtime
                 context.ExecuteCommandBuffer(producers);
                 producers.Clear();
                 allocationHandoff = AllocationHandoff.Unknown;
-                ++allocationHandoffEntries;
                 context.ExecuteCommandBuffer(batch);
                 // Only the proof withholds acknowledgment after a known Unity handoff; real exceptions still propagate.
                 if (proof && suppressExecutionAcknowledgment) StopUnacknowledgedExecution(evaluate);
@@ -606,6 +646,7 @@ namespace Glx.DLSSRR.Runtime
             bool reset, float preExposure, float exposureScale) receipt)
         {
             receipt = default;
+            if (UsesExecutionWindow) return TryFinishWindowExecution(out receipt);
             if (!LiveExecution || executionTicket == 0 || ticket == 0 || allocationHandoff == AllocationHandoff.Fenced ||
                 (!allocationCancelled && allocationHandoff == AllocationHandoff.NotEntered)) return false;
             var status = NativeRREditorHost.glx_rr_editor_host_execution_result(key, ticket, handle, executionOrdinal, executionFrame,
@@ -617,13 +658,13 @@ namespace Glx.DLSSRR.Runtime
                 : outcome == DlssRRExecutionOutcome.Success
                     ? called == 1 && sdk == 0 && failure == 0
                     : outcome == DlssRRExecutionOutcome.SpatialFallback && failure != 0 && (called == 0 || sdk != 0);
-            int entries = allocationHandoffEntries - executionHandoffEntriesBefore;
+            bool handoffAccepted = allocationHandoff == AllocationHandoff.Accepted;
             if (target == 0 || boundary < target || completed < boundary || completed == ulong.MaxValue ||
-                called > 1 || (called == 0 && sdk != -1) || !validOutcome || entries != (allocationCancelled ? 0 : 1))
+                called > 1 || (called == 0 && sdk != -1) || !validOutcome || (!allocationCancelled && !handoffAccepted))
                 throw new InvalidOperationException("Invalid Editor execution receipt.");
             receipt = (executionOrdinal, executionFrame, key.viewportId, key.resourceGeneration, handle, allocationTickets.create,
                 allocationTickets.allocate, executionTicket, target, boundary, completed, outcome, failure, called == 1 ? sdk : (int?)null,
-                allocationHandoff == AllocationHandoff.Accepted, entries, key.deviceGeneration, executionReset,
+                handoffAccepted, handoffAccepted ? 1 : 0, key.deviceGeneration, executionReset,
                 executionPreExposure, executionExposureScale);
             executionBoundary = boundary;
             if (outcome == DlssRRExecutionOutcome.Success) recordedReset = submittedReset;
@@ -634,6 +675,89 @@ namespace Glx.DLSSRR.Runtime
                 ReturnLease();
             }
             allocationHandoff = AllocationHandoff.Fenced;
+            return true;
+        }
+
+        unsafe bool TrySubmitWindowExecution(UnityEngine.Rendering.ScriptableRenderContext context,
+            UnityEngine.Rendering.CommandBuffer producers, in DlssRRFrameSubmission frame)
+        {
+            uint viewportId = frame.ViewportId, frameIndex = frame.FrameIndex;
+            var item = inFlight.Find(e => !e.submitted && e.viewport == viewportId && e.frame == frameIndex);
+            if (item == null || key.viewportId != frame.ViewportId ||
+                frame.RrOutput.ResourceGeneration != key.resourceGeneration) return false;
+            NativeRRResourceDesc* scratch = stackalloc NativeRRResourceDesc[9];
+            if (!NativeRRConvert.Frame(frame, scratch, 9, out var native))
+                throw new ArgumentException("Invalid Editor execution frame.");
+            var status = NativeRREditorHost.glx_rr_editor_host_prepare_execution(key, ticket, item.ordinal, native,
+                out var nextHandle, out var create, out var allocate, out var evaluate, out var batchEvent, out var boundaryEvent, out var callback);
+            if (status == RRResult.Pending || status == RRResult.Unavailable)
+            {
+                inFlight.Remove(item);
+                return false;
+            }
+            Require(status, "prepare execution");
+            item.create = create;
+            item.allocate = allocate;
+            item.evaluate = evaluate;
+            bool handed = false;
+            try
+            {
+                using var batch = new UnityEngine.Rendering.CommandBuffer { name = "RR Editor execution and post boundary" };
+                var payload = new IntPtr(evaluate);
+                batch.IssuePluginEventAndData(callback, batchEvent, payload);
+                batch.IssuePluginEventAndData(callback, boundaryEvent, payload);
+                context.ExecuteCommandBuffer(producers);
+                producers.Clear();
+                context.ExecuteCommandBuffer(batch);
+                handed = true;
+            }
+            catch
+            {
+                inFlight.Remove(item);
+                try
+                {
+                    if (!handed)
+                        NativeRREditorHost.glx_rr_editor_host_cancel_unhanded_execution(key, ticket, nextHandle, create, allocate, evaluate);
+                    else
+                        NativeRREditorHost.glx_rr_editor_host_stop_execution_intake(key, ticket, handle, item.ordinal, evaluate);
+                }
+                catch { }
+                throw;
+            }
+            handle = nextHandle;
+            allocationTickets = new NativeRRAllocationTickets { create = create, allocate = allocate };
+            item.handoffAccepted = true;
+            item.submitted = true;
+            item.reset = frame.Constants.Reset;
+            item.preExposure = native.preExposure;
+            item.exposureScale = native.exposureScale;
+            submittedReset = requestedReset;
+            return true;
+        }
+
+        bool TryFinishWindowExecution(out (uint ordinal, uint frame, uint viewport, ulong generation, uint handle, int create, int allocate,
+            int evaluate, ulong target, ulong boundary, ulong completed, DlssRRExecutionOutcome outcome,
+            int failure, int? sdkResult, bool handoffAccepted, int handoffEntries, ulong deviceGeneration,
+            bool reset, float preExposure, float exposureScale) receipt)
+        {
+            receipt = default;
+            var item = inFlight.Find(e => e.submitted);
+            if (item == null || ticket == 0) return false;
+            var status = NativeRREditorHost.glx_rr_editor_host_execution_result(key, ticket, handle, item.ordinal, item.frame,
+                item.evaluate, out var target, out var boundary, out var completed, out var outcome, out var failure, out var called, out var sdk);
+            if (status == RRResult.Pending) return false;
+            Require(status, "execution and post fence");
+            if (target == 0 || completed < boundary || completed == ulong.MaxValue)
+                throw new InvalidOperationException("Invalid Editor execution receipt.");
+            inFlight.Remove(item);
+            executionBoundary = System.Math.Max(executionBoundary, boundary);
+            executionTicket = 0;
+            if (outcome == DlssRRExecutionOutcome.Success) recordedReset = submittedReset;
+            if (outcome != DlssRRExecutionOutcome.Success) executionStopped = true;
+            receipt = (item.ordinal, item.frame, item.viewport, key.resourceGeneration, handle, item.create,
+                item.allocate, item.evaluate, target, boundary, completed, outcome, failure, called == 1 ? sdk : (int?)null,
+                item.handoffAccepted, item.handoffAccepted ? 1 : 0, key.deviceGeneration, item.reset,
+                item.preExposure, item.exposureScale);
             return true;
         }
 
@@ -715,7 +839,8 @@ namespace Glx.DLSSRR.Runtime
 
         public bool TrySubmitRelease()
         {
-            if (ticket == 0 || allocationHandoff != AllocationHandoff.Fenced || releaseTicket != 0 ||
+            bool handoffFenced = UsesExecutionWindow ? inFlight.Count == 0 : allocationHandoff == AllocationHandoff.Fenced;
+            if (ticket == 0 || !handoffFenced || releaseTicket != 0 ||
                 (motionControl && motionControlFrame != FrameControlIndex)) return false;
             using var command = new UnityEngine.Rendering.CommandBuffer { name = "RR Editor RELEASE" };
             var status = NativeRREditorHost.glx_rr_editor_host_prepare_allocation_release(key, ticket, handle,
@@ -770,6 +895,7 @@ namespace Glx.DLSSRR.Runtime
 
         void ClearLease()
         {
+            inFlight.Clear();
             returnLease = null;
             beginRetirement = destroyTextures = null;
             acknowledgeTextures = null;

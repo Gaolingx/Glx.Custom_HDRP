@@ -181,14 +181,14 @@ namespace Glx.DLSSRR.Runtime
         DlssRREditorRegistrationBackend backend;
         Camera camera;
         UnityEngine.SceneManagement.Scene activeScene;
-        int cameraId, targetWidth, targetHeight, frames;
+        int cameraId, targetWidth, targetHeight;
         int lastAdmittedFrame = -1;
         ulong lastTarget, lastBoundary;
         int? lastSdkResult;
         int successfulFrames;
         ulong generation;
         int sdkStartId = -1;
-        bool observationIssued, executionArmed, registered;
+        bool observationIssued, registered;
         bool nativeHostTouched, sdkRetirementVerified, nativeRetirementVerified;
         object srRetirementFence;
         bool quitRequested, quitDrained, finished;
@@ -423,8 +423,30 @@ namespace Glx.DLSSRR.Runtime
             ResetHDCamera(camera);
             service.RequestResetHistory(cameraId);
 
-            backend.DeferPipelineRender = rendered => rendered == camera && state == "Running" && stopReason == null &&
-                backend.ExecutionAwaitingReceipt && rendered.pixelWidth == targetWidth && rendered.pixelHeight == targetHeight;
+            void DrainReadyReceipts()
+            {
+                while (backend.TryFinishExecution(out var receipt))
+                {
+                    lastTarget = Math.Max(lastTarget, receipt.target);
+                    lastBoundary = Math.Max(lastBoundary, receipt.boundary);
+                    lastSdkResult = receipt.sdkResult;
+                    bool ok = receipt.outcome == DlssRRExecutionOutcome.Success && receipt.sdkResult == 0 &&
+                        receipt.handoffAccepted;
+                    if (!ok)
+                        service.ReportCameraState(cameraId, DlssRRActiveMode.Off, DlssRRAvailability.Faulted,
+                            receipt.outcome == DlssRRExecutionOutcome.Success
+                                ? DlssRRExecutionOutcome.SpatialFallback : receipt.outcome,
+                            receipt.failure, string.Empty);
+                    Require(ok, $"Player RR execution failed: outcome={receipt.outcome} sdkResult={receipt.sdkResult} " +
+                        $"failure={receipt.failure} handoffAccepted={receipt.handoffAccepted}");
+                    ++successfulFrames;
+                    if (successfulFrames == 1)
+                        Debug.Log($"[Glx.DLSSRR] Player RR first frame delivered: frame={receipt.frame} " +
+                            $"target={receipt.target} boundary={receipt.boundary} preExposure={receipt.preExposure} reset={receipt.reset}");
+                }
+            }
+
+            bool backpressureWarned = false;
             backend.AdmitPipelineFrame = rendered =>
             {
                 if (rendered != camera || stopReason != null) return false;
@@ -433,11 +455,28 @@ namespace Glx.DLSSRR.Runtime
                     Stop("output resolution changed");
                     return false;
                 }
-                if (Time.frameCount <= lastAdmittedFrame) return true;
-                if (!executionArmed && (state != "Registering" || backend.HasActiveRegistration)) return true;
-                if (executionArmed) executionArmed = false;
+                backend.PruneExpiredAdmissions((uint)Time.frameCount);
+                if (Time.frameCount <= lastAdmittedFrame)
+                    return backend.IsPipelineFrameAdmitted(unchecked((uint)cameraId), (uint)Time.frameCount);
+                var backpressure = System.Diagnostics.Stopwatch.StartNew();
+                while (backend.InFlightWindowFull)
+                {
+                    DrainReadyReceipts();
+                    if (!backend.InFlightWindowFull) break;
+                    if (backpressure.Elapsed.TotalSeconds >= 0.1)
+                    {
+                        if (!backpressureWarned)
+                        {
+                            backpressureWarned = true;
+                            Debug.LogWarning("[Glx.DLSSRR] Player RR admission backpressure timed out; frame stays on Classic.");
+                        }
+                        return false;
+                    }
+                    System.Threading.Thread.Sleep(1);
+                }
+                if (stopReason != null) return false;
                 lastAdmittedFrame = Time.frameCount;
-                backend.AdmitExecutionRender((uint)++frames, unchecked((uint)lastAdmittedFrame), unchecked((uint)cameraId));
+                backend.AdmitNextPipelineFrame((uint)lastAdmittedFrame, unchecked((uint)cameraId));
                 return true;
             };
 
@@ -480,56 +519,8 @@ namespace Glx.DLSSRR.Runtime
                     break;
                 }
                 state = "Running";
-                executionArmed = true;
-                while (executionArmed && stopReason == null) yield return null;
-                if (stopReason != null) break;
-                int unityFrame = lastAdmittedFrame;
-                uint admission = unchecked((uint)frames);
-                bool finishedFrame = false;
-                (uint ordinal, uint frame, uint viewport, ulong generation, uint handle, int create, int allocate,
-                    int evaluate, ulong target, ulong boundary, ulong completed, DlssRRExecutionOutcome outcome,
-                    int failure, int? sdkResult, bool handoffAccepted, int handoffEntries, ulong deviceGeneration,
-                    bool reset, float preExposure, float exposureScale) receipt = default;
-                float receiptDeadline = Time.realtimeSinceStartup + 10f;
-                for (int wait = 0; wait < 240; ++wait)
-                {
-                    if (backend.TryFinishExecution(out receipt))
-                    {
-                        finishedFrame = true;
-                        break;
-                    }
-                    if (stopReason != null) break;
-                    if (Time.realtimeSinceStartup >= receiptDeadline)
-                        throw new TimeoutException("Player RR execution receipt timed out.");
-                    yield return null;
-                }
-                if (!finishedFrame)
-                {
-                    if (stopReason != null) break;
-                    throw new InvalidOperationException("Player RR execution receipt did not complete: " +
-                        service.GetCameraSnapshot(cameraId).FailureReason);
-                }
-                Require(receipt.ordinal == admission && receipt.frame == (uint)unityFrame &&
-                    receipt.viewport == unchecked((uint)cameraId),
-                    $"Player RR receipt does not match the admitted frame: ordinal={receipt.ordinal}/{admission} " +
-                    $"frame={receipt.frame}/{unityFrame} viewport={receipt.viewport}/{cameraId}");
-                bool succeeded = receipt.outcome == DlssRRExecutionOutcome.Success && receipt.sdkResult == 0 &&
-                    receipt.handoffAccepted && receipt.handoffEntries == 1;
-                if (!succeeded)
-                    service.ReportCameraState(cameraId, DlssRRActiveMode.Off, DlssRRAvailability.Faulted,
-                        receipt.outcome == DlssRRExecutionOutcome.Success
-                            ? DlssRRExecutionOutcome.SpatialFallback : receipt.outcome,
-                        receipt.failure, string.Empty);
-                Require(succeeded,
-                    $"Player RR execution failed: outcome={receipt.outcome} sdkResult={receipt.sdkResult} " +
-                    $"failure={receipt.failure} handoffAccepted={receipt.handoffAccepted} entries={receipt.handoffEntries}");
-                lastTarget = receipt.target;
-                lastBoundary = receipt.boundary;
-                lastSdkResult = receipt.sdkResult;
-                ++successfulFrames;
-                if (successfulFrames == 1)
-                    Debug.Log($"[Glx.DLSSRR] Player RR first frame delivered: frame={receipt.frame} " +
-                        $"target={receipt.target} boundary={receipt.boundary} preExposure={receipt.preExposure} reset={receipt.reset}");
+                DrainReadyReceipts();
+                yield return null;
             }
         }
 
@@ -541,19 +532,18 @@ namespace Glx.DLSSRR.Runtime
             {
                 backend.StopExecutionAdmission();
                 backend.AdmitPipelineFrame = null;
-                backend.DeferPipelineRender = null;
                 try { backend.TrySubmitCancelledAllocationBoundary(); }
                 catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR] Player RR fallback boundary: " + error.Message); }
                 float drainDeadline = Time.realtimeSinceStartup + ShutdownWaitSeconds;
-                while (backend.ExecutionAwaitingReceipt && Time.realtimeSinceStartup < drainDeadline)
+                while ((backend.ExecutionAwaitingReceipt || backend.InFlightWindowCount != 0) &&
+                    Time.realtimeSinceStartup < drainDeadline)
                 {
                     try
                     {
-                        if (backend.TryFinishExecution(out var final))
+                        while (backend.TryFinishExecution(out var final))
                         {
-                            lastTarget = final.target;
-                            lastBoundary = final.boundary;
-                            break;
+                            lastTarget = Math.Max(lastTarget, final.target);
+                            lastBoundary = Math.Max(lastBoundary, final.boundary);
                         }
                     }
                     catch (Exception error)
@@ -561,6 +551,7 @@ namespace Glx.DLSSRR.Runtime
                         Debug.LogWarning("[Glx.DLSSRR] Player RR drain receipt: " + error.Message);
                         break;
                     }
+                    if (!backend.ExecutionAwaitingReceipt && backend.InFlightWindowCount == 0) break;
                     yield return null;
                 }
                 if (backend.HasActiveRegistration && !registered)
@@ -660,7 +651,6 @@ namespace Glx.DLSSRR.Runtime
             if (backend != null)
             {
                 backend.AdmitPipelineFrame = null;
-                backend.DeferPipelineRender = null;
                 backend = null;
             }
             if (service != null)

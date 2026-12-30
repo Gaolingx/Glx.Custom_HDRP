@@ -220,7 +220,6 @@ namespace Glx.DLSSRR.Editor
                     {
                         backend.StopExecutionAdmission();
                         backend.AdmitPipelineFrame = null;
-                        backend.DeferPipelineRender = null;
                         backend.ExecutionReadback = null;
                     }
                     m_Backend = null;
@@ -371,6 +370,30 @@ namespace Glx.DLSSRR.Editor
                 Require(FindUnityMainWindow() == m_Hwnd, "Unity Editor main window changed.");
             }
 
+            const double BackpressureTimeoutSeconds = 0.1;
+
+            bool HarvestOneExecution(DlssRREditorRegistrationBackend backend, bool requireSuccess = true)
+            {
+                if (!backend.TryFinishExecution(out var receipt)) return false;
+                Require(receipt.viewport == unchecked((uint)m_CameraId), "Native execution receipt viewport mismatch.");
+                if (requireSuccess)
+                {
+                    bool succeeded = receipt.outcome == DlssRRExecutionOutcome.Success && receipt.sdkResult == 0 &&
+                        receipt.handoffAccepted;
+                    Require(succeeded, $"RR execution failed: outcome={receipt.outcome} sdkResult={receipt.sdkResult} " +
+                        $"failure={receipt.failure} handoffAccepted={receipt.handoffAccepted}");
+                    ++SuccessfulFrames;
+                }
+                m_LastTarget = receipt.target > m_LastTarget ? receipt.target : m_LastTarget;
+                m_LastBoundary = receipt.boundary > m_LastBoundary ? receipt.boundary : m_LastBoundary;
+                return true;
+            }
+
+            void HarvestAllReady(DlssRREditorRegistrationBackend backend, bool requireSuccess = true)
+            {
+                while (HarvestOneExecution(backend, requireSuccess)) { }
+            }
+
             IEnumerator<object> ExecuteSegment()
             {
                 State = "InstallingBackend";
@@ -396,12 +419,8 @@ namespace Glx.DLSSRR.Editor
                 m_Service.RequestResetHistory(m_CameraId);
 
                 State = "Registering";
-                bool executionArmed = false;
-                int ordinal = 0;
                 int lastAdmittedFrame = m_LastAdmittedFrame;
-                backend.DeferPipelineRender = rendered => rendered == m_Camera && State == "Running" &&
-                    s_StopReason == null && !m_SegmentDirty && backend.ExecutionAwaitingReceipt &&
-                    rendered.pixelWidth == m_TargetWidth && rendered.pixelHeight == m_TargetHeight;
+                bool backpressureWarned = false;
                 backend.AdmitPipelineFrame = rendered =>
                 {
                     if (rendered != m_Camera || m_SegmentDirty || s_StopReason != null ||
@@ -414,14 +433,32 @@ namespace Glx.DLSSRR.Editor
                         backend.StopExecutionAdmission();
                         return false;
                     }
-                    // Keep the RR layout while the fences are pending; switching layouts resets exposure history.
-                    if (EditorApplication.isPaused || Time.frameCount <= lastAdmittedFrame ||
-                        (!executionArmed && (State != "Registering" || backend.HasActiveRegistration)))
-                        return true;
-                    executionArmed = false;
+                    if (EditorApplication.isPaused) return false;
+                    uint cameraId = unchecked((uint)rendered.GetInstanceID());
+                    backend.PruneExpiredAdmissions((uint)Time.frameCount);
+                    if (Time.frameCount <= lastAdmittedFrame)
+                        return backend.IsPipelineFrameAdmitted(cameraId, (uint)Time.frameCount);
+
+                    var backpressure = System.Diagnostics.Stopwatch.StartNew();
+                    while (backend.InFlightWindowFull || (!m_RegistrationCompleted && backend.InFlightWindowCount != 0))
+                    {
+                        HarvestAllReady(backend);
+                        if (!backend.InFlightWindowFull && (m_RegistrationCompleted || backend.InFlightWindowCount == 0)) break;
+                        if (backpressure.Elapsed.TotalSeconds >= BackpressureTimeoutSeconds)
+                        {
+                            if (!backpressureWarned)
+                            {
+                                backpressureWarned = true;
+                                Debug.LogWarning("[Glx.DLSSRR] Editor RR admission backpressure timed out; frame stays on Classic.");
+                            }
+                            return false;
+                        }
+                        System.Threading.Thread.Sleep(1);
+                    }
+                    if (m_SegmentDirty || s_StopReason != null) return false;
                     lastAdmittedFrame = Time.frameCount;
                     m_LastAdmittedFrame = lastAdmittedFrame;
-                    backend.AdmitExecutionRender((uint)++ordinal, (uint)lastAdmittedFrame, unchecked((uint)m_CameraId));
+                    backend.AdmitNextPipelineFrame((uint)lastAdmittedFrame, cameraId);
                     return true;
                 };
 
@@ -437,6 +474,7 @@ namespace Glx.DLSSRR.Editor
                             "Invalid RR registration fence receipt.");
                         break;
                     }
+                    HarvestAllReady(backend);
                     if (m_SegmentDirty || s_StopReason != null) yield break;
                     var cameraState = m_Service.GetCameraSnapshot(m_CameraId);
                     if (!string.IsNullOrEmpty(cameraState.FailureReason)) lastRejection = cameraState.FailureReason;
@@ -455,62 +493,12 @@ namespace Glx.DLSSRR.Editor
 
                 LogSegmentConfig();
                 State = "Running";
-                int unsubmittedRetries = 0;
                 while (!m_SegmentDirty && s_StopReason == null)
                 {
-                    executionArmed = true;
-                    // AdmitPipelineFrame marks valid, pinnable layout changes dirty. Invalid sizes never reach
-                    // admission and simply keep Classic active in this segment until corrected (UR-HOST-01).
-                    while (executionArmed && !m_SegmentDirty && s_StopReason == null)
-                        yield return null;
+                    HarvestAllReady(backend);
                     if (m_SegmentDirty || s_StopReason != null) yield break;
-
-                    uint admission = (uint)ordinal;
-                    int unityFrame = lastAdmittedFrame;
-                    bool finished = false;
-                    (uint ordinal, uint frame, uint viewport, ulong generation, uint handle, int create, int allocate,
-                        int evaluate, ulong target, ulong boundary, ulong completed, DlssRRExecutionOutcome outcome,
-                        int failure, int? sdkResult, bool handoffAccepted, int handoffEntries, ulong deviceGeneration,
-                        bool reset, float preExposure, float exposureScale) receipt = default;
-                    int unsubmittedTicks = 0;
-                    for (int wait = 0; wait < 240; ++wait)
-                    {
-                        if (m_SegmentDirty || s_StopReason != null) yield break;
-                        if (backend.TryFinishExecution(out receipt))
-                        {
-                            finished = true;
-                            break;
-                        }
-                        // Nothing was submitted to native execution yet (e.g. transient preflight rejection): re-arm next frame.
-                        if (!backend.ExecutionAwaitingReceipt && ++unsubmittedTicks >= 8) break;
-                        yield return null;
-                    }
-                    if (!finished && !backend.ExecutionAwaitingReceipt)
-                    {
-                        if (++unsubmittedRetries < 30)
-                        {
-                            yield return null;
-                            continue;
-                        }
-                        var snapshot = m_Service.GetCameraSnapshot(m_CameraId);
-                        if (snapshot.Availability == DlssRRAvailability.Faulted)
-                            Require(false, "RR execution was not admitted after repeated retries. Camera state: " + snapshot.FailureReason);
-                        Debug.LogWarning($"[Glx.DLSSRR] Editor RR deferred to Classic fallback (admission rejected): {snapshot.FailureReason}");
-                        unsubmittedRetries = 0;
-                        using (var standby = ClassicStandby(key)) while (standby.MoveNext()) yield return null;
-                        if (m_SegmentDirty || s_StopReason != null) yield break;
-                    }
-                    unsubmittedRetries = 0;
-                    Require(finished, "RR execution receipt did not complete. Camera state: " + m_Service.GetCameraSnapshot(m_CameraId).FailureReason);
-                    Require(receipt.ordinal == admission && receipt.frame == (uint)unityFrame &&
-                        receipt.viewport == unchecked((uint)m_CameraId), "Native execution receipt does not match the admitted frame.");
-                    bool succeeded = receipt.outcome == DlssRRExecutionOutcome.Success && receipt.sdkResult == 0 &&
-                        receipt.handoffAccepted && receipt.handoffEntries == 1;
-                    Require(succeeded, $"RR execution failed: outcome={receipt.outcome} sdkResult={receipt.sdkResult} " +
-                        $"failure={receipt.failure} handoffAccepted={receipt.handoffAccepted} entries={receipt.handoffEntries}");
-                    m_LastTarget = receipt.target;
-                    m_LastBoundary = receipt.boundary;
-                    ++SuccessfulFrames;
+                    EditorApplication.QueuePlayerLoopUpdate();
+                    yield return null;
                 }
             }
 
@@ -580,15 +568,14 @@ namespace Glx.DLSSRR.Editor
                 if (backend == null) yield break;
                 backend.StopExecutionAdmission();
                 backend.TrySubmitCancelledAllocationBoundary();
-                while (backend.ExecutionAwaitingReceipt)
+                while (backend.ExecutionAwaitingReceipt || backend.InFlightWindowCount != 0)
                 {
-                    if (backend.TryFinishExecution(out var final))
+                    HarvestAllReady(backend, requireSuccess: false);
+                    if (backend.ExecutionAwaitingReceipt || backend.InFlightWindowCount != 0)
                     {
-                        m_LastTarget = final.target;
-                        m_LastBoundary = final.boundary;
-                        break;
+                        EditorApplication.QueuePlayerLoopUpdate();
+                        yield return null;
                     }
-                    yield return null;
                 }
                 if (backend.HasActiveRegistration && !m_RegistrationCompleted)
                     while (!backend.TryFinishRegistration(out _, out _, out _, out _)) yield return null;
@@ -613,7 +600,6 @@ namespace Glx.DLSSRR.Editor
                 // Keep a rejecting admission delegate until native user execution ends or session shutdown completes,
                 // so the retired backend cannot re-register or submit while still referenced by the service.
                 backend.AdmitPipelineFrame = _ => false;
-                backend.DeferPipelineRender = null;
                 backend.ExecutionReadback = null;
                 if (ReferenceEquals(m_Backend, backend)) m_Backend = null;
                 if (ReferenceEquals(s_Backend, backend)) s_Backend = null;

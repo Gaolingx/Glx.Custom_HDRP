@@ -1659,13 +1659,11 @@ public:
         if (!accepting || ordinal != frames + 1) return false;
         if (rrViewport && !unityFrame) return false;
         if (userStage) {
-            if (frames) {
-                const auto& previous = userAdmitted;
-                if (unityFrame < previous.unityFrame ||
-                    (unityFrame == previous.unityFrame && (rrViewport || previous.rrViewport)))
-                    return false;
-            }
-            userAdmitted = {unityFrame, rrViewport, false};
+            if (!rrViewport || unityFrame <= lastUserAdmittedUnityFrame) return false;
+            auto& slot = userAdmissions[(ordinal - 1) % userAdmissions.size()];
+            if (slot.ordinal && !slot.consumed && slot.unityFrame >= unityFrame) return false;
+            slot = {ordinal, unityFrame, rrViewport, false};
+            lastUserAdmittedUnityFrame = unityFrame;
             ++frames;
             return true;
         }
@@ -1683,8 +1681,8 @@ public:
     {
         if (!accepting || !ordinal || ordinal > frames || !unityFrame || !rrViewport) return false;
         if (userStage) {
-            return ordinal == frames && !userAdmitted.consumed && userAdmitted.unityFrame == unityFrame &&
-                userAdmitted.rrViewport == rrViewport;
+            const auto* slot = findUserAdmission(ordinal);
+            return slot && slot->unityFrame == unityFrame && slot->rrViewport == rrViewport;
         }
         const auto& entry = admitted[ordinal - 1];
         if (entry.consumed || entry.unityFrame != unityFrame || entry.rrViewport != rrViewport) return false;
@@ -1705,8 +1703,9 @@ public:
     std::optional<sl::Result> evaluate(uint32_t ordinal, int32_t ticket, const EvaluationIdentity& identity, Call&& invoke)
     {
         if (!permitsEvaluate(ordinal, ticket, identity)) return {};
-        if (userStage) userAdmitted.consumed = true;
-        else admitted[ordinal - 1].consumed = true;
+        if (userStage) {
+            if (auto* slot = findUserAdmission(ordinal)) slot->consumed = true;
+        } else admitted[ordinal - 1].consumed = true;
         lastEvaluateTicket = ticket;
         ++calls;
         return invoke();
@@ -1716,7 +1715,8 @@ public:
     void reset() noexcept
     {
         admitted.fill({});
-        userAdmitted = {};
+        userAdmissions.fill({});
+        lastUserAdmittedUnityFrame = 0;
         frames = calls = frameLimit = evaluateLimit = lastEvaluateTicket = 0;
         started = accepting = beforeEvaluate = userStage = false;
     }
@@ -1725,8 +1725,15 @@ public:
 
 private:
     struct Admission { uint32_t unityFrame{}, rrViewport{}; bool consumed{}; };
+    struct UserAdmission { uint32_t ordinal{}, unityFrame{}, rrViewport{}; bool consumed{}; };
+    UserAdmission* findUserAdmission(uint32_t ordinal) noexcept
+    {
+        auto& slot = userAdmissions[(ordinal - 1) % userAdmissions.size()];
+        return slot.ordinal == ordinal && !slot.consumed ? &slot : nullptr;
+    }
     std::array<Admission, 2100> admitted{};
-    Admission userAdmitted{};
+    std::array<UserAdmission, 4> userAdmissions{};
+    uint32_t lastUserAdmittedUnityFrame{};
     uint32_t frames{}, calls{}, frameLimit{}, evaluateLimit{};
     int32_t lastEvaluateTicket{};
     bool started{}, accepting{}, beforeEvaluate{}, userStage{};
@@ -2558,6 +2565,7 @@ public:
     }
 
     bool matchesViewport(uint32_t viewportId) const { return candidate.handle && candidate.desc.viewportId == viewportId; }
+    bool firstEvaluationRecorded() const noexcept { return firstRecorded; }
 
 #if defined(GLX_RR_DEV_HOST)
     GlxRRResult cancelUnhandedInitial(const GlxRRGenerationKey& key, const int32_t* ids, uint32_t count)
@@ -3130,6 +3138,40 @@ struct EditorAllocation {
     Status sdk{GLX_RR_E_PENDING, "allocation pending"};
     bool started{}, cancelled{}, retiring{}, releaseStarted{}, unsafe{};
 } editorAllocation;
+
+struct EditorExecutionSlot {
+    bool inUse{}, started{}, frameReceiptRead{}, infoQueueReported{}, sdkReset{}, unsafe{}, cancelled{};
+    uint32_t handle{}, sdkViewport{}, ordinal{}, frameIndex{}, bootstrapNullTags{}, stateRoundTripSlots{};
+    uint64_t target{}, boundary{};
+    GlxRRAllocationTickets tickets{};
+    int32_t evaluate{};
+    Status sdk{GLX_RR_E_PENDING, "execution pending"};
+    GlxRRExecutionOutcome frameOutcome{GLX_RR_OUTCOME_NOT_SUBMITTED};
+    n4::ComPtr<ID3D12GraphicsCommandList> list;
+};
+std::array<EditorExecutionSlot, 4> editorExecSlots;
+uint64_t editorLastBatchTarget{}, editorLastExecutionBoundary{};
+
+EditorExecutionSlot* findEditorExecSlot(int32_t evaluateTicket) noexcept
+{
+    if (evaluateTicket == 0) return nullptr;
+    for (auto& slot : editorExecSlots)
+        if (slot.inUse && slot.evaluate == evaluateTicket) return &slot;
+    return nullptr;
+}
+
+bool editorExecSlotsPending() noexcept
+{
+    for (const auto& slot : editorExecSlots)
+        if (slot.inUse && !slot.frameReceiptRead) return true;
+    return false;
+}
+
+void clearEditorExecutionSlots() noexcept
+{
+    editorExecSlots = {};
+    editorLastBatchTarget = editorLastExecutionBoundary = 0;
+}
 // Dispatch payloads must remain unique when a retired generation host is recreated.
 int32_t lastEditorDispatchTicket{};
 std::optional<n4::GenerationHost> editorGenerations;
@@ -3158,8 +3200,9 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_reset()
     if (!h.graphics) return GLX_RR_E_NOT_INITIALIZED;
     if (session.module || (editorSdk.begin.id >= 0 && editorSdk.begin.result == GLX_RR_E_PENDING))
         return GLX_RR_E_PENDING;
-    if (editorLeaseBusy() || editorAllocation.handle || editorAllocation.started) return GLX_RR_E_PENDING;
+    if (editorLeaseBusy() || editorAllocation.handle || editorAllocation.started || editorExecSlotsPending()) return GLX_RR_E_PENDING;
     if (editorGenerations && !editorGenerations->canShutdown(h.generation)) return GLX_RR_E_PENDING;
+    clearEditorExecutionSlots();
     editorGenerations.reset();
     editorExposureFences = {};
     h.accepted = h.rejected = 0;
@@ -3192,17 +3235,12 @@ bool editorRegistrationMatches(const GlxRRGenerationKey* key, int32_t ticket)
 ID3D12GraphicsCommandList* editorRecording(uint64_t generation, uint64_t& target) noexcept
 {
     const auto& h = unityHost;
-    if (editorPresentDevice(generation) != GLX_RR_OK || GetCurrentThreadId() != h.thread) return nullptr;
+    if (editorPresentDevice(generation) != GLX_RR_OK || GetCurrentThreadId() != h.thread || !h.d3d || !h.fence) return nullptr;
     UnityGraphicsD3D12RecordingState state{};
-    n4::ComPtr<IUnknown> device, listDevice, queueDevice;
-    auto* queue = h.d3d->GetCommandQueue();
     const auto next = h.d3d->GetNextFrameFenceValue();
-    if (!queue || queue != h.queue.Get() || !next || next == UINT64_MAX || next <= h.fence->GetCompletedValue() ||
-        !h.d3d->CommandRecordingState(&state) || !state.commandList || state.commandList->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT ||
-        FAILED(h.device->QueryInterface(IID_PPV_ARGS(device.GetAddressOf()))) ||
-        FAILED(queue->GetDevice(IID_PPV_ARGS(queueDevice.GetAddressOf()))) ||
-        FAILED(state.commandList->GetDevice(IID_PPV_ARGS(listDevice.GetAddressOf()))) ||
-        device.Get() != queueDevice.Get() || device.Get() != listDevice.Get()) return nullptr;
+    if (!next || next == UINT64_MAX || next <= h.fence->GetCompletedValue() ||
+        !h.d3d->CommandRecordingState(&state) || !state.commandList || state.commandList->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT)
+        return nullptr;
     target = next;
     return state.commandList;
 }
@@ -3330,10 +3368,10 @@ n4::EditorEvaluationApi editorEvaluationApi()
     return api;
 }
 
-Status allocateEditorFrame(ID3D12GraphicsCommandList& list, const n4::BootstrapWork& batch, bool& safe)
+template<class Slot>
+Status allocateEditorFrame(ID3D12GraphicsCommandList& list, const n4::BootstrapWork& batch, bool& safe, Slot& a)
 {
     const EditorBarrierPhase phase("bootstrap_setup");
-    auto& a = editorAllocation;
     auto& graphics = *unityHost.d3d;
     const auto& work = batch.firstFrame;
     const auto& frame = work.frame;
@@ -3394,6 +3432,7 @@ Status allocateEditorFrame(ID3D12GraphicsCommandList& list, const n4::BootstrapW
             return {GLX_RR_E_INTERNAL, "allocation ticket could not retain SDK free obligation"};
         result = allocate(&list, feature, viewport);
     }
+    editorAllocation.sdkViewport = a.sdkViewport;
     auto cleared = ok;
     if (editorRegistration.liveExecution() ||
         (editorRegistration.allocationOnly() && editorDevHostOptedIn(L"-glxRRAllocationTagClearProbe"))) {
@@ -3414,9 +3453,9 @@ Status allocateEditorFrame(ID3D12GraphicsCommandList& list, const n4::BootstrapW
     return classify(result);
 }
 
-bool recordEditorFrame(ID3D12GraphicsCommandList& list, const n4::FencePoint& point)
+template<class Slot>
+bool recordEditorFrame(ID3D12GraphicsCommandList& list, const n4::FencePoint& point, Slot& a)
 {
-    auto& a = editorAllocation;
     const auto& r = editorRegistration;
     const auto generation = r.key.deviceGeneration;
     auto& host = *editorGenerations;
@@ -3424,7 +3463,7 @@ bool recordEditorFrame(ID3D12GraphicsCommandList& list, const n4::FencePoint& po
     ID3D12DebugCommandList* debug = nullptr;
     if (SUCCEEDED(list.QueryInterface(IID_PPV_ARGS(debugHolder.GetAddressOf()))))
         debug = debugHolder.Get();
-    const auto api = r.liveExecution() && editorExecutionBudget.permitsFrame(a.ordinal, a.frameIndex, r.key.viewportId) ?
+    const auto api = r.liveExecution() && !editorExecutionBudget.beforeEvaluateOnly() ?
         editorEvaluationApi() : n4::EditorEvaluationApi{};
     const bool beforeEvaluate = r.liveExecution() && editorExecutionBudget.beforeEvaluateOnly();
     const bool roundTrip = beforeEvaluate && editorDevHostOptedIn(L"-glxRRTagStateRoundTripProof");
@@ -3433,7 +3472,7 @@ bool recordEditorFrame(ID3D12GraphicsCommandList& list, const n4::FencePoint& po
         const auto* bootstrap = item ? std::get_if<n4::BootstrapWork>(item) : nullptr;
         if (!bootstrap) return false;
         bool safe = true;
-        a.sdk = api ? allocateEditorFrame(list, *bootstrap, safe) : Status{GLX_RR_E_UNAVAILABLE, "Editor allocation skipped"};
+        a.sdk = api ? allocateEditorFrame(list, *bootstrap, safe, a) : Status{GLX_RR_E_UNAVAILABLE, "Editor allocation skipped"};
         record(a.sdk);
         if (!host.finish(generation, a.tickets.allocate, {a.sdk.code,
             a.sdk.code == GLX_RR_OK ? GLX_RR_OUTCOME_SUCCESS : GLX_RR_OUTCOME_NOT_SUBMITTED}, point, {}, r.motionFrameLimit) || !safe) return false;
@@ -3455,6 +3494,7 @@ bool recordEditorFrame(ID3D12GraphicsCommandList& list, const n4::FencePoint& po
         result.status = a.sdk;
     record(result.status);
     a.frameOutcome = result.outcome;
+    editorAllocation.sdkReset = a.sdkReset;
     return host.finish(generation, a.evaluate, {result.status.code, result.outcome}, point, result.sdkResult, r.motionFrameLimit) &&
         (r.liveExecution() ? result.outcome != GLX_RR_OUTCOME_NOT_SUBMITTED :
             result.outcome == GLX_RR_OUTCOME_SPATIAL_FALLBACK && !result.sdkResult);
@@ -3481,7 +3521,8 @@ void UNITY_INTERFACE_API editorAllocationRenderEvent(int eventId, void* data) no
         if (!a.release || id != a.release || a.releaseStarted) return;
         a.releaseStarted = true;
         uint64_t target{};
-        if (!editorRecording(r.key.deviceGeneration, target) || target <= a.boundary || !session.bound ||
+        if (!editorRecording(r.key.deviceGeneration, target) ||
+            target <= (std::max)(a.boundary, editorLastExecutionBoundary) || !session.bound ||
             !editorGenerations->claim(r.key.deviceGeneration, GLX_RR_EVENT_VIEWPORT_RELEASE, a.release)) { a.unsafe = true; return; }
         auto result = ok;
         try {
@@ -3498,6 +3539,39 @@ void UNITY_INTERFACE_API editorAllocationRenderEvent(int eventId, void* data) no
             result.code == GLX_RR_OK ? GLX_RR_OUTCOME_SUCCESS : GLX_RR_OUTCOME_NOT_SUBMITTED}, {unityHost.fence, target}) &&
             editorReleaseInfoQueueWindow.matches(r.key, r.ticket, a.release))
             editorReleaseInfoQueueWindow.fences.releaseTarget = target;
+        return;
+    }
+    if (editorExecutionBudget.userOptIn() && r.frameExecution()) {
+        if (event != editorAllocationEvent && event != editorPostBoundaryEvent) return;
+        auto* slot = findEditorExecSlot(static_cast<int32_t>(id));
+        if (!slot || slot->cancelled || slot->unsafe) return;
+        auto& s = *slot;
+        if (event == editorPostBoundaryEvent) {
+            if (s.boundary) return;
+            uint64_t target{};
+            auto* list = editorRecording(r.key.deviceGeneration, target);
+            if (!s.started || !list || target < s.target) { s.unsafe = true; return; }
+            s.boundary = target;
+            editorLastExecutionBoundary = (std::max)(editorLastExecutionBoundary, target);
+            s.list.Reset();
+            return;
+        }
+        if (s.started) return;
+        uint64_t target{};
+        auto* list = editorRecording(r.key.deviceGeneration, target);
+        if (!list || target < (std::max)(r.target, editorLastBatchTarget) || !session.bound ||
+            editorPresent::state() != 1) { s.unsafe = true; return; }
+        s.started = true;
+        s.target = target;
+        editorLastBatchTarget = target;
+        s.list = list;
+        const n4::FencePoint point{unityHost.fence, s.target};
+        auto& host = *editorGenerations;
+        if (s.tickets.create && (!host.claim(r.key.deviceGeneration, GLX_RR_EVENT_VIEWPORT_CREATE, s.tickets.create) ||
+            !host.finish(r.key.deviceGeneration, s.tickets.create, {GLX_RR_OK, GLX_RR_OUTCOME_SUCCESS}, point))) { s.unsafe = true; return; }
+        try { s.unsafe = !recordEditorFrame(*list, point, s); }
+        catch (...) { s.unsafe = true; }
+        a.sdk = s.sdk;
         return;
     }
     if (id != batchTicket) return;
@@ -3521,7 +3595,7 @@ void UNITY_INTERFACE_API editorAllocationRenderEvent(int eventId, void* data) no
         !host.finish(r.key.deviceGeneration, a.tickets.create, {GLX_RR_OK, GLX_RR_OUTCOME_SUCCESS}, point))) { a.unsafe = true; return; }
     editorAllocationInfoQueue.begin(*unityHost.device.Get());
     if (r.frameExecution()) {
-        try { a.unsafe = !recordEditorFrame(*list, point); }
+        try { a.unsafe = !recordEditorFrame(*list, point, a); }
         catch (...) { a.unsafe = true; }
         return;
     }
@@ -3529,7 +3603,7 @@ void UNITY_INTERFACE_API editorAllocationRenderEvent(int eventId, void* data) no
     const auto* batch = item ? std::get_if<n4::BootstrapWork>(item) : nullptr;
     if (!batch) { a.unsafe = true; return; }
     bool safe = false;
-    try { a.sdk = allocateEditorFrame(*list, *batch, safe); }
+    try { a.sdk = allocateEditorFrame(*list, *batch, safe, a); }
     catch (...) { a.sdk = {GLX_RR_E_INTERNAL, "SDK allocation exception"}; safe = false; }
     record(a.sdk);
     if (!host.finish(r.key.deviceGeneration, a.tickets.allocate, {a.sdk.code, a.sdk.code == GLX_RR_OK ? GLX_RR_OUTCOME_SUCCESS :
@@ -3663,6 +3737,19 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_retirement_snap
             snapshot->issueEventId = h.eventId + editorReleaseEvent;
             snapshot->issueCallback = snapshot->allocCallback;
             snapshot->issuePayload = a.release;
+        }
+    }
+    if (snapshot->issueKind == 0 && editorExecutionBudget.userOptIn()) {
+        for (const auto& s : editorExecSlots) {
+            if (!s.inUse || s.boundary || s.cancelled || !s.evaluate) continue;
+            snapshot->issueKind = 6;
+            snapshot->issueEventId = h.eventId + editorAllocationEvent;
+            snapshot->issueSecondaryEventId = h.eventId + editorPostBoundaryEvent;
+            snapshot->issueCallback = snapshot->allocCallback;
+            snapshot->issuePayload = s.evaluate;
+            snapshot->allocEvaluate = s.evaluate;
+            snapshot->allocFlags = (snapshot->allocFlags & ~1) | (s.started ? 1 : 0);
+            break;
         }
     }
     if (snapshot->issueKind == 0) {
@@ -3891,6 +3978,7 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_discard_unpubli
     }
     editorRegistration = {};
     editorAllocation = {};
+    clearEditorExecutionSlots();
     return GLX_RR_OK;
 }
 
@@ -3951,7 +4039,7 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_end_user_execut
     const auto device = editorPresentDevice(generation);
     if (device != GLX_RR_OK) return device;
     if (generation != editorExecutionDevice || !editorExecutionBudget.userOptIn()) return GLX_RR_E_UNAVAILABLE;
-    if (editorLeaseBusy() || editorAllocation.handle || editorAllocation.started ||
+    if (editorLeaseBusy() || editorAllocation.handle || editorAllocation.started || editorExecSlotsPending() ||
         (editorGenerations && !editorGenerations->canShutdown(generation))) return GLX_RR_E_PENDING;
     editorExecutionBudget.reset();
     editorExecutionDevice = 0;
@@ -4012,6 +4100,47 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_prepare_executi
         return GLX_RR_E_UNAVAILABLE;
     if (r.result != GLX_RR_OK) return r.result;
     if (!r.target || unityHost.fence->GetCompletedValue() < r.target) return GLX_RR_E_PENDING;
+
+    if (editorExecutionBudget.userOptIn()) {
+        auto& host = *editorGenerations;
+        EditorExecutionSlot* slot = nullptr;
+        for (auto& candidateSlot : editorExecSlots)
+            if (!candidateSlot.inUse) { slot = &candidateSlot; break; }
+        if (!slot) {
+            for (auto& candidateSlot : editorExecSlots)
+                if (candidateSlot.frameReceiptRead && !candidateSlot.unsafe) { slot = &candidateSlot; break; }
+        }
+        if (!slot) return GLX_RR_E_PENDING;
+        n4::BootstrapIds ids{};
+        GlxRRResult status;
+        if (!a.handle) {
+            status = host.prepareFirst(key->deviceGeneration, key->resourceGeneration, r.viewport, *frame, a.handle, ids);
+        } else {
+            // Bootstrap allocation and its first evaluate must reach the command stream before later submits.
+            if (!host.firstEvaluationRecorded()) return GLX_RR_E_PENDING;
+            status = host.submit(key->deviceGeneration, a.handle, key->resourceGeneration, *frame, ids.evaluate);
+        }
+        if (status != GLX_RR_OK) return status;
+        *slot = EditorExecutionSlot{};
+        slot->inUse = true;
+        slot->sdk = a.sdk;
+        slot->handle = a.handle;
+        slot->sdkViewport = a.handle;
+        slot->ordinal = ordinal;
+        slot->frameIndex = frame->frameIndex;
+        slot->tickets = {ids.create, ids.allocate};
+        slot->evaluate = ids.evaluate;
+        a.tickets = {ids.create, ids.allocate};
+        a.evaluate = ids.evaluate;
+        *handle = a.handle;
+        *create = ids.create;
+        *allocate = ids.allocate;
+        *evaluate = ids.evaluate;
+        *batchEvent = unityHost.eventId + editorAllocationEvent;
+        *boundaryEvent = unityHost.eventId + editorPostBoundaryEvent;
+        *callback = editorAllocationRenderEvent;
+        return GLX_RR_OK;
+    }
 
     n4::BootstrapIds ids{};
     auto& host = *editorGenerations;
@@ -4098,6 +4227,19 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_cancel_unhanded
     const auto status = editorAllocationIdentity(key, registrationTicket, handle);
     if (status != GLX_RR_OK) return status;
     auto& a = editorAllocation;
+    if (editorExecutionBudget.userOptIn()) {
+        auto* slot = findEditorExecSlot(evaluate);
+        if (!slot) return GLX_RR_E_INVALID_ARG;
+        if (slot->started || slot->cancelled || slot->unsafe) return GLX_RR_E_UNAVAILABLE;
+        const int32_t slotCreate = slot->tickets.create, slotAllocate = slot->tickets.allocate;
+        const int32_t ids[]{slotCreate, slotAllocate, evaluate};
+        GlxRRResult result;
+        if (slotCreate) result = editorGenerations->cancelUnhandedInitial(*key, ids, _countof(ids));
+        else result = editorGenerations->cancelGenerationBatch(*key, &evaluate, 1);
+        if (result != GLX_RR_OK) return result;
+        *slot = EditorExecutionSlot{};
+        return GLX_RR_OK;
+    }
     if (!editorRegistration.liveExecution() || !evaluate || create != a.tickets.create || allocate != a.tickets.allocate || evaluate != a.evaluate)
         return GLX_RR_E_INVALID_ARG;
     if (a.started || a.cancelled || a.unsafe || a.retiring) return GLX_RR_E_UNAVAILABLE;
@@ -4117,6 +4259,14 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_stop_execution_
     const auto status = editorAllocationIdentity(key, registrationTicket, handle);
     if (status != GLX_RR_OK) return status;
     auto& a = editorAllocation;
+    if (editorExecutionBudget.userOptIn()) {
+        auto* slot = findEditorExecSlot(evaluate);
+        if (!slot || slot->cancelled) return GLX_RR_E_INVALID_ARG;
+        if (a.retiring) return GLX_RR_OK;
+        const auto stopped = editorGenerations->beginRetirement(key->deviceGeneration, handle, key->resourceGeneration);
+        if (stopped == GLX_RR_OK) a.retiring = true;
+        return stopped;
+    }
     if (!editorRegistration.liveExecution() || a.cancelled || !evaluate || evaluate != a.evaluate || ordinal != a.ordinal)
         return GLX_RR_E_INVALID_ARG;
     if (a.retiring) return GLX_RR_OK;
@@ -4141,6 +4291,30 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_execution_resul
     const auto status = editorAllocationIdentity(key, registrationTicket, handle);
     if (status != GLX_RR_OK) return status;
     auto& a = editorAllocation;
+    if (editorExecutionBudget.userOptIn()) {
+        auto* slot = findEditorExecSlot(evaluate);
+        if (!slot || slot->cancelled) return GLX_RR_E_INVALID_ARG;
+        auto& s = *slot;
+        if (s.unsafe) return record({GLX_RR_E_DEVICE, "execution slot did not establish safe state"});
+        if (!s.boundary) return GLX_RR_E_PENDING;
+        const auto done = unityHost.fence->GetCompletedValue();
+        if (done == UINT64_MAX) return GLX_RR_E_DEVICE;
+        if (done < s.boundary) return GLX_RR_E_PENDING;
+        n4::EvaluationReceipt receipt{};
+        const auto receiptResult = editorGenerations->evaluationReceipt(*key, handle, s.frameIndex, s.evaluate, receipt);
+        if (receiptResult != GLX_RR_OK) return receiptResult;
+        if (receipt.target != s.target || receipt.completed < s.boundary || receipt.result.outcome != s.frameOutcome ||
+            (s.frameOutcome == GLX_RR_OUTCOME_SUCCESS && receipt.sdkResult != int32_t(sl::Result::eOk))) return GLX_RR_E_INTERNAL;
+        *target = receipt.target;
+        *boundary = s.boundary;
+        *completed = receipt.completed;
+        *outcome = receipt.result.outcome;
+        *failure = receipt.result.code;
+        *sdkCalled = receipt.sdkResult.has_value() ? 1u : 0u;
+        *sdkResult = receipt.sdkResult.value_or(-1);
+        s.frameReceiptRead = true;
+        return GLX_RR_OK;
+    }
     if (!editorRegistration.liveExecution() || !evaluate || evaluate != a.evaluate || ordinal != a.ordinal || frame != a.frameIndex)
         return GLX_RR_E_INVALID_ARG;
     if (a.cancelled) {
@@ -4295,7 +4469,13 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_prepare_allocat
     if (status != GLX_RR_OK) return status;
     auto& a = editorAllocation;
     if (a.release) return GLX_RR_E_UNAVAILABLE;
-    if (editorRegistration.liveExecution() && a.cancelled && !a.tickets.create) {
+    if (editorExecutionBudget.userOptIn()) {
+        if (editorExecSlotsPending()) return GLX_RR_E_PENDING;
+        const auto done = unityHost.fence->GetCompletedValue();
+        if (done == UINT64_MAX) return GLX_RR_E_DEVICE;
+        const auto needed = (std::max)(editorLastExecutionBoundary, a.boundary);
+        if (needed && done < needed) return GLX_RR_E_PENDING;
+    } else if (editorRegistration.liveExecution() && a.cancelled && !a.tickets.create) {
         const auto done = unityHost.fence->GetCompletedValue();
         if (a.unsafe || done == UINT64_MAX) return GLX_RR_E_DEVICE;
         if (!a.boundary || done < a.boundary) return GLX_RR_E_PENDING;
@@ -4345,6 +4525,7 @@ extern "C" GLX_RR_API GlxRRResult GLX_RR_CALL glx_rr_editor_host_ack_allocation_
         !editorGenerations->acknowledge(key->deviceGeneration, handle, key->resourceGeneration, releaseTicket)) return GLX_RR_E_INVALID_ARG;
     editorRegistration = {};
     editorAllocation = {};
+    clearEditorExecutionSlots();
     if (editorReleaseInfoQueueWindow.matches(*key, registrationTicket, releaseTicket)) {
         finishEditorReleaseInfoQueue(retirementReport, EditorReleaseInfoQueueEnd::Acknowledged);
         setEditorReleaseInfoQueueLogger(retirementReport);

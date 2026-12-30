@@ -153,21 +153,28 @@ namespace UnityEngine.Rendering.HighDefinition
 
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
         DlssRRViewportDesc m_RREditorRegistrationViewport;
+        RREditorStageRequest m_RREditorStageRequest;
         ulong m_RREditorAllocationLease, m_RREditorAllocationGeneration;
-        Func<ScriptableRenderContext, CommandBuffer, bool> m_RREditorBeforePostAllocation;
-        Action<string, byte[]> m_RREditorAllocationReadback;
-        Action<uint, string, int, Vector2Int, byte[]> m_RREditorExecutionReadback;
-        RRProducer m_RREditorRequiredProducers;
+        internal struct RREditorStageRequest
+        {
+            internal Func<ScriptableRenderContext, CommandBuffer, bool> beforePost;
+            internal Action<string, byte[]> allocationReadback;
+            internal Action<uint, string, int, Vector2Int, byte[]> executionReadback;
+            internal RRProducer requiredProducers;
+            internal HDCamera.RRExposureInputProof exposureProof;
+        }
 
         static int RREditorAllocationState(Slot slot, bool sdkExecution) =>
             slot == Slot.OutputColor ? 0x8 : slot == Slot.FallbackColor ? 0x800 : sdkExecution && slot == Slot.InputColor ? 0xC0 : 0x40;
 
         bool StageRREditorBeforePost(HDCamera camera, in RRPreflightInputs input, RRProducer required,
-            Glx.DLSSRR.Runtime.DlssRREditorRegistrationBackend editor, HDCamera.RRExposureInputProof exposureProof)
+            Glx.DLSSRR.Runtime.DlssRREditorRegistrationBackend editor, HDCamera.RRExposureInputProof exposureProof,
+            out RREditorStageRequest stage)
         {
+            stage = default;
             var lease = m_RRGuideProductionLease;
             var executionReadback = editor.ExecutionReadback;
-            if (lease == 0 || lease != m_RREditorAllocationLease ||
+            if (lease == 0 ||
                 (editor.LiveExecution && !editor.UsesPipelineScheduling &&
                     (executionReadback == null || RRGuideCapture.ReplayFreshInputVerified == null))) return false;
             var resources = m_RRGuideResources;
@@ -182,16 +189,16 @@ namespace UnityEngine.Rendering.HighDefinition
                 input.exposureScale, CreateRRFrameConstants(camera, reset), bindings.ToArray(),
                 resources.Describe(lease, Slot.FallbackColor, RREditorAllocationState(Slot.FallbackColor, sdkExecution)),
                 resources.Describe(lease, Slot.OutputColor, RREditorAllocationState(Slot.OutputColor, sdkExecution)));
-            m_RREditorRequiredProducers = required;
-            m_RREditorExposureProof = exposureProof;
-            m_RREditorExecutionReadback = editor.LiveExecution ? executionReadback : null;
-            m_RREditorAllocationReadback = editor.LiveExecution ? null : editor.AllocationReadback;
-            m_RREditorBeforePostAllocation = (context, commands) =>
+            stage.requiredProducers = required;
+            stage.exposureProof = exposureProof;
+            stage.executionReadback = editor.LiveExecution ? executionReadback : null;
+            stage.allocationReadback = editor.LiveExecution ? null : editor.AllocationReadback;
+            stage.beforePost = (context, commands) =>
             {
                 if (exposureProof != null)
                 {
                     var witness = m_RRExposureInputWitness;
-                    if (witness?.frozen != exposureProof || witness.beforePostBound == null ||
+                    if (witness == null ||
                         !exposureProof.AuthorizesSubmission(camera, frame.FrameIndex, editor.DeviceGeneration,
                             frame.PreExposure, frame.ExposureScale, witness.beforePostBound, witness.copiedSource,
                             witness.copiedDestination))
@@ -308,11 +315,11 @@ namespace UnityEngine.Rendering.HighDefinition
             }
 #endif
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
-            capture.beforePostAllocation = m_RREditorBeforePostAllocation;
-            capture.allocationReadback = m_RREditorAllocationReadback;
-            capture.executionReadback = m_RREditorExecutionReadback;
+            capture.beforePostAllocation = m_RREditorStageRequest.beforePost;
+            capture.allocationReadback = m_RREditorStageRequest.allocationReadback;
+            capture.executionReadback = m_RREditorStageRequest.executionReadback;
             capture.executionFrame = unchecked((uint)Time.frameCount);
-            capture.allocationRequiredProducers = m_RREditorRequiredProducers;
+            capture.allocationRequiredProducers = m_RREditorStageRequest.requiredProducers;
 #endif
             if (capture.BeginRecording(m_RenderGraph, hdCamera, format)) return capture;
             RetireRRGuideProductionLease();
