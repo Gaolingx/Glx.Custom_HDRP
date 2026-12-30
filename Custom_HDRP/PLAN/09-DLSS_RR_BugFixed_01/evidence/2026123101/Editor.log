@@ -1,0 +1,1000 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Gaolingxiang" at "2026-12-30T20:19:58.3404906Z"
+[Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 63192, path: "C:/Program Files/Unity Hub/UnityLicensingClient_V1/Unity.Licensing.Client.exe")
+[Licensing::Module] LicensingClient has failed validation; ignoring
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.16.2+bdef8f5
+  Session Id:              688225838cb04e6e9eb88632845b16ca
+  Correlation Id:          c050641e54c64ff1d0d9b8267d9d7149
+  External correlation Id: 7331396358438270831
+  Machine Id:              uoajvY1gxT2+Wcbokt7hecwGQtg=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Gaolingxiang" (connect: 0.00s, validation: 0.01s, handshake: 0.02s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Gaolingxiang-notifications" at "2026-12-30T20:19:58.3690186Z"
+[Licensing::Client] Successfully updated the access token
+[Licensing::Module] Successfully updated the access token YJg_XgFe13...
+[Licensing::Client] Successfully updated license
+Built from '2022.3/staging' branch; Version is '2022.3.62f1 (4af31df58517) revision 4911901'; Using compiler version '192829333'; Build Type 'Release'
+OS: 'Windows 10  (10.0.20348) 64bit ServerDatacenter' Language: 'zh' Physical Memory: 65223 MB
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] Serial number assigned to: "ewogICJzdWJzR3JvdXAiIDogInVuaXR5IGVkaXRvciIsCiAgIm5hbWVzcGFjZSIgOiAidW5pdHlfZWRpdG9yIiwKICAidHlwZSIgOiAiRURJVE9SIiwKICAidGFnIiA6ICJVbml0eVBlcnNvbmFsXXXX"
+BatchMode: 0, IsHumanControllingUs: 1, StartBugReporterOnCrash: 1, Is64bit: 1, IsPro: 0
+[Licensing::Client] Successfully resolved entitlement details
+
+COMMAND LINE ARGUMENTS:
+D:\Program Files\Unity\Hub\Editor\2022.3.62f1\Editor\Unity.exe
+-projectpath
+E:\GitHub\Glx.Custom_HDRP\Custom_HDRP
+-useHub
+-hubIPC
+-cloudEnvironment
+production
+-licensingIpc
+LicenseClient-Gaolingxiang
+-hubSessionId
+579485f8-9df4-42b8-9a69-56d09a56218d
+-accessToken
+YJg_XgFe13nSdad-3AqzT98XDU8HZApBjusdmU7ozP001ef
+Successfully changed project path to: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP
+E:/GitHub/Glx.Custom_HDRP/Custom_HDRP
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+Player connection [69864]  Target information:
+
+Player connection [69864]  * "[IP] 192.168.5.2 [Port] 55504 [Flags] 2 [Guid] 1031396731 [EditorId] 1031396731 [Version] 1048832 [Id] WindowsEditor(7,WIN-3S9HH4M8KC0) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [69864] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [69864] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+[Package Manager] UpmClient::Connect -- Connected to IPC stream "Upm-24420" after 0.3 seconds.
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 55 packages:
+  Packages from [https://packages.unity.com]:
+    com.unity.collab-proxy@2.12.4 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.collab-proxy@2.12.4)
+    com.unity.textmeshpro@3.0.7 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.textmeshpro@3.0.7)
+    com.unity.timeline@1.7.7 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.timeline@1.7.7)
+    com.unity.visualscripting@1.9.4 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.visualscripting@1.9.4)
+    com.unity.mathematics@1.2.6 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.mathematics@1.2.6)
+    com.unity.burst@1.8.21 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.burst@1.8.21)
+    com.unity.ide.visualstudio@2.0.22 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.ide.visualstudio@2.0.22)
+    com.unity.ide.rider@3.0.36 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.ide.rider@3.0.36)
+    com.unity.ide.vscode@1.2.5 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.ide.vscode@1.2.5)
+    com.unity.editorcoroutines@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.editorcoroutines@1.0.0)
+    com.unity.performance.profile-analyzer@1.2.3 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.performance.profile-analyzer@1.2.3)
+    com.unity.test-framework@1.1.33 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.test-framework@1.1.33)
+    com.unity.testtools.codecoverage@1.2.6 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.testtools.codecoverage@1.2.6)
+    com.unity.searcher@4.9.2 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.searcher@4.9.2)
+    com.unity.settings-manager@2.1.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.settings-manager@2.1.0)
+    com.unity.ext.nunit@1.0.6 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.ext.nunit@1.0.6)
+  Built-in packages:
+    com.unity.feature.development@1.0.1 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.feature.development@1.0.1)
+    com.unity.ugui@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.ugui@1.0.0)
+    com.unity.modules.ai@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.ai@1.0.0)
+    com.unity.modules.androidjni@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.androidjni@1.0.0)
+    com.unity.modules.animation@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.animation@1.0.0)
+    com.unity.modules.assetbundle@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.assetbundle@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.audio@1.0.0)
+    com.unity.modules.cloth@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.cloth@1.0.0)
+    com.unity.modules.director@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.director@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.imgui@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.particlesystem@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.particlesystem@1.0.0)
+    com.unity.modules.physics@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.physics@1.0.0)
+    com.unity.modules.physics2d@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.physics2d@1.0.0)
+    com.unity.modules.screencapture@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
+    com.unity.modules.terrain@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.terrain@1.0.0)
+    com.unity.modules.terrainphysics@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.terrainphysics@1.0.0)
+    com.unity.modules.tilemap@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.tilemap@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.ui@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.uielements@1.0.0)
+    com.unity.modules.umbra@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.umbra@1.0.0)
+    com.unity.modules.unityanalytics@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.unityanalytics@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
+    com.unity.modules.unitywebrequestassetbundle@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.unitywebrequestassetbundle@1.0.0)
+    com.unity.modules.unitywebrequestaudio@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.unitywebrequestaudio@1.0.0)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.unitywebrequesttexture@1.0.0)
+    com.unity.modules.unitywebrequestwww@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.unitywebrequestwww@1.0.0)
+    com.unity.modules.vehicles@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.vehicles@1.0.0)
+    com.unity.modules.video@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.video@1.0.0)
+    com.unity.modules.vr@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.vr@1.0.0)
+    com.unity.modules.wind@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.wind@1.0.0)
+    com.unity.modules.xr@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.xr@1.0.0)
+    com.unity.shadergraph@14.0.12 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.shadergraph@14.0.12)
+    com.unity.visualeffectgraph@14.0.12 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.visualeffectgraph@14.0.12)
+    com.unity.modules.subsystems@1.0.0 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
+  Embedded packages:
+    com.unity.render-pipelines.core@file:E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Packages\com.unity.render-pipelines.core@14.0.12 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Packages\com.unity.render-pipelines.core@14.0.12)
+    com.unity.render-pipelines.high-definition-config@file:E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Packages\com.unity.render-pipelines.high-definition-config@14.0.12 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Packages\com.unity.render-pipelines.high-definition-config@14.0.12)
+    com.unity.render-pipelines.high-definition@file:E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Packages\com.unity.render-pipelines.high-definition@14.0.12 (location: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\Packages\com.unity.render-pipelines.high-definition@14.0.12)
+[Subsystems] No new subsystems found in resolved package list.
+Package Manager log level set to [2]
+[Package Manager] Done registering packages in 0.04 seconds
+Refreshing native plugins compatible for Editor in 7.13 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Initialize engine version: 2022.3.62f1 (4af31df58517)
+[Subsystems] Discovering subsystems at path D:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Assets
+GfxDevice: creating device client; threaded=1; jobified=0
+d3d12: loaded!
+Direct3D:
+    Version:         Direct3D 12 [level 12.1]
+    Renderer:        NVIDIA GeForce RTX 5060 Ti (ID=0x2d04)
+    Vendor:          NVIDIA
+    VRAM:            16052 MB
+    App VRAM Budget: 15284 MB
+    Driver:          32.0.15.9597
+d3d12: Profiler is enabled, but stable power state is not. GPU timing errors are expected.
+[Licensing::Client] Successfully resolved entitlement details
+Initialize mono
+Mono path[0] = 'D:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Data/Managed'
+Mono path[1] = 'D:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
+Mono config path = 'D:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Data/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56420
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+Begin MonoManager ReloadAssembly
+Registering precompiled unity dll's ...
+[Licensing::Client] Successfully resolved entitlement details
+Register platform support module: D:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Data/PlaybackEngines/AndroidPlayer/UnityEditor.Android.Extensions.dll
+Register platform support module: D:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
+Registered in 0.014468 seconds.
+- Loaded All Assemblies, in  0.269 seconds
+Native extension for WindowsStandalone target not found
+Native extension for Android target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.262 seconds
+Domain Reload Profiling: 531ms
+	BeginReloadAssembly (75ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (0ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (1ms)
+	RebuildCommonClasses (25ms)
+	RebuildNativeTypeToScriptingClass (9ms)
+	initialDomainReloadingComplete (52ms)
+	LoadAllAssembliesAndSetupDomain (108ms)
+		LoadAssemblies (75ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (106ms)
+			TypeCache.Refresh (104ms)
+				TypeCache.ScanAssembly (95ms)
+			ScanForSourceGeneratedMonoScriptInfo (0ms)
+			ResolveRequiredComponents (0ms)
+	FinalizeReload (262ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (227ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (85ms)
+			SetLoadedEditorAssemblies (3ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (2ms)
+			ProcessInitializeOnLoadAttributes (95ms)
+			ProcessInitializeOnLoadMethodAttributes (41ms)
+			AfterProcessingInitializeOnLoad (0ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (0ms)
+[Licensing::Client] Successfully resolved entitlement details
+Application.AssetDatabase Initial Refresh Start
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:80
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/Ping'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/Ping'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc - - 200 - application/grpc 36.7193ms
+Starting: D:\Program Files\Unity\Hub\Editor\2022.3.62f1\Editor\Data\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: E:/GitHub/Glx.Custom_HDRP/Custom_HDRP
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/ConfigurePostProcessors application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/ConfigurePostProcessors'
+warn: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Assembly system.runtime.interopservices.windowsruntime has duplicate hint path. Ignoring "D:\Program Files\Unity\Hub\Editor\2022.3.62f1\Editor\Data\UnityReferenceAssemblies\unity-4.8-api\Facades\System.Runtime.InteropServices.WindowsRuntime.dll" in favor of "D:\Program Files\Unity\Hub\Editor\2022.3.62f1\Editor\Data\NetStandard\Extensions\2.0.0\System.Runtime.InteropServices.WindowsRuntime.dll"
+warn: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Assembly system.componentmodel.composition has duplicate hint path. Ignoring "D:\Program Files\Unity\Hub\Editor\2022.3.62f1\Editor\Data\UnityReferenceAssemblies\unity-4.8-api\System.ComponentModel.Composition.dll" in favor of "D:\Program Files\Unity\Hub\Editor\2022.3.62f1\Editor\Data\NetStandard\compat\2.1.0\shims\netfx\System.ComponentModel.Composition.dll"
+info: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Resolved Unity.Burst.Cecil, Version=0.11.4.0, Culture=neutral, PublicKeyToken=50cebf1cceb9d05e with Library\PackageCache\com.unity.burst@1.8.21\Unity.Burst.CodeGen\Unity.Burst.Cecil.dll
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/ConfigurePostProcessors'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/ConfigurePostProcessors application/grpc - - 200 - application/grpc 32.4382ms
+ExitCode: 0 Duration: 0s214ms
+[615/796    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+*** Tundra build success (0.18 seconds), 1 items updated, 796 evaluated
+AssetDatabase: script compilation time: 0.610337s
+Total cache size 260878144
+Total cache size after purge 260878144
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.565 seconds
+Refreshing native plugins compatible for Editor in 3.63 ms, found 13 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Refreshing native plugins compatible for Editor in 3.45 ms, found 13 plugins.
+Native extension for WindowsStandalone target not found
+Native extension for Android target not found
+[GlxRR Unity host] deviceEvent=0 generation=1 stopped=0 SDK=0 generationExit=0
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+Glx.DLSSRR.Editor.DlssSREditorHost:Initialize () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:68)
+System.Reflection.RuntimeMethodInfo:Invoke (object,System.Reflection.BindingFlags,System.Reflection.Binder,object[],System.Globalization.CultureInfo)
+System.Reflection.MethodBase:Invoke (object,object[])
+UnityEditor.EditorAssemblies:ProcessInitializeOnLoadMethodAttributes ()
+
+[Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs line 68]
+
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  2.728 seconds
+Domain Reload Profiling: 3293ms
+	BeginReloadAssembly (111ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (5ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (25ms)
+	RebuildCommonClasses (25ms)
+	RebuildNativeTypeToScriptingClass (9ms)
+	initialDomainReloadingComplete (21ms)
+	LoadAllAssembliesAndSetupDomain (398ms)
+		LoadAssemblies (226ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (232ms)
+			TypeCache.Refresh (193ms)
+				TypeCache.ScanAssembly (179ms)
+			ScanForSourceGeneratedMonoScriptInfo (26ms)
+			ResolveRequiredComponents (10ms)
+	FinalizeReload (2729ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (2514ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (18ms)
+			SetLoadedEditorAssemblies (4ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (67ms)
+			ProcessInitializeOnLoadAttributes (2389ms)
+			ProcessInitializeOnLoadMethodAttributes (34ms)
+			AfterProcessingInitializeOnLoad (2ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (5ms)
+Asset Pipeline Refresh (id=ccf11ea403022db4283cb0964e84a8b2): Total: 5.385 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+	Summary:
+		Imports: total=910 (actual=0, local cache=910, cache server=0)
+		Asset DB Process Time: managed=0 ms, native=1346 ms
+		Asset DB Callback time: managed=20 ms, native=0 ms
+		Scripting: domain reloads=1, domain reload time=3364 ms, compile time=612 ms, other=41 ms
+		Project Asset Count: scripts=7787, non-scripts=2571
+		Asset File Changes: new=0, changed=0, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeBeforeRefreshCallbacks: 0.394ms
+	ApplyChangesToAssetFolders: 0.067ms
+	Scan: 84.129ms
+	OnSourceAssetsModified: 0.003ms
+	GetAllGuidsForCategorization: 1.466ms
+	CategorizeAssets: 236.653ms
+	ImportOutOfDateAssets: 2801.412ms (2141.109ms without children)
+		CompileScripts: 612.209ms
+		ReloadNativeAssets: 0.042ms
+		UnloadImportedAssets: 43.371ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 2.900ms
+		InitializingProgressBar: 0.007ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.000ms
+		OnDemandSchedulerStart: 1.775ms
+	PostProcessAllAssets: 20.125ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.001ms
+	UnloadStreamsBegin: 2.399ms
+	PersistCurrentRevisions: 0.297ms
+	UnloadStreamsEnd: 0.044ms
+	GenerateScriptTypeHashes: 4.771ms
+	Untracked: 2238.382ms
+Application.AssetDatabase Initial Refresh End
+d3d12: upload buffer was full! Waited for COPY queue for 5.640 ms.
+Launched and connected shader compiler UnityShaderCompiler.exe after 0.04 seconds
+Scanning for USB devices : 0.251ms
+Initializing Unity extensions:
+d3d12: upload buffer was full! Waited for COPY queue for 2.836 ms.
+[Licensing::Client] Successfully resolved entitlement details
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-Custom_HDRP
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+Unloading 17 Unused Serialized files (Serialized files now loaded: 0)
+d3d12: upload buffer was full! Waited for COPY queue for 4.810 ms.
+ProgressiveSceneManager::Cancel()
+Loaded scene 'Assets/Art/ClassicSponza/Scenes/Sponza_2.unity'
+	Deserialize:            22.229 ms
+	Integration:            1025.359 ms
+	Integration of assets:  1.245 ms
+	Thread Wait Time:       -0.002 ms
+	Total Operation Time:   1048.831 ms
+Unloading 135 unused Assets / (2.0 MB). Loaded Objects now: 13088.
+Memory consumption went from 308.0 MB to 305.9 MB.
+Total: 8.226400 ms (FindLiveObjects: 1.098500 ms CreateObjectMapping: 0.286900 ms MarkObjects: 6.108900 ms  DeleteObjects: 0.731600 ms)
+
+[LAYOUT] About to load UserSettings\Layouts\default-2022.dwlt, keepMainWindow=False
+<RI> Initialized touch support.
+<RI> Initialized touch support.
+<RI> Initialized touch support.
+<RI> Initialized touch support.
+<RI> Initialized touch support.
+<RI> Initialized touch support.
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+[MODES] ModeService[default].InitializeCurrentMode
+[MODES] ModeService[default].RaiseModeChanged(default, default)
+IsTimeToCheckForNewEditor: Update time 1798661878 current 1798662008
+<RI> Initializing input.
+<RI> Input initialized.
+[Project] Loading completed in 10.671 seconds
+	Project init time: 				7.628 seconds
+		Template init time: 		0.000 seconds
+		Package Manager init time: 		0.364 seconds
+		Asset Database init time: 		0.186 seconds
+		Global illumination init time: 	0.006 seconds
+		Assemblies load time: 			0.542 seconds
+		Unity extensions init time: 	0.008 seconds
+		Asset Database refresh time: 	0.000 seconds
+	Scene opening time: 			2.045 seconds
+##utp:{"type":"ProjectInfo","version":2,"phase":"Immediate","time":1798662008993,"processId":24420,"projectLoad":10.6706335,"projectInit":7.6284337,"templateInit":0.0,"packageManagerInit":0.3636208,"assetDatabaseInit":0.1857438,"globalIlluminationInit":0.0059709,"assembliesLoad":0.5415916,"unityExtensionsInit":0.0081997,"assetDatabaseRefresh":0.0,"sceneOpening":2.0445334}
+##utp:{"type":"EditorInfo","version":2,"phase":"Immediate","time":1798662008993,"processId":24420,"editorVersion":"2022.3.62f1 (4af31df58517)","branch":"2022.3/staging","buildType":"Release","platform":"Windows"}
+[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera 'Camera_1' (NoAdmittedBackend): No Streamline SR execution backend is registered for this host.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object,UnityEngine.Object)
+UnityEngine.Debug:LogWarning (object,UnityEngine.Object)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:ReportStreamlineSRRejection (UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData,UnityEngine.Camera) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1569)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:TryCalculateFrameParameters (UnityEngine.Camera,UnityEngine.Experimental.Rendering.XRPass,UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData&,UnityEngine.Rendering.HighDefinition.HDCamera&,UnityEngine.Rendering.ScriptableCullingParameters&,UnityEngine.Vector2Int) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2928)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:PrepareAndCullCamera (UnityEngine.Camera,UnityEngine.Experimental.Rendering.XRPass,bool,System.Collections.Generic.List`1<UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest>,UnityEngine.Rendering.ScriptableRenderContext,UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest&,UnityEngine.CubemapFace,UnityEngine.Vector2Int) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1651)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:Render (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2471)
+UnityEngine.Rendering.RenderPipeline:InternalRender (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>)
+UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal (UnityEngine.Rendering.RenderPipelineAsset,intptr,UnityEngine.Object,Unity.Collections.LowLevel.Unsafe.AtomicSafetyHandle)
+UnityEditor.EditorGUIUtility:RenderPlayModeViewCamerasInternal (UnityEngine.RenderTexture,int,UnityEngine.Vector2,bool,bool)
+UnityEditor.PlayModeView:RenderView (UnityEngine.Vector2,bool)
+UnityEditor.GameView:OnGUI ()
+UnityEditor.HostView:InvokeOnGUI (UnityEngine.Rect)
+UnityEditor.DockArea:DrawView (UnityEngine.Rect)
+UnityEditor.DockArea:OldOnGUI ()
+UnityEngine.UIElements.IMGUIContainer:DoOnGUI (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,bool,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:HandleIMGUIEvent (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:DoIMGUIRepaint ()
+UnityEngine.UIElements.UIR.RenderChainCommand:ExecuteNonDrawMesh (UnityEngine.UIElements.UIR.DrawParams,single,System.Exception&)
+UnityEngine.UIElements.UIR.UIRenderDevice:EvaluateChain (UnityEngine.UIElements.UIR.RenderChainCommand,UnityEngine.Material,UnityEngine.Material,UnityEngine.Texture,UnityEngine.Texture,single,Unity.Collections.NativeSlice`1<UnityEngine.UIElements.UIR.Transform3x4>,Unity.Collections.NativeSlice`1<UnityEngine.Vector4>,UnityEngine.MaterialPropertyBlock,bool,System.Exception&)
+UnityEngine.UIElements.UIR.RenderChain:Render ()
+UnityEngine.UIElements.UIRRepaintUpdater:Update ()
+UnityEngine.UIElements.VisualTreeUpdater:UpdateVisualTreePhase (UnityEngine.UIElements.VisualTreeUpdatePhase)
+UnityEngine.UIElements.Panel:UpdateForRepaint ()
+UnityEngine.UIElements.Panel:Repaint (UnityEngine.Event)
+UnityEngine.UIElements.UIElementsUtility:DoDispatch (UnityEngine.UIElements.BaseVisualElementPanel)
+UnityEngine.UIElements.UIElementsUtility:UnityEngine.UIElements.IUIElementsUtility.ProcessEvent (int,intptr,bool&)
+UnityEngine.UIElements.UIEventRegistration:ProcessEvent (int,intptr)
+UnityEngine.UIElements.UIEventRegistration/<>c:<.cctor>b__1_2 (int,intptr)
+UnityEngine.GUIUtility:ProcessEvent (int,intptr,bool&)
+
+(Filename: ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs Line: 1569)
+
+d3d12: upload buffer was full! Waited for COPY queue for 0.574 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.591 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.607 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.613 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.434 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.423 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.434 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.425 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.426 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.428 ms.
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsHalfRes at RaytracingReflections.compute(53) (on d3d11)
+Asset Pipeline Refresh (id=4249ea850b9f2dc4b93674ccd3a601fb): Total: 0.029 seconds - Initiated by RefreshV2(AllowForceSynchronousImport)
+Android Extension - Scanning For ADB Devices 195 ms
+Created GICache directory at C:/Users/Gaolingxiang/AppData/LocalLow/Unity/Caches/GiCache. Took: 0.009s, timestamps: [11.978 - 11.987]
+gi::BakeBackendSwitch: switching bake backend from 3 to 1.
+EditorUpdateCheck: Failed The requested URL returned error: 410
+[Licensing::Client] Successfully updated the access token
+[Licensing::Module] Successfully updated access token: "YJg_XgFe"... (expires: 2027-12-30T20:20:10Z)
+[Licensing::Client] Successfully updated the access token
+[Licensing::Module] Successfully updated access token: "YJg_XgFe"... (expires: 2027-12-30T20:20:11Z)
+Android Extension - Scanning For ADB Devices 159 ms
+Attempted to call .Dispose on an already disposed CancellationTokenSource
+Android Extension - Scanning For ADB Devices 156 ms
+Android Extension - Scanning For ADB Devices 161 ms
+Reloading assemblies for play mode.
+Reloading assemblies after forced synchronous recompile.
+Attempted to call .Dispose on an already disposed CancellationTokenSource
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.709 seconds
+Refreshing native plugins compatible for Editor in 3.81 ms, found 13 plugins.
+Native extension for WindowsStandalone target not found
+Native extension for Android target not found
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-Custom_HDRP
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  1.261 seconds
+Domain Reload Profiling: 1974ms
+	BeginReloadAssembly (594ms)
+		ExecutionOrderSort (1ms)
+		DisableScriptedObjects (31ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (1ms)
+		CreateAndSetChildDomain (449ms)
+	RebuildCommonClasses (24ms)
+	RebuildNativeTypeToScriptingClass (10ms)
+	initialDomainReloadingComplete (20ms)
+	LoadAllAssembliesAndSetupDomain (65ms)
+		LoadAssemblies (98ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (22ms)
+			TypeCache.Refresh (6ms)
+				TypeCache.ScanAssembly (0ms)
+			ScanForSourceGeneratedMonoScriptInfo (0ms)
+			ResolveRequiredComponents (12ms)
+	FinalizeReload (1261ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (375ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (16ms)
+			SetLoadedEditorAssemblies (4ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (63ms)
+			ProcessInitializeOnLoadAttributes (260ms)
+			ProcessInitializeOnLoadMethodAttributes (31ms)
+			AfterProcessingInitializeOnLoad (2ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (1ms)
+		AwakeInstancesAfterBackupRestoration (502ms)
+Asset Pipeline Refresh (id=32e75cdd61a16f248ad54684a54f54aa): Total: 2.433 seconds - Initiated by StopAssetImportingV2(ForceSynchronousImport | ForceDomainReload)
+	Summary:
+		Imports: total=0 (actual=0, local cache=0, cache server=0)
+		Asset DB Process Time: managed=0 ms, native=414 ms
+		Asset DB Callback time: managed=15 ms, native=0 ms
+		Scripting: domain reloads=1, domain reload time=2000 ms, compile time=2 ms, other=0 ms
+		Project Asset Count: scripts=7787, non-scripts=2571
+		Asset File Changes: new=0, changed=0, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeBeforeRefreshCallbacks: 0.372ms
+	ApplyChangesToAssetFolders: 0.073ms
+	Scan: 0.001ms
+	OnSourceAssetsModified: 0.002ms
+	GetAllGuidsForCategorization: 1.638ms
+	CategorizeAssets: 218.839ms
+	ImportOutOfDateAssets: 1291.092ms (1280.579ms without children)
+		CompileScripts: 1.790ms
+		CollectScriptTypesHashes: 1.559ms
+		ReloadNativeAssets: 1.589ms
+		UnloadImportedAssets: 1.274ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 2.167ms
+		InitializingProgressBar: 0.001ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.000ms
+		OnDemandSchedulerStart: 2.132ms
+	PostProcessAllAssets: 15.361ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.564ms
+	UnloadStreamsBegin: 1.134ms
+	PersistCurrentRevisions: 0.294ms
+	UnloadStreamsEnd: 0.036ms
+	GenerateScriptTypeHashes: 5.328ms
+	Untracked: 903.753ms
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+The referenced script (Unknown) on this Behaviour is missing!
+The referenced script (Unknown) on this Behaviour is missing!
+Loaded scene 'Temp/__Backupscenes/0.backup'
+	Deserialize:            25.571 ms
+	Integration:            410.665 ms
+	Integration of assets:  0.014 ms
+	Thread Wait Time:       -0.005 ms
+	Total Operation Time:   436.245 ms
+[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera 'Camera_1' (NoAdmittedBackend): No Streamline SR execution backend is registered for this host.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object,UnityEngine.Object)
+UnityEngine.Debug:LogWarning (object,UnityEngine.Object)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:ReportStreamlineSRRejection (UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData,UnityEngine.Camera) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1569)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:TryCalculateFrameParameters (UnityEngine.Camera,UnityEngine.Experimental.Rendering.XRPass,UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData&,UnityEngine.Rendering.HighDefinition.HDCamera&,UnityEngine.Rendering.ScriptableCullingParameters&,UnityEngine.Vector2Int) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2928)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:PrepareAndCullCamera (UnityEngine.Camera,UnityEngine.Experimental.Rendering.XRPass,bool,System.Collections.Generic.List`1<UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest>,UnityEngine.Rendering.ScriptableRenderContext,UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest&,UnityEngine.CubemapFace,UnityEngine.Vector2Int) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1651)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:Render (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2471)
+UnityEngine.Rendering.RenderPipeline:InternalRender (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>)
+UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal (UnityEngine.Rendering.RenderPipelineAsset,intptr,UnityEngine.Object,Unity.Collections.LowLevel.Unsafe.AtomicSafetyHandle)
+UnityEditor.EditorGUIUtility:RenderPlayModeViewCamerasInternal (UnityEngine.RenderTexture,int,UnityEngine.Vector2,bool,bool)
+UnityEditor.PlayModeView:RenderView (UnityEngine.Vector2,bool)
+UnityEditor.GameView:OnGUI ()
+UnityEditor.HostView:InvokeOnGUI (UnityEngine.Rect)
+UnityEditor.DockArea:DrawView (UnityEngine.Rect)
+UnityEditor.DockArea:OldOnGUI ()
+UnityEngine.UIElements.IMGUIContainer:DoOnGUI (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,bool,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:HandleIMGUIEvent (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:DoIMGUIRepaint ()
+UnityEngine.UIElements.UIR.RenderChainCommand:ExecuteNonDrawMesh (UnityEngine.UIElements.UIR.DrawParams,single,System.Exception&)
+UnityEngine.UIElements.UIR.UIRenderDevice:EvaluateChain (UnityEngine.UIElements.UIR.RenderChainCommand,UnityEngine.Material,UnityEngine.Material,UnityEngine.Texture,UnityEngine.Texture,single,Unity.Collections.NativeSlice`1<UnityEngine.UIElements.UIR.Transform3x4>,Unity.Collections.NativeSlice`1<UnityEngine.Vector4>,UnityEngine.MaterialPropertyBlock,bool,System.Exception&)
+UnityEngine.UIElements.UIR.RenderChain:Render ()
+UnityEngine.UIElements.UIRRepaintUpdater:Update ()
+UnityEngine.UIElements.VisualTreeUpdater:UpdateVisualTreePhase (UnityEngine.UIElements.VisualTreeUpdatePhase)
+UnityEngine.UIElements.Panel:UpdateForRepaint ()
+UnityEngine.UIElements.Panel:Repaint (UnityEngine.Event)
+UnityEngine.UIElements.UIElementsUtility:DoDispatch (UnityEngine.UIElements.BaseVisualElementPanel)
+UnityEngine.UIElements.UIElementsUtility:UnityEngine.UIElements.IUIElementsUtility.ProcessEvent (int,intptr,bool&)
+UnityEngine.UIElements.UIEventRegistration:ProcessEvent (int,intptr)
+UnityEngine.UIElements.UIEventRegistration/<>c:<.cctor>b__1_2 (int,intptr)
+UnityEngine.GUIUtility:ProcessEvent (int,intptr,bool&)
+
+(Filename: ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs Line: 1569)
+
+d3d12: upload buffer was full! Waited for COPY queue for 6.700 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 6.338 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 6.358 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 6.281 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 6.311 ms.
+[Glx.DLSSRR] Editor joint Streamline host log directory: C:/Users/GAOLIN~1/AppData/Local/Temp/1/DefaultCompany/Custom_HDRP\GlxDLSSRR\EditorJoint-20261231-042018-740-9b52772bc63845679905253b429c493f
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Glx.DLSSRR.Editor.EditorStreamlineJointSession/<ColdStart>d__39:MoveNext () (at Assets/Plugins/Glx.DLSSRR/Editor/EditorStreamlineJointSession.cs:154)
+Glx.DLSSRR.Editor.EditorStreamlineJointSession:PumpColdStart () (at Assets/Plugins/Glx.DLSSRR/Editor/EditorStreamlineJointSession.cs:132)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: Assets/Plugins/Glx.DLSSRR/Editor/EditorStreamlineJointSession.cs Line: 154)
+
+[Glx.DLSSRR] Editor joint Streamline session started (DLSS + DLSS_RR): device=1 sdkFence=155.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Glx.DLSSRR.Editor.EditorStreamlineJointSession/<ColdStart>d__39:MoveNext () (at Assets/Plugins/Glx.DLSSRR/Editor/EditorStreamlineJointSession.cs:245)
+Glx.DLSSRR.Editor.EditorStreamlineJointSession:PumpColdStart () (at Assets/Plugins/Glx.DLSSRR/Editor/EditorStreamlineJointSession.cs:132)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: Assets/Plugins/Glx.DLSSRR/Editor/EditorStreamlineJointSession.cs Line: 245)
+
+[Glx.DLSSRR] Editor SR opening logical session on joint Streamline session (device=1).
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Glx.DLSSRR.Editor.DlssSREditorHost/<Run>d__70:MoveNext () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:396)
+Glx.DLSSRR.Editor.DlssSREditorHost/<SetupCoroutine>d__63:MoveNext () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:295)
+Glx.DLSSRR.Editor.DlssSREditorHost:Tick () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:230)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs Line: 396)
+
+[Glx.DLSSRR] Editor SR session opened: session=1 device=1 availability=Available sdk=2.14.16
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Glx.DLSSRR.Editor.DlssSREditorHost/<Run>d__70:MoveNext () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:428)
+Glx.DLSSRR.Editor.DlssSREditorHost/<SetupCoroutine>d__63:MoveNext () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:295)
+Glx.DLSSRR.Editor.DlssSREditorHost:Tick () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:230)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs Line: 428)
+
+[Glx.DLSSRR] Editor SR host registered; SR follows the active HDRP pipeline asset enableDLSS.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Glx.DLSSRR.Editor.DlssSREditorHost/<Run>d__70:MoveNext () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:440)
+Glx.DLSSRR.Editor.DlssSREditorHost/<SetupCoroutine>d__63:MoveNext () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:295)
+Glx.DLSSRR.Editor.DlssSREditorHost:Tick () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:230)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs Line: 440)
+
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsFullRes at RaytracingReflections.compute(53) (on d3d11)
+Shader warning in 'RaytracingReflections': use of potentially uninitialized variable (ReflectionSample) at kernel RaytracingReflectionsHalfRes at RaytracingReflections.compute(53) (on d3d11)
+<RI> Initialized touch support.
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+<RI> Initialized touch support.
+<RI> Initialized touch support.
+<RI> Initialized touch support.
+<RI> Initialized touch support.
+[Glx.DLSSRR] SR runtime faulted (InvalidArgument); HDRP falls back to Classic on the next frame.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:LogWarning (object)
+Glx.DLSSRR.Editor.DlssSREditorHost/<>c:<Run>b__70_0 (string) (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:434)
+Glx.DLSSRR.Runtime.DlssSRHostBackend:SubmitGraphFrame (Glx.DLSSRR.Contracts.SrFrameSnapshot&,UnityEngine.Rendering.CommandBuffer,bool&) (at Assets/Plugins/Glx.DLSSRR/Runtime/DlssSRPlayerHost.cs:348)
+Glx.DLSSRR.Runtime.DlssSRHostBackend:Glx.DLSSRR.Runtime.ISrGraphExecutionBackend.SubmitGraphFrame (Glx.DLSSRR.Contracts.SrFrameSnapshot modreq(System.Runtime.InteropServices.InAttribute)&,UnityEngine.Rendering.CommandBuffer,bool&)
+Glx.DLSSRR.Runtime.DlssSRRuntimeService:SubmitGraphFrame (Glx.DLSSRR.Contracts.SrFrameSnapshot&,UnityEngine.Rendering.CommandBuffer,bool&) (at Assets/Plugins/Glx.DLSSRR/Runtime/DlssSRRuntimeService.cs:225)
+UnityEngine.Rendering.HighDefinition.DLSSPass:TryRecordStreamlineSRPassCore (UnityEngine.Rendering.HighDefinition.DLSSPass/StreamlineSRDeclaration&,UnityEngine.Rendering.HighDefinition.DLSSPass/StreamlineSRPassResources&,UnityEngine.Rendering.CommandBuffer,Glx.DLSSRR.Contracts.SrFrameSnapshot&,Glx.DLSSRR.Contracts.SrOutcomeSnapshot&,UnityEngine.Rendering.HighDefinition.DLSSPass/StreamlineSROutcomeAction&,bool&) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/RenderPass/DLSSPass.StreamlineSR.cs:633)
+UnityEngine.Rendering.HighDefinition.DLSSPass:ExecuteStreamlineSRPass (UnityEngine.Rendering.HighDefinition.DLSSPass/StreamlineSRPassData,UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraphContext&) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/RenderPass/DLSSPass.StreamlineSR.cs:501)
+UnityEngine.Rendering.HighDefinition.DLSSPass/<>c:<TryDeclareStreamlineSRPass>b__33_0 (UnityEngine.Rendering.HighDefinition.DLSSPass/StreamlineSRPassData,UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraphContext) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/RenderPass/DLSSPass.StreamlineSR.cs:472)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraphPass`1<UnityEngine.Rendering.HighDefinition.DLSSPass/StreamlineSRPassData>:Execute (UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraphContext) (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraphPass.cs:143)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraph:ExecuteCompiledPass (UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraph/CompiledPassInfo&,int) (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraph.cs:1510)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraph:ExecuteRenderGraph () (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraph.cs:1531)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraph:Execute () (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraph.cs:742)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraphExecution:Dispose () (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraph.cs:91)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:ExecuteWithRenderGraph (UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest,UnityEngine.Rendering.HighDefinition.AOVRequestData,System.Collections.Generic.List`1<UnityEngine.Rendering.RTHandle>,System.Collections.Generic.List`1<UnityEngine.Rendering.RTHandle>,UnityEngine.Rendering.ScriptableRenderContext,UnityEngine.Rendering.CommandBuffer) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.RenderGraph.cs:507)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:ExecuteRenderRequest (UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest,UnityEngine.Rendering.ScriptableRenderContext,UnityEngine.Rendering.CommandBuffer,UnityEngine.Rendering.HighDefinition.AOVRequestData) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2796)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:Render (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2550)
+UnityEngine.Rendering.RenderPipeline:InternalRender (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>)
+UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal (UnityEngine.Rendering.RenderPipelineAsset,intptr,UnityEngine.Object,Unity.Collections.LowLevel.Unsafe.AtomicSafetyHandle)
+UnityEditor.EditorGUIUtility:RenderPlayModeViewCamerasInternal (UnityEngine.RenderTexture,int,UnityEngine.Vector2,bool,bool)
+UnityEditor.PlayModeView:RenderView (UnityEngine.Vector2,bool)
+UnityEditor.GameView:OnGUI ()
+UnityEditor.HostView:InvokeOnGUI (UnityEngine.Rect)
+UnityEditor.DockArea:DrawView (UnityEngine.Rect)
+UnityEditor.DockArea:OldOnGUI ()
+UnityEngine.UIElements.IMGUIContainer:DoOnGUI (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,bool,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:HandleIMGUIEvent (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:DoIMGUIRepaint ()
+UnityEngine.UIElements.UIR.RenderChainCommand:ExecuteNonDrawMesh (UnityEngine.UIElements.UIR.DrawParams,single,System.Exception&)
+UnityEngine.UIElements.UIR.UIRenderDevice:EvaluateChain (UnityEngine.UIElements.UIR.RenderChainCommand,UnityEngine.Material,UnityEngine.Material,UnityEngine.Texture,UnityEngine.Texture,single,Unity.Collections.NativeSlice`1<UnityEngine.UIElements.UIR.Transform3x4>,Unity.Collections.NativeSlice`1<UnityEngine.Vector4>,UnityEngine.MaterialPropertyBlock,bool,System.Exception&)
+UnityEngine.UIElements.UIR.RenderChain:Render ()
+UnityEngine.UIElements.UIRRepaintUpdater:Update ()
+UnityEngine.UIElements.VisualTreeUpdater:UpdateVisualTreePhase (UnityEngine.UIElements.VisualTreeUpdatePhase)
+UnityEngine.UIElements.Panel:UpdateForRepaint ()
+UnityEngine.UIElements.Panel:Repaint (UnityEngine.Event)
+UnityEngine.UIElements.UIElementsUtility:DoDispatch (UnityEngine.UIElements.BaseVisualElementPanel)
+UnityEngine.UIElements.UIElementsUtility:UnityEngine.UIElements.IUIElementsUtility.ProcessEvent (int,intptr,bool&)
+UnityEngine.UIElements.UIEventRegistration:ProcessEvent (int,intptr)
+UnityEngine.UIElements.UIEventRegistration/<>c:<.cctor>b__1_2 (int,intptr)
+UnityEngine.GUIUtility:ProcessEvent (int,intptr,bool&)
+
+(Filename: Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs Line: 434)
+
+
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:LogWarning (object)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraphResourcePool`1<UnityEngine.Rendering.RTHandle>:CheckFrameAllocation (bool,int) (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraphResourcePool.cs:99)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraphResourceRegistry/RenderGraphResourcesData:Clear (bool,int) (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraphResourceRegistry.cs:51)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraphResourceRegistry:Clear (bool) (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraphResourceRegistry.cs:607)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraph:ClearCompiledGraph () (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraph.cs:824)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraph:Execute () (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraph.cs:759)
+UnityEngine.Experimental.Rendering.RenderGraphModule.RenderGraphExecution:Dispose () (at ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraph.cs:91)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:ExecuteWithRenderGraph (UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest,UnityEngine.Rendering.HighDefinition.AOVRequestData,System.Collections.Generic.List`1<UnityEngine.Rendering.RTHandle>,System.Collections.Generic.List`1<UnityEngine.Rendering.RTHandle>,UnityEngine.Rendering.ScriptableRenderContext,UnityEngine.Rendering.CommandBuffer) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.RenderGraph.cs:507)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:ExecuteRenderRequest (UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest,UnityEngine.Rendering.ScriptableRenderContext,UnityEngine.Rendering.CommandBuffer,UnityEngine.Rendering.HighDefinition.AOVRequestData) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2796)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:Render (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2550)
+UnityEngine.Rendering.RenderPipeline:InternalRender (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>)
+UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal (UnityEngine.Rendering.RenderPipelineAsset,intptr,UnityEngine.Object,Unity.Collections.LowLevel.Unsafe.AtomicSafetyHandle)
+UnityEditor.EditorGUIUtility:RenderPlayModeViewCamerasInternal (UnityEngine.RenderTexture,int,UnityEngine.Vector2,bool,bool)
+UnityEditor.PlayModeView:RenderView (UnityEngine.Vector2,bool)
+UnityEditor.GameView:OnGUI ()
+UnityEditor.HostView:InvokeOnGUI (UnityEngine.Rect)
+UnityEditor.DockArea:DrawView (UnityEngine.Rect)
+UnityEditor.DockArea:OldOnGUI ()
+UnityEngine.UIElements.IMGUIContainer:DoOnGUI (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,bool,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:HandleIMGUIEvent (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:DoIMGUIRepaint ()
+UnityEngine.UIElements.UIR.RenderChainCommand:ExecuteNonDrawMesh (UnityEngine.UIElements.UIR.DrawParams,single,System.Exception&)
+UnityEngine.UIElements.UIR.UIRenderDevice:EvaluateChain (UnityEngine.UIElements.UIR.RenderChainCommand,UnityEngine.Material,UnityEngine.Material,UnityEngine.Texture,UnityEngine.Texture,single,Unity.Collections.NativeSlice`1<UnityEngine.UIElements.UIR.Transform3x4>,Unity.Collections.NativeSlice`1<UnityEngine.Vector4>,UnityEngine.MaterialPropertyBlock,bool,System.Exception&)
+UnityEngine.UIElements.UIR.RenderChain:Render ()
+UnityEngine.UIElements.UIRRepaintUpdater:Update ()
+UnityEngine.UIElements.VisualTreeUpdater:UpdateVisualTreePhase (UnityEngine.UIElements.VisualTreeUpdatePhase)
+UnityEngine.UIElements.Panel:UpdateForRepaint ()
+UnityEngine.UIElements.Panel:Repaint (UnityEngine.Event)
+UnityEngine.UIElements.UIElementsUtility:DoDispatch (UnityEngine.UIElements.BaseVisualElementPanel)
+UnityEngine.UIElements.UIElementsUtility:UnityEngine.UIElements.IUIElementsUtility.ProcessEvent (int,intptr,bool&)
+UnityEngine.UIElements.UIEventRegistration:ProcessEvent (int,intptr)
+UnityEngine.UIElements.UIEventRegistration/<>c:<.cctor>b__1_2 (int,intptr)
+UnityEngine.GUIUtility:ProcessEvent (int,intptr,bool&)
+
+(Filename: ./Packages/com.unity.render-pipelines.core@14.0.12/Runtime/RenderGraph/RenderGraphResourcePool.cs Line: 99)
+
+[Glx.DLSSRR] SR viewport retirement failed: InvalidState
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:LogWarning (object)
+Glx.DLSSRR.Editor.DlssSREditorHost/<>c:<Run>b__70_0 (string) (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:434)
+Glx.DLSSRR.Runtime.DlssSRHostBackend:Pump () (at Assets/Plugins/Glx.DLSSRR/Runtime/DlssSRPlayerHost.cs:389)
+Glx.DLSSRR.Editor.DlssSREditorHost:Tick () (at Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs:268)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: Assets/Plugins/Glx.DLSSRR/Editor/DlssSREditorHost.cs Line: 434)
+
+[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera 'Camera_1' (RetirementFaulted): The previous Streamline session or viewport failed to retire.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object,UnityEngine.Object)
+UnityEngine.Debug:LogWarning (object,UnityEngine.Object)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:ReportStreamlineSRRejection (UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData,UnityEngine.Camera) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1569)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:Render (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2415)
+UnityEngine.Rendering.RenderPipeline:InternalRender (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>)
+UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal (UnityEngine.Rendering.RenderPipelineAsset,intptr,UnityEngine.Object,Unity.Collections.LowLevel.Unsafe.AtomicSafetyHandle)
+UnityEditor.EditorGUIUtility:RenderPlayModeViewCamerasInternal (UnityEngine.RenderTexture,int,UnityEngine.Vector2,bool,bool)
+UnityEditor.PlayModeView:RenderView (UnityEngine.Vector2,bool)
+UnityEditor.GameView:OnGUI ()
+UnityEditor.HostView:InvokeOnGUI (UnityEngine.Rect)
+UnityEditor.DockArea:DrawView (UnityEngine.Rect)
+UnityEditor.DockArea:OldOnGUI ()
+UnityEngine.UIElements.IMGUIContainer:DoOnGUI (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,bool,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:HandleIMGUIEvent (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:DoIMGUIRepaint ()
+UnityEngine.UIElements.UIR.RenderChainCommand:ExecuteNonDrawMesh (UnityEngine.UIElements.UIR.DrawParams,single,System.Exception&)
+UnityEngine.UIElements.UIR.UIRenderDevice:EvaluateChain (UnityEngine.UIElements.UIR.RenderChainCommand,UnityEngine.Material,UnityEngine.Material,UnityEngine.Texture,UnityEngine.Texture,single,Unity.Collections.NativeSlice`1<UnityEngine.UIElements.UIR.Transform3x4>,Unity.Collections.NativeSlice`1<UnityEngine.Vector4>,UnityEngine.MaterialPropertyBlock,bool,System.Exception&)
+UnityEngine.UIElements.UIR.RenderChain:Render ()
+UnityEngine.UIElements.UIRRepaintUpdater:Update ()
+UnityEngine.UIElements.VisualTreeUpdater:UpdateVisualTreePhase (UnityEngine.UIElements.VisualTreeUpdatePhase)
+UnityEngine.UIElements.Panel:UpdateForRepaint ()
+UnityEngine.UIElements.Panel:Repaint (UnityEngine.Event)
+UnityEngine.UIElements.UIElementsUtility:DoDispatch (UnityEngine.UIElements.BaseVisualElementPanel)
+UnityEngine.UIElements.UIElementsUtility:UnityEngine.UIElements.IUIElementsUtility.ProcessEvent (int,intptr,bool&)
+UnityEngine.UIElements.UIEventRegistration:ProcessEvent (int,intptr)
+UnityEngine.UIElements.UIEventRegistration/<>c:<.cctor>b__1_2 (int,intptr)
+UnityEngine.GUIUtility:ProcessEvent (int,intptr,bool&)
+
+(Filename: ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs Line: 1569)
+
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+Unloading 6 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Temp/__Backupscenes/0.backup'
+	Deserialize:            24.052 ms
+	Integration:            284.118 ms
+	Integration of assets:  0.011 ms
+	Thread Wait Time:       -0.002 ms
+	Total Operation Time:   308.179 ms
+Unloading 212 unused Assets / (14.4 MB). Loaded Objects now: 14006.
+Memory consumption went from 425.3 MB to 410.9 MB.
+Total: 17.229800 ms (FindLiveObjects: 1.097200 ms CreateObjectMapping: 0.252700 ms MarkObjects: 13.681000 ms  DeleteObjects: 2.198200 ms)
+
+[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera 'Camera_1' (NoAdmittedBackend): No Streamline SR execution backend is registered for this host.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object,UnityEngine.Object)
+UnityEngine.Debug:LogWarning (object,UnityEngine.Object)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:ReportStreamlineSRRejection (UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData,UnityEngine.Camera) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1569)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:TryCalculateFrameParameters (UnityEngine.Camera,UnityEngine.Experimental.Rendering.XRPass,UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData&,UnityEngine.Rendering.HighDefinition.HDCamera&,UnityEngine.Rendering.ScriptableCullingParameters&,UnityEngine.Vector2Int) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2928)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:PrepareAndCullCamera (UnityEngine.Camera,UnityEngine.Experimental.Rendering.XRPass,bool,System.Collections.Generic.List`1<UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest>,UnityEngine.Rendering.ScriptableRenderContext,UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest&,UnityEngine.CubemapFace,UnityEngine.Vector2Int) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1651)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:Render (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2471)
+UnityEngine.Rendering.RenderPipeline:InternalRender (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>)
+UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal (UnityEngine.Rendering.RenderPipelineAsset,intptr,UnityEngine.Object,Unity.Collections.LowLevel.Unsafe.AtomicSafetyHandle)
+UnityEditor.EditorGUIUtility:RenderPlayModeViewCamerasInternal (UnityEngine.RenderTexture,int,UnityEngine.Vector2,bool,bool)
+UnityEditor.PlayModeView:RenderView (UnityEngine.Vector2,bool)
+UnityEditor.GameView:OnGUI ()
+UnityEditor.HostView:InvokeOnGUI (UnityEngine.Rect)
+UnityEditor.DockArea:DrawView (UnityEngine.Rect)
+UnityEditor.DockArea:OldOnGUI ()
+UnityEngine.UIElements.IMGUIContainer:DoOnGUI (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,bool,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:HandleIMGUIEvent (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:DoIMGUIRepaint ()
+UnityEngine.UIElements.UIR.RenderChainCommand:ExecuteNonDrawMesh (UnityEngine.UIElements.UIR.DrawParams,single,System.Exception&)
+UnityEngine.UIElements.UIR.UIRenderDevice:EvaluateChain (UnityEngine.UIElements.UIR.RenderChainCommand,UnityEngine.Material,UnityEngine.Material,UnityEngine.Texture,UnityEngine.Texture,single,Unity.Collections.NativeSlice`1<UnityEngine.UIElements.UIR.Transform3x4>,Unity.Collections.NativeSlice`1<UnityEngine.Vector4>,UnityEngine.MaterialPropertyBlock,bool,System.Exception&)
+UnityEngine.UIElements.UIR.RenderChain:Render ()
+UnityEngine.UIElements.UIRRepaintUpdater:Update ()
+UnityEngine.UIElements.VisualTreeUpdater:UpdateVisualTreePhase (UnityEngine.UIElements.VisualTreeUpdatePhase)
+UnityEngine.UIElements.Panel:UpdateForRepaint ()
+UnityEngine.UIElements.Panel:Repaint (UnityEngine.Event)
+UnityEngine.UIElements.UIElementsUtility:DoDispatch (UnityEngine.UIElements.BaseVisualElementPanel)
+UnityEngine.UIElements.UIElementsUtility:UnityEngine.UIElements.IUIElementsUtility.ProcessEvent (int,intptr,bool&)
+UnityEngine.UIElements.UIEventRegistration:ProcessEvent (int,intptr)
+UnityEngine.UIElements.UIEventRegistration/<>c:<.cctor>b__1_2 (int,intptr)
+UnityEngine.GUIUtility:ProcessEvent (int,intptr,bool&)
+
+(Filename: ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs Line: 1569)
+
+d3d12: upload buffer was full! Waited for COPY queue for 0.450 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.434 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.434 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.431 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.428 ms.
+Reloading assemblies for play mode.
+Reloading assemblies after forced synchronous recompile.
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.672 seconds
+Refreshing native plugins compatible for Editor in 3.86 ms, found 13 plugins.
+Native extension for WindowsStandalone target not found
+Native extension for Android target not found
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-Custom_HDRP
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  1.272 seconds
+Domain Reload Profiling: 1948ms
+	BeginReloadAssembly (557ms)
+		ExecutionOrderSort (1ms)
+		DisableScriptedObjects (12ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (1ms)
+		CreateAndSetChildDomain (437ms)
+	RebuildCommonClasses (24ms)
+	RebuildNativeTypeToScriptingClass (10ms)
+	initialDomainReloadingComplete (20ms)
+	LoadAllAssembliesAndSetupDomain (65ms)
+		LoadAssemblies (97ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (22ms)
+			TypeCache.Refresh (6ms)
+				TypeCache.ScanAssembly (0ms)
+			ScanForSourceGeneratedMonoScriptInfo (0ms)
+			ResolveRequiredComponents (12ms)
+	FinalizeReload (1272ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (377ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (16ms)
+			SetLoadedEditorAssemblies (4ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (63ms)
+			ProcessInitializeOnLoadAttributes (261ms)
+			ProcessInitializeOnLoadMethodAttributes (31ms)
+			AfterProcessingInitializeOnLoad (2ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (1ms)
+		AwakeInstancesAfterBackupRestoration (507ms)
+Asset Pipeline Refresh (id=56f0ab335b4a37840b671692d420982c): Total: 2.404 seconds - Initiated by StopAssetImportingV2(ForceSynchronousImport | ForceDomainReload)
+	Summary:
+		Imports: total=0 (actual=0, local cache=0, cache server=0)
+		Asset DB Process Time: managed=0 ms, native=411 ms
+		Asset DB Callback time: managed=15 ms, native=0 ms
+		Scripting: domain reloads=1, domain reload time=1975 ms, compile time=2 ms, other=0 ms
+		Project Asset Count: scripts=7787, non-scripts=2571
+		Asset File Changes: new=0, changed=0, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeBeforeRefreshCallbacks: 0.381ms
+	ApplyChangesToAssetFolders: 0.080ms
+	Scan: 0.001ms
+	OnSourceAssetsModified: 0.002ms
+	GetAllGuidsForCategorization: 1.618ms
+	CategorizeAssets: 218.909ms
+	ImportOutOfDateAssets: 1302.687ms (1293.260ms without children)
+		CompileScripts: 1.759ms
+		CollectScriptTypesHashes: 0.097ms
+		ReloadNativeAssets: 1.573ms
+		UnloadImportedAssets: 1.297ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 2.162ms
+		InitializingProgressBar: 0.001ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.000ms
+		OnDemandSchedulerStart: 2.539ms
+	PostProcessAllAssets: 15.525ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.283ms
+	UnloadStreamsBegin: 0.524ms
+	PersistCurrentRevisions: 0.295ms
+	UnloadStreamsEnd: 0.042ms
+	GenerateScriptTypeHashes: 3.821ms
+	Untracked: 863.873ms
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+The referenced script (Unknown) on this Behaviour is missing!
+The referenced script (Unknown) on this Behaviour is missing!
+Loaded scene 'Temp/__Backupscenes/0.backup'
+	Deserialize:            24.779 ms
+	Integration:            405.202 ms
+	Integration of assets:  0.013 ms
+	Thread Wait Time:       -0.007 ms
+	Total Operation Time:   429.986 ms
+[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera 'Camera_1' (NoAdmittedBackend): No Streamline SR execution backend is registered for this host.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object,UnityEngine.Object)
+UnityEngine.Debug:LogWarning (object,UnityEngine.Object)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:ReportStreamlineSRRejection (UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData,UnityEngine.Camera) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1569)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:TryCalculateFrameParameters (UnityEngine.Camera,UnityEngine.Experimental.Rendering.XRPass,UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData&,UnityEngine.Rendering.HighDefinition.HDCamera&,UnityEngine.Rendering.ScriptableCullingParameters&,UnityEngine.Vector2Int) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2928)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:PrepareAndCullCamera (UnityEngine.Camera,UnityEngine.Experimental.Rendering.XRPass,bool,System.Collections.Generic.List`1<UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest>,UnityEngine.Rendering.ScriptableRenderContext,UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest&,UnityEngine.CubemapFace,UnityEngine.Vector2Int) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1651)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:Render (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2471)
+UnityEngine.Rendering.RenderPipeline:InternalRender (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>)
+UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal (UnityEngine.Rendering.RenderPipelineAsset,intptr,UnityEngine.Object,Unity.Collections.LowLevel.Unsafe.AtomicSafetyHandle)
+UnityEditor.EditorGUIUtility:RenderPlayModeViewCamerasInternal (UnityEngine.RenderTexture,int,UnityEngine.Vector2,bool,bool)
+UnityEditor.PlayModeView:RenderView (UnityEngine.Vector2,bool)
+UnityEditor.GameView:OnGUI ()
+UnityEditor.HostView:InvokeOnGUI (UnityEngine.Rect)
+UnityEditor.DockArea:DrawView (UnityEngine.Rect)
+UnityEditor.DockArea:OldOnGUI ()
+UnityEngine.UIElements.IMGUIContainer:DoOnGUI (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,bool,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:HandleIMGUIEvent (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:DoIMGUIRepaint ()
+UnityEngine.UIElements.UIR.RenderChainCommand:ExecuteNonDrawMesh (UnityEngine.UIElements.UIR.DrawParams,single,System.Exception&)
+UnityEngine.UIElements.UIR.UIRenderDevice:EvaluateChain (UnityEngine.UIElements.UIR.RenderChainCommand,UnityEngine.Material,UnityEngine.Material,UnityEngine.Texture,UnityEngine.Texture,single,Unity.Collections.NativeSlice`1<UnityEngine.UIElements.UIR.Transform3x4>,Unity.Collections.NativeSlice`1<UnityEngine.Vector4>,UnityEngine.MaterialPropertyBlock,bool,System.Exception&)
+UnityEngine.UIElements.UIR.RenderChain:Render ()
+UnityEngine.UIElements.UIRRepaintUpdater:Update ()
+UnityEngine.UIElements.VisualTreeUpdater:UpdateVisualTreePhase (UnityEngine.UIElements.VisualTreeUpdatePhase)
+UnityEngine.UIElements.Panel:UpdateForRepaint ()
+UnityEngine.UIElements.Panel:Repaint (UnityEngine.Event)
+UnityEngine.UIElements.UIElementsUtility:DoDispatch (UnityEngine.UIElements.BaseVisualElementPanel)
+UnityEngine.UIElements.UIElementsUtility:UnityEngine.UIElements.IUIElementsUtility.ProcessEvent (int,intptr,bool&)
+UnityEngine.UIElements.UIEventRegistration:ProcessEvent (int,intptr)
+UnityEngine.UIElements.UIEventRegistration/<>c:<.cctor>b__1_2 (int,intptr)
+UnityEngine.GUIUtility:ProcessEvent (int,intptr,bool&)
+
+(Filename: ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs Line: 1569)
+
+d3d12: upload buffer was full! Waited for COPY queue for 0.456 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.430 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.442 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.429 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.428 ms.
+TrimDiskCacheJob: Current cache size 40mb
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+[PhysX] Initialized MultithreadedTaskDispatcher with 64 workers.
+Unloading 5 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Temp/__Backupscenes/0.backup'
+	Deserialize:            22.242 ms
+	Integration:            279.014 ms
+	Integration of assets:  0.011 ms
+	Thread Wait Time:       -0.005 ms
+	Total Operation Time:   301.262 ms
+Unloading 158 unused Assets / (379.8 KB). Loaded Objects now: 14018.
+Memory consumption went from 416.6 MB to 416.3 MB.
+Total: 10.566300 ms (FindLiveObjects: 1.105800 ms CreateObjectMapping: 0.249700 ms MarkObjects: 8.981100 ms  DeleteObjects: 0.229100 ms)
+
+[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera 'Camera_1' (NoAdmittedBackend): No Streamline SR execution backend is registered for this host.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object,UnityEngine.Object)
+UnityEngine.Debug:LogWarning (object,UnityEngine.Object)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:ReportStreamlineSRRejection (UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData,UnityEngine.Camera) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1569)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:TryCalculateFrameParameters (UnityEngine.Camera,UnityEngine.Experimental.Rendering.XRPass,UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData&,UnityEngine.Rendering.HighDefinition.HDCamera&,UnityEngine.Rendering.ScriptableCullingParameters&,UnityEngine.Vector2Int) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2928)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:PrepareAndCullCamera (UnityEngine.Camera,UnityEngine.Experimental.Rendering.XRPass,bool,System.Collections.Generic.List`1<UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest>,UnityEngine.Rendering.ScriptableRenderContext,UnityEngine.Rendering.HighDefinition.HDRenderPipeline/RenderRequest&,UnityEngine.CubemapFace,UnityEngine.Vector2Int) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:1651)
+UnityEngine.Rendering.HighDefinition.HDRenderPipeline:Render (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>) (at ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs:2471)
+UnityEngine.Rendering.RenderPipeline:InternalRender (UnityEngine.Rendering.ScriptableRenderContext,System.Collections.Generic.List`1<UnityEngine.Camera>)
+UnityEngine.Rendering.RenderPipelineManager:DoRenderLoop_Internal (UnityEngine.Rendering.RenderPipelineAsset,intptr,UnityEngine.Object,Unity.Collections.LowLevel.Unsafe.AtomicSafetyHandle)
+UnityEditor.EditorGUIUtility:RenderPlayModeViewCamerasInternal (UnityEngine.RenderTexture,int,UnityEngine.Vector2,bool,bool)
+UnityEditor.PlayModeView:RenderView (UnityEngine.Vector2,bool)
+UnityEditor.GameView:OnGUI ()
+UnityEditor.HostView:InvokeOnGUI (UnityEngine.Rect)
+UnityEditor.DockArea:DrawView (UnityEngine.Rect)
+UnityEditor.DockArea:OldOnGUI ()
+UnityEngine.UIElements.IMGUIContainer:DoOnGUI (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,bool,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:HandleIMGUIEvent (UnityEngine.Event,UnityEngine.Matrix4x4,UnityEngine.Rect,System.Action,bool)
+UnityEngine.UIElements.IMGUIContainer:DoIMGUIRepaint ()
+UnityEngine.UIElements.UIR.RenderChainCommand:ExecuteNonDrawMesh (UnityEngine.UIElements.UIR.DrawParams,single,System.Exception&)
+UnityEngine.UIElements.UIR.UIRenderDevice:EvaluateChain (UnityEngine.UIElements.UIR.RenderChainCommand,UnityEngine.Material,UnityEngine.Material,UnityEngine.Texture,UnityEngine.Texture,single,Unity.Collections.NativeSlice`1<UnityEngine.UIElements.UIR.Transform3x4>,Unity.Collections.NativeSlice`1<UnityEngine.Vector4>,UnityEngine.MaterialPropertyBlock,bool,System.Exception&)
+UnityEngine.UIElements.UIR.RenderChain:Render ()
+UnityEngine.UIElements.UIRRepaintUpdater:Update ()
+UnityEngine.UIElements.VisualTreeUpdater:UpdateVisualTreePhase (UnityEngine.UIElements.VisualTreeUpdatePhase)
+UnityEngine.UIElements.Panel:UpdateForRepaint ()
+UnityEngine.UIElements.Panel:Repaint (UnityEngine.Event)
+UnityEngine.UIElements.UIElementsUtility:DoDispatch (UnityEngine.UIElements.BaseVisualElementPanel)
+UnityEngine.UIElements.UIElementsUtility:UnityEngine.UIElements.IUIElementsUtility.ProcessEvent (int,intptr,bool&)
+UnityEngine.UIElements.UIEventRegistration:ProcessEvent (int,intptr)
+UnityEngine.UIElements.UIEventRegistration/<>c:<.cctor>b__1_2 (int,intptr)
+UnityEngine.GUIUtility:ProcessEvent (int,intptr,bool&)
+
+(Filename: ./Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/HDRenderPipeline.cs Line: 1569)
+
+d3d12: upload buffer was full! Waited for COPY queue for 0.452 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.429 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.423 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.423 ms.
+d3d12: upload buffer was full! Waited for COPY queue for 0.431 ms.
+<RI> Initialized touch support.
+IPCStream (Upm-24420): IPC stream failed to read (Not connected)
