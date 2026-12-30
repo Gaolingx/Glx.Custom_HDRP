@@ -91,7 +91,7 @@ namespace Glx.DLSSRR.Runtime
             internal SrKeyV1 Key;
             internal SrSettings Settings;
             internal Vector2Int InputExtent;
-            internal bool Retiring;
+            internal bool Retiring, RetireFaulted;
         }
 
         sealed class UnityHostCommandBuffer : ISrHostCommandBuffer
@@ -120,12 +120,13 @@ namespace Glx.DLSSRR.Runtime
         readonly Action<string> m_Log;
         readonly Dictionary<ulong, Entry> m_Entries = new Dictionary<ulong, Entry>();
         readonly Dictionary<ulong, Entry> m_ByResourceGeneration = new Dictionary<ulong, Entry>();
+        Func<bool> m_PresentHealthProbe;
         ulong m_NextResourceGeneration = 1;
         bool m_Disposed, m_Closing, m_SessionClosed, m_RuntimeFaulted;
 
         internal DlssSRHostBackend(ulong sessionGeneration, ulong deviceGeneration, SrHostScope scope,
             SrAvailability availability, SrApiResult reason, uint featureMajor, uint featureMinor, uint featurePatch,
-            Action<string> log)
+            Action<string> log, Func<bool> presentHealthProbe = null)
         {
             m_SessionGeneration = sessionGeneration;
             m_DeviceGeneration = deviceGeneration;
@@ -136,6 +137,34 @@ namespace Glx.DLSSRR.Runtime
             m_FeatureMinor = featureMinor;
             m_FeaturePatch = featurePatch;
             m_Log = log ?? (_ => { });
+            m_PresentHealthProbe = presentHealthProbe;
+        }
+
+        internal bool RuntimeFaulted => m_RuntimeFaulted;
+        internal Func<bool> PresentHealthProbe { get => m_PresentHealthProbe; set => m_PresentHealthProbe = value; }
+
+        internal static bool IsSessionFatalFault(in SrOutcomeSnapshot outcome) =>
+            outcome.Failure == SrApiResult.DeviceLost || outcome.Handoff == SrHandoff.Unknown;
+
+        internal bool PresentHealthy()
+        {
+            if (m_Scope != SrHostScope.AdmittedEditor && m_Scope != SrHostScope.AdmittedPlayer)
+                return true;
+            try
+            {
+                if (m_PresentHealthProbe != null) return m_PresentHealthProbe();
+                return QueryNativePresentHealth();
+            }
+            catch (Exception) { return false; }
+        }
+
+        static bool QueryNativePresentHealth()
+        {
+#if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+            return NativeRREditorHost.glx_rr_present_common_health_v1(out _, out _, out uint healthy) == RRResult.Ok && healthy != 0;
+#else
+            return true;
+#endif
         }
 
         bool Available => !m_Disposed && !m_Closing && m_Availability == SrAvailability.Available && !m_RuntimeFaulted;
@@ -180,7 +209,7 @@ namespace Glx.DLSSRR.Runtime
             in SrSettings settings, out DlssSRHostSubmission host)
         {
             host = null;
-            if (!Available || inputExtent.x <= 0 || inputExtent.y <= 0 ||
+            if (!Available || !PresentHealthy() || inputExtent.x <= 0 || inputExtent.y <= 0 ||
                 settings.Width == 0 || settings.Height == 0 ||
                 inputExtent.x > settings.Width || inputExtent.y > settings.Height)
                 return false;
@@ -319,15 +348,23 @@ namespace Glx.DLSSRR.Runtime
 
         public SrOutcomeSnapshot SubmitFrame(in SrFrameSnapshot frame)
         {
-            if (!Available || !m_ByResourceGeneration.TryGetValue(frame.ResourceGeneration, out var entry) ||
+            if (!Available || !PresentHealthy() || !m_ByResourceGeneration.TryGetValue(frame.ResourceGeneration, out var entry) ||
                 entry.Retiring)
                 return new SrOutcomeSnapshot(true, frame.FrameId, 0, SrHandoff.NotHanded, SrOutcome.Rejected,
                     SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Unavailable, 0);
             var outcome = entry.Host.SubmitFrame(in frame);
             if (outcome.Outcome == SrOutcome.Faulted && outcome.Failure != SrApiResult.Ok)
             {
-                m_RuntimeFaulted = true;
-                m_Log($"SR runtime faulted ({outcome.Failure}); HDRP falls back to Classic on the next frame.");
+                if (IsSessionFatalFault(in outcome))
+                {
+                    m_RuntimeFaulted = true;
+                    m_Log($"SR runtime faulted ({outcome.Failure}); HDRP falls back to Classic on the next frame.");
+                }
+                else
+                {
+                    entry.Retiring = true;
+                    m_Log($"SR viewport frame faulted ({outcome.Failure}); retiring the viewport and falling back to Classic.");
+                }
             }
             return outcome;
         }
@@ -335,7 +372,7 @@ namespace Glx.DLSSRR.Runtime
         public SrOutcomeSnapshot SubmitGraphFrame(in SrFrameSnapshot frame, CommandBuffer commandBuffer, out bool handed)
         {
             handed = false;
-            if (!Available || commandBuffer == null ||
+            if (!Available || !PresentHealthy() || commandBuffer == null ||
                 !m_ByResourceGeneration.TryGetValue(frame.ResourceGeneration, out var entry) || entry.Retiring)
                 return new SrOutcomeSnapshot(true, frame.FrameId, 0, SrHandoff.NotHanded, SrOutcome.Rejected,
                     SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Unavailable, 0);
@@ -343,9 +380,18 @@ namespace Glx.DLSSRR.Runtime
                 (callback, eventId, data) => commandBuffer.IssuePluginEventAndData(callback, eventId, data), out handed);
             if (outcome.Outcome == SrOutcome.Faulted && outcome.Failure != SrApiResult.Ok)
             {
-                m_RuntimeFaulted = true;
-                handed = false;
-                m_Log($"SR runtime faulted ({outcome.Failure}); HDRP falls back to Classic on the next frame.");
+                if (IsSessionFatalFault(in outcome))
+                {
+                    m_RuntimeFaulted = true;
+                    handed = false;
+                    m_Log($"SR runtime faulted ({outcome.Failure}); HDRP falls back to Classic on the next frame.");
+                }
+                else
+                {
+                    entry.Retiring = true;
+                    handed = false;
+                    m_Log($"SR viewport frame faulted ({outcome.Failure}); retiring the viewport and falling back to Classic.");
+                }
             }
             return outcome;
         }
@@ -365,9 +411,9 @@ namespace Glx.DLSSRR.Runtime
             List<Entry> entries = null;
             foreach (var entry in m_Entries.Values)
             {
-                if (!entry.Retiring && (entry.Host.Quarantined || !entry.Host.Accepting))
+                if (!entry.Retiring && !entry.RetireFaulted && (entry.Host.Quarantined || !entry.Host.Accepting))
                     entry.Retiring = true;
-                if (entry.Retiring)
+                if (entry.Retiring && !entry.RetireFaulted)
                     (entries ??= new List<Entry>()).Add(entry);
             }
             if (entries == null)
@@ -378,16 +424,18 @@ namespace Glx.DLSSRR.Runtime
                 try { status = entry.Host.PollRetirement(TimeSpan.FromSeconds(ShutdownStepTimeoutSeconds)); }
                 catch (Exception error)
                 {
+                    entry.RetireFaulted = true;
+                    m_RuntimeFaulted = true;
                     m_Log("SR viewport retirement threw: " + error.Message);
-                    Remove(entry);
                     continue;
                 }
                 if (status == SrApiResult.Ok)
                     Remove(entry);
                 else if (status != SrApiResult.Pending && status != SrApiResult.Busy)
                 {
+                    entry.RetireFaulted = true;
+                    m_RuntimeFaulted = true;
                     m_Log($"SR viewport retirement failed: {status}");
-                    Remove(entry);
                 }
             }
         }

@@ -445,7 +445,8 @@ namespace UnityEngine.Rendering.HighDefinition
                     out var stagedColor, out var stagedDepth, out var stagedMotion))
                 return false;
 
-            var declaration = new StreamlineSRDeclaration(cameraId, 0, unchecked((uint)Time.frameCount), frameId,
+            // 0 selects native monotonic token allocation; Time.frameCount repeats across same-frame Editor renders.
+            var declaration = new StreamlineSRDeclaration(cameraId, 0, 0u, frameId,
                 host.ResourceGeneration, revision, settings, constants, preExposure, 1f, injectionPoint,
                 (uint)inputSize.x, (uint)inputSize.y, (uint)outputSize.x, (uint)outputSize.y, false, false);
             var postOutput = renderGraph.CreateTexture(new TextureDesc(outputSize.x, outputSize.y, false, true)

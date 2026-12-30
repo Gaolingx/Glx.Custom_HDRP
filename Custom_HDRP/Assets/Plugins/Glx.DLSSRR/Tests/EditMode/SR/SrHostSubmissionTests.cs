@@ -1056,6 +1056,75 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
+        public void RecordedInvalidArgumentFaultStillCompletesFullRetirementAndAck()
+        {
+            var retirement = new FakeRetirement();
+            using var host = RetirementHost(new FakeNative(), retirement, new FakeExecutor(),
+                () => retirement.Calls.Add("host-release"));
+            var frame = BoundFrame(host.Leases);
+            Assert.That(host.SubmitFrame(in frame).Handoff, Is.EqualTo(SrHandoff.Handed));
+            host.StopForRecordedFault(SrApiResult.InvalidArgument);
+            Assert.IsFalse(host.Accepting);
+
+            var timeout = TimeSpan.FromSeconds(10);
+            var status = host.PollRetirement(timeout);
+            Assert.That(status, Is.EqualTo(SrApiResult.Ok));
+            Assert.That(host.PollRetirement(timeout), Is.EqualTo(SrApiResult.Ok));
+            Assert.That(retirement.Calls, Is.EqualTo(new[]
+            {
+                "stop", "drain", "release-begin", "release:Handed", "receipt", "host-release", "ack"
+            }));
+            Assert.IsFalse(host.Leases.TryGet(frame.OutputColor.LeaseId, out _));
+        }
+
+        [Test]
+        public void RecordedNonRecoverableFaultKeepsFailSafeNonReleaseSemantics()
+        {
+            var retirement = new FakeRetirement();
+            using var host = RetirementHost(new FakeNative(), retirement, new FakeExecutor(),
+                () => retirement.Calls.Add("host-release"));
+            var frame = BoundFrame(host.Leases);
+            Assert.That(host.SubmitFrame(in frame).Handoff, Is.EqualTo(SrHandoff.Handed));
+            host.StopForRecordedFault(SrApiResult.DeviceLost);
+            Assert.That(host.PollRetirement(TimeSpan.FromSeconds(10)), Is.EqualTo(SrApiResult.InvalidState));
+            Assert.IsEmpty(retirement.Calls);
+            Assert.IsTrue(host.Leases.TryGet(frame.OutputColor.LeaseId, out var lease));
+            Assert.IsTrue(lease.IsQuarantined);
+        }
+
+        [Test]
+        public void SrBackendFaultClassificationOnlyTreatsDeviceLostOrUnknownHandoffAsSessionFatal()
+        {
+            SrOutcomeSnapshot Make(SrApiResult failure, SrHandoff handoff) =>
+                new SrOutcomeSnapshot(true, 10, 1, handoff, SrOutcome.Faulted, SrDisposition.SuppressConsumption,
+                    SrSdkObservation.NoCall, failure, 0);
+            Assert.IsFalse(DlssSRHostBackend.IsSessionFatalFault(Make(SrApiResult.InvalidArgument, SrHandoff.Handed)));
+            Assert.IsFalse(DlssSRHostBackend.IsSessionFatalFault(Make(SrApiResult.SdkError, SrHandoff.Handed)));
+            Assert.IsTrue(DlssSRHostBackend.IsSessionFatalFault(Make(SrApiResult.DeviceLost, SrHandoff.Handed)));
+            Assert.IsTrue(DlssSRHostBackend.IsSessionFatalFault(Make(SrApiResult.InvalidState, SrHandoff.Unknown)));
+        }
+
+        [Test]
+        public void SrBackendPresentHealthGateAppliesToAdmittedScopesOnly()
+        {
+            using var editor = new DlssSRHostBackend(1, 2, SrHostScope.AdmittedEditor, SrAvailability.Available,
+                SrApiResult.Ok, 2, 14, 16, null, () => false);
+            Assert.IsFalse(editor.PresentHealthy());
+            var gated = editor.SubmitFrame(default);
+            Assert.AreEqual(SrOutcome.Rejected, gated.Outcome);
+            Assert.IsFalse(editor.RuntimeFaulted);
+            Assert.IsTrue(editor.Capability.BackendRegistered);
+            editor.PresentHealthProbe = () => true;
+            Assert.IsTrue(editor.PresentHealthy());
+            editor.PresentHealthProbe = () => throw new InvalidOperationException("probe failure");
+            Assert.IsFalse(editor.PresentHealthy());
+
+            using var synthetic = new DlssSRHostBackend(1, 2, SrHostScope.Synthetic, SrAvailability.Available,
+                SrApiResult.Ok, 2, 14, 16, null, () => false);
+            Assert.IsTrue(synthetic.PresentHealthy());
+        }
+
+        [Test]
         public void RrPinWaitsForEveryTrackedSrHostAndDefersTheAckFrame()
         {
             var first = new FakeRetirement { Read = SrApiResult.Pending };

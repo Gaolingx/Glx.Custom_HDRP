@@ -103,7 +103,7 @@ namespace Glx.DLSSRR.Runtime
         SrApiResult m_RetirementResult;
         int m_ReleaseTicket;
         SrHostPreparedBatch m_PendingGraphBatch;
-        bool m_Disposed, m_Stopped, m_AdvancingRetirement, m_RetirementBegun, m_FrameHandoff, m_ReleaseAcked;
+        bool m_Disposed, m_Stopped, m_RecoveryRetire, m_RetirementFailed, m_AdvancingRetirement, m_RetirementBegun, m_FrameHandoff, m_ReleaseAcked;
 
         public DlssSRHostSubmission(ISrNativeDispatchAdapter native, DlssSRResourceLeaseTable leases,
             Func<ISrHostCommandBuffer> createBuffer, ISrHostHandoffExecutor executor)
@@ -412,7 +412,7 @@ namespace Glx.DLSSRR.Runtime
                 return SrApiResult.Busy;
             if (m_Retirement == null)
                 return SrApiResult.Unavailable;
-            if (m_Stopped || m_Disposed)
+            if (m_RetirementFailed || m_Disposed || (m_Stopped && !m_RecoveryRetire))
                 return m_RetirementResult == SrApiResult.Ok ? SrApiResult.InvalidState : m_RetirementResult;
 
             if (m_RetirementClock == null)
@@ -482,11 +482,11 @@ namespace Glx.DLSSRR.Runtime
                 RetirementTimedOut = true;
                 return FaultRetirement(SrApiResult.Busy);
             }
-            if (m_Stopped || m_Disposed)
+            if (m_Disposed)
                 return FaultRetirement(SrApiResult.InvalidState);
             if (!m_PollHostResourcesReleased())
                 return SrApiResult.Pending;
-            if (m_Stopped || m_Disposed)
+            if (m_Disposed)
                 return FaultRetirement(SrApiResult.InvalidState);
             var ack = m_Retirement.Acknowledge(in m_Receipt);
             if (ack != SrApiResult.Ok)
@@ -625,6 +625,8 @@ namespace Glx.DLSSRR.Runtime
 
         SrApiResult FaultRetirement(SrApiResult failure)
         {
+            m_RetirementFailed = true;
+            m_RecoveryRetire = false;
             Stop();
             return m_RetirementResult = failure == SrApiResult.Pending ? SrApiResult.InvalidState : failure;
         }
@@ -648,7 +650,7 @@ namespace Glx.DLSSRR.Runtime
             }
             if (status != SrApiResult.Ok && status != SrApiResult.Pending)
             {
-                Stop();
+                StopForRecordedFault(status);
                 outcome = Fault(batch.Frame.FrameId, batch.Ticket.BatchId, SrHandoff.Handed, status);
             }
             return status;
@@ -878,6 +880,12 @@ namespace Glx.DLSSRR.Runtime
         {
             foreach (var leaseId in leaseIds)
                 m_Leases.TryQuarantine(leaseId);
+        }
+
+        internal void StopForRecordedFault(SrApiResult status)
+        {
+            Stop();
+            m_RecoveryRetire = status == SrApiResult.InvalidArgument || status == SrApiResult.SdkError;
         }
 
         void Stop()
