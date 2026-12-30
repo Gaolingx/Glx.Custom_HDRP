@@ -69,7 +69,6 @@ namespace Glx.DLSSRR.Editor
     {
         const string Dll = "GlxDLSSRREditorHost";
         const string FollowPipelinePath = "Tools/DLSS-RR/Ray Reconstruction/Follow Pipeline Asset";
-        const string DebugWindowPath = "Tools/DLSS-RR/Ray Reconstruction/Debug Window";
         const string InfoQueueLoggingPath = "Tools/DLSS-RR/Ray Reconstruction/Log D3D12 InfoQueue";
         static readonly string[] InfoQueueLoggingForceFlags =
             { "-glxRRReleaseInfoQueueProbe", "-glxRRLocalEditorHost" };
@@ -166,7 +165,6 @@ namespace Glx.DLSSRR.Editor
         }
 
         static IEnumerator s_Run;
-        static DlssRRDebugWindow s_DebugWindow;
         static RenderTexture s_Target;
         static DlssRREditorRegistrationBackend s_Backend;
         static FieldInfo s_FreshInputField;
@@ -189,7 +187,6 @@ namespace Glx.DLSSRR.Editor
         public static string Error { get; private set; }
         public static string CleanupError { get; private set; }
         public static string HostLogDirectory => s_HostLogDirectory;
-        public static RenderTexture PreviewTexture => s_Target;
         public static bool GameViewOutput { get; private set; }
         public static ulong DeviceGeneration { get; private set; }
         public static ulong SdkStartTarget { get; private set; }
@@ -252,6 +249,8 @@ namespace Glx.DLSSRR.Editor
         [InitializeOnLoadMethod]
         static void Initialize()
         {
+            if (!SessionState.GetBool(DlssRRLocalAcceptance.PendingSessionKey, false))
+                ClearLegacyDisplayPreferences();
             bool retirementUnverified = SessionState.GetBool(NativeSessionQuarantinedKey, false) ||
                 SessionState.GetBool(RrRetirementUnverifiedKey, false);
             if (retirementUnverified)
@@ -283,10 +282,15 @@ namespace Glx.DLSSRR.Editor
                 EditorApplication.delayCall += ResumeAfterReload;
         }
 
+        static void ClearLegacyDisplayPreferences()
+        {
+            EditorPrefs.DeleteKey(DlssRREditorHostSettings.Prefix + "Display");
+            EditorPrefs.DeleteKey(DlssRREditorHostSettings.Prefix + "OutputWidth");
+            EditorPrefs.DeleteKey(DlssRREditorHostSettings.Prefix + "OutputHeight");
+        }
+
         static HDRenderPipelineAsset ActivePipeline() =>
             (QualitySettings.renderPipeline ?? GraphicsSettings.currentRenderPipeline) as HDRenderPipelineAsset;
-
-        internal static HDRenderPipelineAsset ActivePipelineAsset => ActivePipeline();
 
         static bool PipelineAllowsRR()
         {
@@ -427,36 +431,6 @@ namespace Glx.DLSSRR.Editor
             }
         }
 
-        [MenuItem(DebugWindowPath)]
-        static void MenuDebugWindow()
-        {
-            var window = EditorWindow.GetWindow<DlssRRDebugWindow>(false, "GLX DLSS-RR Debug", true);
-            window.Show();
-        }
-
-        internal static void AttachDebugWindow(DlssRRDebugWindow window)
-        {
-            s_DebugWindow = window;
-            window.Repaint();
-        }
-
-        internal static void DetachDebugWindow(DlssRRDebugWindow window)
-        {
-            if (ReferenceEquals(s_DebugWindow, window)) s_DebugWindow = null;
-        }
-
-        internal static void RunFromDebugWindow()
-        {
-            if (Active) return;
-            if (!Application.isPlaying && !EditorApplication.isPlayingOrWillChangePlaymode)
-            {
-                if (!PipelineAllowsRR() || !DlssRRUserSettings.FollowPipelineAsset) return;
-                EditorApplication.EnterPlaymode();
-                return;
-            }
-            StartIfAllowed();
-        }
-
         [MenuItem("Tools/DLSS-RR/Ray Reconstruction/Stop RR and Exit Play Mode")]
         internal static void StopAndExitPlayMode()
         {
@@ -475,33 +449,6 @@ namespace Glx.DLSSRR.Editor
         static bool CanStopAndExitPlayMode() => EditorApplication.isPlaying && EditorApplication.isPlayingOrWillChangePlaymode;
 
         public static void RequestStop() => RequestStop("user requested stop");
-
-        public static void ApplySettings(int outputWidth, int outputHeight, DlssRRQualityMode quality,
-            DlssRRPreset preset, int inputWidth, int inputHeight, DlssRRHostDisplayMode display)
-        {
-            ApplyDisplaySettings(outputWidth, outputHeight, display);
-        }
-
-        internal static void ApplyDisplaySettings(int outputWidth, int outputHeight, DlssRRHostDisplayMode display)
-        {
-            DlssRREditorHostSettings.Display = display;
-            DlssRREditorHostSettings.OutputWidth = outputWidth;
-            DlssRREditorHostSettings.OutputHeight = outputHeight;
-            RestartForSettings();
-        }
-
-        static void RestartForSettings()
-        {
-            if (Active)
-            {
-                s_StartAfterStop = true;
-                RequestStop("Editor RR host display settings changed");
-            }
-            else if (Application.isPlaying)
-            {
-                EditorApplication.delayCall += StartIfAllowed;
-            }
-        }
 
         static void RequestStop(string reason)
         {
@@ -680,7 +627,6 @@ namespace Glx.DLSSRR.Editor
             try
             {
                 if (EditorApplication.isCompiling) OnCompilationStarted();
-                if (s_DebugWindow) s_DebugWindow.Repaint();
                 if (s_Run.MoveNext()) return;
                 FinishRun(null);
             }
@@ -1489,7 +1435,7 @@ namespace Glx.DLSSRR.Editor
                     Require(TargetWidth >= DlssRREditorHostSettings.MinOutput && TargetHeight >= DlssRREditorHostSettings.MinOutput,
                         $"Game View output resolution {TargetWidth}x{TargetHeight} is too small for RR; resize the Game View.");
                     Require((TargetWidth & 1) == 0 && (TargetHeight & 1) == 0,
-                        $"Game View output resolution {TargetWidth}x{TargetHeight} must use even dimensions; resize the Game View or use Offscreen Preview.");
+                        $"Game View output resolution {TargetWidth}x{TargetHeight} must use even dimensions; resize the Game View.");
                 }
                 else
                     for (int i = 0; i < 8; ++i) { RenderRaw(camera); yield return null; }
@@ -2029,148 +1975,6 @@ namespace Glx.DLSSRR.Editor
                 if (HostResetStatus == 0)
                     service.TryInstallBackend(new DeferredBackend(), out _);
             }
-        }
-    }
-
-    internal sealed class DlssRRDebugWindow : EditorWindow
-    {
-        const float ToolbarHeight = 148f;
-        int m_OutputWidth, m_OutputHeight;
-        DlssRRHostDisplayMode m_Display;
-        string m_Notice;
-        bool m_Loaded;
-
-        void OnEnable()
-        {
-            DlssRREditorHostRuntime.AttachDebugWindow(this);
-            minSize = new Vector2(480f, 280f);
-            LoadFields();
-        }
-
-        void OnDisable() => DlssRREditorHostRuntime.DetachDebugWindow(this);
-
-        void LoadFields()
-        {
-            m_Display = DlssRREditorHostSettings.Display;
-            m_OutputWidth = DlssRREditorHostSettings.OutputWidth;
-            m_OutputHeight = DlssRREditorHostSettings.OutputHeight;
-            m_Loaded = true;
-        }
-
-        bool ValidateInputs(out string problem)
-        {
-            problem = null;
-            if (m_Display == DlssRRHostDisplayMode.GameView) return true;
-            const int min = DlssRREditorHostSettings.MinOutput;
-            const int max = DlssRREditorHostSettings.MaxOutput;
-            if (m_OutputWidth < min || m_OutputWidth > max || m_OutputHeight < min || m_OutputHeight > max)
-                problem = $"Output size must be in {min}..{max}.";
-            else if ((m_OutputWidth & 1) != 0 || (m_OutputHeight & 1) != 0)
-                problem = "Output width and height must be even.";
-            return problem == null;
-        }
-
-        void ApplyDisplay()
-        {
-            if (!ValidateInputs(out var problem))
-            {
-                m_Notice = problem;
-                return;
-            }
-            m_Notice = "Restarting RR host with the requested display mode...";
-            DlssRREditorHostRuntime.ApplyDisplaySettings(m_OutputWidth, m_OutputHeight, m_Display);
-        }
-
-        static string Shorten(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return string.Empty;
-            int newline = text.IndexOfAny(new[] { '\r', '\n' });
-            if (newline >= 0) text = text.Substring(0, newline);
-            return text.Length > 160 ? text.Substring(0, 160) + "..." : text;
-        }
-
-        string PipelineText()
-        {
-            var asset = DlssRREditorHostRuntime.ActivePipelineAsset;
-            if (!asset) return "Pipeline: none";
-            var settings = asset.currentPlatformRenderPipelineSettings;
-            return $"Pipeline: RR {(settings.allowDLSSRayReconstruction ? "On" : "Off")} | " +
-                $"Present {(settings.allowDLSSRRPresent ? "On" : "Off")} | " +
-                $"Resolution {settings.dlssResolutionMode} {settings.dlssResolutionPreset}" +
-                (settings.dlssResolutionMode == DlssResolutionMode.CustomScale ? $" {settings.dlssResolutionCustomScale:F2}" : "") + " | " +
-                $"Preset {settings.dlssRRPreset}";
-        }
-
-        string StatusText()
-        {
-            var state = DlssRREditorHostRuntime.State;
-            var targetWidth = DlssRREditorHostRuntime.TargetWidth;
-            var targetHeight = DlssRREditorHostRuntime.TargetHeight;
-            var actualInputWidth = DlssRREditorHostRuntime.ActualInputWidth;
-            var actualInputHeight = DlssRREditorHostRuntime.ActualInputHeight;
-            var text = new StringBuilder();
-            text.Append("State: ").Append(string.IsNullOrEmpty(state) ? "Idle" : state);
-            if (targetWidth > 0 && targetHeight > 0)
-                text.Append($" | Output {targetWidth}x{targetHeight}");
-            if (actualInputWidth > 0 && actualInputHeight > 0)
-                text.Append($" | Input {actualInputWidth}x{actualInputHeight} " +
-                    $"({targetWidth / (float)actualInputWidth:F2}x)");
-            else
-                text.Append(" | Input SDK optimal");
-            text.Append($" | Quality {DlssRREditorHostRuntime.AppliedQuality} | Preset {DlssRREditorHostRuntime.AppliedPreset}");
-            if (!string.IsNullOrEmpty(DlssRREditorHostRuntime.Error))
-                text.Append(" | ").Append(Shorten(DlssRREditorHostRuntime.Error));
-            return text.ToString();
-        }
-
-        static string RangeText()
-        {
-            if (DlssRREditorHostRuntime.InputMinWidth <= 0) return string.Empty;
-            return $"SDK allowed {DlssRREditorHostRuntime.InputMinWidth}x{DlssRREditorHostRuntime.InputMinHeight}.." +
-                $"{DlssRREditorHostRuntime.InputMaxWidth}x{DlssRREditorHostRuntime.InputMaxHeight} | " +
-                $"Optimal {DlssRREditorHostRuntime.OptimalInputWidth}x{DlssRREditorHostRuntime.OptimalInputHeight}";
-        }
-
-        void OnGUI()
-        {
-            if (!m_Loaded) LoadFields();
-            bool gameView = m_Display == DlssRRHostDisplayMode.GameView;
-            minSize = gameView ? new Vector2(480f, 280f) : new Vector2(900f, 520f);
-            GUILayout.BeginArea(new Rect(8f, 6f, Mathf.Max(160f, position.width - 16f), ToolbarHeight - 8f));
-            GUILayout.Label(PipelineText(), EditorStyles.miniLabel);
-
-            GUILayout.BeginHorizontal();
-            GUI.enabled = !DlssRREditorHostRuntime.Active;
-            if (GUILayout.Button("Run", GUILayout.Width(72f))) DlssRREditorHostRuntime.RunFromDebugWindow();
-            GUI.enabled = DlssRREditorHostRuntime.Active;
-            if (GUILayout.Button("Stop", GUILayout.Width(72f))) DlssRREditorHostRuntime.RequestStop();
-            GUI.enabled = true;
-            GUILayout.Space(8f);
-            GUILayout.Label("Display", GUILayout.Width(50f));
-            m_Display = (DlssRRHostDisplayMode)EditorGUILayout.EnumPopup(m_Display, GUILayout.Width(126f));
-            if (!gameView)
-            {
-                GUILayout.Label("Output", GUILayout.Width(46f));
-                m_OutputWidth = EditorGUILayout.IntField(m_OutputWidth, GUILayout.Width(58f));
-                GUILayout.Label("x", GUILayout.Width(10f));
-                m_OutputHeight = EditorGUILayout.IntField(m_OutputHeight, GUILayout.Width(58f));
-            }
-            if (GUILayout.Button("Apply Display", GUILayout.Width(104f))) ApplyDisplay();
-            GUILayout.EndHorizontal();
-
-            GUILayout.Label(StatusText(), EditorStyles.miniLabel);
-            var range = RangeText();
-            if (!string.IsNullOrEmpty(range))
-                GUILayout.Label(range, EditorStyles.miniLabel);
-            if (!string.IsNullOrEmpty(m_Notice))
-                GUILayout.Label(Shorten(m_Notice), EditorStyles.miniLabel);
-            GUILayout.EndArea();
-
-            if (gameView) return;
-            var target = DlssRREditorHostRuntime.PreviewTexture;
-            if (!target) return;
-            GUI.DrawTexture(new Rect(0, ToolbarHeight, position.width,
-                Mathf.Max(1, position.height - ToolbarHeight)), target, ScaleMode.ScaleToFit, false);
         }
     }
 }

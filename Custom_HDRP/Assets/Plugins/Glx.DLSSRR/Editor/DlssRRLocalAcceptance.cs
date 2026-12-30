@@ -19,7 +19,7 @@ namespace Glx.DLSSRR.Editor
     // and requires an HDRP pipeline asset with the RR permission flag already enabled.
     public static class DlssRRLocalAcceptance
     {
-        const string Key = "GLX.RRLocalAcceptance.Pending";
+        internal const string PendingSessionKey = "GLX.RRLocalAcceptance.Pending";
         const string BaseKey = "GLX.RRLocalAcceptance.";
         const string ScenePath = "Assets/Art/ClassicSponza/Scenes/Sponza_2.unity";
         const string PipelinePath = "Assets/Plugins/Glx.DLSSRR/Config/SponzaRREnabledPipeline.asset";
@@ -335,7 +335,7 @@ namespace Glx.DLSSRR.Editor
                 s_OriginalPipelinePath = AssetDatabase.GetAssetPath(QualitySettings.renderPipeline);
                 s_HadPreference = PlayerPrefs.HasKey(DlssRRUserSettings.FollowPipelineAssetPreferenceKey);
                 s_Preference = PlayerPrefs.GetInt(DlssRRUserSettings.FollowPipelineAssetPreferenceKey, 1);
-                SessionState.SetBool(Key, true);
+                SessionState.SetBool(PendingSessionKey, true);
                 SessionState.SetString(BaseKey + "Pipeline", s_OriginalPipelinePath ?? string.Empty);
                 SessionState.SetBool(BaseKey + "HadPreference", s_HadPreference);
                 SessionState.SetInt(BaseKey + "Preference", s_Preference);
@@ -385,7 +385,7 @@ namespace Glx.DLSSRR.Editor
         [InitializeOnLoadMethod]
         static void Initialize()
         {
-            if (!SessionState.GetBool(Key, false)) return;
+            if (!SessionState.GetBool(PendingSessionKey, false)) return;
             LoadSession();
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
@@ -799,7 +799,7 @@ namespace Glx.DLSSRR.Editor
             {
                 Debug.LogException(restoreError);
             }
-            SessionState.EraseBool(Key);
+            SessionState.EraseBool(PendingSessionKey);
             SessionState.EraseString(BaseKey + "Pipeline");
             SessionState.EraseBool(BaseKey + "HadPreference");
             SessionState.EraseInt(BaseKey + "Preference");
