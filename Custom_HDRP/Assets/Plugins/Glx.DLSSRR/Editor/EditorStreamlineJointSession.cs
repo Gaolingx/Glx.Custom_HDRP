@@ -151,7 +151,8 @@ namespace Glx.DLSSRR.Editor
             LogDirectory = Path.Combine(Application.temporaryCachePath, "GlxDLSSRR",
                 $"EditorJoint-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}");
             Directory.CreateDirectory(LogDirectory);
-            Debug.Log($"[Glx.DLSSRR][Joint] Editor joint Streamline host log directory: {LogDirectory}");
+            if (Glx.DLSSRR.Runtime.DlssLog.HostDirectoryLogging)
+                Debug.Log($"[Glx.DLSSRR][Joint] Editor joint Streamline host log directory: {LogDirectory}");
 
             int status;
             double stopDeadline = EditorApplication.timeSinceStartup + 5.0;

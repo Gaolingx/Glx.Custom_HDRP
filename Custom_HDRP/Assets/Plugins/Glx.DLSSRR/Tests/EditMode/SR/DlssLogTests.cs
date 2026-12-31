@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Glx.DLSSRR.Runtime;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -87,5 +88,62 @@ namespace Glx.DLSSRR.Tests.EditMode
                 Object.DestroyImmediate(go);
             }
         }
+        [Test]
+        public void HostDirectoryLoggingPreferenceRoundTrips()
+        {
+            const string key = "Glx.DLSSRR.LogHostDirectory";
+            bool had = PlayerPrefs.HasKey(key);
+            int prev = PlayerPrefs.GetInt(key, 0);
+            try
+            {
+                DlssLog.HostDirectoryLogging = true;
+                Assert.IsTrue(DlssLog.HostDirectoryLogging);
+                DlssLog.HostDirectoryLogging = false;
+                Assert.IsFalse(DlssLog.HostDirectoryLogging);
+            }
+            finally
+            {
+                if (had) PlayerPrefs.SetInt(key, prev);
+                else PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [Test]
+        public void CloseFrameCooldownDoesNotFreezeWhileEditorPaused()
+        {
+            bool prevPaused = EditorApplication.isPaused;
+            var owner = new SrUnitySessionOwnership();
+            try
+            {
+                var hostScope = (uint)Glx.DLSSRR.Contracts.SrHostScope.AdmittedEditor;
+                var request = new SrSessionOpenV1 { deviceGeneration = 8, profileMask = 1, hostScope = hostScope };
+                var session = new SrSessionStateV1
+                {
+                    header = NativeSR.Header<SrSessionStateV1>(), sessionGeneration = 7,
+                    deviceGeneration = 8, enabledMask = 1, hostScope = hostScope
+                };
+                Assert.IsTrue(owner.TryReserve(20));
+                Assert.AreEqual(Glx.DLSSRR.Contracts.SrApiResult.Ok, owner.ObserveOpen(in request, Glx.DLSSRR.Contracts.SrApiResult.Ok, in session));
+                var close = new SrCloseV1
+                {
+                    header = NativeSR.Header<SrCloseV1>(), sessionGeneration = 7, deviceGeneration = 8,
+                    closeTicket = 13, fenceTarget = 90, fenceObserved = 90, stopStatus = (uint)Glx.DLSSRR.Contracts.SrApiResult.Ok
+                };
+                Assert.IsTrue(owner.ObserveClose(in close, 22));
+                Assert.IsTrue(owner.BlocksRrHost(22));
+
+                EditorApplication.isPaused = true;
+                Assert.IsFalse(owner.BlocksRrHost(22));
+
+                EditorApplication.isPaused = false;
+                Assert.IsTrue(owner.BlocksRrHost(22));
+            }
+            finally
+            {
+                EditorApplication.isPaused = prevPaused;
+            }
+        }
+
     }
 }

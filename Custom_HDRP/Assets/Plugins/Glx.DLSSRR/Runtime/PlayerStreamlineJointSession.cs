@@ -266,7 +266,8 @@ namespace Glx.DLSSRR.Runtime
             string logDirectory = Path.Combine(Application.persistentDataPath, "GlxDLSSRR",
                 "PlayerJoint-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(logDirectory);
-            Debug.Log($"[Glx.DLSSRR][Joint] Player joint Streamline host log directory: {logDirectory}");
+            if (DlssLog.HostDirectoryLogging)
+                Debug.Log($"[Glx.DLSSRR][Joint] Player joint Streamline host log directory: {logDirectory}");
 
             int status;
             double stopDeadline = Math.Min(deadline, Time.realtimeSinceStartup + PlayerJointConstants.JointPresentStopTimeoutSeconds);

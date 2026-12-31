@@ -50,7 +50,8 @@ namespace Glx.DLSSRR.Editor
         static string s_StopReason;
         static bool s_ReloadLocked, s_QuitRequested, s_ExitPlayRequested, s_StartAfterStop;
         static bool s_ReloadRequested, s_CompilationFailed, s_SrFenceSdkIssued;
-        static bool s_LastPipelineAllowsRR, s_WaitingForSrRetirement;
+        static bool s_LastPipelineAllowsRR, s_WaitingForSrRetirement, s_FrameDebuggerBlocked;
+        static double s_NextFdRetryTime;
         static int s_SdkUnloadStatus = -1;
         static bool s_SdkRetiredWithResidentNgx;
         static string s_CleanupError;
@@ -136,13 +137,36 @@ namespace Glx.DLSSRR.Editor
             if (!allows)
             {
                 s_WaitingForSrRetirement = false;
+                s_FrameDebuggerBlocked = false;
                 if (s_LastPipelineAllowsRR)
                     RequestStop("RR is no longer requested");
             }
-            else if (!s_LastPipelineAllowsRR ||
-                (s_WaitingForSrRetirement && DlssSREditorHost.RrHandoffState != SrTransitionState.DrainingSafe &&
-                 RrHostRetirementFence.State == SrTransitionState.Ready))
+            else if (!s_LastPipelineAllowsRR)
                 StartIfAllowed();
+            else if (s_FrameDebuggerBlocked && !UnityEngine.FrameDebugger.enabled)
+            {
+                double now = EditorApplication.timeSinceStartup;
+                if (State == "Running")
+                    s_FrameDebuggerBlocked = false;
+                else if (!Active && now >= s_NextFdRetryTime)
+                {
+                    s_NextFdRetryTime = now + 1.0;
+                    StartIfAllowed();
+                }
+                else if (Active && State == "ClassicFallback" && now >= s_NextFdRetryTime)
+                {
+                    // Registration can give up while Frame Debugger's editor pause is still active;
+                    // restart once rendering resumes instead of leaving RR parked in Classic fallback.
+                    s_NextFdRetryTime = now + 3.0;
+                    s_StartAfterStop = true;
+                    RequestStop("Frame Debugger closed; retrying RR");
+                }
+            }
+            else if (s_WaitingForSrRetirement && DlssSREditorHost.RrHandoffState != SrTransitionState.DrainingSafe &&
+                RrHostRetirementFence.State == SrTransitionState.Ready)
+                StartIfAllowed();
+            if (allows && UnityEngine.FrameDebugger.enabled)
+                s_FrameDebuggerBlocked = true;
             s_LastPipelineAllowsRR = allows;
         }
 
@@ -150,6 +174,7 @@ namespace Glx.DLSSRR.Editor
         {
             if (state == PlayModeStateChange.ExitingPlayMode)
             {
+                s_FrameDebuggerBlocked = false;
                 s_LastPipelineAllowsRR = s_WaitingForSrRetirement = false;
                 s_StartAfterStop = false;
                 RequestStop(LeavingPlay);
@@ -318,7 +343,8 @@ namespace Glx.DLSSRR.Editor
             }
             if (UnityEngine.FrameDebugger.enabled)
             {
-                Debug.LogWarning("[Glx.DLSSRR][RR] Frame Debugger is enabled; RR host cannot run and falls back to Classic. Close Frame Debugger and re-enter Play Mode.");
+                s_FrameDebuggerBlocked = true;
+                Debug.LogWarning("[Glx.DLSSRR][RR] Frame Debugger is enabled; RR host cannot run and falls back to Classic until Frame Debugger is closed.");
                 return;
             }
             DLSSRRRuntimeService.EnsureEditorService();

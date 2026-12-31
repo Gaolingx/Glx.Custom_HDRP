@@ -89,7 +89,11 @@ namespace Glx.DLSSRR.Editor
                 if (!Application.isPlaying) return "Play Mode ended";
                 if (m_Service.RequestedMode != DlssRRRequestedMode.RayReconstruction) return "RR is no longer requested";
                 if (!ReferenceEquals(DlssRRServiceRegistry.Service, m_Service)) return "RR runtime service changed";
-                if (UnityEngine.FrameDebugger.enabled) return "Frame Debugger was enabled";
+                if (UnityEngine.FrameDebugger.enabled)
+                {
+                    s_StartAfterStop = true;
+                    return "Frame Debugger was enabled";
+                }
                 if (ActivePipeline() != m_Pipeline || QualitySettings.GetQualityLevel() != m_QualityLevel ||
                     QualitySettings.renderPipeline != m_QualityAsset ||
                     (m_RenderedPipeline != null && !ReferenceEquals(m_RenderedPipeline, RenderPipelineManager.currentPipeline)))
@@ -258,7 +262,7 @@ namespace Glx.DLSSRR.Editor
                 Require(settings.supportRayTracing && settings.supportSSR && settings.supportSSGI,
                     "RR requires Ray Tracing, SSR and SSGI to be supported by the active pipeline asset.");
                 Require(!UnityEngine.FrameDebugger.enabled,
-                    "Frame Debugger is enabled; close it and re-enter Play Mode before running RR.");
+                    "Frame Debugger is enabled; close Frame Debugger before running RR.");
 
                 State = "PreparingScene";
                 m_Camera = Camera.main;
@@ -282,7 +286,8 @@ namespace Glx.DLSSRR.Editor
                 HostLogDirectory = Path.Combine(Application.temporaryCachePath, "GlxDLSSRR",
                     $"EditorHost-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}");
                 Directory.CreateDirectory(HostLogDirectory);
-                Debug.Log($"[Glx.DLSSRR][RR] Editor RR host log directory: {HostLogDirectory}");
+                if (DlssLog.HostDirectoryLogging)
+                    Debug.Log($"[Glx.DLSSRR][RR] Editor RR host log directory: {HostLogDirectory}");
 
                 void MeasureOutput(ScriptableRenderContext _, Camera rendered)
                 {

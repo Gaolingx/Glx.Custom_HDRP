@@ -334,7 +334,12 @@ namespace Glx.DLSSRR.Runtime
         SrSessionStateV1 m_Session;
         int? m_CloseObservedFrame;
 
-        internal bool BlocksRrHost(int unityFrame) => m_Reserved || m_CloseObservedFrame == unityFrame;
+        internal bool BlocksRrHost(int unityFrame) => m_Reserved ||
+#if UNITY_EDITOR
+            (m_CloseObservedFrame == unityFrame && !UnityEditor.EditorApplication.isPaused);
+#else
+            m_CloseObservedFrame == unityFrame;
+#endif
         internal bool Reserved => m_Reserved;
 
         internal bool TryReserve(int unityFrame)

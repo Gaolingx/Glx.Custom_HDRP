@@ -11,6 +11,18 @@ namespace Glx.DLSSRR.Runtime
         public static void Info(bool sr, string message) => Debug.Log(Tag(sr) + message);
         public static void Warn(bool sr, string message) => Debug.LogWarning(Tag(sr) + message);
         public static void Error(bool sr, string message) => Debug.LogError(Tag(sr) + message);
+
+        const string HostDirectoryPrefsKey = "Glx.DLSSRR.LogHostDirectory";
+
+        public static bool HostDirectoryLogging
+        {
+            get => PlayerPrefs.GetInt(HostDirectoryPrefsKey, 0) != 0;
+            set
+            {
+                PlayerPrefs.SetInt(HostDirectoryPrefsKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
     }
 
     public sealed class DlssLogGate
