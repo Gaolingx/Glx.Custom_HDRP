@@ -138,16 +138,20 @@ namespace UnityEngine.Rendering.HighDefinition
             }
             if (selection.Source == DlssResolutionMode.Preset)
             {
-                if (!DlssResolutionRules.TryNormalizeEven(range.OptimalWidth, range.MinWidth, range.MaxWidth, out inputWidth) ||
-                    !DlssResolutionRules.TryNormalizeEven(range.OptimalHeight, range.MinHeight, range.MaxHeight, out inputHeight))
+                if (!DlssResolutionRules.TryResolveOptimalAxisEven(range.OptimalWidth, range.MinWidth, range.MaxWidth,
+                        outputWidth, out inputWidth, out var maxW) ||
+                    !DlssResolutionRules.TryResolveOptimalAxisEven(range.OptimalHeight, range.MinHeight, range.MaxHeight,
+                        outputHeight, out inputHeight, out var maxH))
                 {
                     inputWidth = inputHeight = 0;
                     rejection = new DlssResolutionRejection(DlssResolutionRejectionCode.InputOutOfRange,
                         $"output={outputWidth}x{outputHeight} input={range.OptimalWidth}x{range.OptimalHeight} {DlssResolutionRules.DescribeRange(in range)}");
                     return false;
                 }
+                var effectiveRange = new DlssResolutionRange(inputWidth, inputHeight,
+                    range.MinWidth, range.MinHeight, maxW, maxH);
                 return DlssResolutionRules.TryValidateRange(outputWidth, outputHeight, inputWidth, inputHeight,
-                    in range, selection.Preset, out rejection);
+                    in effectiveRange, selection.Preset, out rejection);
             }
             rejection = new DlssResolutionRejection(DlssResolutionRejectionCode.UnsupportedPreset,
                 $"mode={(int)selection.Source} kind={kind} supported=Preset,CustomScale");

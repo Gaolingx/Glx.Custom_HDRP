@@ -205,6 +205,21 @@ namespace Glx.DLSSRR.Contracts
             return false;
         }
 
+        // Software DRS rounds up to even; when SDK pins a single-point odd optimal (e.g. 853..853),
+        // fall back to the next even size and widen max so range validation accepts it.
+        public static bool TryResolveOptimalAxisEven(uint value, uint min, uint max, uint hardMax,
+            out uint even, out uint effectiveMax)
+        {
+            effectiveMax = max;
+            if (TryNormalizeEven(value, min, max, out even))
+                return true;
+            if (min != max || value != min || (value & 1u) == 0u || value >= hardMax)
+                return false;
+            even = value + 1u;
+            effectiveMax = even;
+            return true;
+        }
+
         public static string DescribeRange(in DlssResolutionRange range) =>
             $"optimal={range.OptimalWidth}x{range.OptimalHeight} " +
             $"allowed={range.MinWidth}x{range.MinHeight}..{range.MaxWidth}x{range.MaxHeight}";

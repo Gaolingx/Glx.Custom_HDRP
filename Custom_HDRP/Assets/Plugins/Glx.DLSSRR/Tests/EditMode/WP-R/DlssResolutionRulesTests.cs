@@ -99,6 +99,18 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
             Assert.IsFalse(DlssResolutionRules.TryNormalizeEven(1281, 1281, 1281, out _));
         }
 
+        [TestCase(853u, 853u, 853u, 2560u, true, 854u, 854u)]
+        [TestCase(1279u, 1278u, 1279u, 2560u, true, 1278u, 1279u)]
+        [TestCase(853u, 853u, 853u, 853u, false, 853u, 853u)]
+        public void ResolveOptimalAxisEvenFallsBackOnlyForSinglePointOddWithinHardMax(
+            uint value, uint min, uint max, uint hardMax, bool expected, uint expectedEven, uint expectedMax)
+        {
+            Assert.AreEqual(expected, DlssResolutionRules.TryResolveOptimalAxisEven(value, min, max, hardMax,
+                out uint even, out uint effectiveMax));
+            Assert.AreEqual(expectedEven, even);
+            Assert.AreEqual(expectedMax, effectiveMax);
+        }
+
         static DlssResolutionRange Range320x180(uint optimalW = 1280, uint optimalH = 720,
             uint minW = 1280, uint minH = 720, uint maxW = 2560, uint maxH = 1440) =>
             new DlssResolutionRange(optimalW, optimalH, minW, minH, maxW, maxH);

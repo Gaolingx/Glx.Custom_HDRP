@@ -418,13 +418,17 @@ namespace Glx.DLSSRR.Runtime
                 uint widthMax = Math.Min(maxWidth, Math.Min(outputWidth, limits.MaxWidth));
                 uint heightMin = Math.Max(minHeight, limits.MinHeight);
                 uint heightMax = Math.Min(maxHeight, Math.Min(outputHeight, limits.MaxHeight));
-                if (!DlssResolutionRules.TryNormalizeEven(optimalWidth, widthMin, widthMax, out optimalWidth) ||
-                    !DlssResolutionRules.TryNormalizeEven(optimalHeight, heightMin, heightMax, out optimalHeight))
+                if (!DlssResolutionRules.TryResolveOptimalAxisEven(optimalWidth, widthMin, widthMax,
+                        Math.Min(outputWidth, limits.MaxWidth), out optimalWidth, out uint effectiveMaxWidth) ||
+                    !DlssResolutionRules.TryResolveOptimalAxisEven(optimalHeight, heightMin, heightMax,
+                        Math.Min(outputHeight, limits.MaxHeight), out optimalHeight, out uint effectiveMaxHeight))
                 {
                     failureCode = (int)RRResult.InvalidArg;
                     reason = "RR optimal size has no even dimensions within the allowed range";
                     return false;
                 }
+                maxWidth = Math.Max(maxWidth, effectiveMaxWidth);
+                maxHeight = Math.Max(maxHeight, effectiveMaxHeight);
             }
             return true;
         }

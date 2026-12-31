@@ -168,6 +168,32 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
         }
 
         [Test]
+        public void SinglePointOddOptimalFallsBackToNextEvenForRrAndSr()
+        {
+            var backend = new RangeBackend { OptimalW = 853, OptimalH = 480, MinW = 853, MinH = 480, MaxW = 853, MaxH = 480 };
+            using var service = Service(backend, DlssResolutionPreset.UltraPerformance);
+            var preset = new DlssResolutionSelection(DlssResolutionMode.Preset, DlssResolutionPreset.UltraPerformance, 0f);
+            Assert.IsTrue(DLSSResolutionPlanner.TryPlanRR(service, 2560, 1440, in preset, out var plan), plan.Rejection.Detail);
+            Assert.AreEqual(854u, plan.InputWidth);
+            Assert.AreEqual(480u, plan.InputHeight);
+            AssertPinnedSize(2560, 1440, plan);
+            Assert.IsTrue(service.TryGetOptimalSettings(2560, 1440, DlssRRQualityMode.UltraPerformance,
+                out uint width, out uint height, out _, out _));
+            Assert.AreEqual(plan.InputWidth, width);
+            Assert.AreEqual(plan.InputHeight, height);
+
+            var rawRange = new DlssResolutionRange(853, 480, 853, 480, 853, 480);
+            Assert.IsTrue(DLSSResolutionPlanner.TryPlanSR(in preset, 2560, 1440, in rawRange, out var srPlan), srPlan.Rejection.Detail);
+            Assert.AreEqual(854u, srPlan.InputWidth);
+            Assert.AreEqual(480u, srPlan.InputHeight);
+            AssertPinnedSize(2560, 1440, srPlan);
+
+            Assert.IsFalse(DLSSResolutionPlanner.TryResolveInput(in preset, 853, 1440, in rawRange, "RR",
+                out _, out _, out var rejection));
+            Assert.AreEqual(DlssResolutionRejectionCode.InputOutOfRange, rejection.Code);
+        }
+
+        [Test]
         public void RrPresetReportsUnsupportedPresetAndSdkFailure()
         {
             var backend = new RangeBackend();
