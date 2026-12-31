@@ -1,0 +1,76 @@
+{
+  "baseline1_vs_baseline2_match": {
+    "DirectionalShadow_Classic::*::cb0": "33/33",
+    "DirectionalShadow_Classic::*::cb1": "33/33",
+    "PointShadow_Classic::*::cb0": "33/33",
+    "PointShadow_Classic::*::cb1": "33/33",
+    "QualityGI_Classic::*::raw0": "1/33",
+    "QualityGI_Classic::*::resolved0": "0/33",
+    "RTAO_Classic::*::cb0": "33/33",
+    "RTAO_Classic::*::composed0": "33/33",
+    "RTGIFull_Classic::*::cb0": "33/33",
+    "RTGIFull_Classic::*::raw0": "0/33",
+    "RTGIFull_Classic::*::resolved0": "0/33",
+    "RTGIHalf_Classic::*::cb0": "33/33",
+    "RTGIHalf_Classic::*::raw0": "33/33",
+    "RTGIHalf_Classic::*::resolved0": "33/33",
+    "RTRFull_Classic::*::cb0": "33/33",
+    "RTRHalf_Classic::*::cb0": "33/33",
+    "RTSSS_Classic::*::cb0": "33/33",
+    "RTSSS_Classic::*::cb1": "33/33",
+    "RTSSS_Classic::*::cb2": "33/33",
+    "RTSSS_Classic::*::subsurface0": "33/33",
+    "SpotShadow_Classic::*::cb0": "33/33",
+    "SpotShadow_Classic::*::cb1": "33/33"
+  },
+  "baseline1_vs_BNDAfter_match": {
+    "DirectionalShadow_Classic::*::cb0": "33/33",
+    "DirectionalShadow_Classic::*::cb1": "33/33",
+    "PointShadow_Classic::*::cb0": "33/33",
+    "PointShadow_Classic::*::cb1": "33/33",
+    "QualityGI_Classic::*::raw0": "3/33",
+    "QualityGI_Classic::*::resolved0": "0/33",
+    "RTAO_Classic::*::cb0": "33/33",
+    "RTAO_Classic::*::composed0": "33/33",
+    "RTGIFull_Classic::*::cb0": "33/33",
+    "RTGIFull_Classic::*::raw0": "0/33",
+    "RTGIFull_Classic::*::resolved0": "0/33",
+    "RTGIHalf_Classic::*::cb0": "33/33",
+    "RTGIHalf_Classic::*::raw0": "20/33",
+    "RTGIHalf_Classic::*::resolved0": "13/33",
+    "RTRFull_Classic::*::cb0": "33/33",
+    "RTRHalf_Classic::*::cb0": "33/33",
+    "RTSSS_Classic::*::cb0": "33/33",
+    "RTSSS_Classic::*::cb1": "33/33",
+    "RTSSS_Classic::*::cb2": "33/33",
+    "RTSSS_Classic::*::subsurface0": "33/33",
+    "SpotShadow_Classic::*::cb0": "33/33",
+    "SpotShadow_Classic::*::cb1": "33/33"
+  },
+  "rawLightMagnitudeComparison": {
+    "RTGIFull_0": {
+      "base1VsBase2_meanAbsF16Diff": 5.062245236331364e-07,
+      "base1VsBND_meanAbsF16Diff": 3.473076048976509e-07
+    },
+    "QualityGI_0": {
+      "base1VsBase2_meanAbsF16Diff": 3.0778210202697664e-08,
+      "base1VsBND_meanAbsF16Diff": 1.1578731573536061e-07
+    },
+    "RTGIFull_5": {
+      "base1VsBase2_meanAbsF16Diff": 1.0723670129664242e-07,
+      "base1VsBND_meanAbsF16Diff": 3.975558229285525e-07
+    },
+    "QualityGI_5": {
+      "base1VsBase2_meanAbsF16Diff": 5.3479197958949953e-08,
+      "base1VsBND_meanAbsF16Diff": 4.3505315261427313e-07
+    },
+    "RTGIFull_10": {
+      "base1VsBase2_meanAbsF16Diff": 2.414401478745276e-07,
+      "base1VsBND_meanAbsF16Diff": 7.271112281159731e-07
+    },
+    "QualityGI_10": {
+      "base1VsBase2_meanAbsF16Diff": 1.716070983093232e-07,
+      "base1VsBND_meanAbsF16Diff": 1.1908377928193659e-07
+    }
+  }
+}

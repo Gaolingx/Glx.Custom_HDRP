@@ -1,0 +1,335 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-31 13:22:47Z" end-time="2026-12-31 13:22:54Z" duration="6.5889153">
+  <test-suite type="TestSuite" id="1000" name="Custom_HDRP" fullname="Custom_HDRP" runstate="Runnable" testcasecount="220" result="Passed" start-time="2026-12-31 13:22:47Z" end-time="2026-12-31 13:22:54Z" duration="6.588915" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1278" name="Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" fullname="E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Library/ScriptAssemblies/Unity.RenderPipelines.HighDefinition.Runtime.Tests.dll" runstate="Runnable" testcasecount="113" result="Passed" start-time="2026-12-31 13:22:47Z" end-time="2026-12-31 13:22:54Z" duration="6.569467" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="65544" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1279" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="111" result="Passed" start-time="2026-12-31 13:22:47Z" end-time="2026-12-31 13:22:54Z" duration="6.567552" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1280" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="111" result="Passed" start-time="2026-12-31 13:22:47Z" end-time="2026-12-31 13:22:54Z" duration="6.566284" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1281" name="HighDefinition" fullname="UnityEngine.Rendering.HighDefinition" runstate="Runnable" testcasecount="111" result="Passed" start-time="2026-12-31 13:22:47Z" end-time="2026-12-31 13:22:54Z" duration="6.564968" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1282" name="Tests" fullname="UnityEngine.Rendering.HighDefinition.Tests" runstate="Runnable" testcasecount="111" result="Passed" start-time="2026-12-31 13:22:47Z" end-time="2026-12-31 13:22:54Z" duration="6.563655" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestSuite" id="1283" name="RayTracingRR" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-31 13:22:47Z" end-time="2026-12-31 13:22:54Z" duration="6.556455" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="TestSuite" id="1284" name="WPB" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-12-31 13:22:47Z" end-time="2026-12-31 13:22:54Z" duration="6.555557" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-suite type="TestFixture" id="1212" name="RRBranchTests" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-12-31 13:22:47Z" end-time="2026-12-31 13:22:54Z" duration="6.550193" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                    <properties />
+                    <test-case id="1242" name="BNB3DirectionalShadowNoisy" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.BNB3DirectionalShadowNoisy" methodname="BNB3DirectionalShadowNoisy" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="797481629" result="Passed" start-time="2026-12-31 13:22:48Z" end-time="2026-12-31 13:22:49Z" duration="1.644940" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+The referenced script (Unknown) on this Behaviour is missing!
+BN step=0 tag=DirectionalShadow arm=Noisy cameraFrame=17 buffers=1
+BN step=1 tag=DirectionalShadow arm=Noisy cameraFrame=18 buffers=1
+BN step=2 tag=DirectionalShadow arm=Noisy cameraFrame=19 buffers=1
+BN step=3 tag=DirectionalShadow arm=Noisy cameraFrame=20 buffers=1
+BN step=4 tag=DirectionalShadow arm=Noisy cameraFrame=21 buffers=1
+BN step=5 tag=DirectionalShadow arm=Noisy cameraFrame=22 buffers=1
+BN step=6 tag=DirectionalShadow arm=Noisy cameraFrame=23 buffers=1
+BN step=7 tag=DirectionalShadow arm=Noisy cameraFrame=24 buffers=1
+BN step=8 tag=DirectionalShadow arm=Noisy cameraFrame=25 buffers=1
+BN step=9 tag=DirectionalShadow arm=Noisy cameraFrame=26 buffers=1
+BN step=10 tag=DirectionalShadow arm=Noisy cameraFrame=27 buffers=1
+BN step=11 tag=DirectionalShadow arm=Noisy cameraFrame=28 buffers=1
+BN step=12 tag=DirectionalShadow arm=Noisy cameraFrame=29 buffers=1
+BN step=13 tag=DirectionalShadow arm=Noisy cameraFrame=30 buffers=1
+BN step=14 tag=DirectionalShadow arm=Noisy cameraFrame=31 buffers=1
+BN step=15 tag=DirectionalShadow arm=Noisy cameraFrame=32 buffers=1
+BN step=16 tag=DirectionalShadow arm=Noisy cameraFrame=33 buffers=1
+BN step=17 tag=DirectionalShadow arm=Noisy cameraFrame=34 buffers=1
+BN step=18 tag=DirectionalShadow arm=Noisy cameraFrame=35 buffers=1
+BN step=19 tag=DirectionalShadow arm=Noisy cameraFrame=36 buffers=1
+BN step=20 tag=DirectionalShadow arm=Noisy cameraFrame=37 buffers=1
+BN step=21 tag=DirectionalShadow arm=Noisy cameraFrame=38 buffers=1
+BN step=22 tag=DirectionalShadow arm=Noisy cameraFrame=39 buffers=1
+BN step=23 tag=DirectionalShadow arm=Noisy cameraFrame=40 buffers=1
+BN step=24 tag=DirectionalShadow arm=Noisy cameraFrame=41 buffers=1
+BN step=25 tag=DirectionalShadow arm=Noisy cameraFrame=42 buffers=1
+BN step=26 tag=DirectionalShadow arm=Noisy cameraFrame=43 buffers=1
+BN step=27 tag=DirectionalShadow arm=Noisy cameraFrame=44 buffers=1
+BN step=28 tag=DirectionalShadow arm=Noisy cameraFrame=45 buffers=1
+BN step=29 tag=DirectionalShadow arm=Noisy cameraFrame=46 buffers=1
+BN step=30 tag=DirectionalShadow arm=Noisy cameraFrame=47 buffers=1
+BN step=31 tag=DirectionalShadow arm=Noisy cameraFrame=48 buffers=1
+BN step=32 tag=DirectionalShadow arm=Noisy cameraFrame=49 buffers=1
+BN capture complete tag=DirectionalShadow arm=Noisy root=E:\DLSSRR-Evidence\BN-B3-After-NoisyBND\raw
+]]></output>
+                    </test-case>
+                    <test-case id="1241" name="BNB3PairRTRRTGINoisy" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.BNB3PairRTRRTGINoisy" methodname="BNB3PairRTRRTGINoisy" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="200349758" result="Passed" start-time="2026-12-31 13:22:49Z" end-time="2026-12-31 13:22:51Z" duration="1.504736" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+The referenced script (Unknown) on this Behaviour is missing!
+BN step=0 tag=Pair arm=Noisy cameraFrame=17 buffers=2
+BN step=1 tag=Pair arm=Noisy cameraFrame=18 buffers=2
+BN step=2 tag=Pair arm=Noisy cameraFrame=19 buffers=2
+BN step=3 tag=Pair arm=Noisy cameraFrame=20 buffers=2
+BN step=4 tag=Pair arm=Noisy cameraFrame=21 buffers=2
+BN step=5 tag=Pair arm=Noisy cameraFrame=22 buffers=2
+BN step=6 tag=Pair arm=Noisy cameraFrame=23 buffers=2
+BN step=7 tag=Pair arm=Noisy cameraFrame=24 buffers=2
+BN step=8 tag=Pair arm=Noisy cameraFrame=25 buffers=2
+BN step=9 tag=Pair arm=Noisy cameraFrame=26 buffers=2
+BN step=10 tag=Pair arm=Noisy cameraFrame=27 buffers=2
+BN step=11 tag=Pair arm=Noisy cameraFrame=28 buffers=2
+BN step=12 tag=Pair arm=Noisy cameraFrame=29 buffers=2
+BN step=13 tag=Pair arm=Noisy cameraFrame=30 buffers=2
+BN step=14 tag=Pair arm=Noisy cameraFrame=31 buffers=2
+BN step=15 tag=Pair arm=Noisy cameraFrame=32 buffers=2
+BN step=16 tag=Pair arm=Noisy cameraFrame=33 buffers=2
+BN step=17 tag=Pair arm=Noisy cameraFrame=34 buffers=2
+BN step=18 tag=Pair arm=Noisy cameraFrame=35 buffers=2
+BN step=19 tag=Pair arm=Noisy cameraFrame=36 buffers=2
+BN step=20 tag=Pair arm=Noisy cameraFrame=37 buffers=2
+BN step=21 tag=Pair arm=Noisy cameraFrame=38 buffers=2
+BN step=22 tag=Pair arm=Noisy cameraFrame=39 buffers=2
+BN step=23 tag=Pair arm=Noisy cameraFrame=40 buffers=2
+BN step=24 tag=Pair arm=Noisy cameraFrame=41 buffers=2
+BN step=25 tag=Pair arm=Noisy cameraFrame=42 buffers=2
+BN step=26 tag=Pair arm=Noisy cameraFrame=43 buffers=2
+BN step=27 tag=Pair arm=Noisy cameraFrame=44 buffers=2
+BN step=28 tag=Pair arm=Noisy cameraFrame=45 buffers=2
+BN step=29 tag=Pair arm=Noisy cameraFrame=46 buffers=2
+BN step=30 tag=Pair arm=Noisy cameraFrame=47 buffers=2
+BN step=31 tag=Pair arm=Noisy cameraFrame=48 buffers=2
+BN step=32 tag=Pair arm=Noisy cameraFrame=49 buffers=2
+BN capture complete tag=Pair arm=Noisy root=E:\DLSSRR-Evidence\BN-B3-After-NoisyBND\raw
+]]></output>
+                    </test-case>
+                    <test-case id="1243" name="BNB3PointShadowNoisy" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.BNB3PointShadowNoisy" methodname="BNB3PointShadowNoisy" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1438200417" result="Passed" start-time="2026-12-31 13:22:51Z" end-time="2026-12-31 13:22:51Z" duration="0.550650" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+The referenced script (Unknown) on this Behaviour is missing!
+BN step=0 tag=PointShadow arm=Noisy cameraFrame=17 buffers=1
+BN step=1 tag=PointShadow arm=Noisy cameraFrame=18 buffers=1
+BN step=2 tag=PointShadow arm=Noisy cameraFrame=19 buffers=1
+BN step=3 tag=PointShadow arm=Noisy cameraFrame=20 buffers=1
+BN step=4 tag=PointShadow arm=Noisy cameraFrame=21 buffers=1
+BN step=5 tag=PointShadow arm=Noisy cameraFrame=22 buffers=1
+BN step=6 tag=PointShadow arm=Noisy cameraFrame=23 buffers=1
+BN step=7 tag=PointShadow arm=Noisy cameraFrame=24 buffers=1
+BN step=8 tag=PointShadow arm=Noisy cameraFrame=25 buffers=1
+BN step=9 tag=PointShadow arm=Noisy cameraFrame=26 buffers=1
+BN step=10 tag=PointShadow arm=Noisy cameraFrame=27 buffers=1
+BN step=11 tag=PointShadow arm=Noisy cameraFrame=28 buffers=1
+BN step=12 tag=PointShadow arm=Noisy cameraFrame=29 buffers=1
+BN step=13 tag=PointShadow arm=Noisy cameraFrame=30 buffers=1
+BN step=14 tag=PointShadow arm=Noisy cameraFrame=31 buffers=1
+BN step=15 tag=PointShadow arm=Noisy cameraFrame=32 buffers=1
+BN step=16 tag=PointShadow arm=Noisy cameraFrame=33 buffers=1
+BN step=17 tag=PointShadow arm=Noisy cameraFrame=34 buffers=1
+BN step=18 tag=PointShadow arm=Noisy cameraFrame=35 buffers=1
+BN step=19 tag=PointShadow arm=Noisy cameraFrame=36 buffers=1
+BN step=20 tag=PointShadow arm=Noisy cameraFrame=37 buffers=1
+BN step=21 tag=PointShadow arm=Noisy cameraFrame=38 buffers=1
+BN step=22 tag=PointShadow arm=Noisy cameraFrame=39 buffers=1
+BN step=23 tag=PointShadow arm=Noisy cameraFrame=40 buffers=1
+BN step=24 tag=PointShadow arm=Noisy cameraFrame=41 buffers=1
+BN step=25 tag=PointShadow arm=Noisy cameraFrame=42 buffers=1
+BN step=26 tag=PointShadow arm=Noisy cameraFrame=43 buffers=1
+BN step=27 tag=PointShadow arm=Noisy cameraFrame=44 buffers=1
+BN step=28 tag=PointShadow arm=Noisy cameraFrame=45 buffers=1
+BN step=29 tag=PointShadow arm=Noisy cameraFrame=46 buffers=1
+BN step=30 tag=PointShadow arm=Noisy cameraFrame=47 buffers=1
+BN step=31 tag=PointShadow arm=Noisy cameraFrame=48 buffers=1
+BN step=32 tag=PointShadow arm=Noisy cameraFrame=49 buffers=1
+BN capture complete tag=PointShadow arm=Noisy root=E:\DLSSRR-Evidence\BN-B3-After-NoisyBND\raw
+]]></output>
+                    </test-case>
+                    <test-case id="1247" name="BNB3QualityRTGINoisy" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.BNB3QualityRTGINoisy" methodname="BNB3QualityRTGINoisy" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="53875481" result="Passed" start-time="2026-12-31 13:22:51Z" end-time="2026-12-31 13:22:52Z" duration="1.201444" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+The referenced script (Unknown) on this Behaviour is missing!
+BN step=0 tag=QualityGI arm=Noisy cameraFrame=17 buffers=2
+BN step=1 tag=QualityGI arm=Noisy cameraFrame=18 buffers=2
+BN step=2 tag=QualityGI arm=Noisy cameraFrame=19 buffers=2
+BN step=3 tag=QualityGI arm=Noisy cameraFrame=20 buffers=2
+BN step=4 tag=QualityGI arm=Noisy cameraFrame=21 buffers=2
+BN step=5 tag=QualityGI arm=Noisy cameraFrame=22 buffers=2
+BN step=6 tag=QualityGI arm=Noisy cameraFrame=23 buffers=2
+BN step=7 tag=QualityGI arm=Noisy cameraFrame=24 buffers=2
+BN step=8 tag=QualityGI arm=Noisy cameraFrame=25 buffers=2
+BN step=9 tag=QualityGI arm=Noisy cameraFrame=26 buffers=2
+BN step=10 tag=QualityGI arm=Noisy cameraFrame=27 buffers=2
+BN step=11 tag=QualityGI arm=Noisy cameraFrame=28 buffers=2
+BN step=12 tag=QualityGI arm=Noisy cameraFrame=29 buffers=2
+BN step=13 tag=QualityGI arm=Noisy cameraFrame=30 buffers=2
+BN step=14 tag=QualityGI arm=Noisy cameraFrame=31 buffers=2
+BN step=15 tag=QualityGI arm=Noisy cameraFrame=32 buffers=2
+BN step=16 tag=QualityGI arm=Noisy cameraFrame=33 buffers=2
+BN step=17 tag=QualityGI arm=Noisy cameraFrame=34 buffers=2
+BN step=18 tag=QualityGI arm=Noisy cameraFrame=35 buffers=2
+BN step=19 tag=QualityGI arm=Noisy cameraFrame=36 buffers=2
+BN step=20 tag=QualityGI arm=Noisy cameraFrame=37 buffers=2
+BN step=21 tag=QualityGI arm=Noisy cameraFrame=38 buffers=2
+BN step=22 tag=QualityGI arm=Noisy cameraFrame=39 buffers=2
+BN step=23 tag=QualityGI arm=Noisy cameraFrame=40 buffers=2
+BN step=24 tag=QualityGI arm=Noisy cameraFrame=41 buffers=2
+BN step=25 tag=QualityGI arm=Noisy cameraFrame=42 buffers=2
+BN step=26 tag=QualityGI arm=Noisy cameraFrame=43 buffers=2
+BN step=27 tag=QualityGI arm=Noisy cameraFrame=44 buffers=2
+BN step=28 tag=QualityGI arm=Noisy cameraFrame=45 buffers=2
+BN step=29 tag=QualityGI arm=Noisy cameraFrame=46 buffers=2
+BN step=30 tag=QualityGI arm=Noisy cameraFrame=47 buffers=2
+BN step=31 tag=QualityGI arm=Noisy cameraFrame=48 buffers=2
+BN step=32 tag=QualityGI arm=Noisy cameraFrame=49 buffers=2
+BN capture complete tag=QualityGI arm=Noisy root=E:\DLSSRR-Evidence\BN-B3-After-NoisyBND\raw
+]]></output>
+                    </test-case>
+                    <test-case id="1245" name="BNB3RTAONoisy" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.BNB3RTAONoisy" methodname="BNB3RTAONoisy" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="882404854" result="Passed" start-time="2026-12-31 13:22:52Z" end-time="2026-12-31 13:22:53Z" duration="0.444942" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+The referenced script (Unknown) on this Behaviour is missing!
+BN step=0 tag=RTAO arm=Noisy cameraFrame=17 buffers=2
+BN step=1 tag=RTAO arm=Noisy cameraFrame=18 buffers=2
+BN step=2 tag=RTAO arm=Noisy cameraFrame=19 buffers=2
+BN step=3 tag=RTAO arm=Noisy cameraFrame=20 buffers=2
+BN step=4 tag=RTAO arm=Noisy cameraFrame=21 buffers=2
+BN step=5 tag=RTAO arm=Noisy cameraFrame=22 buffers=2
+BN step=6 tag=RTAO arm=Noisy cameraFrame=23 buffers=2
+BN step=7 tag=RTAO arm=Noisy cameraFrame=24 buffers=2
+BN step=8 tag=RTAO arm=Noisy cameraFrame=25 buffers=2
+BN step=9 tag=RTAO arm=Noisy cameraFrame=26 buffers=2
+BN step=10 tag=RTAO arm=Noisy cameraFrame=27 buffers=2
+BN step=11 tag=RTAO arm=Noisy cameraFrame=28 buffers=2
+BN step=12 tag=RTAO arm=Noisy cameraFrame=29 buffers=2
+BN step=13 tag=RTAO arm=Noisy cameraFrame=30 buffers=2
+BN step=14 tag=RTAO arm=Noisy cameraFrame=31 buffers=2
+BN step=15 tag=RTAO arm=Noisy cameraFrame=32 buffers=2
+BN step=16 tag=RTAO arm=Noisy cameraFrame=33 buffers=2
+BN step=17 tag=RTAO arm=Noisy cameraFrame=34 buffers=2
+BN step=18 tag=RTAO arm=Noisy cameraFrame=35 buffers=2
+BN step=19 tag=RTAO arm=Noisy cameraFrame=36 buffers=2
+BN step=20 tag=RTAO arm=Noisy cameraFrame=37 buffers=2
+BN step=21 tag=RTAO arm=Noisy cameraFrame=38 buffers=2
+BN step=22 tag=RTAO arm=Noisy cameraFrame=39 buffers=2
+BN step=23 tag=RTAO arm=Noisy cameraFrame=40 buffers=2
+BN step=24 tag=RTAO arm=Noisy cameraFrame=41 buffers=2
+BN step=25 tag=RTAO arm=Noisy cameraFrame=42 buffers=2
+BN step=26 tag=RTAO arm=Noisy cameraFrame=43 buffers=2
+BN step=27 tag=RTAO arm=Noisy cameraFrame=44 buffers=2
+BN step=28 tag=RTAO arm=Noisy cameraFrame=45 buffers=2
+BN step=29 tag=RTAO arm=Noisy cameraFrame=46 buffers=2
+BN step=30 tag=RTAO arm=Noisy cameraFrame=47 buffers=2
+BN step=31 tag=RTAO arm=Noisy cameraFrame=48 buffers=2
+BN step=32 tag=RTAO arm=Noisy cameraFrame=49 buffers=2
+BN capture complete tag=RTAO arm=Noisy root=E:\DLSSRR-Evidence\BN-B3-After-NoisyBND\raw
+]]></output>
+                    </test-case>
+                    <test-case id="1246" name="BNB3RTSSSNoisy" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.BNB3RTSSSNoisy" methodname="BNB3RTSSSNoisy" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1548646113" result="Passed" start-time="2026-12-31 13:22:53Z" end-time="2026-12-31 13:22:54Z" duration="0.706106" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+The referenced script (Unknown) on this Behaviour is missing!
+BN step=0 tag=RTSSS arm=Noisy cameraFrame=17 buffers=3
+BN step=1 tag=RTSSS arm=Noisy cameraFrame=18 buffers=3
+BN step=2 tag=RTSSS arm=Noisy cameraFrame=19 buffers=3
+BN step=3 tag=RTSSS arm=Noisy cameraFrame=20 buffers=3
+BN step=4 tag=RTSSS arm=Noisy cameraFrame=21 buffers=3
+BN step=5 tag=RTSSS arm=Noisy cameraFrame=22 buffers=3
+BN step=6 tag=RTSSS arm=Noisy cameraFrame=23 buffers=3
+BN step=7 tag=RTSSS arm=Noisy cameraFrame=24 buffers=3
+BN step=8 tag=RTSSS arm=Noisy cameraFrame=25 buffers=3
+BN step=9 tag=RTSSS arm=Noisy cameraFrame=26 buffers=3
+BN step=10 tag=RTSSS arm=Noisy cameraFrame=27 buffers=3
+BN step=11 tag=RTSSS arm=Noisy cameraFrame=28 buffers=3
+BN step=12 tag=RTSSS arm=Noisy cameraFrame=29 buffers=3
+BN step=13 tag=RTSSS arm=Noisy cameraFrame=30 buffers=3
+BN step=14 tag=RTSSS arm=Noisy cameraFrame=31 buffers=3
+BN step=15 tag=RTSSS arm=Noisy cameraFrame=32 buffers=3
+BN step=16 tag=RTSSS arm=Noisy cameraFrame=33 buffers=3
+BN step=17 tag=RTSSS arm=Noisy cameraFrame=34 buffers=3
+BN step=18 tag=RTSSS arm=Noisy cameraFrame=35 buffers=3
+BN step=19 tag=RTSSS arm=Noisy cameraFrame=36 buffers=3
+BN step=20 tag=RTSSS arm=Noisy cameraFrame=37 buffers=3
+BN step=21 tag=RTSSS arm=Noisy cameraFrame=38 buffers=3
+BN step=22 tag=RTSSS arm=Noisy cameraFrame=39 buffers=3
+BN step=23 tag=RTSSS arm=Noisy cameraFrame=40 buffers=3
+BN step=24 tag=RTSSS arm=Noisy cameraFrame=41 buffers=3
+BN step=25 tag=RTSSS arm=Noisy cameraFrame=42 buffers=3
+BN step=26 tag=RTSSS arm=Noisy cameraFrame=43 buffers=3
+BN step=27 tag=RTSSS arm=Noisy cameraFrame=44 buffers=3
+BN step=28 tag=RTSSS arm=Noisy cameraFrame=45 buffers=3
+BN step=29 tag=RTSSS arm=Noisy cameraFrame=46 buffers=3
+BN step=30 tag=RTSSS arm=Noisy cameraFrame=47 buffers=3
+BN step=31 tag=RTSSS arm=Noisy cameraFrame=48 buffers=3
+BN step=32 tag=RTSSS arm=Noisy cameraFrame=49 buffers=3
+BN capture complete tag=RTSSS arm=Noisy root=E:\DLSSRR-Evidence\BN-B3-After-NoisyBND\raw
+]]></output>
+                    </test-case>
+                    <test-case id="1244" name="BNB3SpotShadowNoisy" fullname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests.BNB3SpotShadowNoisy" methodname="BNB3SpotShadowNoisy" classname="UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB.RRBranchTests" runstate="Explicit" seed="1616269542" result="Passed" start-time="2026-12-31 13:22:54Z" end-time="2026-12-31 13:22:54Z" duration="0.460002" asserts="0">
+                      <properties>
+                        <property name="_JOINTYPE" value="UnityCombinatorial" />
+                        <property name="_SKIPREASON" value="Requires Sponza D3D12 PlayMode" />
+                      </properties>
+                      <output><![CDATA[The referenced script (Unknown) on this Behaviour is missing!
+The referenced script (Unknown) on this Behaviour is missing!
+BN step=0 tag=SpotShadow arm=Noisy cameraFrame=17 buffers=1
+BN step=1 tag=SpotShadow arm=Noisy cameraFrame=18 buffers=1
+BN step=2 tag=SpotShadow arm=Noisy cameraFrame=19 buffers=1
+BN step=3 tag=SpotShadow arm=Noisy cameraFrame=20 buffers=1
+BN step=4 tag=SpotShadow arm=Noisy cameraFrame=21 buffers=1
+BN step=5 tag=SpotShadow arm=Noisy cameraFrame=22 buffers=1
+BN step=6 tag=SpotShadow arm=Noisy cameraFrame=23 buffers=1
+BN step=7 tag=SpotShadow arm=Noisy cameraFrame=24 buffers=1
+BN step=8 tag=SpotShadow arm=Noisy cameraFrame=25 buffers=1
+BN step=9 tag=SpotShadow arm=Noisy cameraFrame=26 buffers=1
+BN step=10 tag=SpotShadow arm=Noisy cameraFrame=27 buffers=1
+BN step=11 tag=SpotShadow arm=Noisy cameraFrame=28 buffers=1
+BN step=12 tag=SpotShadow arm=Noisy cameraFrame=29 buffers=1
+BN step=13 tag=SpotShadow arm=Noisy cameraFrame=30 buffers=1
+BN step=14 tag=SpotShadow arm=Noisy cameraFrame=31 buffers=1
+BN step=15 tag=SpotShadow arm=Noisy cameraFrame=32 buffers=1
+BN step=16 tag=SpotShadow arm=Noisy cameraFrame=33 buffers=1
+BN step=17 tag=SpotShadow arm=Noisy cameraFrame=34 buffers=1
+BN step=18 tag=SpotShadow arm=Noisy cameraFrame=35 buffers=1
+BN step=19 tag=SpotShadow arm=Noisy cameraFrame=36 buffers=1
+BN step=20 tag=SpotShadow arm=Noisy cameraFrame=37 buffers=1
+BN step=21 tag=SpotShadow arm=Noisy cameraFrame=38 buffers=1
+BN step=22 tag=SpotShadow arm=Noisy cameraFrame=39 buffers=1
+BN step=23 tag=SpotShadow arm=Noisy cameraFrame=40 buffers=1
+BN step=24 tag=SpotShadow arm=Noisy cameraFrame=41 buffers=1
+BN step=25 tag=SpotShadow arm=Noisy cameraFrame=42 buffers=1
+BN step=26 tag=SpotShadow arm=Noisy cameraFrame=43 buffers=1
+BN step=27 tag=SpotShadow arm=Noisy cameraFrame=44 buffers=1
+BN step=28 tag=SpotShadow arm=Noisy cameraFrame=45 buffers=1
+BN step=29 tag=SpotShadow arm=Noisy cameraFrame=46 buffers=1
+BN step=30 tag=SpotShadow arm=Noisy cameraFrame=47 buffers=1
+BN step=31 tag=SpotShadow arm=Noisy cameraFrame=48 buffers=1
+BN step=32 tag=SpotShadow arm=Noisy cameraFrame=49 buffers=1
+BN capture complete tag=SpotShadow arm=Noisy root=E:\DLSSRR-Evidence\BN-B3-After-NoisyBND\raw
+]]></output>
+                    </test-case>
+                  </test-suite>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

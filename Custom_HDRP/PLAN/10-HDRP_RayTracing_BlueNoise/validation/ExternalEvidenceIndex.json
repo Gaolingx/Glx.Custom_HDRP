@@ -1,0 +1,107 @@
+{
+  "BN-B0-Static-AfterB2": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B0-Static-AfterB2",
+    "evidenceSha256FileSha256": "de7215a580cee116ea6f8b1fdece860cb181b0fef0a0b566d6a4132753508718",
+    "sealedFileCount": 1,
+    "exitCode": null,
+    "protectedOk": null
+  },
+  "BN-B0-Compile-D3D12-02": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B0-Compile-D3D12-02",
+    "evidenceSha256FileSha256": "11c85c5956e4fa5ae11036485de30f2889c88ed32afd2856fdfdba5d1414914b",
+    "sealedFileCount": 6,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B0-Compile-D3D11": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B0-Compile-D3D11",
+    "evidenceSha256FileSha256": "bd84b8df7fbb93b5c01ebc6f50c77bc5a7693e1f54a054712aa7f850d21e34c5",
+    "sealedFileCount": 6,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B0-ComputeCompile-D3D11-04": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B0-ComputeCompile-D3D11-04",
+    "evidenceSha256FileSha256": "6db69f48ee77a941b6888a085c91798bd4e8731f0446072ff1b44c4c4732d014",
+    "sealedFileCount": 6,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B0-ComputeCompile-D3D12-04": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B0-ComputeCompile-D3D12-04",
+    "evidenceSha256FileSha256": "08857f354dde95af4ecfdd75585e266f97816df74c3d19a53228769e60e1b926",
+    "sealedFileCount": 6,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B1-PlayMode-04": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B1-PlayMode-04",
+    "evidenceSha256FileSha256": "3fdc61c56a3ac3103847e5dc0b25594473453d61618262f700133cd0eb4010ae",
+    "sealedFileCount": 7,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B2-Baseline-Classic": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B2-Baseline-Classic",
+    "evidenceSha256FileSha256": "db604965e2f48cfdac788884b2b14a7635ca624ab8be37b5abfe549ec69a4108",
+    "sealedFileCount": 745,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B2-Baseline-Classic-Repeat": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B2-Baseline-Classic-Repeat",
+    "evidenceSha256FileSha256": "bc5aa6eb760666e8941cbd6bf36fd866da19a885f3f95dbad7779186ea9a5f87",
+    "sealedFileCount": 743,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B2-After-Classic": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B2-After-Classic",
+    "evidenceSha256FileSha256": "7ba9b67dc96d4039a47f76f5e335b37edebbf3f422ecdf5c56b08ce4f50d7f9a",
+    "sealedFileCount": 747,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B2-After-Classic-Repeat": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B2-After-Classic-Repeat",
+    "evidenceSha256FileSha256": "8b2c1e335eb70014db9683fa6cd0f113c937ae07536f6d5d8637b17709701dc2",
+    "sealedFileCount": 743,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B3-Baseline-NoisyPCG-02": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B3-Baseline-NoisyPCG-02",
+    "evidenceSha256FileSha256": "d2f407c06ff3af339ad0f7f904be440b05b9fdccb4e4bb0a8578ec1ba27d8e76",
+    "sealedFileCount": 410,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B3-After-NoisyBND": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B3-After-NoisyBND",
+    "evidenceSha256FileSha256": "df614ebbabe4c8fcb357d1e2431068345602942eeff6624d607ac639eec507fd",
+    "sealedFileCount": 410,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B3-Measurements": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B3-Measurements",
+    "evidenceSha256FileSha256": "59de8fb2c5a7ba3a0e7e40d2de6c93a82c6ccc0b28f45a33a9991acb224b184a",
+    "sealedFileCount": 5,
+    "exitCode": null,
+    "protectedOk": null
+  },
+  "BN-B4-PCG-Baseline-03": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B4-PCG-Baseline-03",
+    "evidenceSha256FileSha256": "4b902e96084b11d277367a7dd40c979e2e635b2c79dfc8a0c135010f64e44ca9",
+    "sealedFileCount": 80,
+    "exitCode": 0,
+    "protectedOk": true
+  },
+  "BN-B4-BND-01": {
+    "path": "E:\\DLSSRR-Evidence\\BN-B4-BND-01",
+    "evidenceSha256FileSha256": "6e62a8423adbd7f6d87d3c84133444509875b2f86eb2ad3fb883a5254edf0bb9",
+    "sealedFileCount": 84,
+    "exitCode": 0,
+    "protectedOk": true
+  }
+}

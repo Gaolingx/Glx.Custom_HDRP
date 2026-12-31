@@ -1,0 +1,16 @@
+﻿result=PASS
+note: serviceType=Glx.DLSSRR.Runtime.DLSSRRRuntimeService newProbeFields=True
+note: ContinuousRR nativeFramesDelta=1100 nativeEvalDelta=1100 hostSuccessDelta=1100 rrEnabledFrames=1100/1100 activeModeRRFrames=1100/1100 quarantinedFrames=0 hostState=Running hostError=
+note: ContinuousRR wallMs mean=11.209 median=11.068 p95=12.323
+note: SwitchC1 reached=True state=Stopped hostActive=False
+note: Classic1 indexPolicyOk=30/30 (newProbe=True)
+note: SwitchR1 reached=True state=Running hostActive=True
+note: ReRR1 indexPolicyOk=30/30
+note: SwitchC2 reached=True state=Stopped hostActive=False
+note: Classic2 indexPolicyOk=30/30 (newProbe=True)
+note: SwitchR2 reached=True state=Running hostActive=True
+note: ReRR2 indexPolicyOk=30/30
+note: HotSwitch results: C1:30/30 R1:30/30 C2:30/30 R2:30/30
+note: static captured count=32 bytesPerFrame=11059200 pixels=3686400
+note: dynamic captured count=32 bytesPerFrame=11059200 pixels=3686400
+note: missingProducers=0 coverageRejected=0 admissionReject=0 backpressureTimeout=0 invalidReceipt=0 deviceRemoved=0

@@ -1,0 +1,986 @@
+{
+  "baselineFiles": 736,
+  "afterFiles": 736,
+  "fileNameSetsEqual": true,
+  "byteIdenticalCount": 574,
+  "diffFiles": [
+    {
+      "file": "QualityGI_Classic_00_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 768
+    },
+    {
+      "file": "QualityGI_Classic_00_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 21273
+    },
+    {
+      "file": "QualityGI_Classic_01_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 4531
+    },
+    {
+      "file": "QualityGI_Classic_01_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 22307
+    },
+    {
+      "file": "QualityGI_Classic_02_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 23296
+    },
+    {
+      "file": "QualityGI_Classic_03_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 767
+    },
+    {
+      "file": "QualityGI_Classic_03_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 22927
+    },
+    {
+      "file": "QualityGI_Classic_04_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2681
+    },
+    {
+      "file": "QualityGI_Classic_04_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 23584
+    },
+    {
+      "file": "QualityGI_Classic_05_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3098
+    },
+    {
+      "file": "QualityGI_Classic_05_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 23105
+    },
+    {
+      "file": "QualityGI_Classic_06_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1135
+    },
+    {
+      "file": "QualityGI_Classic_06_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 22967
+    },
+    {
+      "file": "QualityGI_Classic_07_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2210
+    },
+    {
+      "file": "QualityGI_Classic_07_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 23830
+    },
+    {
+      "file": "QualityGI_Classic_08_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 987
+    },
+    {
+      "file": "QualityGI_Classic_08_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 24403
+    },
+    {
+      "file": "QualityGI_Classic_09_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 588
+    },
+    {
+      "file": "QualityGI_Classic_09_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 24134
+    },
+    {
+      "file": "QualityGI_Classic_10_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 800
+    },
+    {
+      "file": "QualityGI_Classic_10_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 23793
+    },
+    {
+      "file": "QualityGI_Classic_11_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2425
+    },
+    {
+      "file": "QualityGI_Classic_11_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 23702
+    },
+    {
+      "file": "QualityGI_Classic_12_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3005
+    },
+    {
+      "file": "QualityGI_Classic_12_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 23184
+    },
+    {
+      "file": "QualityGI_Classic_13_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 23841
+    },
+    {
+      "file": "QualityGI_Classic_14_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2524
+    },
+    {
+      "file": "QualityGI_Classic_14_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 23899
+    },
+    {
+      "file": "QualityGI_Classic_15_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3148
+    },
+    {
+      "file": "QualityGI_Classic_15_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 25515
+    },
+    {
+      "file": "QualityGI_Classic_16_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1954
+    },
+    {
+      "file": "QualityGI_Classic_16_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 26382
+    },
+    {
+      "file": "QualityGI_Classic_17_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 26087
+    },
+    {
+      "file": "QualityGI_Classic_18_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2369
+    },
+    {
+      "file": "QualityGI_Classic_18_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 26400
+    },
+    {
+      "file": "QualityGI_Classic_19_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3310
+    },
+    {
+      "file": "QualityGI_Classic_19_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 27572
+    },
+    {
+      "file": "QualityGI_Classic_20_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2570
+    },
+    {
+      "file": "QualityGI_Classic_20_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 28139
+    },
+    {
+      "file": "QualityGI_Classic_21_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1719
+    },
+    {
+      "file": "QualityGI_Classic_21_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 28627
+    },
+    {
+      "file": "QualityGI_Classic_22_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1706
+    },
+    {
+      "file": "QualityGI_Classic_22_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 27801
+    },
+    {
+      "file": "QualityGI_Classic_23_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 413
+    },
+    {
+      "file": "QualityGI_Classic_23_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 27554
+    },
+    {
+      "file": "QualityGI_Classic_24_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 940
+    },
+    {
+      "file": "QualityGI_Classic_24_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 26706
+    },
+    {
+      "file": "QualityGI_Classic_25_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3726
+    },
+    {
+      "file": "QualityGI_Classic_25_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 27046
+    },
+    {
+      "file": "QualityGI_Classic_26_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1351
+    },
+    {
+      "file": "QualityGI_Classic_26_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 27985
+    },
+    {
+      "file": "QualityGI_Classic_27_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3686
+    },
+    {
+      "file": "QualityGI_Classic_27_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 28719
+    },
+    {
+      "file": "QualityGI_Classic_28_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 4417
+    },
+    {
+      "file": "QualityGI_Classic_28_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 27956
+    },
+    {
+      "file": "QualityGI_Classic_29_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 5399
+    },
+    {
+      "file": "QualityGI_Classic_29_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 27673
+    },
+    {
+      "file": "QualityGI_Classic_30_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 750
+    },
+    {
+      "file": "QualityGI_Classic_30_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 28744
+    },
+    {
+      "file": "QualityGI_Classic_31_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 186
+    },
+    {
+      "file": "QualityGI_Classic_31_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 27995
+    },
+    {
+      "file": "QualityGI_Classic_32_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 780
+    },
+    {
+      "file": "QualityGI_Classic_32_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 27393
+    },
+    {
+      "file": "RTGIFull_Classic_00_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2620
+    },
+    {
+      "file": "RTGIFull_Classic_00_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 31102
+    },
+    {
+      "file": "RTGIFull_Classic_01_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3937
+    },
+    {
+      "file": "RTGIFull_Classic_01_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 31810
+    },
+    {
+      "file": "RTGIFull_Classic_02_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 5543
+    },
+    {
+      "file": "RTGIFull_Classic_02_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 31303
+    },
+    {
+      "file": "RTGIFull_Classic_03_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3348
+    },
+    {
+      "file": "RTGIFull_Classic_03_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 30802
+    },
+    {
+      "file": "RTGIFull_Classic_04_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1681
+    },
+    {
+      "file": "RTGIFull_Classic_04_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 30307
+    },
+    {
+      "file": "RTGIFull_Classic_05_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3190
+    },
+    {
+      "file": "RTGIFull_Classic_05_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 29789
+    },
+    {
+      "file": "RTGIFull_Classic_06_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 597
+    },
+    {
+      "file": "RTGIFull_Classic_06_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 29871
+    },
+    {
+      "file": "RTGIFull_Classic_07_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3297
+    },
+    {
+      "file": "RTGIFull_Classic_07_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 30104
+    },
+    {
+      "file": "RTGIFull_Classic_08_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 4870
+    },
+    {
+      "file": "RTGIFull_Classic_08_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 29645
+    },
+    {
+      "file": "RTGIFull_Classic_09_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 4854
+    },
+    {
+      "file": "RTGIFull_Classic_09_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 28754
+    },
+    {
+      "file": "RTGIFull_Classic_10_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 5782
+    },
+    {
+      "file": "RTGIFull_Classic_10_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 28469
+    },
+    {
+      "file": "RTGIFull_Classic_11_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 6328
+    },
+    {
+      "file": "RTGIFull_Classic_11_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 31393
+    },
+    {
+      "file": "RTGIFull_Classic_12_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1672
+    },
+    {
+      "file": "RTGIFull_Classic_12_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 31746
+    },
+    {
+      "file": "RTGIFull_Classic_13_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 4799
+    },
+    {
+      "file": "RTGIFull_Classic_13_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 31586
+    },
+    {
+      "file": "RTGIFull_Classic_14_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1153
+    },
+    {
+      "file": "RTGIFull_Classic_14_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 32119
+    },
+    {
+      "file": "RTGIFull_Classic_15_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2238
+    },
+    {
+      "file": "RTGIFull_Classic_15_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 32343
+    },
+    {
+      "file": "RTGIFull_Classic_16_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1344
+    },
+    {
+      "file": "RTGIFull_Classic_16_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 31539
+    },
+    {
+      "file": "RTGIFull_Classic_17_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 502
+    },
+    {
+      "file": "RTGIFull_Classic_17_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 30807
+    },
+    {
+      "file": "RTGIFull_Classic_18_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 793
+    },
+    {
+      "file": "RTGIFull_Classic_18_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 30401
+    },
+    {
+      "file": "RTGIFull_Classic_19_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2696
+    },
+    {
+      "file": "RTGIFull_Classic_19_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 30208
+    },
+    {
+      "file": "RTGIFull_Classic_20_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 5788
+    },
+    {
+      "file": "RTGIFull_Classic_20_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 30470
+    },
+    {
+      "file": "RTGIFull_Classic_21_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1537
+    },
+    {
+      "file": "RTGIFull_Classic_21_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 31546
+    },
+    {
+      "file": "RTGIFull_Classic_22_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 7507
+    },
+    {
+      "file": "RTGIFull_Classic_22_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 33059
+    },
+    {
+      "file": "RTGIFull_Classic_23_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 772
+    },
+    {
+      "file": "RTGIFull_Classic_23_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 32974
+    },
+    {
+      "file": "RTGIFull_Classic_24_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 752
+    },
+    {
+      "file": "RTGIFull_Classic_24_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 32756
+    },
+    {
+      "file": "RTGIFull_Classic_25_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2465
+    },
+    {
+      "file": "RTGIFull_Classic_25_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 32534
+    },
+    {
+      "file": "RTGIFull_Classic_26_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 11436
+    },
+    {
+      "file": "RTGIFull_Classic_26_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 35154
+    },
+    {
+      "file": "RTGIFull_Classic_27_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3524
+    },
+    {
+      "file": "RTGIFull_Classic_27_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 34316
+    },
+    {
+      "file": "RTGIFull_Classic_28_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2340
+    },
+    {
+      "file": "RTGIFull_Classic_28_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 33725
+    },
+    {
+      "file": "RTGIFull_Classic_29_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3426
+    },
+    {
+      "file": "RTGIFull_Classic_29_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 33951
+    },
+    {
+      "file": "RTGIFull_Classic_30_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 188
+    },
+    {
+      "file": "RTGIFull_Classic_30_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 33732
+    },
+    {
+      "file": "RTGIFull_Classic_31_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 947
+    },
+    {
+      "file": "RTGIFull_Classic_31_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 33203
+    },
+    {
+      "file": "RTGIFull_Classic_32_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 943
+    },
+    {
+      "file": "RTGIFull_Classic_32_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 32666
+    },
+    {
+      "file": "RTGIHalf_Classic_13_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 38
+    },
+    {
+      "file": "RTGIHalf_Classic_13_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 147
+    },
+    {
+      "file": "RTGIHalf_Classic_14_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 349
+    },
+    {
+      "file": "RTGIHalf_Classic_15_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 359
+    },
+    {
+      "file": "RTGIHalf_Classic_16_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 332
+    },
+    {
+      "file": "RTGIHalf_Classic_17_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 305
+    },
+    {
+      "file": "RTGIHalf_Classic_18_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 56
+    },
+    {
+      "file": "RTGIHalf_Classic_18_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 585
+    },
+    {
+      "file": "RTGIHalf_Classic_19_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 789
+    },
+    {
+      "file": "RTGIHalf_Classic_20_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 38
+    },
+    {
+      "file": "RTGIHalf_Classic_20_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 854
+    },
+    {
+      "file": "RTGIHalf_Classic_21_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 42
+    },
+    {
+      "file": "RTGIHalf_Classic_21_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1212
+    },
+    {
+      "file": "RTGIHalf_Classic_22_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 163
+    },
+    {
+      "file": "RTGIHalf_Classic_22_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 1708
+    },
+    {
+      "file": "RTGIHalf_Classic_23_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 35
+    },
+    {
+      "file": "RTGIHalf_Classic_23_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2142
+    },
+    {
+      "file": "RTGIHalf_Classic_24_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 2387
+    },
+    {
+      "file": "RTGIHalf_Classic_25_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 207
+    },
+    {
+      "file": "RTGIHalf_Classic_25_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3041
+    },
+    {
+      "file": "RTGIHalf_Classic_26_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 71
+    },
+    {
+      "file": "RTGIHalf_Classic_26_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3213
+    },
+    {
+      "file": "RTGIHalf_Classic_27_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 128
+    },
+    {
+      "file": "RTGIHalf_Classic_27_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 3358
+    },
+    {
+      "file": "RTGIHalf_Classic_28_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 87
+    },
+    {
+      "file": "RTGIHalf_Classic_28_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 4000
+    },
+    {
+      "file": "RTGIHalf_Classic_29_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 4290
+    },
+    {
+      "file": "RTGIHalf_Classic_30_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 123
+    },
+    {
+      "file": "RTGIHalf_Classic_30_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 4591
+    },
+    {
+      "file": "RTGIHalf_Classic_31_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 352
+    },
+    {
+      "file": "RTGIHalf_Classic_31_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 5077
+    },
+    {
+      "file": "RTGIHalf_Classic_32_raw0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 43
+    },
+    {
+      "file": "RTGIHalf_Classic_32_resolved0.raw",
+      "baseLen": 524288,
+      "afterLen": 524288,
+      "diffBytes": 6325
+    }
+  ],
+  "nonScriptControlHashesEqual": true,
+  "revertedLineCount": 2,
+  "baselineScriptSha256": "766a5f248b981d0f321ea04ef5b58da545150beac977668857325ab113cdd99d",
+  "reconstructedBaselineScriptSha256": "766a5f248b981d0f321ea04ef5b58da545150beac977668857325ab113cdd99d",
+  "captureCodeUnchangedFromBaseline": true,
+  "pass": false
+}

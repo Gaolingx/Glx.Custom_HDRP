@@ -1,0 +1,36 @@
+{
+  "samplerBody": "float2 SampleRayDirectionBND(uint2 pixel, uint sampleIndex, uint dimension)\n{\n    return float2(GetBNDSequenceSample(pixel, sampleIndex, dimension), GetBNDSequenceSample(pixel, sampleIndex, dimension + 1u));\n}",
+  "samplerBodyPure": true,
+  "samplingNoRRSymbol": true,
+  "bndBodyUnchanged": true,
+  "shaderBannedHits": {},
+  "csLegacyHits": {},
+  "changedFiles": [
+    "Custom_HDRP/Assets/Plugins/Glx.DLSSRR/Tests/PlayMode/WP-G/ProductionGuideCaptureTests.cs",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/Lighting/Shadow/HDRenderPipeline.ScreenSpaceShadowsDirectional.cs",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/Lighting/Shadow/HDRenderPipeline.ScreenSpaceShadowsPunctual.cs",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/RR/RRBranchProbe.cs",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/HDRenderPipeline.RaytracingAmbientOcclusion.cs",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/HDRenderPipeline.RaytracingIndirectDiffuse.cs",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/HDRenderPipeline.RaytracingReflection.cs",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/HDRenderPipeline.RaytracingSubsurfaceScattering.cs",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/Shaders/IndirectDiffuse/RayTracingIndirectDiffuse.hlsl",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/Shaders/IndirectDiffuse/RaytracingIndirectDiffuse.compute",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/Shaders/RayTracingSubSurface.raytrace",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/Shaders/RaytracingAmbientOcclusion.raytrace",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/Shaders/RaytracingSampling.hlsl",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/Shaders/Reflections/RaytracingReflections.compute",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/Shaders/Shadows/RaytracingShadow.compute",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/Raytracing/Shaders/SubSurface.hlsl",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/RenderPipeline/ShaderPass/ShaderPassRaytracingIndirect.hlsl",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Tests/Runtime/RayTracingRR/WP-B/RRBranchTests.cs",
+    "Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Tests/Runtime/RayTracingRR/WP-B/RRCallsiteTests.cs"
+  ],
+  "outsideWhitelist": [],
+  "planOrDocsProtectedDiff": [],
+  "hdrManagerDiff": "",
+  "extraTestFiles": [
+    "Custom_HDRP/Assets/Plugins/Glx.DLSSRR/Tests/PlayMode/WP-G/ProductionGuideCaptureTests.cs"
+  ],
+  "staticGuardPass": true
+}

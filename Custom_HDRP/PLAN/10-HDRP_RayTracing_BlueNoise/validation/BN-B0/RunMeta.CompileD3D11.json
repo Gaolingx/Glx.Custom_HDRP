@@ -1,0 +1,28 @@
+{
+  "command": [
+    "D:\\Program Files\\Unity\\Hub\\Editor\\2022.3.62f1\\Editor\\Unity.exe",
+    "-batchmode",
+    "-projectPath",
+    "E:\\GitHub\\Glx.Custom_HDRP\\Custom_HDRP",
+    "-force-d3d11",
+    "-logFile",
+    "E:\\DLSSRR-Evidence\\BN-B0-Compile-D3D11\\Unity.log",
+    "-quit"
+  ],
+  "unity": "D:\\Program Files\\Unity\\Hub\\Editor\\2022.3.62f1\\Editor\\Unity.exe",
+  "unityVersion": "2022.3.62f1",
+  "graphicsApi": "Direct3D12 (-force-d3d12)",
+  "filter": "",
+  "compileOnly": true,
+  "dumpDir": "E:\\DLSSRR-Evidence\\BN-B0-Compile-D3D11\\dump",
+  "envOverrides": {},
+  "invokedLocalIso": "2026-12-31T21:14:51.350200+08:00",
+  "exitCode": 0,
+  "elapsedSeconds": 16.1,
+  "protectedUnchangedOrRestored": true,
+  "protectedRawChanged": [],
+  "protectedRestored": [],
+  "projectSettingsAssetShaBefore": "13960f7d8f954374bac89c12b1f6fe0ce3fbb7f3484a395390a7c7a687356ee7",
+  "projectSettingsAssetShaAfter": "13960f7d8f954374bac89c12b1f6fe0ce3fbb7f3484a395390a7c7a687356ee7",
+  "testResidueAssets": []
+}

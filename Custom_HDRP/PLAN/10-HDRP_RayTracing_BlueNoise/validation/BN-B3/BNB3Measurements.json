@@ -1,0 +1,665 @@
+{
+  "bnd": {
+    "armLabel": "BND",
+    "rawDir": "E:\\DLSSRR-Evidence\\BN-B3-After-NoisyBND\\raw",
+    "channels": {
+      "RTR": {
+        "validPixelsFrame0": 65536,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 0,
+            "totalPairs": 1081344,
+            "ratio": 0.0,
+            "passUnder0p01pct": true
+          },
+          "y128": {
+            "equalPairs": 0,
+            "totalPairs": 1081344,
+            "ratio": 0.0,
+            "passUnder0p01pct": true
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.8529541531292242,
+        "temporalPearsonFrame0_maxAbsInvW": 0.9699374454684505,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": 0.30307961315793364,
+          "variance": 0.05517524431004484,
+          "validPixels": 65536,
+          "covX": 0.015179525682936035,
+          "covX_normalized": 0.27511478875631457,
+          "covXPass": false,
+          "rho2": 1.842209462520843,
+          "rho4": 5.298442899927127,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 0.05517608623030615,
+          "lowFreqMeanPower_0_to_0p08": 5.179823393616716,
+          "lowFreqToWhiteRatio": 93.8780502117534,
+          "lowFreqBelowWhitePass": false
+        }
+      },
+      "RTGI": {
+        "validPixelsFrame0": 65536,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 1081344,
+            "totalPairs": 1081344,
+            "ratio": 1.0,
+            "passUnder0p01pct": false
+          },
+          "y128": {
+            "equalPairs": 1081344,
+            "totalPairs": 1081344,
+            "ratio": 1.0,
+            "passUnder0p01pct": false
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.8341173922432448,
+        "temporalPearsonFrame0_maxAbsInvW": 0.948991391564317,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": 0.21156398459061165,
+          "variance": 0.2285461680374135,
+          "validPixels": 65536,
+          "covX": 0.0009828166139731766,
+          "covX_normalized": 0.004300297932854807,
+          "covXPass": false,
+          "rho2": 1.000485917287207,
+          "rho4": 0.8391565011429898,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 0.22854965542839648,
+          "lowFreqMeanPower_0_to_0p08": 0.16679283609616297,
+          "lowFreqToWhiteRatio": 0.72978817571842,
+          "lowFreqBelowWhitePass": true
+        }
+      },
+      "DirectionalShadow": {
+        "validPixelsFrame0": 65536,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 1081344,
+            "totalPairs": 1081344,
+            "ratio": 1.0,
+            "passUnder0p01pct": false
+          },
+          "y128": {
+            "equalPairs": 1081344,
+            "totalPairs": 1081344,
+            "ratio": 1.0,
+            "passUnder0p01pct": false
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.9188642267604624,
+        "temporalPearsonFrame0_maxAbsInvW": null,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": -0.3535870760679245,
+          "variance": 0.0010653952037615877,
+          "validPixels": 65536,
+          "covX": 2.670107071726472e-06,
+          "covX_normalized": 0.002506212776535067,
+          "covXPass": false,
+          "rho2": 1.0043021701582662,
+          "rho4": 0.9792225748594077,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 0.0010654114606503348,
+          "lowFreqMeanPower_0_to_0p08": 0.0009395898975432401,
+          "lowFreqToWhiteRatio": 0.8819033136453289,
+          "lowFreqBelowWhitePass": true
+        }
+      },
+      "PointShadow": {
+        "validPixelsFrame0": 48756,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 50391,
+            "totalPairs": 1081344,
+            "ratio": 0.046600341796875,
+            "passUnder0p01pct": false
+          },
+          "y128": {
+            "equalPairs": 236709,
+            "totalPairs": 1081344,
+            "ratio": 0.218902587890625,
+            "passUnder0p01pct": false
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.9991402838079382,
+        "temporalPearsonFrame0_maxAbsInvW": 1.0,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": 0.3738671641655322,
+          "variance": 0.011088937074859402,
+          "validPixels": 48756,
+          "covX": 0.010878787731702231,
+          "covX_normalized": 0.981048738780057,
+          "covXPass": false,
+          "rho2": 3.9306569704645047,
+          "rho4": 15.50405733358786,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 0.008249824002774728,
+          "lowFreqMeanPower_0_to_0p08": 2.8757313053374753,
+          "lowFreqToWhiteRatio": 348.58092783194627,
+          "lowFreqBelowWhitePass": false
+        }
+      },
+      "SpotShadow": {
+        "validPixelsFrame0": 48750,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 50391,
+            "totalPairs": 1081344,
+            "ratio": 0.046600341796875,
+            "passUnder0p01pct": false
+          },
+          "y128": {
+            "equalPairs": 236709,
+            "totalPairs": 1081344,
+            "ratio": 0.218902587890625,
+            "passUnder0p01pct": false
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.9992513027328124,
+        "temporalPearsonFrame0_maxAbsInvW": null,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": 0.3745673915765224,
+          "variance": 0.011442220933369412,
+          "validPixels": 48750,
+          "covX": 0.011249236716673099,
+          "covX_normalized": 0.9831340246076261,
+          "covXPass": false,
+          "rho2": 3.936615052257413,
+          "rho4": 15.530404892775879,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 0.008511608613744722,
+          "lowFreqMeanPower_0_to_0p08": 2.9775068458808933,
+          "lowFreqToWhiteRatio": 349.8171709954748,
+          "lowFreqBelowWhitePass": false
+        }
+      },
+      "RTAO": {
+        "validPixelsFrame0": 65536,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 1000273,
+            "totalPairs": 1081344,
+            "ratio": 0.925027558297822,
+            "passUnder0p01pct": false
+          },
+          "y128": {
+            "equalPairs": 1005199,
+            "totalPairs": 1081344,
+            "ratio": 0.9295830004142992,
+            "passUnder0p01pct": false
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.737565087630097,
+        "temporalPearsonFrame0_maxAbsInvW": null,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": 11.155471801757812,
+          "variance": 2720.2007583284285,
+          "validPixels": 65536,
+          "covX": 155.30970210773543,
+          "covX_normalized": 0.057094941111322135,
+          "covXPass": false,
+          "rho2": 1.1684185467205432,
+          "rho4": 1.7771666098511063,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 2720.242265931371,
+          "lowFreqMeanPower_0_to_0p08": 26643.955982173815,
+          "lowFreqToWhiteRatio": 9.794699654463061,
+          "lowFreqBelowWhitePass": false
+        }
+      },
+      "RTSSS": {
+        "validPixelsFrame0": 65536,
+        "uniqueFrames": 1,
+        "uniquePass33": false,
+        "lagEqualWholeImages": {
+          "8": 25,
+          "16": 17,
+          "32": 1
+        },
+        "lagPass": false,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 1081344,
+            "totalPairs": 1081344,
+            "ratio": 1.0,
+            "passUnder0p01pct": false
+          },
+          "y128": {
+            "equalPairs": 1081344,
+            "totalPairs": 1081344,
+            "ratio": 1.0,
+            "passUnder0p01pct": false
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": null,
+        "temporalPearsonFrame0_maxAbsInvW": null,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "zero_variance",
+          "validPixels": 65536,
+          "variance": 0.0,
+          "mean": 0.0
+        }
+      }
+    },
+    "crossEffect": {
+      "RTR_vs_RTGI_directionX_maxAbsPearson": 0.012567780528006237,
+      "RTAO_vs_RTSSS_maxAbsPearson": null,
+      "RTAO_vs_RTSSS_measurable": false,
+      "passUnder0p05": false
+    },
+    "hardCriteriaAllPass": false,
+    "notes": [
+      "Direction channels use 256x256 RGBA16F direction buffers; scalar for Pearson is dir.x (also inverse hit distance 1/w).",
+      "RTAO uses pre-denoise R8 outputTexture (cb0) because raw random variate readback would require non-whitelisted shader changes.",
+      "RTSSS cb0 (deferred lighting output for sampleIndex=0) is all-zero in the Sponza 256x256 center crop (no SSS-stencil pixels); recorded as measured zero-variance."
+    ]
+  },
+  "pcgReference": {
+    "armLabel": "PCG",
+    "rawDir": "E:\\DLSSRR-Evidence\\BN-B3-Baseline-NoisyPCG-02\\raw",
+    "channels": {
+      "RTR": {
+        "validPixelsFrame0": 65536,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 0,
+            "totalPairs": 1081344,
+            "ratio": 0.0,
+            "passUnder0p01pct": true
+          },
+          "y128": {
+            "equalPairs": 0,
+            "totalPairs": 1081344,
+            "ratio": 0.0,
+            "passUnder0p01pct": true
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.2985219635461693,
+        "temporalPearsonFrame0_maxAbsInvW": 0.008129993578240043,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": 0.3026049570689793,
+          "variance": 0.05560446863095097,
+          "validPixels": 65536,
+          "covX": 0.016072377266809143,
+          "covX_normalized": 0.2890483024571665,
+          "covXPass": false,
+          "rho2": 1.873565508596168,
+          "rho4": 5.357870373863434,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 0.055605317100755475,
+          "lowFreqMeanPower_0_to_0p08": 5.199542386521413,
+          "lowFreqToWhiteRatio": 93.50800710478765,
+          "lowFreqBelowWhitePass": false
+        }
+      },
+      "RTGI": {
+        "validPixelsFrame0": 65536,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 0,
+            "totalPairs": 1081344,
+            "ratio": 0.0,
+            "passUnder0p01pct": true
+          },
+          "y128": {
+            "equalPairs": 0,
+            "totalPairs": 1081344,
+            "ratio": 0.0,
+            "passUnder0p01pct": true
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.0095912149404022,
+        "temporalPearsonFrame0_maxAbsInvW": 0.013417149077681904,
+        "temporalPearsonPass": true,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": 0.217425270109743,
+          "variance": 0.2291784081051199,
+          "validPixels": 65536,
+          "covX": -0.00048766669041508886,
+          "covX_normalized": -0.002127891080347347,
+          "covXPass": true,
+          "rho2": 0.9910354686259737,
+          "rho4": 0.9687248870412899,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 0.22918190514346845,
+          "lowFreqMeanPower_0_to_0p08": 0.22699333680071582,
+          "lowFreqToWhiteRatio": 0.9904505185896654,
+          "lowFreqBelowWhitePass": true
+        }
+      },
+      "DirectionalShadow": {
+        "validPixelsFrame0": 65536,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 7,
+            "totalPairs": 1081344,
+            "ratio": 6.473425662878788e-06,
+            "passUnder0p01pct": true
+          },
+          "y128": {
+            "equalPairs": 9,
+            "totalPairs": 1081344,
+            "ratio": 8.322975852272727e-06,
+            "passUnder0p01pct": true
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.008840136325209646,
+        "temporalPearsonFrame0_maxAbsInvW": null,
+        "temporalPearsonPass": true,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": -0.3529890514910221,
+          "variance": 0.001065384318998705,
+          "validPixels": 65536,
+          "covX": -2.079940866145657e-06,
+          "covX_normalized": -0.001952291608816316,
+          "covXPass": true,
+          "rho2": 1.002069206338537,
+          "rho4": 0.9808955280723818,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 0.001065400575721366,
+          "lowFreqMeanPower_0_to_0p08": 0.001056897765160486,
+          "lowFreqToWhiteRatio": 0.9920191421380424,
+          "lowFreqBelowWhitePass": true
+        }
+      },
+      "PointShadow": {
+        "validPixelsFrame0": 48753,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 50391,
+            "totalPairs": 1081344,
+            "ratio": 0.046600341796875,
+            "passUnder0p01pct": false
+          },
+          "y128": {
+            "equalPairs": 236709,
+            "totalPairs": 1081344,
+            "ratio": 0.218902587890625,
+            "passUnder0p01pct": false
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.9884102438194284,
+        "temporalPearsonFrame0_maxAbsInvW": 1.0,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": 0.3736278551227777,
+          "variance": 0.011083495715747953,
+          "validPixels": 48753,
+          "covX": 0.01086887171325948,
+          "covX_normalized": 0.9806357120539574,
+          "covXPass": false,
+          "rho2": 3.929572153374562,
+          "rho4": 15.485094817446448,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 0.00824526843106534,
+          "lowFreqMeanPower_0_to_0p08": 2.873365897735534,
+          "lowFreqToWhiteRatio": 348.48664076352907,
+          "lowFreqBelowWhitePass": false
+        }
+      },
+      "SpotShadow": {
+        "validPixelsFrame0": 48756,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 50391,
+            "totalPairs": 1081344,
+            "ratio": 0.046600341796875,
+            "passUnder0p01pct": false
+          },
+          "y128": {
+            "equalPairs": 236709,
+            "totalPairs": 1081344,
+            "ratio": 0.218902587890625,
+            "passUnder0p01pct": false
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.9904724638099688,
+        "temporalPearsonFrame0_maxAbsInvW": null,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": 0.3746568894345215,
+          "variance": 0.01144185886485164,
+          "validPixels": 48756,
+          "covX": 0.011248402761834662,
+          "covX_normalized": 0.9830922487943584,
+          "covXPass": false,
+          "rho2": 3.9367296003254735,
+          "rho4": 15.536583565952766,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 0.008512386828636722,
+          "lowFreqMeanPower_0_to_0p08": 2.9779015678585634,
+          "lowFreqToWhiteRatio": 349.8315605019892,
+          "lowFreqBelowWhitePass": false
+        }
+      },
+      "RTAO": {
+        "validPixelsFrame0": 65536,
+        "uniqueFrames": 33,
+        "uniquePass33": true,
+        "lagEqualWholeImages": {
+          "8": 0,
+          "16": 0,
+          "32": 0
+        },
+        "lagPass": true,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 992413,
+            "totalPairs": 1081344,
+            "ratio": 0.9177588260535038,
+            "passUnder0p01pct": false
+          },
+          "y128": {
+            "equalPairs": 991703,
+            "totalPairs": 1081344,
+            "ratio": 0.9171022357362689,
+            "passUnder0p01pct": false
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": 0.08377715072715088,
+        "temporalPearsonFrame0_maxAbsInvW": null,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "ok",
+          "mean": 11.272201538085938,
+          "variance": 2747.348864696687,
+          "validPixels": 65536,
+          "covX": 139.42241308845263,
+          "covX_normalized": 0.050747982857228126,
+          "covXPass": false,
+          "rho2": 1.1335590475226314,
+          "rho4": 1.7660278115168793,
+          "rho2Pass": false,
+          "whiteNoiseFlatBaselinePower": 2747.390786553188,
+          "lowFreqMeanPower_0_to_0p08": 27480.270832342612,
+          "lowFreqToWhiteRatio": 10.002316003548486,
+          "lowFreqBelowWhitePass": false
+        }
+      },
+      "RTSSS": {
+        "validPixelsFrame0": 65536,
+        "uniqueFrames": 1,
+        "uniquePass33": false,
+        "lagEqualWholeImages": {
+          "8": 25,
+          "16": 17,
+          "32": 1
+        },
+        "lagPass": false,
+        "spatialShiftRepeat": {
+          "x128": {
+            "equalPairs": 1081344,
+            "totalPairs": 1081344,
+            "ratio": 1.0,
+            "passUnder0p01pct": false
+          },
+          "y128": {
+            "equalPairs": 1081344,
+            "totalPairs": 1081344,
+            "ratio": 1.0,
+            "passUnder0p01pct": false
+          }
+        },
+        "temporalPearsonFrame0_maxAbsPrimary": null,
+        "temporalPearsonFrame0_maxAbsInvW": null,
+        "temporalPearsonPass": false,
+        "blueSpectrumFrame0": {
+          "status": "zero_variance",
+          "validPixels": 65536,
+          "variance": 0.0,
+          "mean": 0.0
+        }
+      }
+    },
+    "crossEffect": {
+      "RTR_vs_RTGI_directionX_maxAbsPearson": 0.009697087391658109,
+      "RTAO_vs_RTSSS_maxAbsPearson": null,
+      "RTAO_vs_RTSSS_measurable": false,
+      "passUnder0p05": false
+    },
+    "hardCriteriaAllPass": false,
+    "notes": [
+      "Direction channels use 256x256 RGBA16F direction buffers; scalar for Pearson is dir.x (also inverse hit distance 1/w).",
+      "RTAO uses pre-denoise R8 outputTexture (cb0) because raw random variate readback would require non-whitelisted shader changes.",
+      "RTSSS cb0 (deferred lighting output for sampleIndex=0) is all-zero in the Sponza 256x256 center crop (no SSS-stencil pixels); recorded as measured zero-variance."
+    ]
+  },
+  "classicEightPhase": {
+    "RTRFull_cb0": {
+      "lag1IdenticalPairs": 0,
+      "lag8IdenticalPairs": 25,
+      "lag16IdenticalPairs": 17,
+      "maxPossibleLag8": 25,
+      "eightPhaseFeaturePreserved": true
+    },
+    "RTGIHalf_cb0": {
+      "lag1IdenticalPairs": 0,
+      "lag8IdenticalPairs": 25,
+      "lag16IdenticalPairs": 17,
+      "maxPossibleLag8": 25,
+      "eightPhaseFeaturePreserved": true
+    },
+    "Directional_cb0": {
+      "lag1IdenticalPairs": 0,
+      "lag8IdenticalPairs": 25,
+      "lag16IdenticalPairs": 17,
+      "maxPossibleLag8": 25,
+      "eightPhaseFeaturePreserved": true
+    },
+    "RTAO_cb0": {
+      "lag1IdenticalPairs": 0,
+      "lag8IdenticalPairs": 25,
+      "lag16IdenticalPairs": 17,
+      "maxPossibleLag8": 25,
+      "eightPhaseFeaturePreserved": true
+    }
+  },
+  "classicEightPhaseAllPreserved": true
+}

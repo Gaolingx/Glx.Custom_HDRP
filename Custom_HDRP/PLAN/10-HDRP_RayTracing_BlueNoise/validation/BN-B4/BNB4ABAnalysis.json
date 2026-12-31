@@ -1,0 +1,70 @@
+{
+  "arms": {
+    "PCG": {
+      "continuousTiming": {
+        "continuousSamples": 1100,
+        "meanWallMs": 10.637355454545455,
+        "medianWallMs": 10.618,
+        "p95WallMs": 12.111,
+        "p99WallMs": 12.868,
+        "minWallMs": 5.056,
+        "maxWallMs": 20.205
+      },
+      "staticAdjacentLumaMAD_mean": 0.5174223016073028,
+      "staticAdjacentLumaMAD_median": 0.5042770373263888,
+      "dynamicAdjacentLumaMAD_mean": 1.250631926110271,
+      "dynamicAdjacentLumaMAD_median": 0.5455989481336805,
+      "meanHighPassCorrLag": {
+        "1": 0.137920167906628,
+        "2": 0.34169879193266683,
+        "64": 0.17311649048238983,
+        "127": 0.15305624460855558,
+        "128": 0.15462561468007963,
+        "129": 0.15504228084169144
+      }
+    },
+    "BND": {
+      "continuousTiming": {
+        "continuousSamples": 1100,
+        "meanWallMs": 11.20796909090909,
+        "medianWallMs": 11.067499999999999,
+        "p95WallMs": 12.339,
+        "p99WallMs": 12.918,
+        "minWallMs": 8.376,
+        "maxWallMs": 13.525
+      },
+      "staticAdjacentLumaMAD_mean": 0.5142611600722445,
+      "staticAdjacentLumaMAD_median": 0.5055506100260416,
+      "dynamicAdjacentLumaMAD_mean": 1.246701656313004,
+      "dynamicAdjacentLumaMAD_median": 0.5414253908420138,
+      "meanHighPassCorrLag": {
+        "1": 0.1429823439951844,
+        "2": 0.3446238954596839,
+        "64": 0.17664190478947606,
+        "127": 0.1563711568267848,
+        "128": 0.15778239471109176,
+        "129": 0.1578656725309645
+      }
+    }
+  },
+  "pairedAB": {
+    "staticPairedLumaPSNR_mean": 44.93255557086546,
+    "staticPairedLumaPSNR_min": 44.24504707302517,
+    "staticPairedLumaPSNR_max": 45.235126579913015,
+    "staticPairedBlockSSIM_mean": 0.9986144644903683,
+    "convergedMeanLumaPSNR_BNDvsPCG": 48.26899533518312,
+    "convergedMeanBlockSSIM_BNDvsPCG": 0.9993869216753124,
+    "selfTemporalResidualPSNR_mean_PCG": 50.1858294439663,
+    "selfTemporalResidualPSNR_mean_BND": 49.81471615718183,
+    "flickerRatio_BND_over_PCG_static": 0.9938905966649705,
+    "dynamicLumaDiffRatio_BND_over_PCG": 0.9968573728886876,
+    "endToEndWallMeanRatio_BND_over_PCG": 1.0536424338550994
+  },
+  "verdictStatus": "observation_only_pending_owner_thresholds",
+  "notes": [
+    "Quality thresholds were not frozen before B4 execution per DESIGN 5.2.5 item 4; all quality comparisons are observation/pending-check.",
+    "Luma grids subsampled at stride 2 (1280x720) for temporal metrics and stride 4 (640x360) for block SSIM/PSNR cross-checks.",
+    "No Nsight pass-level GPU timings captured; performance observation uses host wallMs from telemetry CSV.",
+    "128-lag high-pass correlation checks BND spatial tile periodicity visibility after RR."
+  ]
+}

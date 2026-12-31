@@ -1,0 +1,14 @@
+{
+  "api": "d3d11",
+  "exitCode": 0,
+  "elapsedSeconds": 14.54,
+  "shaderWarningCount": 0,
+  "potentiallyUninitializedCount": 0,
+  "csErrorCount": 0,
+  "b0SummaryLine": "BNB0 summary kernelsCompiled=17 shaderHasErrorReports=0",
+  "protectedOk": true,
+  "protectedRestored": [],
+  "stagedDriverCleaned": true,
+  "testResidue": [],
+  "pass": true
+}
