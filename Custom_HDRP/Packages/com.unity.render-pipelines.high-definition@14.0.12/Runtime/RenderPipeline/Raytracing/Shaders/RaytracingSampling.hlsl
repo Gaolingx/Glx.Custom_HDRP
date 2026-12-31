@@ -105,10 +105,12 @@ uint PackRRQualityGISample(uint frame, uint ordinal)
 
 float2 IndirectRayDirectionSample(uint2 pixel, uint index, uint depth)
 {
+    float2 result;
     [branch] if ((index & RR_QUALITY_GI_SAMPLE_BIT) != 0u)
-        return RRDirectionSample(pixel, (index >> 5u) & RR_QUALITY_GI_FRAME_MASK, 0x47495152u, index & 31u, depth);
-
-    return float2(GetBNDSequenceSample(pixel, index, depth * 2u), GetBNDSequenceSample(pixel, index, depth * 2u + 1u));
+        result = RRDirectionSample(pixel, (index >> 5u) & RR_QUALITY_GI_FRAME_MASK, 0x47495152u, index & 31u, depth);
+    else
+        result = float2(GetBNDSequenceSample(pixel, index, depth * 2u), GetBNDSequenceSample(pixel, index, depth * 2u + 1u));
+    return result;
 }
 
 #endif // UNITY_RAYTRACING_SAMPLING_INCLUDED

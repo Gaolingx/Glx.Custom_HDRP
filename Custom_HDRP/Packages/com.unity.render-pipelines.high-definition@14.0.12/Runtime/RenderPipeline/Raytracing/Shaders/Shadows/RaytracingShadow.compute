@@ -68,10 +68,15 @@ int _RRShadowSampleFrame;
 
 float2 GetShadowDirectionSample(uint2 pixel, uint stream)
 {
+    float2 result;
     [branch] if (_RRShadowSampleFrame >= 0)
-        return RRDirectionSample(pixel, (uint)_RRShadowSampleFrame, 0u, (uint)_RaytracingSampleIndex, stream);
-    int index = _RaytracingFrameIndex * _RaytracingNumSamples + _RaytracingSampleIndex;
-    return float2(GetBNDSequenceSample(pixel, index, 0), GetBNDSequenceSample(pixel, index, 1));
+        result = RRDirectionSample(pixel, (uint)_RRShadowSampleFrame, 0u, (uint)_RaytracingSampleIndex, stream);
+    else
+    {
+        int index = _RaytracingFrameIndex * _RaytracingNumSamples + _RaytracingSampleIndex;
+        result = float2(GetBNDSequenceSample(pixel, index, 0), GetBNDSequenceSample(pixel, index, 1));
+    }
+    return result;
 }
 
 // Prepass that evaluates the data required for the ray tracing

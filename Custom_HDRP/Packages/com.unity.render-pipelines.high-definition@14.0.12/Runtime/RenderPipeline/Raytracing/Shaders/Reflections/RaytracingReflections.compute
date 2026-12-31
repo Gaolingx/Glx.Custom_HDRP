@@ -49,9 +49,16 @@ int _RRReflectionSampleFrame;
 
 float2 ReflectionSample(uint2 pixel, int frameIndex, uint attempt)
 {
+    float2 result;
     [branch] if (_RRReflectionSampleFrame >= 0)
-        return RRDirectionSample(pixel, (uint)_RRReflectionSampleFrame, 0xd2545252u, attempt);
-    return float2(GetBNDSequenceSample(pixel, frameIndex, 0), GetBNDSequenceSample(pixel, frameIndex, 1));
+    {
+        result = RRDirectionSample(pixel, (uint)_RRReflectionSampleFrame, 0xd2545252u, attempt);
+    }
+    else
+    {
+        result = float2(GetBNDSequenceSample(pixel, frameIndex, 0), GetBNDSequenceSample(pixel, frameIndex, 1));
+    }
+    return result;
 }
 
 GGXSample GenerateGGXSampleDirection(uint2 currentCoord, float3 normalWS, float3 viewWS, float roughness, int frameIndex)
