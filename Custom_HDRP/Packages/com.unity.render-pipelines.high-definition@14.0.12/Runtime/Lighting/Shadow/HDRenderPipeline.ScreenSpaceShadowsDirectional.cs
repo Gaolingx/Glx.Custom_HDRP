@@ -94,7 +94,8 @@ namespace UnityEngine.Rendering.HighDefinition
             // Evaluation parameters
             public bool softShadow;
             public int numShadowSamples;
-            public int rrSampleFrame;
+            public int directionRRIndexBase;
+            public bool directionRR;
             public bool colorShadow;
             public float maxShadowLength;
 
@@ -107,6 +108,7 @@ namespace UnityEngine.Rendering.HighDefinition
             public ComputeShader screenSpaceShadowCS;
             public RayTracingAccelerationStructure accelerationStructure;
             public ShaderVariablesRaytracing shaderVariablesRayTracingCB;
+            public int directionFrameIndex;
             public BlueNoise.DitheredTextureSet ditheredTextureSet;
 
             public TextureHandle depthStencilBuffer;
@@ -118,7 +120,6 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle outputShadowBuffer;
         }
 
-        static readonly int s_RRShadowSampleFrame = Shader.PropertyToID("_RRShadowSampleFrame");
 
         void RenderRayTracedDirectionalScreenSpaceShadow(RenderGraph renderGraph, HDCamera hdCamera,
             TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle motionVetorsBuffer, TextureHandle historyValidityBuffer,
@@ -146,7 +147,8 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 // Evaluation parameters
                 passData.softShadow = softShadows;
-                passData.rrSampleFrame = rrActive ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : -1;
+                passData.directionRR = rrActive;
+                passData.directionRRIndexBase = (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff);
 #if UNITY_EDITOR
                 passData.probe = branchProbe;
 #endif
@@ -164,6 +166,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.screenSpaceShadowCS = m_ScreenSpaceShadowsCS;
                 passData.screenSpaceShadowRT = m_ScreenSpaceShadowsRT;
                 passData.shaderVariablesRayTracingCB = m_ShaderVariablesRayTracingCB;
+                passData.directionFrameIndex = m_ShaderVariablesGlobalCB._RaytracingFrameIndex;
                 passData.ditheredTextureSet = GetBlueNoiseManager().DitheredTextureSet8SPP();
 
                 // Input Buffer
@@ -215,7 +218,6 @@ namespace UnityEngine.Rendering.HighDefinition
                         // Define which ray generation shaders we shall be using
                         string directionaLightShadowShader = data.colorShadow ? m_RayGenDirectionalColorShadowSingleName : m_RayGenDirectionalShadowSingleName;
 
-                        ctx.cmd.SetComputeIntParam(data.screenSpaceShadowCS, s_RRShadowSampleFrame, data.rrSampleFrame);
 
                         // Loop through the samples of this frame
                         for (int sampleIdx = 0; sampleIdx < data.numShadowSamples; ++sampleIdx)
@@ -224,6 +226,11 @@ namespace UnityEngine.Rendering.HighDefinition
                             data.shaderVariablesRayTracingCB._RaytracingSampleIndex = sampleIdx;
                             data.shaderVariablesRayTracingCB._RaytracingNumSamples = data.numShadowSamples;
                             ConstantBuffer.PushGlobal(ctx.cmd, data.shaderVariablesRayTracingCB, HDShaderIDs._ShaderVariablesRaytracing);
+                            int indexBase = data.directionRR ? data.directionRRIndexBase
+                                : (int)((uint)((uint)data.directionFrameIndex * data.shaderVariablesRayTracingCB._RaytracingNumSamples) + (uint)sampleIdx);
+                            int dimBase = data.directionRR ? 68 : 0;
+                            ctx.cmd.SetComputeIntParam(data.screenSpaceShadowCS, s_DirectionSampleIndexBase, indexBase);
+                            ctx.cmd.SetComputeIntParam(data.screenSpaceShadowCS, s_DirectionSampleDimBase, dimBase);
 
                             // Input Buffer
                             ctx.cmd.SetComputeTextureParam(data.screenSpaceShadowCS, data.directionalShadowSample, HDShaderIDs._DepthTexture, data.depthStencilBuffer);
@@ -264,7 +271,8 @@ namespace UnityEngine.Rendering.HighDefinition
                             {
                                 probe.shadowFrameIndex = RayTracingFrameIndex(HDCamera.GetOrCreate(probe.camera));
                                 probe.shadowSamples = data.numShadowSamples;
-                                probe.rrShadowSampleFrame = data.rrSampleFrame;
+                                probe.directionSampleIndexBase = indexBase;
+                                probe.directionSampleDimBase = dimBase;
                                 probe.Dispatch(ctx.cmd, probe.sample == null ? data.outputShadowBuffer : data.directionBuffer,
                                     data.texWidth, data.texHeight, 1);
                             }

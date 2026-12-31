@@ -61,7 +61,8 @@ namespace UnityEngine.Rendering.HighDefinition
 
             // Evaluation parameters
             public int sampleCount;
-            public int rrSampleFrame;
+            public int directionRRIndexBase;
+            public bool directionRR;
 
             // Required kernels
             public int clearTextureKernel;
@@ -74,6 +75,7 @@ namespace UnityEngine.Rendering.HighDefinition
             public RayTracingAccelerationStructure accelerationStructure;
             public HDRaytracingLightCluster lightCluster;
             public ShaderVariablesRaytracing shaderVariablesRayTracingCB;
+            public int directionFrameIndex;
             public BlueNoise.DitheredTextureSet ditheredTextureSet;
 
             public TextureHandle depthStencilBuffer;
@@ -87,9 +89,8 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle outputBuffer;
         }
 
-        static readonly int s_RRSubSurfaceSampleFrame = Shader.PropertyToID("_RRSubSurfaceSampleFrame");
 
-        TextureHandle TraceRTSSS(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthStencilBuffer, TextureHandle normalBuffer, TextureHandle sssColor, TextureHandle ssgiBuffer, TextureHandle colorBuffer, int rrSampleFrame)
+        TextureHandle TraceRTSSS(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthStencilBuffer, TextureHandle normalBuffer, TextureHandle sssColor, TextureHandle ssgiBuffer, TextureHandle colorBuffer, bool directionRR)
         {
             using (var builder = renderGraph.AddRenderPass<TraceRTSSSPassData>("Composing the result of RTSSS", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingSSSTrace)))
             {
@@ -104,7 +105,8 @@ namespace UnityEngine.Rendering.HighDefinition
 
                 // Evaluation parameters
                 passData.sampleCount = settings.sampleCount.value;
-                passData.rrSampleFrame = rrSampleFrame;
+                passData.directionRR = directionRR;
+                passData.directionRRIndexBase = (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff);
 
                 // Required kernels
                 passData.clearTextureKernel = m_SSSClearTextureKernel;
@@ -117,6 +119,7 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.accelerationStructure = RequestAccelerationStructure(hdCamera);
                 passData.lightCluster = RequestLightCluster();
                 passData.shaderVariablesRayTracingCB = m_ShaderVariablesRayTracingCB;
+                passData.directionFrameIndex = m_ShaderVariablesGlobalCB._RaytracingFrameIndex;
                 passData.ditheredTextureSet = GetBlueNoiseManager().DitheredTextureSet8SPP();
 
                 passData.depthStencilBuffer = builder.UseDepthBuffer(depthStencilBuffer, DepthAccess.Read);
@@ -158,7 +161,6 @@ namespace UnityEngine.Rendering.HighDefinition
 
                         // Inject the ray-tracing sampling data
                         BlueNoise.BindDitheredTextureSet(ctx.cmd, data.ditheredTextureSet);
-                        ctx.cmd.SetRayTracingIntParam(data.rayTracingSubSurfaceRT, s_RRSubSurfaceSampleFrame, data.rrSampleFrame);
 
                         // For every sample that we need to process
                         for (int sampleIndex = 0; sampleIndex < data.sampleCount; ++sampleIndex)
@@ -168,6 +170,10 @@ namespace UnityEngine.Rendering.HighDefinition
                             data.shaderVariablesRayTracingCB._RaytracingSampleIndex = sampleIndex;
                             data.shaderVariablesRayTracingCB._RayTracingAmbientProbeDimmer = 1.0f;
                             ConstantBuffer.PushGlobal(ctx.cmd, data.shaderVariablesRayTracingCB, HDShaderIDs._ShaderVariablesRaytracing);
+                            int indexBase = data.directionRR ? data.directionRRIndexBase
+                                : (int)(uint)((uint)data.directionFrameIndex * data.shaderVariablesRayTracingCB._RaytracingNumSamples + sampleIndex);
+                            ctx.cmd.SetRayTracingIntParam(data.rayTracingSubSurfaceRT, s_DirectionSampleIndexBase, indexBase);
+                            ctx.cmd.SetRayTracingIntParam(data.rayTracingSubSurfaceRT, s_DirectionSampleDimBase, data.directionRR ? 128 : 0);
 
                             // Bind the input textures for ray generation
                             ctx.cmd.SetRayTracingTextureParam(data.rayTracingSubSurfaceRT, HDShaderIDs._DepthTexture, data.depthStencilBuffer);
@@ -352,8 +358,7 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
                 rrActive |= RRBranchProbe.For(hdCamera, "RTSSS")?.noisy == true;
 #endif
-                int rrSampleFrame = rrActive ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : -1;
-                TextureHandle rtsssResult = TraceRTSSS(renderGraph, hdCamera, depthStencilBuffer, normalBuffer, sssColor, ssgiBuffer, colorBuffer, rrSampleFrame);
+                TextureHandle rtsssResult = TraceRTSSS(renderGraph, hdCamera, depthStencilBuffer, normalBuffer, sssColor, ssgiBuffer, colorBuffer, rrActive);
                 if (!rrActive)
                     rtsssResult = DenoiseRTSSS(renderGraph, hdCamera, rtsssResult, depthStencilBuffer, normalBuffer, motionVectorsBuffer, historyValidationTexture);
 

@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -705,9 +706,20 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                             ++valid;
                         }
                         Assert.Greater(valid, directions.Length * 3 / 4);
-                        Assert.AreEqual(noisy ? (int)(cameraFrame & 0x7fffffff) : -1, probe.rrShadowSampleFrame);
+                        int? dirIndexBase = ReadProbeInt(probe, "directionSampleIndexBase");
+                        if (dirIndexBase.HasValue)
+                        {
+                            int expectedBase = noisy ? (int)(cameraFrame & 0x7fffffff)
+                                : probe.shadowFrameIndex * probe.shadowSamples + (probe.shadowSamples - 1);
+                            Assert.AreEqual(expectedBase, dirIndexBase.Value);
+                            Assert.AreEqual(noisy ? 68 : 0, ReadProbeInt(probe, "directionSampleDimBase"));
+                        }
+                        else
+                        {
+                            Assert.AreEqual(noisy ? (int)(cameraFrame & 0x7fffffff) : -1, dirIndexBase.Value);
+                        }
                         TestContext.WriteLine($"B7 {branch} frame={Time.frameCount} cameraFrame={cameraFrame} sequenceFrame={probe.shadowFrameIndex} valid={valid}");
-                        TestContext.WriteLine($"B7 {branch} sampleFrame={probe.rrShadowSampleFrame}");
+                        TestContext.WriteLine($"B7 {branch} sampleFrame={(dirIndexBase.HasValue ? dirIndexBase.Value : dirIndexBase.Value)}");
                         var root = System.Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR");
                         Assert.IsNotEmpty(root, "Shadow direction probe requires an external evidence directory");
                         var bytes = new byte[directions.Length * sizeof(ulong)];
@@ -802,6 +814,295 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                 target.Release();
                 CoreUtils.Destroy(target);
             }
+        }
+
+        static int? ReadProbeInt(RRBranchProbe probe, string fieldName)
+        {
+            var field = typeof(RRBranchProbe).GetField(fieldName,
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            return field == null ? (int?)null : (int)field.GetValue(probe);
+        }
+
+        static byte[] CropRawBytes(AsyncGPUReadbackRequest r)
+        {
+            if (r.hasError) return null;
+            var src = r.GetData<byte>();
+            int w = (int)r.width, h = (int)r.height;
+            if (w <= 0 || h <= 0 || src.Length == 0 || src.Length % (w * h) != 0) return null;
+            int bpp = src.Length / (w * h);
+            int bw = System.Math.Min(256, w), bh = System.Math.Min(256, h);
+            int left = (w - bw) / 2, top = (h - bh) / 2;
+            var dst = new byte[bw * bh * bpp];
+            for (int row = 0; row < bh; row++)
+                Unity.Collections.NativeArray<byte>.Copy(src, (top + row) * w * bpp + left * bpp, dst, row * bw * bpp, bw * bpp);
+            return dst;
+        }
+
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB2RTRFullClassic() => CaptureBN("RTRFull", false);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB2RTRHalfClassic() => CaptureBN("RTRHalf", false);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB2RTGIHalfClassic() => CaptureBN("RTGIHalf", false);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB2RTGIFullClassic() => CaptureBN("RTGIFull", false);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB2RTAOClassic() => CaptureBN("RTAO", false);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB2RTSSSClassic() => CaptureBN("RTSSS", false);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB2DirectionalShadowClassic() => CaptureBN("DirectionalShadow", false);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB2PointShadowClassic() => CaptureBN("PointShadow", false);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB2SpotShadowClassic() => CaptureBN("SpotShadow", false);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB2QualityRTGIClassic() => CaptureBN("QualityGI", false);
+
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB3PairRTRRTGINoisy() => CaptureBN("Pair", true);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB3DirectionalShadowNoisy() => CaptureBN("DirectionalShadow", true);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB3PointShadowNoisy() => CaptureBN("PointShadow", true);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB3SpotShadowNoisy() => CaptureBN("SpotShadow", true);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB3RTAONoisy() => CaptureBN("RTAO", true);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB3RTSSSNoisy() => CaptureBN("RTSSS", true);
+        [UnityTest, Explicit("Requires Sponza D3D12 PlayMode")] public IEnumerator BNB3QualityRTGINoisy() => CaptureBN("QualityGI", true);
+
+        static IEnumerator CaptureBN(string tag, bool noisy)
+        {
+            Assert.IsTrue(Application.isPlaying && SystemInfo.supportsRayTracing);
+            Assert.AreEqual(GraphicsDeviceType.Direct3D12, SystemInfo.graphicsDeviceType);
+            Assert.IsNull(RRBranchProbe.current);
+            string root = System.Environment.GetEnvironmentVariable("GLX_RR_TEST_DUMP_DIR");
+            Assert.IsNotEmpty(root, "BN capture requires GLX_RR_TEST_DUMP_DIR");
+            System.IO.Directory.CreateDirectory(root);
+
+            bool isPair = tag == "Pair";
+            bool isRTR = tag == "RTRFull" || tag == "RTRHalf" || isPair;
+            bool isRTGI = tag == "RTGIHalf" || tag == "RTGIFull" || tag == "QualityGI" || isPair;
+            bool isQuality = tag == "QualityGI";
+            bool isAO = tag == "RTAO";
+            bool isSSS = tag == "RTSSS";
+            bool isDirectionalShadow = tag == "DirectionalShadow";
+            bool isPunctualShadow = tag == "PointShadow" || tag == "SpotShadow";
+            bool isShadow = isDirectionalShadow || isPunctualShadow;
+            string effect = isShadow ? (isDirectionalShadow ? "Shadow" : "PunctualShadow")
+                : isAO ? "RTAO" : isSSS ? "RTSSS" : isRTR && !isRTGI ? "RTR" : "RTGI";
+
+            var previous = SceneManager.GetActiveScene();
+            var pipeline = QualitySettings.renderPipeline;
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<HDRenderPipelineAsset>("Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset");
+            Assert.NotNull(asset);
+            yield return SceneManager.LoadSceneAsync("Sponza_2", LoadSceneMode.Additive);
+            Scene scene = SceneManager.GetSceneByName("Sponza_2");
+            VolumeProfile profile = null;
+            AsyncOperation unload;
+            try
+            {
+                SceneManager.SetActiveScene(scene);
+                QualitySettings.renderPipeline = asset;
+                var camera = Camera.main;
+                Assert.NotNull(camera);
+                Assert.AreEqual(scene, camera.gameObject.scene);
+                var data = camera.GetComponent<HDAdditionalCameraData>();
+                data.xrRendering = false;
+                data.allowDynamicResolution = false;
+                data.customRenderingSettings = true;
+                foreach (var field in new[] { FrameSettingsField.MotionVectors, FrameSettingsField.RayTracing,
+                    FrameSettingsField.SSR, FrameSettingsField.SSGI, FrameSettingsField.SSAO,
+                    FrameSettingsField.SubsurfaceScattering, FrameSettingsField.ScreenSpaceShadows, FrameSettingsField.ShadowMaps })
+                {
+                    data.renderingPathCustomFrameSettings.SetEnabled(field, true);
+                    data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+                }
+                if (isShadow)
+                {
+                    foreach (var field in new[] { FrameSettingsField.SSR, FrameSettingsField.SSGI, FrameSettingsField.SSAO, FrameSettingsField.SubsurfaceScattering })
+                        data.renderingPathCustomFrameSettings.SetEnabled(field, false);
+                }
+                var volume = new GameObject("BN " + tag).AddComponent<Volume>();
+                volume.isGlobal = true;
+                volume.priority = 10000;
+                profile = volume.profile;
+                if (isAO)
+                {
+                    var ao = profile.Add<ScreenSpaceAmbientOcclusion>(true);
+                    ao.rayTracing.Override(true);
+                    ao.intensity.Override(1);
+                    ao.quality.levelAndOverride = (0, true);
+                    ao.denoise = true;
+                    ao.sampleCount = noisy ? 1 : 3;
+                }
+                if (isSSS)
+                {
+                    var sss = profile.Add<SubSurfaceScattering>(true);
+                    sss.rayTracing.Override(true);
+                    sss.sampleCount.Override(noisy ? 2 : 3);
+                }
+                if (isShadow)
+                {
+                    foreach (var light in Object.FindObjectsOfType<Light>())
+                        if (light.gameObject.scene == scene && (light.type == LightType.Directional) == isDirectionalShadow)
+                            light.shadows = LightShadows.None;
+                    var source = new GameObject("BN Shadow").AddComponent<Light>();
+                    source.type = isDirectionalShadow ? LightType.Directional : tag == "SpotShadow" ? LightType.Spot : LightType.Point;
+                    source.transform.position = camera.transform.position + camera.transform.forward * 2;
+                    source.transform.rotation = Quaternion.Euler(45, 30, 0);
+                    source.range = 15;
+                    source.shadows = LightShadows.Soft;
+                    var extra = source.gameObject.AddComponent<HDAdditionalLightData>();
+                    extra.intensity = 1000;
+                    extra.useScreenSpaceShadows = true;
+                    extra.useRayTracedShadows = true;
+                    extra.filterTracedShadow = true;
+                    extra.numRayTracingSamples = noisy ? 1 : 2;
+                    if (isDirectionalShadow) extra.angularDiameter = 8;
+                    else extra.shapeRadius = .2f;
+                    if (isPunctualShadow)
+                    {
+                        source.transform.SetPositionAndRotation(camera.transform.position + camera.transform.forward * .25f, camera.transform.rotation);
+                        source.spotAngle = 120;
+                    }
+                }
+                if (isRTR)
+                {
+                    var rtr = profile.Add<ScreenSpaceReflection>(true);
+                    rtr.enabled.Override(true);
+                    rtr.tracing.Override(RayCastingMode.RayTracing);
+                    rtr.mode.Override(RayTracingMode.Performance);
+                    rtr.quality.levelAndOverride = (0, true);
+                    rtr.fullResolution = noisy || tag == "RTRFull";
+                    rtr.denoise = true;
+                    rtr.minSmoothness = 0;
+                }
+                if (isRTGI)
+                {
+                    var gi = profile.Add<GlobalIllumination>(true);
+                    gi.enable.Override(true);
+                    gi.tracing.Override(RayCastingMode.RayTracing);
+                    gi.mode.Override(isQuality ? RayTracingMode.Quality : RayTracingMode.Performance);
+                    gi.quality.levelAndOverride = (0, true);
+                    gi.fullResolution = tag == "RTGIFull";
+                    gi.fullResolutionSS.Override(false);
+                    gi.denoise = true;
+                    gi.denoiseSS = true;
+                    if (isQuality)
+                    {
+                        gi.sampleCount.Override(2);
+                        gi.bounceCount.Override(2);
+                    }
+                }
+                if (noisy && (isRTR || isRTGI || isAO || isSSS || isQuality))
+                    data.antialiasing = HDAdditionalCameraData.AntialiasingMode.None;
+                if (isPair)
+                {
+                    var plane = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    plane.transform.SetPositionAndRotation(camera.transform.position + camera.transform.forward, camera.transform.rotation);
+                    plane.transform.localScale = new Vector3(4, 4, .01f);
+                    plane.GetComponent<MeshRenderer>().sharedMaterial = asset.defaultMaterial;
+                }
+                data.hasPersistentHistory = true;
+                camera.enabled = false;
+                yield return null;
+
+                var warmProbe = new RRBranchProbe { camera = camera, branch = effect, noisy = noisy, countersOnly = true };
+                RRBranchProbe.current = warmProbe;
+                try
+                {
+                    for (int w = 0; w < 4; ++w)
+                    {
+                        camera.Render();
+                        AsyncGPUReadback.WaitAllRequests();
+                        yield return null;
+                    }
+                    int guard = 0;
+                    while (HDCamera.GetOrCreate(camera).GetCameraFrameCount() % 64u != 16u && guard++ < 200)
+                    {
+                        camera.Render();
+                        AsyncGPUReadback.WaitAllRequests();
+                        yield return null;
+                    }
+                }
+                finally { RRBranchProbe.current = null; }
+                Assert.AreEqual(16u, HDCamera.GetOrCreate(camera).GetCameraFrameCount() % 64u, "BN capture phase alignment");
+                string arm = noisy ? "Noisy" : "Classic";
+                var manifest = new System.Text.StringBuilder();
+                uint prevCameraFrame = 0;
+                for (int step = 0; step < 33; ++step)
+                {
+                    var outputs = new List<KeyValuePair<string, byte[]>>();
+                    var probe = new RRBranchProbe { camera = camera, branch = effect, noisy = noisy };
+                    if (isPair)
+                    {
+                        probe.branch = "RTGI";
+                        probe.sample = r => outputs.Add(new KeyValuePair<string, byte[]>("RTGI", CropRawBytes(r)));
+                        probe.paired = new RRBranchProbe { camera = camera, branch = "RTR", noisy = true,
+                            sample = r => outputs.Add(new KeyValuePair<string, byte[]>("RTR", CropRawBytes(r))) };
+                    }
+                    else
+                    {
+                        probe.sample = r => outputs.Add(new KeyValuePair<string, byte[]>("cb", CropRawBytes(r)));
+                        if (isRTGI || isQuality)
+                        {
+                            probe.rtgiRawLight = r => outputs.Add(new KeyValuePair<string, byte[]>("raw", CropRawBytes(r)));
+                            probe.rtgiResolvedLight = r => outputs.Add(new KeyValuePair<string, byte[]>("resolved", CropRawBytes(r)));
+                        }
+                        if (isAO)
+                            probe.rtaoComposed = r => outputs.Add(new KeyValuePair<string, byte[]>("composed", CropRawBytes(r)));
+                        if (isSSS)
+                            probe.rtsssComposeInput = r => outputs.Add(new KeyValuePair<string, byte[]>("subsurface", CropRawBytes(r)));
+                    }
+
+                    RRBranchProbe.current = probe;
+                    camera.Render();
+                    RRBranchProbe.current = null;
+                    AsyncGPUReadback.WaitAllRequests();
+                    var hdNow = HDCamera.GetOrCreate(camera);
+                    uint cameraFrame = hdNow.GetCameraFrameCount();
+                    if (step > 0) Assert.AreEqual(prevCameraFrame + 1, cameraFrame, "Camera frames must be consecutive");
+                    prevCameraFrame = cameraFrame;
+                    Assert.IsFalse(hdNow.IsDLSSRREnabled());
+                    Assert.Greater(outputs.Count, 0, "BN capture produced no readbacks");
+
+                    var counters = new Dictionary<string, int>();
+                    foreach (var kv in outputs)
+                    {
+                        Assert.NotNull(kv.Value, $"Null readback for {tag}");
+                        counters.TryGetValue(kv.Key, out int idx);
+                        counters[kv.Key] = idx + 1;
+                        string suffix = $"{kv.Key}{idx}";
+                        System.IO.File.WriteAllBytes(System.IO.Path.Combine(root, $"{tag}_{arm}_{step:D2}_{suffix}.raw"), kv.Value);
+                    }
+                    if (isPair)
+                    {
+                        Assert.AreEqual(1, cbCount(outputs, "RTGI"), "Pair mode requires one RTGI direction readback");
+                        Assert.AreEqual(1, cbCount(outputs, "RTR"), "Pair mode requires one RTR direction readback");
+                    }
+                    if (isShadow && cbCount(outputs, "cb") >= 2)
+                    {
+                        var first = FindNth(outputs, "cb", 0);
+                        var second = FindNth(outputs, "cb", 1);
+                        Assert.IsFalse(System.Linq.Enumerable.SequenceEqual(first, second), "Shadow sampleIdx loop offset must vary direction");
+                    }
+                    manifest.AppendLine($"step={step} cameraFrame={cameraFrame} buffers={outputs.Count}");
+                    TestContext.WriteLine($"BN step={step} tag={tag} arm={arm} cameraFrame={cameraFrame} buffers={outputs.Count}");
+                    yield return null;
+                }
+                System.IO.File.WriteAllText(System.IO.Path.Combine(root, $"{tag}_{arm}_manifest.txt"), manifest.ToString());
+                TestContext.WriteLine($"BN capture complete tag={tag} arm={arm} root={root}");
+            }
+            finally
+            {
+                RRBranchProbe.current = null;
+                QualitySettings.renderPipeline = pipeline;
+                SceneManager.SetActiveScene(previous);
+                unload = SceneManager.UnloadSceneAsync(scene);
+                CoreUtils.Destroy(profile);
+            }
+            yield return unload;
+        }
+
+        static int cbCount(List<KeyValuePair<string, byte[]>> items, string key)
+        {
+            int n = 0;
+            foreach (var kv in items) if (kv.Key == key) ++n;
+            return n;
+        }
+
+        static byte[] FindNth(List<KeyValuePair<string, byte[]>> items, string key, int nth)
+        {
+            int n = 0;
+            foreach (var kv in items) if (kv.Key == key && n++ == nth) return kv.Value;
+            return null;
         }
     }
 }

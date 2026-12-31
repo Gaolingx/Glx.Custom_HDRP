@@ -52,8 +52,7 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
             rrActive |= RRBranchProbe.For(hdCamera, "RTAO")?.noisy == true;
 #endif
-            int rrSampleFrame = rrActive ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : -1;
-            var traceResult = TraceAO(renderGraph, hdCamera, depthBuffer, normalBuffer, rayCountTexture, shaderVariablesRaytracing, rrSampleFrame);
+            var traceResult = TraceAO(renderGraph, hdCamera, depthBuffer, normalBuffer, rayCountTexture, shaderVariablesRaytracing, rrActive);
             TextureHandle ao = rrActive ? traceResult.signalBuffer
                 : DenoiseAO(renderGraph, hdCamera, traceResult, depthBuffer, normalBuffer, motionVectors, historyValidationBuffer);
 
@@ -80,7 +79,7 @@ namespace UnityEngine.Rendering.HighDefinition
             // Evaluation parameters
             public float rayLength;
             public int sampleCount;
-            public int rrSampleFrame;
+            public int directionSampleIndexBase, directionSampleDimBase;
             public bool denoise;
             public bool occluderMotionRejection;
             public bool receiverMotionRejection;
@@ -98,9 +97,8 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle velocityBuffer;
         }
 
-        static readonly int s_RRAmbientOcclusionSampleFrame = Shader.PropertyToID("_RRAmbientOcclusionSampleFrame");
 
-        TraceAmbientOcclusionResult TraceAO(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle rayCountTexture, in ShaderVariablesRaytracing shaderVariablesRaytracing, int rrSampleFrame)
+        TraceAmbientOcclusionResult TraceAO(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle rayCountTexture, in ShaderVariablesRaytracing shaderVariablesRaytracing, bool directionRR)
         {
             using (var builder = renderGraph.AddRenderPass<TraceRTAOPassData>("Tracing the rays for RTAO", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingAmbientOcclusion)))
             {
@@ -121,7 +119,8 @@ namespace UnityEngine.Rendering.HighDefinition
                 // Evaluation parameters
                 passData.rayLength = aoSettings.rayLength;
                 passData.sampleCount = aoSettings.sampleCount;
-                passData.rrSampleFrame = rrSampleFrame;
+                passData.directionSampleIndexBase = directionRR ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : (int)(uint)(m_ShaderVariablesGlobalCB._RaytracingFrameIndex * aoSettings.sampleCount);
+                passData.directionSampleDimBase = directionRR ? 70 : 0;
                 passData.denoise = aoSettings.denoise;
                 passData.occluderMotionRejection = aoSettings.occluderMotionRejection.value;
                 passData.receiverMotionRejection = aoSettings.receiverMotionRejection.value;
@@ -167,7 +166,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         ctx.cmd.SetRayTracingTextureParam(data.aoShaderRT, HDShaderIDs._RayCountTexture, data.rayCountTexture);
                         ctx.cmd.SetRayTracingTextureParam(data.aoShaderRT, HDShaderIDs._AmbientOcclusionTextureRW, data.outputTexture);
                         ctx.cmd.SetRayTracingTextureParam(data.aoShaderRT, HDShaderIDs._VelocityBuffer, data.velocityBuffer);
-                        ctx.cmd.SetRayTracingIntParam(data.aoShaderRT, s_RRAmbientOcclusionSampleFrame, data.rrSampleFrame);
+                        ctx.cmd.SetRayTracingIntParam(data.aoShaderRT, s_DirectionSampleIndexBase, data.directionSampleIndexBase);
+                        ctx.cmd.SetRayTracingIntParam(data.aoShaderRT, s_DirectionSampleDimBase, data.directionSampleDimBase);
 
                         // Run the computation
                         using (new ProfilingScope(ctx.cmd, s_RTAOTrace))

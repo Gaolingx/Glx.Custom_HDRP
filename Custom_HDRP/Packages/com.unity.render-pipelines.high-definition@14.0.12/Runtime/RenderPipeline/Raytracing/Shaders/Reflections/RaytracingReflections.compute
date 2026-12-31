@@ -45,30 +45,14 @@ struct GGXSample
     float pdf;
 };
 
-int _RRReflectionSampleFrame;
-
-float2 ReflectionSample(uint2 pixel, int frameIndex, uint attempt)
-{
-    float2 result;
-    [branch] if (_RRReflectionSampleFrame >= 0)
-    {
-        result = RRDirectionSample(pixel, (uint)_RRReflectionSampleFrame, 0xd2545252u, attempt);
-    }
-    else
-    {
-        result = float2(GetBNDSequenceSample(pixel, frameIndex, 0), GetBNDSequenceSample(pixel, frameIndex, 1));
-    }
-    return result;
-}
-
-GGXSample GenerateGGXSampleDirection(uint2 currentCoord, float3 normalWS, float3 viewWS, float roughness, int frameIndex)
+GGXSample GenerateGGXSampleDirection(uint2 currentCoord, float3 normalWS, float3 viewWS, float roughness)
 {
     // Create the local ortho basis
     float3x3 localToWorld = GetLocalFrame(normalWS);
 
     // Generate the new sample (follwing values of the sequence)
-    int initialFrameIndex = frameIndex;
-    float2 theSample = ReflectionSample(currentCoord, initialFrameIndex, 0u);
+    uint sampleIndex = (uint)_RayDirectionSampleIndexBase;
+    float2 theSample = SampleRayDirectionBND(currentCoord, sampleIndex, (uint)_RayDirectionSampleDimBase);
 
     // Importance sample the direction
     float3 sampleDir = float3(0.0, 0.0, 0.0);
@@ -78,13 +62,13 @@ GGXSample GenerateGGXSampleDirection(uint2 currentCoord, float3 normalWS, float3
     // If this direction is under the surface, let's generate a new one that won't be.
     // We allow ourselves 8 as the total of number of tries.
     // TODO: use Eric's paper on visible normal distribution sampling
-    initialFrameIndex += 8;
+    sampleIndex += 8;
     for (int i = 1; i < 8; ++i)
     {
         if (dot(sampleDir, normalWS) >= 0.00f)
             break;
 
-        theSample = ReflectionSample(currentCoord, initialFrameIndex + i, (uint)i);
+        theSample = SampleRayDirectionBND(currentCoord, sampleIndex + (uint)i, (uint)_RayDirectionSampleDimBase);
         SampleGGXDir(theSample, viewWS, localToWorld, roughness, sampleDir, NdotL, NdotH, VdotH);
     }
 
@@ -158,7 +142,7 @@ void RaytracingReflectionsHalfRes(uint3 dispatchThreadId : SV_DispatchThreadID, 
     float roughness = PerceptualRoughnessToRoughness(normalData.perceptualRoughness);
 
     // Generate a GGX direction
-    GGXSample ggxSample = GenerateGGXSampleDirection(halfResCoord, normalData.normalWS, viewWS, roughness, _RaytracingFrameIndex);
+    GGXSample ggxSample = GenerateGGXSampleDirection(halfResCoord, normalData.normalWS, viewWS, roughness);
 
     // If we failed, return.
     if (dot(ggxSample.direction, normalData.normalWS) <= 0.00f)
@@ -258,7 +242,7 @@ void RaytracingReflectionsFullRes(uint3 dispatchThreadId : SV_DispatchThreadID, 
     float roughness = PerceptualRoughnessToRoughness(normalData.perceptualRoughness);
 
     // Generate a GGX direction
-    GGXSample ggxSample = GenerateGGXSampleDirection(currentCoord, normalData.normalWS, viewWS, roughness, _RaytracingFrameIndex);
+    GGXSample ggxSample = GenerateGGXSampleDirection(currentCoord, normalData.normalWS, viewWS, roughness);
 
     // If we failed, return.
     if (dot(ggxSample.direction, normalData.normalWS) <= 0.00f)

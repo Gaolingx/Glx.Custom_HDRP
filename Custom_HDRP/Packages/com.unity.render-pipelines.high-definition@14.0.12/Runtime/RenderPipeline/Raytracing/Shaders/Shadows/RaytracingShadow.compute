@@ -64,21 +64,6 @@ RW_TEXTURE2D_X(float2, _RaytracedAreaShadowIntegration);
 RW_TEXTURE2D_X(float4, _RaytracingDirectionBuffer);
 RW_TEXTURE2D_X(float, _RayTracingLengthBuffer);
 
-int _RRShadowSampleFrame;
-
-float2 GetShadowDirectionSample(uint2 pixel, uint stream)
-{
-    float2 result;
-    [branch] if (_RRShadowSampleFrame >= 0)
-        result = RRDirectionSample(pixel, (uint)_RRShadowSampleFrame, 0u, (uint)_RaytracingSampleIndex, stream);
-    else
-    {
-        int index = _RaytracingFrameIndex * _RaytracingNumSamples + _RaytracingSampleIndex;
-        result = float2(GetBNDSequenceSample(pixel, index, 0), GetBNDSequenceSample(pixel, index, 1));
-    }
-    return result;
-}
-
 // Prepass that evaluates the data required for the ray tracing
 [numthreads(RAYTRACING_SHADOW_TILE_SIZE, RAYTRACING_SHADOW_TILE_SIZE, 1)]
 void RaytracingAreaShadowPrepass(uint3 dispatchThreadId : SV_DispatchThreadID, uint2 groupThreadId : SV_GroupThreadID, uint2 groupId : SV_GroupID)
@@ -512,7 +497,7 @@ void RaytracingDirectionalShadowSample(uint3 dispatchThreadId : SV_DispatchThrea
 
     // Fetch the data of the light
     DirectionalLightData lightData = _DirectionalLightDatas[_DirectionalShadowIndex];
-    float2 noiseValue = GetShadowDirectionSample(currentCoord, 1u);
+    float2 noiseValue = SampleRayDirectionBND(currentCoord, (uint)_RayDirectionSampleIndexBase, (uint)_RayDirectionSampleDimBase);
 
     // Create the local ortho basis
     float3x3 localToWorld = GetLocalFrame(-lightData.forward);
@@ -588,12 +573,7 @@ void SEGMENT_SHADOW_SAMPLE(uint3 dispatchThreadId : SV_DispatchThreadID, uint2 g
     }
     #endif
 
-    #if POINT_LIGHT
-    const uint streamBase = 2u;
-    #elif SPOT_LIGHT
-    const uint streamBase = 3u;
-    #endif
-    float2 noiseValue = GetShadowDirectionSample(currentCoord, streamBase + 2u * (uint)_RaytracingTargetLight);
+    float2 noiseValue = SampleRayDirectionBND(currentCoord, (uint)_RayDirectionSampleIndexBase, (uint)_RayDirectionSampleDimBase);
 
     // Generate the sample
     float3 lightPosition = float3(0.0, 0.0, 0.0);

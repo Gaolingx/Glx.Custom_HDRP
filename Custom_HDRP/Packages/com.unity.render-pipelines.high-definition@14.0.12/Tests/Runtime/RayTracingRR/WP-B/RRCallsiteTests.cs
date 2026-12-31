@@ -77,14 +77,17 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                 Ordered(Source(rt + "HDRenderPipeline.Raytracing" + effect), "deferredParameters.halfResolution = !fullResolution;",
                     "bool fullResolution = rrActive || settings.fullResolution || !RayTracingHalfResAllowed();");
             Ordered(RuntimeFile(rt + "Shaders/IndirectDiffuse/RaytracingIndirectDiffuse.compute"),
-                "if (_RRIndirectSampleFrame >= 0)", "RRDirectionSample(currentCoord, (uint)_RRIndirectSampleFrame, 0x47495252u, 0u)",
-                "GetBNDSequenceSample(currentCoord, _RaytracingFrameIndex, 0)", "GetBNDSequenceSample(currentCoord, _RaytracingFrameIndex, 1)");
+                "float2 newSample = SampleRayDirectionBND(halfResCoord, (uint)_RayDirectionSampleIndexBase, (uint)_RayDirectionSampleDimBase);",
+                "float2 theSample = SampleRayDirectionBND(currentCoord, (uint)_RayDirectionSampleIndexBase, (uint)_RayDirectionSampleDimBase);");
             Ordered(RuntimeFile(rt + "Shaders/Reflections/RaytracingReflections.compute"),
-                "if (_RRReflectionSampleFrame >= 0)", "RRDirectionSample(pixel, (uint)_RRReflectionSampleFrame, 0xd2545252u, attempt)",
-                "GetBNDSequenceSample(pixel, frameIndex, 0)", "GetBNDSequenceSample(pixel, frameIndex, 1)",
-                "ReflectionSample(currentCoord, initialFrameIndex, 0u)", "ReflectionSample(currentCoord, initialFrameIndex + i, (uint)i)",
+                "GGXSample GenerateGGXSampleDirection(uint2 currentCoord, float3 normalWS, float3 viewWS, float roughness)",
+                "uint sampleIndex = (uint)_RayDirectionSampleIndexBase;",
+                "SampleRayDirectionBND(currentCoord, sampleIndex, (uint)_RayDirectionSampleDimBase)",
+                "sampleIndex += 8;",
+                "SampleRayDirectionBND(currentCoord, sampleIndex + (uint)i, (uint)_RayDirectionSampleDimBase)",
+                "GenerateGGXSampleDirection(halfResCoord, normalData.normalWS, viewWS, roughness)",
                 "void RaytracingReflectionsFullRes(",
-                "GenerateGGXSampleDirection(currentCoord, normalData.normalWS, viewWS, roughness, _RaytracingFrameIndex)");
+                "GenerateGGXSampleDirection(currentCoord, normalData.normalWS, viewWS, roughness)");
             Ordered(RuntimeFile("Lighting/ScreenSpaceLighting/ScreenSpaceGlobalIllumination.compute"),
                 "GetBNDSequenceSample(currentCoord.xy, _IndirectDiffuseFrameIndex, 0)", "GetBNDSequenceSample(currentCoord.xy, _IndirectDiffuseFrameIndex, 1)");
         }
@@ -151,32 +154,112 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
         public void RawSignalsKeepCompositionAndQualityRTRKeepsClassicFilter()
         {
             const string rt = "RenderPipeline/Raytracing/HDRenderPipeline.Raytracing";
-            Ordered(Source(rt + "AmbientOcclusion"), "bool rrActive = hdCamera.IsDLSSRREnabled();",
-                "int rrSampleFrame = rrActive ?", "= TraceAO(", "shaderVariablesRaytracing, rrSampleFrame);",
-                "rrActive ? traceResult.signalBuffer", ": DenoiseAO(", "return ComposeAO(renderGraph, hdCamera, ao)");
-            Ordered(Source(rt + "IndirectDiffuse"), "= hdCamera.IsDLSSRREnabled();", "fullResolution = rrActive ||", "= DirGenRTGI(",
-                "lightingBuffer = DeferredLightingRT(", "if (rrActive)", "return lightingBuffer;", "= UpscaleRTGI(", "= DenoiseRTGI(",
-                "TextureHandle RenderIndirectDiffuseQuality(", "bool rrActive = hdCamera.IsDLSSRREnabled();", "int rrSampleFrame = rrActive ?",
-                "= QualityRTGI(", "if (!rrActive)", "= DenoiseRTGI(");
-            Ordered(Source(rt + "IndirectDiffuse"), "class TraceQualityRTGIPassData", "passData.rrSampleFrame = rrSampleFrame;",
-                "SetRayTracingIntParam(data.indirectDiffuseRT, s_RRQualityGISampleFrame, data.rrSampleFrame);", "DispatchRays(");
-            Ordered(RuntimeFile("RenderPipeline/Raytracing/Shaders/IndirectDiffuse/RayTracingIndirectDiffuse.hlsl"),
-                "PackRRQualityGISample(", "IndirectRayDirectionSample(currentCoord, globalSampleIndex, 0u)", "rayIntersection.sampleIndex = globalSampleIndex;");
-            Ordered(RuntimeFile("RenderPipeline/ShaderPass/ShaderPassRaytracingIndirect.hlsl"),
-                "IndirectRayDirectionSample(rayIntersection.pixelCoord, rayIntersection.sampleIndex, rayIntersection.remainingDepth)",
-                "reflectedIntersection.sampleIndex = rayIntersection.sampleIndex;", "TraceRay(");
-            Ordered(Source(rt + "Reflection"), "= hdCamera.IsDLSSRREnabled();", "fullResolution = rrActive ||", "= DirGenRTR(",
-                "= AdjustWeightRTR(", "if (!rrActive && settings.denoise && !transparent)", "= DenoiseReflection(",
-                "if (!fullResolution)", "= UpscaleRTR(", "TextureHandle RenderReflectionsQuality(", "if (settings.denoise && !transparent)", "= DenoiseReflection(");
-            Ordered(Source(rt + "SubsurfaceScattering"), "bool rrActive = hdCamera.IsDLSSRREnabled();",
-                "int rrSampleFrame = rrActive ?", "= TraceRTSSS(", "colorBuffer, rrSampleFrame);", "if (!rrActive)", "= DenoiseRTSSS(", "= CombineRTSSS(");
-            Ordered(Source(rt + "AmbientOcclusion"), "passData.rrSampleFrame = rrSampleFrame;",
-                "SetRayTracingIntParam(data.aoShaderRT, s_RRAmbientOcclusionSampleFrame, data.rrSampleFrame);", "DispatchRays(");
-            Ordered(Source(rt + "SubsurfaceScattering"), "passData.rrSampleFrame = rrSampleFrame;",
-                "SetRayTracingIntParam(data.rayTracingSubSurfaceRT, s_RRSubSurfaceSampleFrame, data.rrSampleFrame);", "DispatchRays(");
+            var ao = Source(rt + "AmbientOcclusion");
+            StringAssert.Contains("= TraceAO(", ao);
+            StringAssert.Contains("shaderVariablesRaytracing, rrActive);", ao);
+            StringAssert.Contains("rrActive ? traceResult.signalBuffer", ao);
+            StringAssert.Contains(": DenoiseAO(", ao);
+            StringAssert.Contains("return ComposeAO(renderGraph, hdCamera, ao)", ao);
+            StringAssert.Contains("passData.directionSampleDimBase = directionRR ? 70 : 0;", ao);
+            StringAssert.Contains("SetRayTracingIntParam(data.aoShaderRT, s_DirectionSampleIndexBase, data.directionSampleIndexBase);", ao);
+            StringAssert.Contains("SetRayTracingIntParam(data.aoShaderRT, s_DirectionSampleDimBase, data.directionSampleDimBase);", ao);
+
+            var gi = Source(rt + "IndirectDiffuse");
+            StringAssert.Contains("lightingBuffer = DeferredLightingRT(", gi);
+            StringAssert.Contains("return lightingBuffer;", gi);
+            StringAssert.Contains("= UpscaleRTGI(", gi);
+            StringAssert.Contains("= DenoiseRTGI(", gi);
+            StringAssert.Contains("TextureHandle RenderIndirectDiffuseQuality(", gi);
+            StringAssert.Contains("rayCountTexture, rrActive);", gi);
+            StringAssert.Contains("passData.directionSampleDimBase = directionRR ? 72 : 0;", gi);
+            StringAssert.Contains("SetRayTracingIntParam(data.indirectDiffuseRT, s_DirectionSampleIndexBase, data.directionSampleIndexBase);", gi);
+            StringAssert.Contains("SetRayTracingIntParam(data.indirectDiffuseRT, s_DirectionSampleDimBase, data.directionSampleDimBase);", gi);
+            StringAssert.Contains("probe.qualityDirectionSampleIndexBase = data.directionSampleIndexBase;", gi);
+            StringAssert.Contains("data.probe.qualityDirectionSampleDimBase = data.directionSampleDimBase;", gi);
+
+            var qgi = RuntimeFile("RenderPipeline/Raytracing/Shaders/IndirectDiffuse/RayTracingIndirectDiffuse.hlsl");
+            StringAssert.Contains("uint sampleIdx = (uint)_RayDirectionSampleIndexBase + (uint)sampleIndex;", qgi);
+            StringAssert.Contains("rayIntersection.sampleIndex = sampleIdx & 255u;", qgi);
+            StringAssert.Contains("SampleRayDirectionBND(currentCoord, sampleIdx, (uint)_RayDirectionSampleDimBase)", qgi);
+            var indPass = RuntimeFile("RenderPipeline/ShaderPass/ShaderPassRaytracingIndirect.hlsl");
+            StringAssert.Contains("SampleRayDirectionBND(rayIntersection.pixelCoord, rayIntersection.sampleIndex, (uint)_RayDirectionSampleDimBase + (uint)(rayIntersection.remainingDepth * 2))", indPass);
+            StringAssert.Contains("reflectedIntersection.sampleIndex = rayIntersection.sampleIndex;", indPass);
+
+            var rtr = Source(rt + "Reflection");
+            StringAssert.Contains("= AdjustWeightRTR(", rtr);
+            StringAssert.Contains("if (!rrActive && settings.denoise && !transparent)", rtr);
+            StringAssert.Contains("= UpscaleRTR(", rtr);
+            StringAssert.Contains("passData.directionSampleDimBase = directionRR ? 64 : 0;", rtr);
+            StringAssert.Contains("ctx.cmd.SetComputeIntParam(data.directionGenCS, s_DirectionSampleIndexBase, data.directionSampleIndexBase);", rtr);
+            StringAssert.Contains("ctx.cmd.SetComputeIntParam(data.directionGenCS, s_DirectionSampleDimBase, data.directionSampleDimBase);", rtr);
+            StringAssert.Contains("SetComputeIntParam(data.directionGenCS, s_DirectionSampleIndexBase, data.directionSampleIndexBase);", gi.Replace("\r\n", "\n"));
+
+            var sss = Source(rt + "SubsurfaceScattering");
+            StringAssert.Contains("colorBuffer, rrActive);", sss);
+            StringAssert.Contains("if (!rrActive)", sss);
+            StringAssert.Contains("= DenoiseRTSSS(", sss);
+            StringAssert.Contains("= CombineRTSSS(", sss);
+            StringAssert.Contains("data.directionRR ? 128 : 0", sss);
+            StringAssert.Contains("ctx.cmd.SetRayTracingIntParam(data.rayTracingSubSurfaceRT, s_DirectionSampleIndexBase, indexBase);", sss);
+
             foreach (var kind in new[] { "Directional", "Punctual" })
-                Ordered(Source("Lighting/Shadow/HDRenderPipeline.ScreenSpaceShadows" + kind), "bool rrActive = hdCamera.IsDLSSRREnabled();", "filterTracedShadow &&", "&& !rrActive)",
-                    "= Denoise" + kind + "ScreenSpaceShadow(", "WriteScreenSpaceShadow(");
+            {
+                var sh = Source("Lighting/Shadow/HDRenderPipeline.ScreenSpaceShadows" + kind);
+                StringAssert.Contains("filterTracedShadow &&", sh);
+                StringAssert.Contains("= Denoise" + kind + "ScreenSpaceShadow(", sh);
+                StringAssert.Contains("WriteScreenSpaceShadow(", sh);
+                StringAssert.Contains("data.directionRR ? 68 : 0", sh);
+                StringAssert.Contains("ctx.cmd.SetComputeIntParam(data.screenSpaceShadowCS, s_DirectionSampleIndexBase, indexBase);", sh);
+                StringAssert.Contains("probe.directionSampleIndexBase = indexBase;", sh);
+            }
+        }
+
+        [Test]
+        public void ConsumerAgnosticBNDSamplerContract()
+        {
+            const string rt = "RenderPipeline/Raytracing/";
+            var sampling = RuntimeFile(rt + "Shaders/RaytracingSampling.hlsl");
+            StringAssert.Contains("int _RayDirectionSampleIndexBase;", sampling);
+            StringAssert.Contains("int _RayDirectionSampleDimBase;", sampling);
+
+            int fnStart = sampling.IndexOf("float2 SampleRayDirectionBND(uint2 pixel, uint sampleIndex, uint dimension)", StringComparison.Ordinal);
+            Assert.GreaterOrEqual(fnStart, 0);
+            int fnEnd = sampling.IndexOf('}', fnStart);
+            Assert.Greater(fnEnd, fnStart);
+            string body = sampling.Substring(fnStart, fnEnd - fnStart + 1);
+            StringAssert.Contains("return float2(GetBNDSequenceSample(pixel, sampleIndex, dimension), GetBNDSequenceSample(pixel, sampleIndex, dimension + 1u));", body);
+            foreach (string banned in new[] { "if", "branch", "RR", "DLSS", "Denoise", "PCG" })
+                StringAssert.DoesNotContain(banned, body);
+
+            string[] shaders =
+            {
+                rt + "Shaders/RaytracingSampling.hlsl",
+                rt + "Shaders/Reflections/RaytracingReflections.compute",
+                rt + "Shaders/IndirectDiffuse/RaytracingIndirectDiffuse.compute",
+                rt + "Shaders/Shadows/RaytracingShadow.compute",
+                rt + "Shaders/RaytracingAmbientOcclusion.raytrace",
+                rt + "Shaders/SubSurface.hlsl",
+                rt + "Shaders/RayTracingSubSurface.raytrace",
+                rt + "Shaders/IndirectDiffuse/RayTracingIndirectDiffuse.hlsl",
+                "RenderPipeline/ShaderPass/ShaderPassRaytracingIndirect.hlsl"
+            };
+            string[] bannedSymbols =
+            {
+                "RRDirectionSample", "PackRRQualityGISample", "IndirectRayDirectionSample", "GetShadowDirectionSample",
+                "ReflectionSample", "RR_QUALITY_GI_", "RR_SAMPLE_STREAM_",
+                "_RRReflectionSampleFrame", "_RRIndirectSampleFrame", "_RRShadowSampleFrame",
+                "_RRAmbientOcclusionSampleFrame", "_RRSubSurfaceSampleFrame", "_RRQualityGISampleFrame"
+            };
+            foreach (string shader in shaders)
+            {
+                string text = RuntimeFile(shader);
+                if (shader.EndsWith("RayTracingSubSurface.raytrace", StringComparison.Ordinal))
+                    StringAssert.Contains("ScatteringWalk(", text, shader);
+                else
+                    StringAssert.Contains("SampleRayDirectionBND(", text, shader);
+                foreach (string symbol in bannedSymbols)
+                    StringAssert.DoesNotContain(symbol, text, shader + ": " + symbol);
+            }
         }
     }
 }

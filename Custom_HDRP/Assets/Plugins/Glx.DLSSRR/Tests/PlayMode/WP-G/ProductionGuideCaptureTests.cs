@@ -2405,8 +2405,10 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                         Assert.AreEqual(UnityEngine.Rendering.HighDefinition.RayTracingMode.Quality, gi.mode.value);
                         Assert.AreEqual(2, gi.sampleCount.value);
                         Assert.AreEqual(2, gi.bounceCount.value);
-                        int sampleFrame = noisy ? (int)(hdCamera.GetCameraFrameCount() & 0x03ffffff) : -1;
-                        Assert.AreEqual(sampleFrame, probe.rtgiQualitySampleFrame);
+                        int sampleIndexBase = noisy ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff)
+                            : (int)((hdCamera.GetCameraFrameCount() % 8u) * (uint)gi.sampleCount.value);
+                        Assert.AreEqual(sampleIndexBase, probe.qualityDirectionSampleIndexBase);
+                        Assert.AreEqual(noisy ? 72 : 0, probe.qualityDirectionSampleDimBase);
                     }
                     Assert.AreEqual(frame, guideFrame);
                     if (!quality) Assert.AreEqual(probe.expected, probe.groups);
@@ -2475,7 +2477,7 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                     Save("InputColor", hdr);
                     if (mixed) Save("ScreenDistance", march);
                     Debug.Log($"[C5 RTGI witness] {route} step={step} frame={frame} {width}x{height} samples={gi.sampleCount.value} bounces={gi.bounceCount.value} " +
-                        (quality ? $"sampleFrame={probe.rtgiQualitySampleFrame} " : string.Empty) +
+                        (quality ? $"sampleIndexBase={probe.qualityDirectionSampleIndexBase} dimBase={probe.qualityDirectionSampleDimBase} " : string.Empty) +
                         $"dir/march/trace/light/upscale/temporal/copy/diffuse={probe.dispatches}/{probe.rtgiMarchDispatches}/{probe.rtgiTraceDispatches}/" +
                         $"{probe.rtgiLightDispatches}/{probe.rtgiUpscaleDispatches}/{probe.temporalDispatches}/{probe.historyCopyDispatches}/{probe.diffuseDispatches} " +
                         $"validity={probe.maxTemporalValidity} lit={lit} screenHits={screenHits} Off/NotSubmitted evaluate=0 dir={directory}");

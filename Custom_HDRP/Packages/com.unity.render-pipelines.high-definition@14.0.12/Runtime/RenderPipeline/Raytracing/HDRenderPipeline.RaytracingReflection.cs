@@ -99,11 +99,12 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
         #region Direction Generation
-        static readonly int s_RRReflectionSampleFrame = Shader.PropertyToID("_RRReflectionSampleFrame");
+        static readonly int s_DirectionSampleIndexBase = Shader.PropertyToID("_RayDirectionSampleIndexBase");
+        static readonly int s_DirectionSampleDimBase = Shader.PropertyToID("_RayDirectionSampleDimBase");
 
         class DirGenRTRPassData
         {
-            public int rrSampleFrame;
+            public int directionSampleIndexBase, directionSampleDimBase;
 #if UNITY_EDITOR
             internal RRBranchProbe probe;
 #endif
@@ -146,7 +147,9 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.minSmoothness = settings.minSmoothness;
 
                 // Grab the right kernel
-                passData.rrSampleFrame = rrActive && fullResolution && !transparent ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : -1;
+                bool directionRR = rrActive && fullResolution && !transparent;
+                passData.directionSampleIndexBase = directionRR ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : (int)(uint)m_ShaderVariablesGlobalCB._RaytracingFrameIndex;
+                passData.directionSampleDimBase = directionRR ? 64 : 0;
                 passData.directionGenCS = m_GlobalSettings.renderPipelineRayTracingResources.reflectionRaytracingCS;
                 if (fullResolution)
                     passData.dirGenKernel = transparent ? m_RaytracingReflectionsTransparentFullResKernel : m_RaytracingReflectionsFullResKernel;
@@ -191,7 +194,8 @@ namespace UnityEngine.Rendering.HighDefinition
                         int numTilesX = (data.texWidth + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                         int numTilesY = (data.texHeight + (rtReflectionsComputeTileSize - 1)) / rtReflectionsComputeTileSize;
                         // Compute the directions
-                        ctx.cmd.SetComputeIntParam(data.directionGenCS, s_RRReflectionSampleFrame, data.rrSampleFrame);
+                        ctx.cmd.SetComputeIntParam(data.directionGenCS, s_DirectionSampleIndexBase, data.directionSampleIndexBase);
+                        ctx.cmd.SetComputeIntParam(data.directionGenCS, s_DirectionSampleDimBase, data.directionSampleDimBase);
                         using (new ProfilingScope(ctx.cmd, s_RTRDirGen))
                             ctx.cmd.DispatchCompute(data.directionGenCS, data.dirGenKernel, numTilesX, numTilesY, data.viewCount);
 #if UNITY_EDITOR

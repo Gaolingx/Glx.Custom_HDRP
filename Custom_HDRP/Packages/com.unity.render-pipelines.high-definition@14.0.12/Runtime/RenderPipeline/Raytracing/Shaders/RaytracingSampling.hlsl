@@ -6,22 +6,8 @@ Texture2D<float>  _ScramblingTileXSPP;
 Texture2D<float>  _RankingTileXSPP;
 Texture2D<float2> _ScramblingTexture;
 
-// Reserve high stream ranges beyond the shadow light-index lanes.
-static const uint RR_SAMPLE_STREAM_AO = 0x4000u;
-static const uint RR_SAMPLE_STREAM_SSS = 0x8000u;
-
-// PCG3D keeps retries and extra effect streams separate from the viewport coordinates.
-float2 RRDirectionSample(uint2 pixel, uint frame, uint effect, uint attempt, uint stream = 0u)
-{
-    uint3 v = uint3(pixel.x | (attempt << 16u), pixel.y | (stream << 16u), frame ^ effect) * 1664525u + 1013904223u;
-    v.x += v.y * v.z;
-    v.y += v.z * v.x;
-    v.z += v.x * v.y;
-    v ^= v >> 16u;
-    v.x += v.y * v.z;
-    v.y += v.z * v.x;
-    return (float2(v.xy >> 16u) + 0.5) * (1.0 / 65536.0);
-}
+int _RayDirectionSampleIndexBase;
+int _RayDirectionSampleDimBase;
 
 float ScramblingValueFloat(uint2 pixelCoord)
 {
@@ -94,23 +80,9 @@ float GetBNDSequenceSample(uint2 pixelCoord, uint sampleIndex, uint sampleDimens
     return (scramblingValue + value) / 256.0;
 }
 
-static const uint RR_QUALITY_GI_SAMPLE_BIT = 0x80000000u;
-static const uint RR_QUALITY_GI_FRAME_MASK = 0x03ffffffu;
-
-// Preserve the shared ray payload layout: bit 31 tags RR, with 26 frame bits and five sample-ordinal bits (Quality GI supports up to 32 samples).
-uint PackRRQualityGISample(uint frame, uint ordinal)
+float2 SampleRayDirectionBND(uint2 pixel, uint sampleIndex, uint dimension)
 {
-    return RR_QUALITY_GI_SAMPLE_BIT | ((frame & RR_QUALITY_GI_FRAME_MASK) << 5u) | (ordinal & 31u);
-}
-
-float2 IndirectRayDirectionSample(uint2 pixel, uint index, uint depth)
-{
-    float2 result;
-    [branch] if ((index & RR_QUALITY_GI_SAMPLE_BIT) != 0u)
-        result = RRDirectionSample(pixel, (index >> 5u) & RR_QUALITY_GI_FRAME_MASK, 0x47495152u, index & 31u, depth);
-    else
-        result = float2(GetBNDSequenceSample(pixel, index, depth * 2u), GetBNDSequenceSample(pixel, index, depth * 2u + 1u));
-    return result;
+    return float2(GetBNDSequenceSample(pixel, sampleIndex, dimension), GetBNDSequenceSample(pixel, sampleIndex, dimension + 1u));
 }
 
 #endif // UNITY_RAYTRACING_SAMPLING_INCLUDED

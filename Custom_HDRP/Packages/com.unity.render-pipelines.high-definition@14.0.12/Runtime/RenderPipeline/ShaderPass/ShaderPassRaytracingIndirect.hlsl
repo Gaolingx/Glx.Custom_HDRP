@@ -47,7 +47,7 @@ void ClosestHitMain(inout RayIntersection rayIntersection : SV_RayPayload, Attri
     if (rayIntersection.remainingDepth < _RaytracingMaxRecursion)
     {
         // Generate the new sample (follwing values of the sequence)
-        float2 theSample = IndirectRayDirectionSample(rayIntersection.pixelCoord, rayIntersection.sampleIndex, rayIntersection.remainingDepth);
+        float2 theSample = SampleRayDirectionBND(rayIntersection.pixelCoord, rayIntersection.sampleIndex, (uint)_RayDirectionSampleDimBase + (uint)(rayIntersection.remainingDepth * 2));
 
         float3 sampleDir;
         if (_RayTracingDiffuseLightingOnly)

@@ -48,7 +48,6 @@ TEXTURE2D_X_UINT2(_StencilTexture);
 
 // Output structure of the reflection raytrace shader
 RW_TEXTURE2D_X(float4, _IndirectDiffuseTextureRW);
-int _RRQualityGISampleFrame;
 
 [shader("miss")]
 void MissShaderIndirectDiffuse(inout RayIntersection rayIntersection : SV_RayPayload)
@@ -140,10 +139,8 @@ void RayGenIntegration()
     for (int sampleIndex = 0; sampleIndex < _RaytracingNumSamples; ++sampleIndex)
     {
         // Compute the current sample index
-        uint globalSampleIndex = _RRQualityGISampleFrame >= 0
-            ? PackRRQualityGISample((uint)_RRQualityGISampleFrame, (uint)sampleIndex)
-            : (uint)(_RaytracingFrameIndex * _RaytracingNumSamples + sampleIndex) & 255u;
-        float2 theSample = IndirectRayDirectionSample(currentCoord, globalSampleIndex, 0u);
+        uint sampleIdx = (uint)_RayDirectionSampleIndexBase + (uint)sampleIndex;
+        float2 theSample = SampleRayDirectionBND(currentCoord, sampleIdx, (uint)_RayDirectionSampleDimBase);
 
         // Importance sample with a cosine lobe
         float3 sampleDir = SampleHemisphereCosine(theSample.x, theSample.y, normalData.normalWS);
@@ -164,7 +161,7 @@ void RayGenIntegration()
         rayIntersection.t = -1.0f;
         rayIntersection.remainingDepth = 1;
         rayIntersection.pixelCoord = currentCoord;
-        rayIntersection.sampleIndex = globalSampleIndex;
+        rayIntersection.sampleIndex = sampleIdx & 255u;
 
         // In order to achieve filtering for the textures, we need to compute the spread angle of the pixel
         rayIntersection.cone.spreadAngle = _RaytracingPixelSpreadAngle + roughnessToSpreadAngle(1.0);

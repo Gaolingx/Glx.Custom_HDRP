@@ -17,12 +17,12 @@ namespace UnityEngine.Rendering.HighDefinition
         internal int rtsssTraceDispatches, rtsssCombineDispatches, rtsssCompositeDraws;
         internal System.Action<AsyncGPUReadbackRequest> rtsssComposeInput;
         internal int rtgiMarchDispatches, rtgiTraceDispatches, rtgiLightDispatches, rtgiUpscaleDispatches;
-        internal int rtgiQualitySampleFrame;
+        internal int qualityDirectionSampleIndexBase, qualityDirectionSampleDimBase;
         internal System.Action<AsyncGPUReadbackRequest> rtgiMarchDistance, rtgiRawLight, rtgiResolvedLight;
         internal bool areaInvalid, areaPreviousSlotValid;
         internal int areaSlot, areaHistoryImports;
         internal float areaTemporalValidity;
-        internal int shadowFrameIndex, shadowSamples, rrShadowSampleFrame;
+        internal int shadowFrameIndex, shadowSamples, directionSampleIndexBase, directionSampleDimBase;
         internal int shadowWrites, shadowSlot;
         internal System.Action<AsyncGPUReadbackRequest> shadowRaw, shadowPacked;
         internal System.Action<AsyncGPUReadbackRequest> sample, areaIntegration, areaAnalytic;
