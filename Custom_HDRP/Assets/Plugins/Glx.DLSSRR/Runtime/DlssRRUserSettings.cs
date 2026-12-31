@@ -25,12 +25,12 @@ namespace Glx.DLSSRR.Runtime
             {
                 if (service.TryClearUserOverride(out var reason))
                     return true;
-                Debug.LogWarning($"[Glx.DLSSRR] Follow Pipeline Asset saved, but runtime mode stayed unchanged: {reason}");
+                Debug.LogWarning($"[Glx.DLSSRR][RR] Follow Pipeline Asset saved, but runtime mode stayed unchanged: {reason}");
                 return false;
             }
             if (service.TrySetUserMode(DlssRRRequestedMode.Off, out var offReason))
                 return true;
-            Debug.LogWarning($"[Glx.DLSSRR] Global RR disable saved, but runtime mode stayed unchanged: {offReason}");
+            Debug.LogWarning($"[Glx.DLSSRR][RR] Global RR disable saved, but runtime mode stayed unchanged: {offReason}");
             return false;
         }
 

@@ -13,6 +13,7 @@ namespace UnityEngine.Rendering.HighDefinition
     internal static partial class DLSSPass
     {
         static readonly Matrix4x4 s_StreamlineSRViewAxis = Matrix4x4.Scale(new Vector3(1, 1, -1));
+        static readonly DlssLogGate s_StreamlineSRLogs = new DlssLogGate();
 
         internal enum StreamlineSRInjectionPoint : uint { BeforePost = 0, AfterDepthOfField = 1, AfterPost = 2 }
 
@@ -445,6 +446,13 @@ namespace UnityEngine.Rendering.HighDefinition
             var declaration = new StreamlineSRDeclaration(cameraId, 0, 0u, frameId,
                 host.ResourceGeneration, revision, settings, constants, preExposure, 1f, injectionPoint,
                 (uint)inputSize.x, (uint)inputSize.y, (uint)outputSize.x, (uint)outputSize.y, false, false);
+            string configSignature = $"{outputSize.x}x{outputSize.y}|{inputSize.x}x{inputSize.y}|{settings.Quality}|{injectionPoint}";
+            if (!string.Equals(hdCam.streamlineSRLastConfigSignature, configSignature, StringComparison.Ordinal))
+            {
+                hdCam.streamlineSRLastConfigSignature = configSignature;
+                DlssLog.Info(true, $"{DlssLog.HostLabel(true)} config: camera='{camera.name}' output={outputSize.x}x{outputSize.y} " +
+                    $"input={inputSize.x}x{inputSize.y} quality={settings.Quality} injection={injectionPoint}");
+            }
             var postOutput = renderGraph.CreateTexture(new TextureDesc(outputSize.x, outputSize.y, false, true)
             {
                 name = "Streamline SR post input",
@@ -495,20 +503,45 @@ namespace UnityEngine.Rendering.HighDefinition
             // the staging dispatch. Prefill the host output so a native evaluate failure still yields
             // Classic pixels rather than leaving stale content in the consumed texture.
             HDUtils.BlitCameraTexture(ctx.cmd, data.classicSource, (RTHandle)data.output, data.outputViewport);
-            if (!TryRecordStreamlineSRPassCore(in data.declaration, in resources, ctx.cmd,
-                    out _, out _, out var action, out var handed) ||
-                action == StreamlineSROutcomeAction.RejectClassic)
-                WriteClassicStreamlineSROutput(ctx.cmd, data);
-            else if (action == StreamlineSROutcomeAction.SuppressConsumption)
-                ctx.StopExecution();
-            else
+            bool recorded = TryRecordStreamlineSRPassCore(in data.declaration, in resources, ctx.cmd,
+                out _, out var outcome, out var action, out var handed);
+            int cameraId = data.declaration.cameraId;
+            string execScope = $"exec:" + cameraId, spatialScope = $"spatial:" + cameraId;
+            if (!recorded || action == StreamlineSROutcomeAction.RejectClassic)
             {
-                ctx.cmd.CopyTexture(((RTHandle)data.output).nameID, 0, 0, 0, 0,
-                    (int)data.declaration.outputWidth, (int)data.declaration.outputHeight,
-                    ((RTHandle)data.postOutput).nameID, 0, 0, 0, 0);
-                if (action == StreamlineSROutcomeAction.ConsumeSrOutput || handed)
-                    data.cameraData.streamlineSRSubmittedOptionsRevision = data.declaration.settings.Revision;
+                s_StreamlineSRLogs.WarnScoped(true, execScope, $"{action}:{outcome.Failure}:{outcome.SdkResult}",
+                    $"{DlssLog.HostLabel(true)} Classic fallback (camera='{data.camera.name}'): SR frame rejected " +
+                    $"({action}, failure={outcome.Failure}, sdkResult={outcome.SdkResult}).");
+                WriteClassicStreamlineSROutput(ctx.cmd, data);
+                return;
             }
+            s_StreamlineSRLogs.Clear(execScope);
+            if (action == StreamlineSROutcomeAction.SuppressConsumption)
+            {
+                ctx.StopExecution();
+                return;
+            }
+            ctx.cmd.CopyTexture(((RTHandle)data.output).nameID, 0, 0, 0, 0,
+                (int)data.declaration.outputWidth, (int)data.declaration.outputHeight,
+                ((RTHandle)data.postOutput).nameID, 0, 0, 0, 0);
+            if (action == StreamlineSROutcomeAction.ConsumeSpatialFallback)
+            {
+                s_StreamlineSRLogs.WarnScoped(true, spatialScope, outcome.Failure.ToString(),
+                    $"{DlssLog.HostLabel(true)} spatial fallback (camera='{data.camera.name}'): SR degraded to spatial output (failure={outcome.Failure}).");
+            }
+            else if (action == StreamlineSROutcomeAction.ConsumeSrOutput)
+            {
+                s_StreamlineSRLogs.Clear(spatialScope);
+                if (!data.cameraData.streamlineSRFirstFrameLogged)
+                {
+                    data.cameraData.streamlineSRFirstFrameLogged = true;
+                    DlssLog.Info(true, $"{DlssLog.HostLabel(true)} first frame active: camera='{data.camera.name}' " +
+                        $"output={data.declaration.outputWidth}x{data.declaration.outputHeight} " +
+                        $"input={data.declaration.inputWidth}x{data.declaration.inputHeight}");
+                }
+            }
+            if (action == StreamlineSROutcomeAction.ConsumeSrOutput || handed)
+                data.cameraData.streamlineSRSubmittedOptionsRevision = data.declaration.settings.Revision;
         }
 
         static void WriteClassicStreamlineSROutput(CommandBuffer cmd, StreamlineSRPassData data)

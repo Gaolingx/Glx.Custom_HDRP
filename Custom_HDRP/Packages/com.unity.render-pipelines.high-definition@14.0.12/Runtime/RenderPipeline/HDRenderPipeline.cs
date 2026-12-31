@@ -1447,7 +1447,7 @@ namespace UnityEngine.Rendering.HighDefinition
             {
                 if (rejection == StreamlineSRRejection.OptimalSettingsRejected)
                     hdCam.streamlineSRRejectionDetail =
-                        $"output={output.x}x{output.y} preset={selection.Preset} SDK optimal query rejected";
+                        $"output={output.x}x{output.y} preset={selection.Preset} SDK optimal query rejected ({optimal.Reason})";
                 return rejection;
             }
             var range = DLSSResolutionPlanner.ToRange(in optimal);
@@ -1554,17 +1554,16 @@ namespace UnityEngine.Rendering.HighDefinition
                 hdCam.streamlineSRLastWarnedDetail = string.Empty;
                 return;
             }
-            string summary = detail.Length > 96 ? detail.Substring(0, 96) : detail;
             if (hdCam.streamlineSRLastWarnedRejection == rejection &&
-                string.Equals(hdCam.streamlineSRLastWarnedDetail ?? string.Empty, summary, StringComparison.Ordinal))
+                string.Equals(hdCam.streamlineSRLastWarnedDetail ?? string.Empty, detail, StringComparison.Ordinal))
                 return;
             hdCam.streamlineSRLastWarnedRejection = rejection;
-            hdCam.streamlineSRLastWarnedDetail = summary;
+            hdCam.streamlineSRLastWarnedDetail = detail;
             var reason = DescribeStreamlineSRRejection(rejection) ?? rejection.ToString();
             if (!string.IsNullOrEmpty(detail))
-                Debug.LogWarning($"[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera '{camera.name}' ({rejection}): {reason} [{detail}]", camera);
+                Debug.LogWarning($"[Glx.DLSSRR][SR] Classic fallback for camera '{camera.name}' ({rejection}): {reason} [{detail}]", camera);
             else
-                Debug.LogWarning($"[Glx.DLSSRR] DLSS Super Resolution fell back to Classic for camera '{camera.name}' ({rejection}): {reason}", camera);
+                Debug.LogWarning($"[Glx.DLSSRR][SR] Classic fallback for camera '{camera.name}' ({rejection}): {reason}", camera);
         }
 
         struct RenderRequest
@@ -2926,7 +2925,11 @@ namespace UnityEngine.Rendering.HighDefinition
                 ReportStreamlineSRRejection(additionalCameraData, camera);
             }
             if (additionalCameraData != null && !additionalCameraData.streamlineSRRouteActive)
+            {
                 additionalCameraData.streamlineSRSubmittedOptionsRevision = 0;
+                additionalCameraData.streamlineSRLastConfigSignature = null;
+                additionalCameraData.streamlineSRFirstFrameLogged = false;
+            }
 
             // From this point, we should only use frame settings from the camera
             hdCamera.Update(currentFrameSettings, this, xrPass);

@@ -196,7 +196,7 @@ namespace Glx.DLSSRR.Runtime
             s.Reason = reason;
             s.Outcome = outcome;
             s.Availability = DlssRRAvailability.Faulted;
-            log($"[Glx.DLSSRR] {outcome} submission={s.Submission} code={code}: {reason}");
+            log($"[Glx.DLSSRR][RR] {outcome} submission={s.Submission} code={code}: {reason}");
         }
 
         public bool TryQueueViewportCommand(DlssRRViewportCommand command, uint cameraId, DlssRRViewportDesc viewport,

@@ -79,9 +79,6 @@ namespace UnityEngine.Rendering.HighDefinition
                 if (exposureProof != null && exposureProof.deviceGeneration == editor.DeviceGeneration)
                     exposureResolved = DlssRRExposure.TryResolve(true, false, false, exposureProof.preExposure, null,
                         out preExposure, out exposureScale, out exposureReset);
-                if (!userExecution)
-                    Debug.Log($"[C5 Editor preflight] frame={inputs.frameIndex} camera={inputs.cameraId} cut={hdCamera.resetPostProcessingHistory} " +
-                        $"writerFrame={writer?.frame} content={writer?.contentVersion} fence={exposureProof?.fenceTarget}/{exposureProof?.fenceCompleted} resolved={exposureResolved}");
             }
 #endif
             if (exposureResolved)

@@ -252,7 +252,7 @@ namespace Glx.DLSSRR.Runtime
         {
             if (s_Faulted) return;
             s_Faulted = true;
-            Debug.LogError("[Glx.DLSSRR] Player joint Streamline session faulted (restart Player required): " + reason);
+            Debug.LogError("[Glx.DLSSRR][Joint] Player joint Streamline session faulted (restart Player required): " + reason);
         }
 
         internal static void DeferNextColdStart(double seconds)
@@ -266,7 +266,7 @@ namespace Glx.DLSSRR.Runtime
             string logDirectory = Path.Combine(Application.persistentDataPath, "GlxDLSSRR",
                 "PlayerJoint-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(logDirectory);
-            Debug.Log($"[Glx.DLSSRR] Player joint Streamline host log directory: {logDirectory}");
+            Debug.Log($"[Glx.DLSSRR][Joint] Player joint Streamline host log directory: {logDirectory}");
 
             int status;
             double stopDeadline = Math.Min(deadline, Time.realtimeSinceStartup + PlayerJointConstants.JointPresentStopTimeoutSeconds);
@@ -386,7 +386,7 @@ namespace Glx.DLSSRR.Runtime
             if (!s_StartLogged)
             {
                 s_StartLogged = true;
-                Debug.Log($"[Glx.DLSSRR] Player joint Streamline session started (DLSS + DLSS_RR): device={activeGen} sdkFence={startTarget}.");
+                Debug.Log($"[Glx.DLSSRR][Joint] Player joint Streamline session started (DLSS + DLSS_RR): device={activeGen} sdkFence={startTarget}.");
             }
         }
 

@@ -31,7 +31,7 @@ namespace Glx.DLSSRR.Runtime
         public static void LogStatus()
         {
             string provider = DlssSRServiceRegistry.Service == null ? "not registered" : "registered";
-            Debug.Log($"Streamline DLSS-SR follows the active HDRP pipeline asset enableDLSS; provider: {provider}.");
+            Debug.Log($"[Glx.DLSSRR][SR] Streamline DLSS-SR follows the active HDRP pipeline asset enableDLSS; provider: {provider}.");
         }
     }
 }

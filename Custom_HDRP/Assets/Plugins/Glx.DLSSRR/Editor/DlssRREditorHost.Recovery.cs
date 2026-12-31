@@ -60,7 +60,7 @@ namespace Glx.DLSSRR.Editor
             RrHostRetirementFence.CompleteEditorRecovery(true, ctx.SdkStopStaged ? (bool?)ctx.ResidentNgx : null);
             UnlockReload();
             s_LastPipelineAllowsRR = false;
-            Debug.Log("[Glx.DLSSRR] Completed the interrupted RR Streamline session retirement after domain reload; Editor session is safe to reuse.");
+            Debug.Log("[Glx.DLSSRR][RR] Completed the interrupted RR Streamline session retirement after domain reload; Editor session is safe to reuse.");
         }
 
         static void FailEditorRecovery(EditorRecoveryContext ctx, string reason)
@@ -78,7 +78,7 @@ namespace Glx.DLSSRR.Editor
             s_CleanupError = string.IsNullOrEmpty(s_CleanupError) ? reason : s_CleanupError + " " + reason;
             Error = s_CleanupError;
             State = "Failed";
-            Debug.LogWarning($"[Glx.DLSSRR] Editor RR cross-domain retirement recovery failed: {reason} Restart the Editor before switching features.");
+            Debug.LogWarning($"[Glx.DLSSRR][RR] Editor RR cross-domain retirement recovery failed: {reason} Restart the Editor before switching features.");
         }
 
         static NativeRREditorHost.RetirementSnapshot ReadRecoverySnapshot()
@@ -299,7 +299,7 @@ namespace Glx.DLSSRR.Editor
                 ctx.ResidentNgx = residentNgx;
                 if (!ctx.SdkStopStaged && snap.sdkEndId >= 0) ctx.SdkStopStaged = true;
                 if (residentNgx)
-                    Debug.Log("[Glx.DLSSRR] SDK stopped with only the verified RR-only NGX module still loaded; shared Streamline modules are no longer resident.");
+                    Debug.Log("[Glx.DLSSRR][RR] SDK stopped with only the verified RR-only NGX module still loaded; shared Streamline modules are no longer resident.");
                 Require(unloadStatus == 0 || residentNgx, $"SDK unload verification failed during recovery: {unloadStatus}");
                 ctx.SdkDone = true;
                 return false;

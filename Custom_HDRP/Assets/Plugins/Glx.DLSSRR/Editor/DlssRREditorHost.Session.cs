@@ -209,7 +209,7 @@ namespace Glx.DLSSRR.Editor
                     }
                     if (failure != null) throw new InvalidOperationException("Editor RR execution failed.", failure);
                     if (!string.IsNullOrEmpty(stopReason))
-                        Debug.Log($"[Glx.DLSSRR] Stopping Editor RR in {State}: {stopReason}.");
+                        Debug.Log($"[Glx.DLSSRR][RR] Stopping Editor RR in {State}: {stopReason}.");
                 }
                 finally
                 {
@@ -245,12 +245,12 @@ namespace Glx.DLSSRR.Editor
             {
                 var settings = m_InitialSettings;
                 if (settings.colorBufferFormat == RenderPipelineSettings.ColorBufferFormat.R11G11B10)
-                    Debug.LogWarning("[Glx.DLSSRR] HDRP color buffer is R11G11B10; reduced HDR precision and missing alpha may affect DLSS-RR quality. Continuing.");
+                    Debug.LogWarning("[Glx.DLSSRR][RR] HDRP color buffer is R11G11B10; reduced HDR precision and missing alpha may affect DLSS-RR quality. Continuing.");
                 else
                     Require(settings.colorBufferFormat == RenderPipelineSettings.ColorBufferFormat.R16G16B16A16,
                         "RR requires an FP16 or R11G11B10 HDRP color buffer on the active pipeline asset.");
                 if (settings.postProcessSettings.bufferFormat == PostProcessBufferFormat.R11G11B10)
-                    Debug.LogWarning("[Glx.DLSSRR] HDRP post-processing buffer is R11G11B10; the RR source is quantized to 11/10-bit HDR and may lose alpha and precision. Continuing.");
+                    Debug.LogWarning("[Glx.DLSSRR][RR] HDRP post-processing buffer is R11G11B10; the RR source is quantized to 11/10-bit HDR and may lose alpha and precision. Continuing.");
                 else
                     Require(settings.postProcessSettings.bufferFormat == PostProcessBufferFormat.R16G16B16A16 ||
                         settings.postProcessSettings.bufferFormat == PostProcessBufferFormat.R32G32B32A32,
@@ -282,7 +282,7 @@ namespace Glx.DLSSRR.Editor
                 HostLogDirectory = Path.Combine(Application.temporaryCachePath, "GlxDLSSRR",
                     $"EditorHost-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}");
                 Directory.CreateDirectory(HostLogDirectory);
-                Debug.Log($"[Glx.DLSSRR] Editor RR host log directory: {HostLogDirectory}");
+                Debug.Log($"[Glx.DLSSRR][RR] Editor RR host log directory: {HostLogDirectory}");
 
                 void MeasureOutput(ScriptableRenderContext _, Camera rendered)
                 {
@@ -394,7 +394,7 @@ namespace Glx.DLSSRR.Editor
                             if (!backpressureWarned)
                             {
                                 backpressureWarned = true;
-                                Debug.LogWarning("[Glx.DLSSRR] Editor RR admission backpressure timed out; frame stays on Classic.");
+                                Debug.LogWarning("[Glx.DLSSRR][RR] Editor RR admission backpressure timed out; frame stays on Classic.");
                             }
                             return false;
                         }
@@ -431,7 +431,7 @@ namespace Glx.DLSSRR.Editor
                     Require(rejectedState.Availability != DlssRRAvailability.Faulted && !backend.HasActiveRegistration,
                         "RR resource registration did not complete." +
                         (string.IsNullOrEmpty(lastRejection) ? string.Empty : " Camera state: " + lastRejection));
-                    Debug.LogWarning($"[Glx.DLSSRR] Editor RR deferred to Classic fallback (registration pending): {lastRejection}");
+                    Debug.LogWarning($"[Glx.DLSSRR][RR] Editor RR deferred to Classic fallback (registration pending): {lastRejection}");
                     using (var standby = ClassicStandby(key)) while (standby.MoveNext()) yield return null;
                     yield break;
                 }
@@ -467,7 +467,7 @@ namespace Glx.DLSSRR.Editor
             {
                 var target = s_RRTargetSizeProperty != null ? (Vector2Int)s_RRTargetSizeProperty.GetValue(HDCamera.GetOrCreate(m_Camera))
                     : new Vector2Int(m_TargetWidth, m_TargetHeight);
-                Debug.Log($"[Glx.DLSSRR] Editor RR config: display=GameView output={m_TargetWidth}x{m_TargetHeight} input={target.x}x{target.y} " +
+                Debug.Log($"[Glx.DLSSRR][RR] Editor RR config: display=GameView output={m_TargetWidth}x{m_TargetHeight} input={target.x}x{target.y} " +
                     $"quality={m_Service.RequestedQuality} preset={m_Service.RequestedPreset}");
             }
 
@@ -505,7 +505,7 @@ namespace Glx.DLSSRR.Editor
                     m_TargetWidth = m_Camera.pixelWidth;
                     m_TargetHeight = m_Camera.pixelHeight;
                 }
-                Debug.Log($"[Glx.DLSSRR] Rebuilt RR resource generation for Game View/layout change; SDK session retained (generation {m_Generation}).");
+                Debug.Log($"[Glx.DLSSRR][RR] Rebuilt RR resource generation for Game View/layout change; SDK session retained (generation {m_Generation}).");
             }
 
             IEnumerator<object> DrainResources(DlssRREditorRegistrationBackend backend)

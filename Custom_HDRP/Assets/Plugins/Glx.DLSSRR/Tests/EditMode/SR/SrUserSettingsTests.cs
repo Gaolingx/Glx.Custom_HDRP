@@ -117,7 +117,7 @@ namespace Glx.DLSSRR.Tests.EditMode
             if (DlssSRServiceRegistry.Service != null)
                 Assert.Ignore("An SR provider is already registered in this test process.");
             LogAssert.Expect(LogType.Log,
-                "Streamline DLSS-SR follows the active HDRP pipeline asset enableDLSS; provider: not registered.");
+                "[Glx.DLSSRR][SR] Streamline DLSS-SR follows the active HDRP pipeline asset enableDLSS; provider: not registered.");
             DlssSRUserSettings.LogStatus();
             Assert.IsNull(DlssSRServiceRegistry.Service);
         }

@@ -170,7 +170,7 @@ namespace Glx.DLSSRR.Editor
                     s_SdkRetiredWithResidentNgx = status == UnavailableStatus &&
                         glx_rr_editor_host_rr_restart_with_resident_ngx_v2(generation, stopTicket) == 1;
                     if (s_SdkRetiredWithResidentNgx)
-                        Debug.Log("[Glx.DLSSRR] SDK stopped with only the verified RR-only NGX module still loaded; shared Streamline modules are no longer resident.");
+                        Debug.Log("[Glx.DLSSRR][RR] SDK stopped with only the verified RR-only NGX module still loaded; shared Streamline modules are no longer resident.");
                     else if (status != 0)
                         s_CleanupError = $"SDK unload verification returned {status}: {LastNativeErrorText()}";
                 }

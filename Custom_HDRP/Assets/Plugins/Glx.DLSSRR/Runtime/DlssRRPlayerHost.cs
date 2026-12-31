@@ -162,12 +162,12 @@ namespace Glx.DLSSRR.Runtime
             if (s_Runner != null) return;
             if (!PlatformSupported)
             {
-                Debug.Log("[Glx.DLSSRR] RR Player supervisor not started: requires Windows Player on D3D12.");
+                Debug.Log("[Glx.DLSSRR][RR] RR Player supervisor not started: requires Windows Player on D3D12.");
                 return;
             }
             if (!SupervisionPluginsPresent(out var missing))
             {
-                Debug.Log($"[Glx.DLSSRR] RR Player supervisor not started: missing {missing}; staying on Classic.");
+                Debug.LogWarning($"[Glx.DLSSRR][RR] RR Player supervisor not started: missing {missing}; staying on Classic.");
                 return;
             }
             var host = new GameObject("Glx DLSS-RR Player Host") { hideFlags = HideFlags.HideAndDontSave };
@@ -224,7 +224,7 @@ namespace Glx.DLSSRR.Runtime
             if (backend != null)
             {
                 try { backend.StopExecutionAdmission(); }
-                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR] Player host stop admission: " + error.Message); }
+                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR][RR] Player host stop admission: " + error.Message); }
             }
         }
 
@@ -335,7 +335,7 @@ namespace Glx.DLSSRR.Runtime
                 }
 
                 string reason = stopReason ?? sessionFailure?.Message ?? outerFailure?.Message ?? "complete";
-                Debug.Log($"[Glx.DLSSRR] Player RR logical session stopped: {reason} ({successfulFrames} RR frames).");
+                Debug.Log($"[Glx.DLSSRR][RR] Player RR logical session stopped: {reason} ({successfulFrames} RR frames).");
                 if (quitRequested)
                 {
                     quitDrained = true;
@@ -416,7 +416,7 @@ namespace Glx.DLSSRR.Runtime
 
         IEnumerator RunLogicalSession()
         {
-            Debug.Log("[Glx.DLSSRR] Player RR logical session attaching on joint Streamline session.");
+            Debug.Log("[Glx.DLSSRR][RR] Player RR logical session attaching on joint Streamline session.");
             state = "WaitingForCamera";
             double cameraDeadline = Time.realtimeSinceStartup + PlayerJointConstants.LogicalAttachTimeoutSeconds;
             while ((camera = Camera.main) == null || !camera.isActiveAndEnabled)
@@ -441,7 +441,7 @@ namespace Glx.DLSSRR.Runtime
             {
                 layoutDeferred = true;
                 stopReason = $"output {targetWidth}x{targetHeight} must be even and at least 64";
-                Debug.Log($"[Glx.DLSSRR] Player RR deferred to Classic: {stopReason}");
+                Debug.Log($"[Glx.DLSSRR][RR] Player RR deferred to Classic: {stopReason}");
                 yield break;
             }
             activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
@@ -490,7 +490,7 @@ namespace Glx.DLSSRR.Runtime
                     {
                         ++successfulFrames;
                         if (successfulFrames == 1)
-                            Debug.Log($"[Glx.DLSSRR] Player RR first frame delivered: frame={receipt.frame} " +
+                            Debug.Log($"[Glx.DLSSRR][RR] Player RR first frame delivered: frame={receipt.frame} " +
                                 $"target={receipt.target} boundary={receipt.boundary} preExposure={receipt.preExposure} reset={receipt.reset}");
                     }
                 }
@@ -518,7 +518,7 @@ namespace Glx.DLSSRR.Runtime
                         if (!backpressureWarned)
                         {
                             backpressureWarned = true;
-                            Debug.LogWarning("[Glx.DLSSRR] Player RR admission backpressure timed out; frame stays on Classic.");
+                            Debug.LogWarning("[Glx.DLSSRR][RR] Player RR admission backpressure timed out; frame stays on Classic.");
                         }
                         return false;
                     }
@@ -543,7 +543,10 @@ namespace Glx.DLSSRR.Runtime
                     Require(registrationGeneration != 0 && registrationTicket != 0 && registrationTarget != 0 &&
                         registrationCompleted >= registrationTarget && registrationCompleted != ulong.MaxValue,
                         "Invalid Player RR registration fence receipt.");
-                    Debug.Log($"[Glx.DLSSRR] Player RR registered viewport={cameraId} generation={registrationGeneration} " +
+                    var rrInput = ReadRRTargetSize(camera, targetWidth, targetHeight);
+                    Debug.Log($"[Glx.DLSSRR][RR] Player RR config: display=GameView output={targetWidth}x{targetHeight} " +
+                        $"input={rrInput.x}x{rrInput.y} quality={service.RequestedQuality} preset={service.RequestedPreset}");
+                    Debug.Log($"[Glx.DLSSRR][RR] Player RR registered viewport={cameraId} generation={registrationGeneration} " +
                         $"ticket={registrationTicket} target={registrationTarget} completed={registrationCompleted}");
                     break;
                 }
@@ -580,7 +583,7 @@ namespace Glx.DLSSRR.Runtime
                 backend.StopExecutionAdmission();
                 backend.AdmitPipelineFrame = _ => false;
                 try { backend.TrySubmitCancelledAllocationBoundary(); }
-                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR] Player RR fallback boundary: " + error.Message); }
+                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR][RR] Player RR fallback boundary: " + error.Message); }
                 double drainDeadline = Time.realtimeSinceStartup + PlayerJointConstants.LeaseRetirementTimeoutSeconds;
                 while ((backend.ExecutionAwaitingReceipt || backend.InFlightWindowCount != 0) &&
                     Time.realtimeSinceStartup < drainDeadline)
@@ -595,7 +598,7 @@ namespace Glx.DLSSRR.Runtime
                     }
                     catch (Exception error)
                     {
-                        Debug.LogWarning("[Glx.DLSSRR] Player RR drain receipt: " + error.Message);
+                        Debug.LogWarning("[Glx.DLSSRR][RR] Player RR drain receipt: " + error.Message);
                         break;
                     }
                     if (!backend.ExecutionAwaitingReceipt && backend.InFlightWindowCount == 0) break;
@@ -613,7 +616,7 @@ namespace Glx.DLSSRR.Runtime
                         }
                         catch (Exception error)
                         {
-                            Debug.LogWarning("[Glx.DLSSRR] Player RR registration drain: " + error.Message);
+                            Debug.LogWarning("[Glx.DLSSRR][RR] Player RR registration drain: " + error.Message);
                             break;
                         }
                         yield return null;
@@ -635,7 +638,7 @@ namespace Glx.DLSSRR.Runtime
                                 Require(lastWork == lastTarget && releaseTarget > lastBoundary &&
                                     releaseCompleted >= releaseTarget && releaseCompleted != ulong.MaxValue,
                                     "Player RR release receipt did not cover the final executed frame.");
-                                Debug.Log($"[Glx.DLSSRR] Player RR release/retirement verified: lastWork={lastWork} " +
+                                Debug.Log($"[Glx.DLSSRR][RR] Player RR release/retirement verified: lastWork={lastWork} " +
                                     $"target={releaseTarget} completed={releaseCompleted}");
                                 retired = true;
                                 break;
@@ -643,7 +646,7 @@ namespace Glx.DLSSRR.Runtime
                         }
                         catch (Exception error)
                         {
-                            Debug.LogWarning("[Glx.DLSSRR] Player RR retirement: " + error.Message);
+                            Debug.LogWarning("[Glx.DLSSRR][RR] Player RR retirement: " + error.Message);
                             break;
                         }
                         yield return null;
@@ -659,7 +662,7 @@ namespace Glx.DLSSRR.Runtime
                         try { discarded = backend.TryDiscardExecutionRegistration(); }
                         catch (Exception error)
                         {
-                            Debug.LogWarning("[Glx.DLSSRR] Player RR discard registration: " + error.Message);
+                            Debug.LogWarning("[Glx.DLSSRR][RR] Player RR discard registration: " + error.Message);
                             break;
                         }
                         if (!discarded) yield return null;
@@ -687,7 +690,7 @@ namespace Glx.DLSSRR.Runtime
                         if (endStatus != RRResult.Ok && endStatus != RRResult.Unavailable)
                         {
                             featureStoppedOk = false;
-                            Debug.LogWarning($"[Glx.DLSSRR] Player RR end_user_execution returned {endStatus}.");
+                            Debug.LogWarning($"[Glx.DLSSRR][RR] Player RR end_user_execution returned {endStatus}.");
                         }
                     }
                     if (featureStoppedOk)
@@ -704,7 +707,7 @@ namespace Glx.DLSSRR.Runtime
                                 if (stepError != null)
                                 {
                                     featureStoppedOk = false;
-                                    Debug.LogWarning("[Glx.DLSSRR] Player RR joint feature stop failed: " + stepError.Message);
+                                    Debug.LogWarning("[Glx.DLSSRR][RR] Player RR joint feature stop failed: " + stepError.Message);
                                     break;
                                 }
                                 if (!moved) break;
@@ -725,7 +728,7 @@ namespace Glx.DLSSRR.Runtime
             if (service != null)
             {
                 try { service.TryInstallBackend(new DlssRRPlayerHost.DeferredBackend(), out _); }
-                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR] Player RR deferred backend restore: " + error.Message); }
+                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR][RR] Player RR deferred backend restore: " + error.Message); }
             }
         }
 
@@ -757,8 +760,31 @@ namespace Glx.DLSSRR.Runtime
                 RrHostRetirementFence.Complete(srRetirementFence, false);
                 srRetirementFence = null;
             }
-            Debug.LogError("[Glx.DLSSRR] Player RR host failed: quarantined: " + reason);
-            Debug.LogError($"[Glx.DLSSRR] Player RR session quarantined (restart Player required): {reason}");
+            Debug.LogError($"[Glx.DLSSRR][RR] Player RR session quarantined (restart Player required): {reason}");
+        }
+
+        static Vector2Int ReadRRTargetSize(Camera target, int fallbackWidth, int fallbackHeight)
+        {
+            try
+            {
+                var hdType = Type.GetType("UnityEngine.Rendering.HighDefinition.HDCamera, Unity.RenderPipelines.HighDefinition.Runtime");
+                var prop = hdType?.GetProperty("RRTargetSize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (hdType != null && prop != null)
+                {
+                    foreach (var method in hdType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
+                    {
+                        if (method.Name != "GetOrCreate") continue;
+                        var parameters = method.GetParameters();
+                        if (parameters.Length == 2 && parameters[0].ParameterType == typeof(Camera) &&
+                            method.Invoke(null, new object[] { target, 0 }) is object hd &&
+                            prop.GetValue(hd) is Vector2Int size && size.x > 0 && size.y > 0)
+                            return size;
+                        break;
+                    }
+                }
+            }
+            catch (Exception) { }
+            return new Vector2Int(fallbackWidth, fallbackHeight);
         }
 
         static void ResetHDCamera(Camera target)
@@ -785,7 +811,7 @@ namespace Glx.DLSSRR.Runtime
             }
             catch (Exception error)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Player RR could not reset HDCamera: " + error.Message);
+                Debug.LogWarning("[Glx.DLSSRR][RR] Player RR could not reset HDCamera: " + error.Message);
             }
         }
 

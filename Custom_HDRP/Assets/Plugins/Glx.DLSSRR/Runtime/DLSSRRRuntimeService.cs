@@ -77,7 +77,7 @@ namespace Glx.DLSSRR.Runtime
             Action<string> log = null, string backendUnavailableReason = null)
         {
             this.backend = backend;
-            this.log = log ?? Debug.LogError;
+            this.log = log ?? Debug.LogWarning;
             this.backendUnavailableReason = backend != null ? null :
                 backendUnavailableReason ?? "RR plugin backend unavailable (W1); Classic fallback.";
             Support = new DlssRRSupport(DlssRRAvailability.Initializing, 0, string.Empty,
@@ -318,7 +318,7 @@ namespace Glx.DLSSRR.Runtime
                     return false;
                 }
                 checkedSupport = true;
-                if (code != 0) log($"[Glx.DLSSRR] support {code}: {detail}");
+                if (code != 0) log($"[Glx.DLSSRR][RR] support {code}: {detail}");
             }
             failureCode = Support.Code;
             reason = Support.Reason;
@@ -512,7 +512,7 @@ namespace Glx.DLSSRR.Runtime
                 if (settingsCode != 0)
                 {
                     settingsReason += $"; output={outputW}x{outputH} input={inputW}x{inputH} min={minW}x{minH} max={maxW}x{maxH}";
-                    log($"[Glx.DLSSRR] settings {settingsCode}: {settingsReason}");
+                    log($"[Glx.DLSSRR][RR] settings {settingsCode}: {settingsReason}");
                 }
             }
             failureCode = settingsCode;
@@ -569,7 +569,7 @@ namespace Glx.DLSSRR.Runtime
             }
             if (failureCode != 0 && availability != DlssRRAvailability.Ready &&
                 (s.Code != failureCode || s.Reason != reason))
-                log($"[Glx.DLSSRR] camera={cameraId} {failureCode}: {reason}");
+                log($"[Glx.DLSSRR][RR] Classic fallback for camera={cameraId} [{failureCode}]: {reason}");
             s.Reported = true;
             s.Availability = availability;
             s.Outcome = outcome;

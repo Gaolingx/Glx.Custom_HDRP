@@ -152,6 +152,7 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+        static readonly Glx.DLSSRR.Runtime.DlssLogGate s_RRBeforePostLogs = new Glx.DLSSRR.Runtime.DlssLogGate();
         DlssRRViewportDesc m_RREditorRegistrationViewport;
         RREditorStageRequest m_RREditorStageRequest;
         ulong m_RREditorAllocationLease, m_RREditorAllocationGeneration;
@@ -193,6 +194,8 @@ namespace UnityEngine.Rendering.HighDefinition
             stage.exposureProof = exposureProof;
             stage.executionReadback = editor.LiveExecution ? executionReadback : null;
             stage.allocationReadback = editor.LiveExecution ? null : editor.AllocationReadback;
+            uint warnViewportId = input.viewport.ViewportId;
+            string warnScope = $"rr-before-post:{warnViewportId}";
             stage.beforePost = (context, commands) =>
             {
                 if (exposureProof != null)
@@ -203,12 +206,17 @@ namespace UnityEngine.Rendering.HighDefinition
                             frame.PreExposure, frame.ExposureScale, witness.beforePostBound, witness.copiedSource,
                             witness.copiedDestination))
                     {
-                        Debug.Log($"[C5 Editor BeforePost] frame={frame.FrameIndex} rejected: bound exposure proof did not match.");
+                        string signature = witness == null ? "no-witness" : "proof-mismatch";
+                        s_RRBeforePostLogs.WarnScoped(false, warnScope, signature,
+                            $"Classic fallback (viewport={warnViewportId}): RR BeforePost exposure proof did not match; frame submission skipped.");
                         return false;
                     }
                 }
-                return editor.LiveExecution ? editor.TrySubmitExecution(context, commands, frame) :
+                bool submitted = editor.LiveExecution ? editor.TrySubmitExecution(context, commands, frame) :
                     editor.TrySubmitAllocation(context, commands, frame);
+                if (submitted)
+                    s_RRBeforePostLogs.Clear(warnScope);
+                return submitted;
             };
             return true;
         }

@@ -199,15 +199,15 @@ namespace Glx.DLSSRR.Editor
         {
             var follow = !DlssRRUserSettings.FollowPipelineAsset;
             if (!DlssRRUserSettings.SetFollowPipelineAsset(follow))
-                Debug.LogWarning("[Glx.DLSSRR] Follow Pipeline Asset saved, but the active runtime mode stayed unchanged (command-line configuration may lock it).");
+                Debug.LogWarning("[Glx.DLSSRR][RR] Follow Pipeline Asset saved, but the active runtime mode stayed unchanged (command-line configuration may lock it).");
             if (!follow)
             {
                 RequestStop("Follow Pipeline Asset disabled");
-                Debug.Log("[Glx.DLSSRR] RR is globally disabled in the Editor. Volume settings were not changed.");
+                Debug.Log("[Glx.DLSSRR][RR] RR is globally disabled in the Editor. Volume settings were not changed.");
                 return;
             }
             if (EditorApplication.isPlaying) StartIfAllowed();
-            else Debug.Log("[Glx.DLSSRR] RR follows the active HDRP pipeline asset.");
+            else Debug.Log("[Glx.DLSSRR][RR] RR follows the active HDRP pipeline asset.");
         }
 
         static bool InfoQueueLoggingForcedByCommandLine =>
@@ -239,7 +239,7 @@ namespace Glx.DLSSRR.Editor
             }
             catch (Exception error)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Could not apply InfoQueue logging setting: " + error.Message);
+                Debug.LogWarning("[Glx.DLSSRR][RR] Could not apply InfoQueue logging setting: " + error.Message);
             }
         }
 
@@ -283,12 +283,12 @@ namespace Glx.DLSSRR.Editor
             if (!DlssRRUserSettings.FollowPipelineAsset || !PipelineAllowsRR()) return;
             if (SessionState.GetBool(NativeSessionQuarantinedKey, false))
             {
-                Debug.LogWarning("[Glx.DLSSRR] Restart the Editor before using RR again: the previous native session did not retire safely.");
+                Debug.LogWarning("[Glx.DLSSRR][RR] Restart the Editor before using RR again: the previous native session did not retire safely.");
                 return;
             }
             if (Application.isBatchMode || SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Editor RR requires a graphical Windows D3D12 session (set Windows Graphics API to D3D12 or launch the Editor with -force-d3d12); falling back to Classic.");
+                Debug.LogWarning("[Glx.DLSSRR][RR] Editor RR requires a graphical Windows D3D12 session (set Windows Graphics API to D3D12 or launch the Editor with -force-d3d12); falling back to Classic.");
                 return;
             }
             var srHandoff = DlssSREditorHost.RrHandoffState;
@@ -299,33 +299,33 @@ namespace Glx.DLSSRR.Editor
             }
             if (srHandoff == SrTransitionState.UnknownOrFaulted)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Editor RR host not started: SR retirement could not be verified. Restart the Editor before switching features.");
+                Debug.LogWarning("[Glx.DLSSRR][RR] Editor RR host not started: SR retirement could not be verified. Restart the Editor before switching features.");
                 return;
             }
             var plugins = Path.Combine(Application.dataPath, "Plugins/Glx.DLSSRR/x86_64");
             foreach (var name in new[] { "GlxDLSSRREditorHost.dll", "sl.interposer.dll", "sl.common.dll", "sl.dlss_d.dll", "nvngx_dlssd.dll", "NvLowLatencyVk.dll" })
             {
                 if (File.Exists(Path.Combine(plugins, name))) continue;
-                Debug.LogWarning($"[Glx.DLSSRR] Missing {name} in the local RR plugin directory; falling back to Classic.");
+                Debug.LogWarning($"[Glx.DLSSRR][RR] Missing {name} in the local RR plugin directory; falling back to Classic.");
                 return;
             }
             var pipeline = ActivePipeline();
             if (!pipeline || !pipeline.currentPlatformRenderPipelineSettings.allowDLSSRayReconstruction ||
                 !pipeline.currentPlatformRenderPipelineSettings.allowDLSSRRPresent)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Active HDRP pipeline asset does not allow DLSS Ray Reconstruction and Present; falling back to Classic.");
+                Debug.LogWarning("[Glx.DLSSRR][RR] Active HDRP pipeline asset does not allow DLSS Ray Reconstruction and Present; falling back to Classic.");
                 return;
             }
             if (UnityEngine.FrameDebugger.enabled)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Frame Debugger is enabled; RR host cannot run and falls back to Classic. Close Frame Debugger and re-enter Play Mode.");
+                Debug.LogWarning("[Glx.DLSSRR][RR] Frame Debugger is enabled; RR host cannot run and falls back to Classic. Close Frame Debugger and re-enter Play Mode.");
                 return;
             }
             DLSSRRRuntimeService.EnsureEditorService();
             var service = DlssRRServiceRegistry.Service as DLSSRRRuntimeService;
             if (service == null)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Runtime RR service is unavailable; falling back to Classic.");
+                Debug.LogWarning("[Glx.DLSSRR][RR] Runtime RR service is unavailable; falling back to Classic.");
                 return;
             }
             var pipelineSettings = pipeline.currentPlatformRenderPipelineSettings;
@@ -340,7 +340,7 @@ namespace Glx.DLSSRR.Editor
                 pipelineSettings.dlssRRUseCustomContentProfile);
             if (service.RequestedMode != DlssRRRequestedMode.RayReconstruction)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Editor RR host not started: RR is not requested (a CLI mode lock or runtime override may block it).");
+                Debug.LogWarning("[Glx.DLSSRR][RR] Editor RR host not started: RR is not requested (a CLI mode lock or runtime override may block it).");
                 return;
             }
             var requirements = service.Support.Requirements;
@@ -353,8 +353,8 @@ namespace Glx.DLSSRR.Editor
                 bool faulted = RrHostRetirementFence.State == SrTransitionState.UnknownOrFaulted;
                 s_WaitingForSrRetirement = !faulted;
                 Debug.LogWarning(faulted
-                    ? "[Glx.DLSSRR] Editor RR host not started: the previous RR Streamline session retirement is faulted or unverified. Restart the Editor before retrying."
-                    : "[Glx.DLSSRR] Editor RR host not started: the previous Streamline session is still draining or its reservation is held.");
+                    ? "[Glx.DLSSRR][RR] Editor RR host not started: the previous RR Streamline session retirement is faulted or unverified. Restart the Editor before retrying."
+                    : "[Glx.DLSSRR][RR] Editor RR host not started: the previous Streamline session is still draining or its reservation is held.");
                 return;
             }
             ApplyNativeInfoQueueLogging(true);
@@ -424,12 +424,12 @@ namespace Glx.DLSSRR.Editor
             State = string.IsNullOrEmpty(Error) ? "Stopped" : "Failed";
             UnlockReload();
 
-            if (!string.IsNullOrEmpty(Error)) Debug.LogError("[Glx.DLSSRR] Editor RR host failed: " + Error);
-            else Debug.Log($"[Glx.DLSSRR] Editor RR host stopped after {SuccessfulFrames} successful RR frame(s).");
+            if (!string.IsNullOrEmpty(Error)) Debug.LogError("[Glx.DLSSRR][RR] Editor RR host failed: " + Error);
+            else Debug.Log($"[Glx.DLSSRR][RR] Editor RR host stopped after {SuccessfulFrames} successful RR frame(s).");
             if (s_QuitRequested)
             {
                 s_QuitRequested = false;
-                Debug.Log("[Glx.DLSSRR] Editor RR shutdown finished. Close the Editor again to quit.");
+                Debug.Log("[Glx.DLSSRR][RR] Editor RR shutdown finished. Close the Editor again to quit.");
             }
             if (s_ExitPlayRequested)
             {
@@ -438,7 +438,7 @@ namespace Glx.DLSSRR.Editor
                 {
                     if (CanStopAndExitPlayMode()) EditorApplication.ExitPlaymode();
                 }
-                else Debug.LogWarning("[Glx.DLSSRR] RR did not retire safely; automatic Play Mode exit was cancelled.");
+                else Debug.LogWarning("[Glx.DLSSRR][RR] RR did not retire safely; automatic Play Mode exit was cancelled.");
             }
             else if (s_StartAfterStop)
             {

@@ -151,7 +151,7 @@ namespace Glx.DLSSRR.Editor
             LogDirectory = Path.Combine(Application.temporaryCachePath, "GlxDLSSRR",
                 $"EditorJoint-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}");
             Directory.CreateDirectory(LogDirectory);
-            Debug.Log($"[Glx.DLSSRR] Editor joint Streamline host log directory: {LogDirectory}");
+            Debug.Log($"[Glx.DLSSRR][Joint] Editor joint Streamline host log directory: {LogDirectory}");
 
             int status;
             double stopDeadline = EditorApplication.timeSinceStartup + 5.0;
@@ -242,7 +242,7 @@ namespace Glx.DLSSRR.Editor
                 "Invalid joint SDK start fence receipt.");
             CheckNative(glx_rr_editor_host_present_candidate(generation), "joint Present candidate after SDK start");
             DeviceGeneration = generation;
-            Debug.Log($"[Glx.DLSSRR] Editor joint Streamline session started (DLSS + DLSS_RR): device={generation} sdkFence={startTarget}.");
+            Debug.Log($"[Glx.DLSSRR][Joint] Editor joint Streamline session started (DLSS + DLSS_RR): device={generation} sdkFence={startTarget}.");
         }
 
         static void Issue(IntPtr function, int id, ulong generation)

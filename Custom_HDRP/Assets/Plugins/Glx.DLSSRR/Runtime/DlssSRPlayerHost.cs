@@ -118,6 +118,7 @@ namespace Glx.DLSSRR.Runtime
         readonly SrApiResult m_Reason;
         readonly uint m_FeatureMajor, m_FeatureMinor, m_FeaturePatch;
         readonly Action<string> m_Log;
+        readonly DlssLogGate m_Logs = new DlssLogGate();
         readonly Dictionary<ulong, Entry> m_Entries = new Dictionary<ulong, Entry>();
         readonly Dictionary<ulong, Entry> m_ByResourceGeneration = new Dictionary<ulong, Entry>();
         Func<bool> m_PresentHealthProbe;
@@ -141,6 +142,13 @@ namespace Glx.DLSSRR.Runtime
         }
 
         internal bool RuntimeFaulted => m_RuntimeFaulted;
+        internal int SuccessfulFrames { get; private set; }
+
+        void LogWarningOnce(string scope, string message)
+        {
+            if (m_Logs.ShouldLog(scope, message))
+                m_Log(message);
+        }
         internal Func<bool> PresentHealthProbe { get => m_PresentHealthProbe; set => m_PresentHealthProbe = value; }
 
         internal static bool IsSessionFatalFault(in SrOutcomeSnapshot outcome) =>
@@ -194,13 +202,14 @@ namespace Glx.DLSSRR.Runtime
             try { status = NativeSR.glx_sr_get_optimal_settings_v1(m_SessionGeneration, in options, ref optimal); }
             catch (Exception error)
             {
-                m_Log("SR optimal query failed: " + error.Message);
+                LogWarningOnce("optimal", "SR optimal query failed: " + error.Message);
                 return new SrOptimalSize(0, 0, 0, 0, 0, 0, settings.Revision, SrApiResult.Unavailable);
             }
             if (status != SrApiResult.Ok ||
                 !NativeSR.SameHeader(optimal.header, NativeSR.Header<SrOptimalV1>()))
                 return new SrOptimalSize(0, 0, 0, 0, 0, 0, settings.Revision,
                     status == SrApiResult.Ok ? SrApiResult.InvalidState : status);
+            m_Logs.Clear("optimal");
             return new SrOptimalSize(optimal.optimalWidth, optimal.optimalHeight, optimal.minWidth, optimal.minHeight,
                 optimal.maxWidth, optimal.maxHeight, settings.Revision, SrApiResult.Ok);
         }
@@ -219,6 +228,7 @@ namespace Glx.DLSSRR.Runtime
                 if (!existing.Retiring && existing.Host.Accepting &&
                     existing.InputExtent == inputExtent && SameSettings(existing.Settings, in settings))
                 {
+                    m_Logs.Clear("viewport");
                     host = existing.Host;
                     return true;
                 }
@@ -238,7 +248,7 @@ namespace Glx.DLSSRR.Runtime
             try { status = NativeSR.glx_sr_reserve_viewport_v1(in request, ref reserved); }
             catch (Exception error)
             {
-                m_Log("SR viewport reservation failed: " + error.Message);
+                LogWarningOnce("viewport", "SR viewport reservation failed: " + error.Message);
                 return false;
             }
             if (status != SrApiResult.Ok || !NativeSR.SameHeader(reserved.header, NativeSR.Header<SrKeyV1>()) ||
@@ -246,7 +256,7 @@ namespace Glx.DLSSRR.Runtime
                 reserved.resourceGeneration != request.resourceGeneration || reserved.cameraId != request.cameraId ||
                 reserved.viewId != request.viewId || reserved.featureKind != 1 || reserved.viewportId == 0)
             {
-                m_Log($"SR viewport reservation rejected: {status}");
+                LogWarningOnce("viewport", $"SR viewport reservation rejected: {status}");
                 return false;
             }
 
@@ -259,7 +269,7 @@ namespace Glx.DLSSRR.Runtime
                 motion = CreateOwnedTexture(inputExtent.x, inputExtent.y, GraphicsFormat.R16G16_SFloat, "SR MotionVectors");
                 if (input == null || output == null || depth == null || motion == null)
                 {
-                    m_Log("SR viewport textures could not be created for the requested extent/format.");
+                    LogWarningOnce("viewport", "SR viewport textures could not be created for the requested extent/format.");
                     return false;
                 }
                 var textures = new SrOwnedViewportTextures(input, output, depth, motion);
@@ -272,12 +282,13 @@ namespace Glx.DLSSRR.Runtime
                 };
                 m_Entries.Add(mapKey, entry);
                 m_ByResourceGeneration.Add(reserved.resourceGeneration, entry);
+                m_Logs.Clear("viewport");
                 host = submission;
                 return true;
             }
             catch (Exception error)
             {
-                m_Log("SR viewport creation failed: " + error.Message);
+                LogWarningOnce("viewport", "SR viewport creation failed: " + error.Message);
                 return false;
             }
             finally
@@ -353,17 +364,19 @@ namespace Glx.DLSSRR.Runtime
                 return new SrOutcomeSnapshot(true, frame.FrameId, 0, SrHandoff.NotHanded, SrOutcome.Rejected,
                     SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Unavailable, 0);
             var outcome = entry.Host.SubmitFrame(in frame);
+            if (outcome.Handoff == SrHandoff.Handed && outcome.BatchId != 0 && outcome.Failure == SrApiResult.Ok)
+                SuccessfulFrames++;
             if (outcome.Outcome == SrOutcome.Faulted && outcome.Failure != SrApiResult.Ok)
             {
                 if (IsSessionFatalFault(in outcome))
                 {
                     m_RuntimeFaulted = true;
-                    m_Log($"SR runtime faulted ({outcome.Failure}); HDRP falls back to Classic on the next frame.");
+                    LogWarningOnce($"fault:{frame.ResourceGeneration}", $"SR runtime faulted ({outcome.Failure}); HDRP falls back to Classic on the next frame.");
                 }
                 else
                 {
                     entry.Retiring = true;
-                    m_Log($"SR viewport frame faulted ({outcome.Failure}); retiring the viewport and falling back to Classic.");
+                    LogWarningOnce($"fault:{frame.ResourceGeneration}", $"SR viewport frame faulted ({outcome.Failure}); retiring the viewport and falling back to Classic.");
                 }
             }
             return outcome;
@@ -378,19 +391,21 @@ namespace Glx.DLSSRR.Runtime
                     SrDisposition.None, SrSdkObservation.NoCall, SrApiResult.Unavailable, 0);
             var outcome = entry.Host.SubmitGraphFrame(in frame,
                 (callback, eventId, data) => commandBuffer.IssuePluginEventAndData(callback, eventId, data), out handed);
+            if (outcome.Handoff == SrHandoff.Handed && outcome.BatchId != 0 && outcome.Failure == SrApiResult.Ok)
+                SuccessfulFrames++;
             if (outcome.Outcome == SrOutcome.Faulted && outcome.Failure != SrApiResult.Ok)
             {
                 if (IsSessionFatalFault(in outcome))
                 {
                     m_RuntimeFaulted = true;
                     handed = false;
-                    m_Log($"SR runtime faulted ({outcome.Failure}); HDRP falls back to Classic on the next frame.");
+                    LogWarningOnce($"fault:{frame.ResourceGeneration}", $"SR runtime faulted ({outcome.Failure}); HDRP falls back to Classic on the next frame.");
                 }
                 else
                 {
                     entry.Retiring = true;
                     handed = false;
-                    m_Log($"SR viewport frame faulted ({outcome.Failure}); retiring the viewport and falling back to Classic.");
+                    LogWarningOnce($"fault:{frame.ResourceGeneration}", $"SR viewport frame faulted ({outcome.Failure}); retiring the viewport and falling back to Classic.");
                 }
             }
             return outcome;
@@ -426,16 +441,19 @@ namespace Glx.DLSSRR.Runtime
                 {
                     entry.RetireFaulted = true;
                     m_RuntimeFaulted = true;
-                    m_Log("SR viewport retirement threw: " + error.Message);
+                    LogWarningOnce("retire", "SR viewport retirement threw: " + error.Message);
                     continue;
                 }
                 if (status == SrApiResult.Ok)
+                {
+                    m_Logs.Clear("retire");
                     Remove(entry);
+                }
                 else if (status != SrApiResult.Pending && status != SrApiResult.Busy)
                 {
                     entry.RetireFaulted = true;
                     m_RuntimeFaulted = true;
-                    m_Log($"SR viewport retirement failed: {status}");
+                    LogWarningOnce("retire", $"SR viewport retirement failed: {status}");
                 }
             }
         }
@@ -647,12 +665,12 @@ namespace Glx.DLSSRR.Runtime
             if (s_Runner != null) return;
             if (!PlatformSupported)
             {
-                Debug.Log("[Glx.DLSSRR] SR Player supervisor not started: requires Windows Player on D3D12.");
+                DlssLog.Info(true, "SR Player supervisor not started: requires Windows Player on D3D12.");
                 return;
             }
             if (!PluginsPresent(out var missing))
             {
-                Debug.Log($"[Glx.DLSSRR] SR Player supervisor not started: missing {missing}; falling back to Classic.");
+                DlssLog.Warn(true, $"SR Player supervisor not started: missing {missing}; falling back to Classic.");
                 return;
             }
             var host = new GameObject("Glx DLSS-SR Player Host") { hideFlags = HideFlags.HideAndDontSave };
@@ -669,6 +687,8 @@ namespace Glx.DLSSRR.Runtime
         DlssSRRuntimeService service;
         bool quitRequested, quitDrained, s_SrFaulted;
         string state = "Idle";
+        readonly DlssLogGate m_Logs = new DlssLogGate();
+        static readonly DlssLogGate s_OpenLogs = new DlssLogGate();
 
         void Awake()
         {
@@ -707,15 +727,18 @@ namespace Glx.DLSSRR.Runtime
         }
 
         // Keep-running check once SR itself holds m_Reserved (NativeSR.BlocksRrHost is true by design while SR is open).
-        bool WantsSrKeepAlive()
+        string SrKeepAliveStopReason()
         {
-            if (s_SrFaulted || quitRequested) return false;
+            if (s_SrFaulted) return "session faulted";
+            if (quitRequested) return "application quit";
+            if (!DlssSRPlayerHost.ActivePipelineAllowsSR()) return "pipeline disabled DLSS Super Resolution";
+            if (PlayerStreamlineJointSession.Faulted) return "joint session faulted";
             var rrService = DlssRRServiceRegistry.Service as DLSSRRRuntimeService;
-            bool rrRequested = (rrService != null && rrService.RequestedMode == DlssRRRequestedMode.RayReconstruction) ||
-                DlssRRPlayerHost.ActivePipelineAllowsRR();
-            return DlssSRPlayerHost.ActivePipelineAllowsSR() && !PlayerStreamlineJointSession.Faulted &&
-                !rrRequested && !DlssRRPlayerHost.IsLogicalSessionActiveOrAttaching &&
-                RrHostRetirementFence.State == SrTransitionState.Ready;
+            if ((rrService != null && rrService.RequestedMode == DlssRRRequestedMode.RayReconstruction) ||
+                DlssRRPlayerHost.ActivePipelineAllowsRR()) return "RR requested";
+            if (DlssRRPlayerHost.IsLogicalSessionActiveOrAttaching) return "RR session active";
+            if (RrHostRetirementFence.State != SrTransitionState.Ready) return "retirement fence not ready";
+            return null;
         }
 
         IEnumerator Start()
@@ -759,10 +782,12 @@ namespace Glx.DLSSRR.Runtime
                 if (ensureError != null || PlayerStreamlineJointSession.Faulted ||
                     !PlayerStreamlineJointSession.IsReady(out ulong deviceGen))
                 {
-                    Debug.LogWarning("[Glx.DLSSRR] Player SR joint session not ready: " + (ensureError?.Message ?? "unavailable"));
+                    string ensureDetail = ensureError?.Message ?? "unavailable";
+                    m_Logs.WarnScoped(true, "joint-not-ready", ensureDetail, "Player SR joint session not ready: " + ensureDetail);
                     yield return new WaitForSecondsRealtime((float)PlayerJointConstants.HostRetryBackoffSeconds);
                     continue;
                 }
+                m_Logs.Clear("joint-not-ready");
 
                 state = "OpeningSession";
                 bool openedAndRegistered = false;
@@ -784,7 +809,9 @@ namespace Glx.DLSSRR.Runtime
                             DlssSRPlayerHost.SetActive(backend, service);
                             openedAndRegistered = true;
                             state = "Running";
-                            Debug.Log("[Glx.DLSSRR] Player SR logical session registered on joint Streamline session.");
+                            m_Logs.Clear("session-open");
+                        s_OpenLogs.Clear("open-throw");
+                        Debug.Log("[Glx.DLSSRR][SR] Player SR logical session registered on joint Streamline session.");
                         }
                         else
                         {
@@ -817,7 +844,7 @@ namespace Glx.DLSSRR.Runtime
                             EnterSrQuarantine($"SR session open returned {opened} with an unreleased native reservation.");
                             yield break;
                         }
-                        Debug.LogWarning($"[Glx.DLSSRR] Player SR session open returned {opened}; backing off.");
+                        m_Logs.WarnScoped(true, "session-open", opened.ToString(), $"Player SR session open returned {opened}; backing off.");
                         yield return new WaitForSecondsRealtime((float)PlayerJointConstants.HostRetryBackoffSeconds);
                     }
                 }
@@ -831,17 +858,26 @@ namespace Glx.DLSSRR.Runtime
                 }
 
                 state = "Running";
-                while (!quitRequested && !s_SrFaulted && WantsSrKeepAlive())
+                string keepAliveStop = null;
+                while (!quitRequested && !s_SrFaulted && (keepAliveStop = SrKeepAliveStopReason()) == null)
                 {
-                    if (service == null || !ReferenceEquals(DlssSRServiceRegistry.Service, service)) break;
+                    if (service == null || !ReferenceEquals(DlssSRServiceRegistry.Service, service))
+                    {
+                        keepAliveStop = "SR runtime service changed";
+                        break;
+                    }
                     yield return null;
                 }
+                if (quitRequested) keepAliveStop = "application quit";
+                else if (s_SrFaulted) keepAliveStop = "session faulted";
+                else if (keepAliveStop == null) keepAliveStop = "SR runtime service changed";
+                int closedFrames = backend?.SuccessfulFrames ?? 0;
                 backend?.MarkClosing();
                 var runningClose = CloseLogicalSession();
                 while (runningClose.MoveNext()) yield return runningClose.Current;
                 (runningClose as IDisposable)?.Dispose();
                 if (s_SrFaulted) break;
-                Debug.Log("[Glx.DLSSRR] Player SR logical session stopped on joint session.");
+                Debug.Log($"[Glx.DLSSRR][SR] Player SR logical session stopped on joint session: {keepAliveStop} ({closedFrames} SR frames).");
                 if (quitRequested)
                 {
                     FinishQuit();
@@ -872,7 +908,7 @@ namespace Glx.DLSSRR.Runtime
             }
             catch (Exception error)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Player SR session open threw: " + error.Message);
+                s_OpenLogs.WarnScoped(true, "open-throw", error.Message, "Player SR session open threw: " + error.Message);
                 return SrApiResult.Internal;
             }
             finally
@@ -892,12 +928,12 @@ namespace Glx.DLSSRR.Runtime
             var availability = queried == SrApiResult.Ok && support.featureKind == 1
                 ? (SrAvailability)support.availability : SrAvailability.Unavailable;
             var reason = queried == SrApiResult.Ok ? (SrApiResult)support.reasonCode : queried;
-            Debug.Log($"[Glx.DLSSRR] Player SR session opened: session={sessionState.sessionGeneration} " +
+            Debug.Log($"[Glx.DLSSRR][SR] Player SR session opened: session={sessionState.sessionGeneration} " +
                 $"device={sessionState.deviceGeneration} availability={availability} " +
                 $"sdk={support.sdkMajor}.{support.sdkMinor}.{support.sdkPatch}");
             createdBackend = new DlssSRHostBackend(sessionState.sessionGeneration, sessionState.deviceGeneration,
                 SrHostScope.AdmittedPlayer, availability, reason, support.sdkMajor, support.sdkMinor, support.sdkPatch,
-                message => Debug.LogWarning("[Glx.DLSSRR] " + message));
+                message => DlssLog.Warn(true, message));
             if (!DlssSRBackendRegistry.TryRegister(createdBackend, out createdService))
             {
                 createdService = null;
@@ -954,7 +990,7 @@ namespace Glx.DLSSRR.Runtime
                         catch (Exception error)
                         {
                             shutdownFailed = true;
-                            Debug.LogWarning("[Glx.DLSSRR] Player SR close exception: " + error.Message);
+                            Debug.LogWarning("[Glx.DLSSRR][SR] Player SR close exception: " + error.Message);
                             break;
                         }
                         if (!moved) break;
@@ -976,7 +1012,7 @@ namespace Glx.DLSSRR.Runtime
             if (!verified)
             {
                 s_SrFaulted = true;
-                Debug.LogError("[Glx.DLSSRR] Player SR session quarantined (restart Player required): " +
+                Debug.LogError("[Glx.DLSSRR][SR] Player SR session quarantined (restart Player required): " +
                     $"close receipt not verified (sessionClosed={sessionClosed}).");
             }
         }
@@ -988,7 +1024,7 @@ namespace Glx.DLSSRR.Runtime
             DlssSRPlayerHost.SetActive(null, null);
             backend = null;
             service = null;
-            Debug.LogError($"[Glx.DLSSRR] Player SR session quarantined (restart Player required): {reason}");
+            Debug.LogError($"[Glx.DLSSRR][SR] Player SR session quarantined (restart Player required): {reason}");
         }
 
         void FinishQuit()

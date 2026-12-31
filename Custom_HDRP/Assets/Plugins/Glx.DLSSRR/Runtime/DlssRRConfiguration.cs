@@ -90,7 +90,7 @@ namespace Glx.DLSSRR.Runtime
             valid &= Enum.IsDefined(typeof(DlssRRRequestedMode), m) && NativeRRConvert.OptionsValid(q, p);
             if (!valid)
             {
-                log("[Glx.DLSSRR] Invalid configuration; RR disabled");
+                log("[Glx.DLSSRR][RR] Invalid configuration; RR disabled");
                 lockMode = true;
                 m = DlssRRRequestedMode.Off;
                 q = DlssRRQualityMode.Quality;

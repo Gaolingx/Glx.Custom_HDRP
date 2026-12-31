@@ -51,6 +51,8 @@ namespace Glx.DLSSRR.Editor
         static string s_StopReason;
         static ulong s_Generation;
         static double s_RetryNotBefore;
+        static readonly DlssLogGate s_StartBlockerLogs = new DlssLogGate();
+        static readonly DlssLogGate s_FailureLogs = new DlssLogGate();
 
         public static bool Active => s_Running || s_Run != null || s_CleaningUp || s_OrphanCleanup != null;
         public static string State { get; private set; } = "Idle";
@@ -64,7 +66,7 @@ namespace Glx.DLSSRR.Editor
             CompilationPipeline.compilationStarted += _ => RequestStop("script compilation");
             EditorApplication.wantsToQuit += OnWantsToQuit;
             if (SessionState.GetBool(QuarantinedKey, false))
-                Debug.LogWarning("[Glx.DLSSRR] SR Editor host is disabled until the Editor restarts: the previous Streamline SR session did not retire safely.");
+                Debug.LogWarning("[Glx.DLSSRR][SR] SR Editor host is disabled until the Editor restarts: the previous Streamline SR session did not retire safely.");
             if (glx_sr_joint_active_session_v1(out ulong orphanSession, out ulong orphanDevice) == 0 && orphanSession != 0)
                 s_OrphanCleanup = CleanupOrphanedNativeSession(orphanSession, orphanDevice);
         }
@@ -148,7 +150,7 @@ namespace Glx.DLSSRR.Editor
             if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
             {
                 s_QuitRequested = false;
-                Debug.Log("[Glx.DLSSRR] Editor quit cancelled; SR host remains stopped.");
+                Debug.Log("[Glx.DLSSRR][SR] Editor quit cancelled; SR host remains stopped.");
                 return;
             }
             EditorApplication.Exit(0);
@@ -170,27 +172,38 @@ namespace Glx.DLSSRR.Editor
             if (Application.isBatchMode) return;
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Editor SR host requires D3D12; falling back to Classic.");
+                s_StartBlockerLogs.WarnScoped(true, "start-blocker", "d3d12",
+                    "Editor SR host requires D3D12; falling back to Classic.");
                 return;
             }
             if (!ActivePipelineAllowsSR() || RrHostRetirementFence.State != SrTransitionState.Ready) return;
-            if (SessionState.GetBool(QuarantinedKey, false) || NativeSR.BlocksRrHost) return;
+            if (SessionState.GetBool(QuarantinedKey, false))
+            {
+                s_StartBlockerLogs.WarnScoped(true, "start-blocker", "quarantined",
+                    "SR Editor host is disabled until the Editor restarts: the previous Streamline SR session did not retire safely.");
+                return;
+            }
+            if (NativeSR.BlocksRrHost) return;
             foreach (var name in PluginFiles)
             {
                 if (File.Exists(Path.Combine(PluginDirectory, name))) continue;
-                Debug.LogWarning($"[Glx.DLSSRR] Missing {name} in the local SR plugin directory; falling back to Classic.");
+                s_StartBlockerLogs.WarnScoped(true, "start-blocker", "missing:" + name,
+                    $"Missing {name} in the local SR plugin directory; falling back to Classic.");
                 return;
             }
             if (DlssSRServiceRegistry.Service != null)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Editor SR host not started: a Streamline SR runtime service is already registered.");
+                s_StartBlockerLogs.WarnScoped(true, "start-blocker", "service-registered",
+                    "Editor SR host not started: a Streamline SR runtime service is already registered.");
                 return;
             }
             if (UnityEngine.FrameDebugger.enabled)
             {
-                Debug.LogWarning("[Glx.DLSSRR] Frame Debugger is enabled; SR host cannot run and falls back to Classic.");
+                s_StartBlockerLogs.WarnScoped(true, "start-blocker", "frame-debugger",
+                    "Frame Debugger is enabled; SR host cannot run and falls back to Classic until Frame Debugger is closed.");
                 return;
             }
+            s_StartBlockerLogs.Clear("start-blocker");
             Error = null;
             s_StopReason = null;
             s_StopRequested = false;
@@ -216,7 +229,7 @@ namespace Glx.DLSSRR.Editor
                 try { moved = s_OrphanCleanup.MoveNext(); }
                 catch (Exception error)
                 {
-                    Debug.LogWarning("[Glx.DLSSRR] Orphan SR session cleanup after domain reload failed: " + error.Message);
+                    Debug.LogWarning("[Glx.DLSSRR][SR] Orphan SR session cleanup after domain reload failed: " + error.Message);
                     s_OrphanCleanup = null;
                     return;
                 }
@@ -231,7 +244,8 @@ namespace Glx.DLSSRR.Editor
                 catch (Exception error)
                 {
                     Error = error.ToString();
-                    Debug.LogError("[Glx.DLSSRR] Editor SR host coroutine failed: " + Error);
+                    if (s_FailureLogs.ShouldLog("failure", error.Message))
+                        Debug.LogError("[Glx.DLSSRR][SR] Editor SR host coroutine failed: " + Error);
                     s_Run = null;
                     s_RunIsCleanup = false;
                     if (!cleanupRun)
@@ -300,7 +314,8 @@ namespace Glx.DLSSRR.Editor
             if (failure != null)
             {
                 Error = failure.ToString();
-                Debug.LogError("[Glx.DLSSRR] Editor SR host failed: " + Error);
+                if (s_FailureLogs.ShouldLog("failure", failure.Message))
+                    Debug.LogError("[Glx.DLSSRR][SR] Editor SR host failed: " + Error);
                 s_StopRequested = true;
             }
         }
@@ -360,7 +375,7 @@ namespace Glx.DLSSRR.Editor
             NativeSR.glx_sr_query_support_v1(sessionGeneration, 1, ref support);
             var backend = new DlssSRHostBackend(sessionGeneration, deviceGeneration, SrHostScope.AdmittedEditor,
                 (SrAvailability)support.availability, (SrApiResult)support.reasonCode, support.sdkMajor, support.sdkMinor, support.sdkPatch,
-                message => Debug.LogWarning("[Glx.DLSSRR] " + message));
+                message => Debug.LogWarning("[Glx.DLSSRR][SR] " + message));
             var shutdown = backend.Shutdown((float)StopDeadlineSeconds);
             while (true)
             {
@@ -372,7 +387,7 @@ namespace Glx.DLSSRR.Editor
             if (!backend.SessionClosed) throw new InvalidOperationException("Orphan SR logical session did not close cleanly.");
             backend.Dispose();
             SessionState.EraseBool("Glx.DLSSSR.UnitySessionReserved");
-            Debug.Log("[Glx.DLSSRR] Closed the interrupted SR logical session after domain reload; joint Streamline session retained.");
+            Debug.Log("[Glx.DLSSRR][SR] Closed the interrupted SR logical session after domain reload; joint Streamline session retained.");
         }
 
         static IEnumerator Run()
@@ -393,7 +408,7 @@ namespace Glx.DLSSRR.Editor
             }
             finally { (joint as IDisposable)?.Dispose(); }
             s_Generation = EditorStreamlineJointSession.DeviceGeneration;
-            Debug.Log($"[Glx.DLSSRR] Editor SR opening logical session on joint Streamline session (device={s_Generation}).");
+            Debug.Log($"[Glx.DLSSRR][SR] Editor SR opening logical session on joint Streamline session (device={s_Generation}).");
 
             State = "OpeningSession";
             string engineVersion = Application.unityVersion;
@@ -425,23 +440,26 @@ namespace Glx.DLSSRR.Editor
             var availability = queried == SrApiResult.Ok && support.featureKind == 1
                 ? (SrAvailability)support.availability : SrAvailability.Unavailable;
             var reason = queried == SrApiResult.Ok ? (SrApiResult)support.reasonCode : queried;
-            Debug.Log($"[Glx.DLSSRR] Editor SR session opened: session={session.sessionGeneration} device={session.deviceGeneration} " +
+            Debug.Log($"[Glx.DLSSRR][SR] Editor SR session opened: session={session.sessionGeneration} device={session.deviceGeneration} " +
                 $"availability={availability} sdk={support.sdkMajor}.{support.sdkMinor}.{support.sdkPatch}");
 
             State = "Registering";
             var backend = new DlssSRHostBackend(session.sessionGeneration, session.deviceGeneration,
                 SrHostScope.AdmittedEditor, availability, reason, support.sdkMajor, support.sdkMinor, support.sdkPatch,
-                message => Debug.LogWarning("[Glx.DLSSRR] " + message));
+                message => Debug.LogWarning("[Glx.DLSSRR][SR] " + message));
             Require(DlssSRBackendRegistry.TryRegister(backend, out var service), "Streamline SR runtime service is already registered.");
             s_Backend = backend;
             s_Service = service;
             s_Running = true;
+            s_FailureLogs.Clear("failure");
             State = "Running";
-            Debug.Log("[Glx.DLSSRR] Editor SR host registered; SR follows the active HDRP pipeline asset enableDLSS.");
+            Debug.Log("[Glx.DLSSRR][SR] Editor SR host registered; SR follows the active HDRP pipeline asset enableDLSS.");
         }
 
         static IEnumerator CleanupCoroutine()
         {
+            string stopReason = string.IsNullOrEmpty(s_StopReason) ? "stopped" : s_StopReason;
+            int successfulFrames = s_Backend?.SuccessfulFrames ?? 0;
             bool shutdownFailed = false;
             bool hadBackend = s_Backend != null;
             if (s_Backend != null)
@@ -456,7 +474,7 @@ namespace Glx.DLSSRR.Editor
                     {
                         shutdownFailed = true;
                         Error = (Error ?? string.Empty) + " SR shutdown: " + error.Message;
-                        Debug.LogError("[Glx.DLSSRR] Editor SR host shutdown failed: " + error.Message);
+                        Debug.LogError("[Glx.DLSSRR][SR] Editor SR host shutdown failed: " + error.Message);
                         break;
                     }
                     if (!moved) break;
@@ -468,25 +486,25 @@ namespace Glx.DLSSRR.Editor
             if (s_Backend != null)
             {
                 try { s_Backend.Dispose(); }
-                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR] Editor SR backend dispose: " + error.Message); }
+                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR][SR] Editor SR backend dispose: " + error.Message); }
             }
             shutdownFailed |= !hadBackend && NativeSR.HasStaleReservation;
             if (shutdownFailed)
             {
                 SessionState.SetBool(QuarantinedKey, true);
                 Error ??= "SR retirement could not be verified; the native session is quarantined until Editor restart.";
-                Debug.LogWarning("[Glx.DLSSRR] " + Error);
+                Debug.LogWarning("[Glx.DLSSRR][SR] " + Error);
             }
             if (s_Service != null)
             {
                 try { s_Service.Dispose(); }
-                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR] Editor SR service dispose: " + error.Message); }
+                catch (Exception error) { Debug.LogWarning("[Glx.DLSSRR][SR] Editor SR service dispose: " + error.Message); }
                 s_Service = null;
             }
             s_Backend = null;
             State = string.IsNullOrEmpty(Error) ? "Stopped" : "Failed";
             if (string.IsNullOrEmpty(Error))
-                Debug.Log("[Glx.DLSSRR] Editor SR host stopped.");
+                Debug.Log($"[Glx.DLSSRR][SR] Editor SR host stopped after {successfulFrames} successful SR frame(s): {stopReason}.");
             else
                 s_RetryNotBefore = EditorApplication.timeSinceStartup + 2.0;
             s_StopRequested = false;
@@ -495,7 +513,7 @@ namespace Glx.DLSSRR.Editor
             s_CleaningUp = false;
             if (s_QuitRequested)
             {
-                Debug.Log("[Glx.DLSSRR] Editor SR shutdown finished; closing the Editor.");
+                Debug.Log("[Glx.DLSSRR][SR] Editor SR shutdown finished; closing the Editor.");
                 ScheduleEditorExit();
             }
             UnlockReload();
