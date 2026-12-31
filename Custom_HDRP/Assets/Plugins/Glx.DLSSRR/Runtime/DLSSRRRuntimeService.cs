@@ -410,26 +410,20 @@ namespace Glx.DLSSRR.Runtime
                 reason = "Invalid optimal size range";
                 return false;
             }
-            bool exactDlaa = mode == DlssRRQualityMode.DLAA &&
-                optimalWidth == outputWidth && optimalHeight == outputHeight;
-            if (!exactDlaa)
+            var rawForEven = new DlssResolutionRange(optimalWidth, optimalHeight,
+                Math.Max(minWidth, limits.MinWidth), Math.Max(minHeight, limits.MinHeight),
+                Math.Min(maxWidth, Math.Min(outputWidth, limits.MaxWidth)),
+                Math.Min(maxHeight, Math.Min(outputHeight, limits.MaxHeight)));
+            if (!DlssResolutionRules.TryNormalizeSoftwareDrsRange(in rawForEven, outputWidth, outputHeight, out var normalized))
             {
-                uint widthMin = Math.Max(minWidth, limits.MinWidth);
-                uint widthMax = Math.Min(maxWidth, Math.Min(outputWidth, limits.MaxWidth));
-                uint heightMin = Math.Max(minHeight, limits.MinHeight);
-                uint heightMax = Math.Min(maxHeight, Math.Min(outputHeight, limits.MaxHeight));
-                if (!DlssResolutionRules.TryResolveOptimalAxisEven(optimalWidth, widthMin, widthMax,
-                        Math.Min(outputWidth, limits.MaxWidth), out optimalWidth, out uint effectiveMaxWidth) ||
-                    !DlssResolutionRules.TryResolveOptimalAxisEven(optimalHeight, heightMin, heightMax,
-                        Math.Min(outputHeight, limits.MaxHeight), out optimalHeight, out uint effectiveMaxHeight))
-                {
-                    failureCode = (int)RRResult.InvalidArg;
-                    reason = "RR optimal size has no even dimensions within the allowed range";
-                    return false;
-                }
-                maxWidth = Math.Max(maxWidth, effectiveMaxWidth);
-                maxHeight = Math.Max(maxHeight, effectiveMaxHeight);
+                failureCode = (int)RRResult.InvalidArg;
+                reason = "RR optimal size has no even dimensions within the allowed range";
+                return false;
             }
+            optimalWidth = normalized.OptimalWidth;
+            optimalHeight = normalized.OptimalHeight;
+            maxWidth = Math.Max(maxWidth, normalized.MaxWidth);
+            maxHeight = Math.Max(maxHeight, normalized.MaxHeight);
             return true;
         }
 

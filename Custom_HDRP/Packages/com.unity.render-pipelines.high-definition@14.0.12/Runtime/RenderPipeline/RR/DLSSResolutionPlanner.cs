@@ -79,14 +79,16 @@ namespace UnityEngine.Rendering.HighDefinition
                         $"SDK code={failureCode} reason={reason} output={outputWidth}x{outputHeight} preset={selection.Preset}");
                 return false;
             }
-            var range = new DlssResolutionRange(optimalW, optimalH, minW, minH, maxW, maxH);
-            return TryPlanPinnedInput(in effective, outputWidth, outputHeight, in range, "RR", out plan);
+            var rawRange = new DlssResolutionRange(optimalW, optimalH, minW, minH, maxW, maxH);
+            return TryPlanCore(in effective, outputWidth, outputHeight, in rawRange, "RR", out plan);
         }
 
-        // Stages C-D for Streamline SR: the SR optimal query supplies the SDK range; the plan pins the input
-        // through software DRS exactly like RR.
         internal static bool TryPlanSR(in DlssResolutionSelection selection, uint outputWidth, uint outputHeight,
-            in DlssResolutionRange range, out DlssResolutionPlan plan)
+            in DlssResolutionRange rawRange, out DlssResolutionPlan plan) =>
+            TryPlanCore(in selection, outputWidth, outputHeight, in rawRange, "SR", out plan);
+
+        static bool TryPlanCore(in DlssResolutionSelection selection, uint outputWidth, uint outputHeight,
+            in DlssResolutionRange rawRange, string kind, out DlssResolutionPlan plan)
         {
             if (outputWidth == 0 || outputHeight == 0 ||
                 outputWidth > DlssResolutionRules.MaxOutputExtent || outputHeight > DlssResolutionRules.MaxOutputExtent)
@@ -95,28 +97,53 @@ namespace UnityEngine.Rendering.HighDefinition
                     $"output={outputWidth}x{outputHeight}");
                 return false;
             }
-            if (!DlssResolutionRules.TryMapSrQuality(selection.Preset, out _))
+            bool presetSupported = kind == "RR"
+                ? DlssResolutionRules.TryMapRrMode(selection.Preset, out _)
+                : DlssResolutionRules.TryMapSrQuality(selection.Preset, out _);
+            if (!presetSupported)
             {
                 plan = Reject(in selection, DlssResolutionRejectionCode.UnsupportedPreset,
-                    $"preset={(int)selection.Preset} kind=SR supported={SupportedPresets}");
+                    $"preset={(int)selection.Preset} kind={kind} supported={SupportedPresets}");
                 return false;
             }
-            if (!range.IsValid)
+            if (!TryResolveInput(in selection, outputWidth, outputHeight, in rawRange, kind,
+                    out var inW, out var inH, out var effectiveRange, out var rejection))
             {
-                plan = Reject(in selection, DlssResolutionRejectionCode.OptimalRejected,
-                    $"SDK range invalid; output={outputWidth}x{outputHeight} {DlssResolutionRules.DescribeRange(in range)}");
+                bool resolved = inW != 0 && inH != 0;
+                plan = new DlssResolutionPlan(selection, resolved ? effectiveRange : default, inW, inH, 0f, rejection);
                 return false;
             }
-            return TryPlanPinnedInput(in selection, outputWidth, outputHeight, in range, "SR", out plan);
+            if (!DlssResolutionRules.TrySoftwareDrsPin(outputWidth, outputHeight, inW, inH, out var percentage))
+            {
+                plan = Reject(in selection, DlssResolutionRejectionCode.NotPinnable,
+                    $"output={outputWidth}x{outputHeight} input={inW}x{inH}");
+                return false;
+            }
+            plan = new DlssResolutionPlan(selection, effectiveRange, inW, inH, percentage, DlssResolutionRejection.None);
+            return true;
         }
 
-        // Stage C shared by SR, RR and the editor panel: resolve the candidate input from the selection
-        // and validate it against the SDK allowed range.
         internal static bool TryResolveInput(in DlssResolutionSelection selection, uint outputWidth, uint outputHeight,
-            in DlssResolutionRange range, string kind, out uint inputWidth, out uint inputHeight,
-            out DlssResolutionRejection rejection)
+            in DlssResolutionRange rawRange, string kind, out uint inputWidth, out uint inputHeight,
+            out DlssResolutionRejection rejection) =>
+            TryResolveInput(in selection, outputWidth, outputHeight, in rawRange, kind,
+                out inputWidth, out inputHeight, out _, out rejection);
+
+        static bool TryResolveInput(in DlssResolutionSelection selection, uint outputWidth, uint outputHeight,
+            in DlssResolutionRange rawRange, string kind, out uint inputWidth, out uint inputHeight,
+            out DlssResolutionRange effectiveRange, out DlssResolutionRejection rejection)
         {
             inputWidth = inputHeight = 0;
+            if (!DlssResolutionRules.TryNormalizeSoftwareDrsRange(in rawRange, outputWidth, outputHeight, out effectiveRange))
+            {
+                bool rangeValid = rawRange.IsValid;
+                rejection = new DlssResolutionRejection(
+                    rangeValid ? DlssResolutionRejectionCode.InputOutOfRange : DlssResolutionRejectionCode.OptimalRejected,
+                    rangeValid
+                        ? $"output={outputWidth}x{outputHeight} input={rawRange.OptimalWidth}x{rawRange.OptimalHeight} {DlssResolutionRules.DescribeRange(in rawRange)}"
+                        : $"SDK range invalid; output={outputWidth}x{outputHeight} {DlssResolutionRules.DescribeRange(in rawRange)}");
+                return false;
+            }
             if (selection.Source == DlssResolutionMode.CustomScale)
             {
                 if (!DlssResolutionRules.IsValidScale(selection.Scale))
@@ -130,26 +157,16 @@ namespace UnityEngine.Rendering.HighDefinition
                 {
                     inputWidth = inputHeight = 0;
                     rejection = new DlssResolutionRejection(DlssResolutionRejectionCode.InputOutOfRange,
-                        $"output={outputWidth}x{outputHeight} scale={selection.Scale} input=0x0 {DlssResolutionRules.DescribeRange(in range)}");
+                        $"output={outputWidth}x{outputHeight} scale={selection.Scale} input=0x0 {DlssResolutionRules.DescribeRange(in effectiveRange)}");
                     return false;
                 }
                 return DlssResolutionRules.TryValidateRange(outputWidth, outputHeight, inputWidth, inputHeight,
-                    in range, selection.Preset, out rejection, selection.Scale);
+                    in effectiveRange, selection.Preset, out rejection, selection.Scale);
             }
             if (selection.Source == DlssResolutionMode.Preset)
             {
-                if (!DlssResolutionRules.TryResolveOptimalAxisEven(range.OptimalWidth, range.MinWidth, range.MaxWidth,
-                        outputWidth, out inputWidth, out var maxW) ||
-                    !DlssResolutionRules.TryResolveOptimalAxisEven(range.OptimalHeight, range.MinHeight, range.MaxHeight,
-                        outputHeight, out inputHeight, out var maxH))
-                {
-                    inputWidth = inputHeight = 0;
-                    rejection = new DlssResolutionRejection(DlssResolutionRejectionCode.InputOutOfRange,
-                        $"output={outputWidth}x{outputHeight} input={range.OptimalWidth}x{range.OptimalHeight} {DlssResolutionRules.DescribeRange(in range)}");
-                    return false;
-                }
-                var effectiveRange = new DlssResolutionRange(inputWidth, inputHeight,
-                    range.MinWidth, range.MinHeight, maxW, maxH);
+                inputWidth = effectiveRange.OptimalWidth;
+                inputHeight = effectiveRange.OptimalHeight;
                 return DlssResolutionRules.TryValidateRange(outputWidth, outputHeight, inputWidth, inputHeight,
                     in effectiveRange, selection.Preset, out rejection);
             }
@@ -158,24 +175,22 @@ namespace UnityEngine.Rendering.HighDefinition
             return false;
         }
 
-        static bool TryPlanPinnedInput(in DlssResolutionSelection effective, uint outputWidth, uint outputHeight,
-            in DlssResolutionRange range, string kind, out DlssResolutionPlan plan)
+        internal static bool TryVerifyPinnedInput(in DlssResolutionPlan plan, uint outputWidth, uint outputHeight,
+            uint resolvedWidth, uint resolvedHeight, out DlssResolutionRejection rejection)
         {
-            if (!TryResolveInput(in effective, outputWidth, outputHeight, in range, kind,
-                    out var inW, out var inH, out var rejection))
+            if (!plan.IsValid)
             {
-                bool resolved = inW != 0 && inH != 0;
-                plan = new DlssResolutionPlan(effective, resolved ? range : default, inW, inH, 0f, rejection);
+                rejection = plan.Rejection;
                 return false;
             }
-            if (!DlssResolutionRules.TrySoftwareDrsPin(outputWidth, outputHeight, inW, inH, out var percentage))
+            if (resolvedWidth != plan.InputWidth || resolvedHeight != plan.InputHeight)
             {
-                plan = Reject(in effective, DlssResolutionRejectionCode.NotPinnable,
-                    $"output={outputWidth}x{outputHeight} input={inW}x{inH}");
+                rejection = new DlssResolutionRejection(DlssResolutionRejectionCode.InputOutOfRange,
+                    $"output={outputWidth}x{outputHeight} input={resolvedWidth}x{resolvedHeight} {DlssResolutionRules.DescribeRange(plan.Range)}");
                 return false;
             }
-            plan = new DlssResolutionPlan(effective, range, inW, inH, percentage, DlssResolutionRejection.None);
-            return true;
+            return DlssResolutionRules.TryValidateRange(outputWidth, outputHeight, resolvedWidth, resolvedHeight,
+                in plan.Range, plan.Selection.Preset, out rejection);
         }
 
         internal static HDRenderPipeline.StreamlineSRRejection MapStreamlineSRRejection(DlssResolutionRejectionCode code)

@@ -182,11 +182,16 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
             Assert.AreEqual(plan.InputWidth, width);
             Assert.AreEqual(plan.InputHeight, height);
 
+            Assert.AreEqual(854u, plan.Range.MaxWidth);
             var rawRange = new DlssResolutionRange(853, 480, 853, 480, 853, 480);
             Assert.IsTrue(DLSSResolutionPlanner.TryPlanSR(in preset, 2560, 1440, in rawRange, out var srPlan), srPlan.Rejection.Detail);
             Assert.AreEqual(854u, srPlan.InputWidth);
             Assert.AreEqual(480u, srPlan.InputHeight);
             AssertPinnedSize(2560, 1440, srPlan);
+            Assert.IsTrue(srPlan.Range.IsValid);
+            Assert.IsTrue(DLSSResolutionPlanner.TryVerifyPinnedInput(in srPlan, 2560, 1440, 854, 480, out _));
+            Assert.IsTrue(DLSSResolutionPlanner.TryVerifyPinnedInput(in plan, 2560, 1440, 854, 480, out _));
+            Assert.IsFalse(DLSSResolutionPlanner.TryVerifyPinnedInput(in srPlan, 2560, 1440, 852, 480, out _));
 
             Assert.IsFalse(DLSSResolutionPlanner.TryResolveInput(in preset, 853, 1440, in rawRange, "RR",
                 out _, out _, out var rejection));

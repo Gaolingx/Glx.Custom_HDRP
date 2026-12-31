@@ -1304,11 +1304,11 @@ namespace UnityEngine.Rendering.HighDefinition
                     DlssResolutionRules.ToRrMode(plan.Selection.Preset),
                     out var width, out var height, out _, out _))
                 return default;
-            if (width != plan.InputWidth || height != plan.InputHeight)
+            if (!DLSSResolutionPlanner.TryVerifyPinnedInput(in plan, (uint)Mathf.Max(0, output.x), (uint)Mathf.Max(0, output.y),
+                    width, height, out var rrPinRejection))
             {
                 service.ReportCameraState(id, DlssRRActiveMode.Off, DlssRRAvailability.Unsupported,
-                    DlssRRExecutionOutcome.NotSubmitted, -1,
-                    $"RR planned input={plan.InputWidth}x{plan.InputHeight} but service returned input={width}x{height} for output={output.x}x{output.y}.");
+                    DlssRRExecutionOutcome.NotSubmitted, -1, rrPinRejection.Detail);
                 return default;
             }
 
@@ -1461,14 +1461,12 @@ namespace UnityEngine.Rendering.HighDefinition
             var handler = DynamicResolutionHandler.instance;
             handler.Update(resolved);
             var input = handler.ApplyScalesOnSize(output);
-            if ((uint)input.x != plan.InputWidth || (uint)input.y != plan.InputHeight ||
-                !DLSSPass.StreamlineSRInputInRange(input, in optimal))
+            if (!DLSSResolutionPlanner.TryVerifyPinnedInput(in plan, (uint)Mathf.Max(0, output.x), (uint)Mathf.Max(0, output.y),
+                    (uint)Mathf.Max(0, input.x), (uint)Mathf.Max(0, input.y), out var srPinRejection))
             {
                 DynamicResolutionHandler.ClearSelectedCamera();
                 DynamicResolutionHandler.UpdateAndUseCamera(camera, drs);
-                return RejectStreamlineSRResolution(hdCam, new DlssResolutionRejection(
-                    DlssResolutionRejectionCode.InputOutOfRange,
-                    $"output={output.x}x{output.y} input={input.x}x{input.y} {DlssResolutionRules.DescribeRange(in range)}"));
+                return RejectStreamlineSRResolution(hdCam, srPinRejection);
             }
             handler.runUpscalerFilterOnFullResolution = true;
             hdCam.streamlineSRRejectionDetail = string.Empty;

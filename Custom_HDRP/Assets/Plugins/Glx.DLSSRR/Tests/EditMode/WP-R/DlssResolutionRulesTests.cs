@@ -101,14 +101,19 @@ namespace Glx.DLSSRR.Tests.EditMode.WPR
 
         [TestCase(853u, 853u, 853u, 2560u, true, 854u, 854u)]
         [TestCase(1279u, 1278u, 1279u, 2560u, true, 1278u, 1279u)]
-        [TestCase(853u, 853u, 853u, 853u, false, 853u, 853u)]
-        public void ResolveOptimalAxisEvenFallsBackOnlyForSinglePointOddWithinHardMax(
-            uint value, uint min, uint max, uint hardMax, bool expected, uint expectedEven, uint expectedMax)
+        [TestCase(853u, 853u, 853u, 853u, false, 0u, 0u)]
+        public void NormalizeSoftwareDrsRangeIsIdempotentAndHandlesSinglePointOdd(
+            uint value, uint min, uint max, uint outputW, bool expected, uint expectedEven, uint expectedMax)
         {
-            Assert.AreEqual(expected, DlssResolutionRules.TryResolveOptimalAxisEven(value, min, max, hardMax,
-                out uint even, out uint effectiveMax));
-            Assert.AreEqual(expectedEven, even);
-            Assert.AreEqual(expectedMax, effectiveMax);
+            var raw = new DlssResolutionRange(value, 480, min, 480, max, 480);
+            Assert.AreEqual(expected, DlssResolutionRules.TryNormalizeSoftwareDrsRange(in raw, outputW, 1440,
+                out var normalized));
+            if (!expected) return;
+            Assert.AreEqual(expectedEven, normalized.OptimalWidth);
+            Assert.AreEqual(expectedMax, normalized.MaxWidth);
+            Assert.IsTrue(normalized.IsValid);
+            Assert.IsTrue(DlssResolutionRules.TryNormalizeSoftwareDrsRange(in normalized, outputW, 1440, out var twice));
+            Assert.AreEqual(normalized, twice);
         }
 
         static DlssResolutionRange Range320x180(uint optimalW = 1280, uint optimalH = 720,

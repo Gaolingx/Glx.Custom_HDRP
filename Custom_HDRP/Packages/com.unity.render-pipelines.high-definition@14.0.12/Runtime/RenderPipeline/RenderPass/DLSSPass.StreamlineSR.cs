@@ -350,10 +350,6 @@ namespace UnityEngine.Rendering.HighDefinition
             return true;
         }
 
-        internal static bool StreamlineSRInputInRange(Vector2Int size, in SrOptimalSize optimal) =>
-            size.x > 0 && size.y > 0 && (uint)size.x >= optimal.MinWidth && (uint)size.x <= optimal.MaxWidth &&
-            (uint)size.y >= optimal.MinHeight && (uint)size.y <= optimal.MaxHeight;
-
         static bool IsStreamlineSRStagingTarget(RTHandle handle, Vector2Int extent, GraphicsFormat format)
         {
             var texture = handle?.rt;
