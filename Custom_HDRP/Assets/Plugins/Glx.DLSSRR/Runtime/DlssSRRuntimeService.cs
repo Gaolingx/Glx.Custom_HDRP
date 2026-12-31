@@ -73,8 +73,7 @@ namespace Glx.DLSSRR.Runtime
                 return Rejected(settings.Revision, optimal.Reason);
             if (optimal.OptionsRevision != settings.Revision || optimal.MinWidth == 0 || optimal.MinHeight == 0 ||
                 optimal.MinWidth > optimal.Width || optimal.Width > optimal.MaxWidth || optimal.MaxWidth > settings.Width ||
-                optimal.MinHeight > optimal.Height || optimal.Height > optimal.MaxHeight || optimal.MaxHeight > settings.Height ||
-                (settings.Quality == SrQuality.DLAA && (optimal.MinWidth != settings.Width || optimal.MinHeight != settings.Height)))
+                optimal.MinHeight > optimal.Height || optimal.Height > optimal.MaxHeight || optimal.MaxHeight > settings.Height)
                 return Rejected(settings.Revision, SrApiResult.InvalidState);
             return optimal;
         }

@@ -88,9 +88,6 @@ bool validOptionsFields(const SrOptionsV1& options) noexcept
         !src.renderHeightMin || src.renderHeightMin > src.optimalRenderHeight ||
         src.optimalRenderHeight > src.renderHeightMax || src.renderHeightMax > options.outputHeight)
         return false;
-    if (options.quality == GLX_SR_QUALITY_DLAA &&
-        (src.renderWidthMin != options.outputWidth || src.renderHeightMin != options.outputHeight))
-        return false;
 
     dst = {dst.header, src.optimalRenderWidth, src.optimalRenderHeight, src.renderWidthMin,
         src.renderHeightMin, src.renderWidthMax, src.renderHeightMax};

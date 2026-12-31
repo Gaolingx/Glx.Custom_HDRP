@@ -64,7 +64,7 @@ namespace Glx.DLSSRR.Tests.EditMode
                 Assert.That(service.GetOptimalSettings(Request(quality: (SrQuality)99)).Reason, Is.EqualTo(SrApiResult.InvalidArgument));
                 Assert.That(backend.Queries, Is.Zero);
                 Assert.That(service.GetOptimalSettings(Request()).Width, Is.EqualTo(1280u));
-                Assert.That(service.GetOptimalSettings(Request(quality: SrQuality.DLAA)).Reason, Is.EqualTo(SrApiResult.InvalidState));
+                Assert.That(service.GetOptimalSettings(Request(quality: SrQuality.DLAA)).Reason, Is.EqualTo(SrApiResult.Ok));
                 backend.InvalidRange = true;
                 Assert.That(service.GetOptimalSettings(Request()).Reason, Is.EqualTo(SrApiResult.InvalidState));
             }

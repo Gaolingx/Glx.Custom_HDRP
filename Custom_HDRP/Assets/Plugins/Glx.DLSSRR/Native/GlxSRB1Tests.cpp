@@ -348,10 +348,11 @@ void optimalValidation()
     expectUnchanged(result, GLX_SR_INVALID_ARGUMENT, rejectResult);
     fixture.renderHeightMax = 810;
     input.quality = GLX_SR_QUALITY_DLAA;
-    expectUnchanged(result, GLX_SR_INVALID_ARGUMENT, rejectResult);
-    fixture.renderWidthMin = fixture.optimalRenderWidth = fixture.renderWidthMax = input.outputWidth;
-    fixture.renderHeightMin = fixture.optimalRenderHeight = fixture.renderHeightMax = input.outputHeight;
+    fixture.optimalRenderWidth = fixture.renderWidthMax = input.outputWidth;
+    fixture.optimalRenderHeight = fixture.renderHeightMax = input.outputHeight;
     CHECK(mapOptimalResult(fixture, input, result));
+    fixture.optimalRenderWidth = fixture.renderWidthMax + 1;
+    expectUnchanged(result, GLX_SR_INVALID_ARGUMENT, rejectResult);
 }
 
 void mockPreparation()

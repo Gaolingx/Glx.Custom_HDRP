@@ -199,6 +199,22 @@ namespace UnityEngine.Rendering.HighDefinition.Tests
         }
 
         [Test]
+        public void SrDlaaPinsFullOutputEvenWhenSdkMinIsBelowOutput()
+        {
+            var dlaaWindow = new DlssResolutionRange(2560, 1440, 2534, 1426, 2560, 1440);
+            var preset = new DlssResolutionSelection(DlssResolutionMode.Preset, DlssResolutionPreset.DLAA, 0f);
+            Assert.IsTrue(DLSSResolutionPlanner.TryPlanSR(in preset, 2560, 1440, in dlaaWindow, out var plan), plan.Rejection.Detail);
+            Assert.AreEqual(2560u, plan.InputWidth);
+            Assert.AreEqual(1440u, plan.InputHeight);
+            Assert.AreEqual(100f, plan.ForcedPercentage);
+            Assert.IsTrue(DLSSResolutionPlanner.TryVerifyPinnedInput(in plan, 2560, 1440, 2560, 1440, out _));
+
+            var custom = new DlssResolutionSelection(DlssResolutionMode.CustomScale, DlssResolutionPreset.DLAA, 0.5f);
+            Assert.IsFalse(DLSSResolutionPlanner.TryPlanSR(in custom, 2560, 1440, in dlaaWindow, out var rejected));
+            Assert.AreEqual(DlssResolutionRejectionCode.InputOutOfRange, rejected.Rejection.Code);
+        }
+
+        [Test]
         public void RrPresetReportsUnsupportedPresetAndSdkFailure()
         {
             var backend = new RangeBackend();
