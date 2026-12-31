@@ -1,7 +1,7 @@
 # 04 · DLSS Native 插件与 HDRP 桥接解耦清理 — 最终设计契约
 
-- 文档版本：`rev1`（**未提交工作区文档，待 Owner 签收；不是已验收基线**）
-- 代码基线：仓库 `E:\GitHub\Glx.Custom_HDRP`，分支 `main`，HEAD `3eb53467263f977111c52efde810052c3dd1151c`（`3eb5346`，`fix(dlss-rr): recover interrupted Editor retirement across domain reload`，本地提交、**未推送**）
+- 文档状态：设计契约终稿（单一终稿状态，作为后续代码实施与验收的唯一契约定义）
+- 代码基线：仓库 `E:\GitHub\Glx.Custom_HDRP`，分支 `main`。下文全部行号、行数、PE 导出表、`DllImport` 统计与测试基线均按当前工作区实测；与当前代码不一致时以实测代码为准并同步本文。
 - 工程与工具链：Unity 工程 `Custom_HDRP`（Unity `2022.3.62f1`，revision `4af31df58517`）；Windows x64 / D3D12；MSVC VS2022（v143）/ CMake；Streamline 锁版 `2.14.16` / NGX `310.9.16`
 - 姊妹文档：`HANDOFF.md`（同目录，只记录状态、证据索引、决策签收状态与执行入口；契约唯一定义只在本文件）
 - 参考讨论附件：`chat/大模型生成Rust比CPP可读性更好的原因.md`（只读输入，不参与契约定义；本文件 §3.1–§3.2 把其中的思想落成可机器检查的 C++ 条款）
@@ -32,7 +32,7 @@
 | 契约 ID | 名称 | 章节 | 核心约束摘要（详见对应章节） |
 |---|---|---|---|
 | `CL-GOV-01` | 契约唯一性与上游只读 | §0.1 | 单一定义、02/03 禁改、语义与结构分离、ID 命名空间 |
-| `CL-PRIO-01` | 现行有效契约优先级栈 | §0.2 | 2026-12-28 简化增补及 `78f321c`/`f7793c0`/`3eb5346` 对旧文的显式覆盖关系 |
+| `CL-PRIO-01` | 现行有效契约优先级栈 | §0.2 | 现行有效契约优先级栈（02/03 增补与既有行为修复对旧条款的显式覆盖关系） |
 | `CL-SCOPE-01` | 范围、非目标与预算保护 | §0.3 | 不改 ABI 二进制契约、不误删 Player 用导出、不消耗正式会话预算、不顺手关闭未结缺陷 |
 | `CL-DEP-01` | 分层依赖与程序集边界 | §2.1 | `Contracts ← Runtime ← HDRP` 单向 DAG；HDRP 程序集零 `DllImport`；禁止跨模块 `#include .cpp` 解内部函数 |
 | `CL-CPP-01` | C++17 方言与机器检查 | §3.1–3.2 | “C 接口 + RAII 内部实现”受限子集、参数四角色、单通道错误模型、`dialect.toml` + 检查器强制 |
@@ -44,7 +44,7 @@
 | `CL-NMOD-01` | RR/SR Native 核心模块边界 | §4.3–4.4 | RR SDK/ring/generation/allocation/retirement 模块职责；SR 真宿主与 stub 去双份实现 |
 | `CL-PINV-01` | P/Invoke 收口与 DTO 自检 | §5.1 | 原生声明只准出现在指定 Interop 文件、`Pack=8` 与 `Marshal.OffsetOf` 自动核验 |
 | `CL-SESS-01` | 会话级特性授权与协调 | §5.2 | 会话级开关/租约与相机帧 `SrFrameRoute` 分层；`DualFeatureCoordinator` 唯一帧内路由去重、不另造重复路由枚举 |
-| `CL-RET-01` | 退役栅栏与跨域恢复不变量 | §5.3 | 冻结 `3eb5346` 的 SessionState 键属主、`issueKind` 恢复序列与 `DrainingSafe` 语义 |
+| `CL-RET-01` | 退役栅栏与跨域恢复不变量 | §5.3 | 冻结的 `SessionState` 键属主、`issueKind` 恢复序列与 `DrainingSafe` 语义 |
 | `CL-RES-01` | 资源租约与双回执生命周期 | §5.4 | 录制完成 ≠ GPU 完成、release receipt → 销毁租约 → ACK → close、失败保留所有权 |
 | `CL-ROUTE-01` | 统一相机帧路由计划 | §6.1 | 每相机每帧不可变 `DlssCameraFramePlan` 两阶段快照、HDRP ActiveMode 权威、查询接口单一派生 |
 | `CL-BYP-01` | Bypass 掩码与模式矩阵解耦 | §6.2 | `DlssBypassMask` 集中表达 `C-MODE-01`/`SR-BYPASS-01`、散点收口、`RRBranchProbe` 退出路由判定 |
@@ -89,9 +89,9 @@
 | 优先级（高→低） | 依据 | 覆盖/修订的旧条款 | 仍不变的部分 |
 |---|---|---|---|
 | P1 | 02 DESIGN **2026-12-28 生产宿主简化增补**（[02] 行 1252–1279） | 强制签名 profile / 强制 `CertifyContent` 门禁 / Native SHA256 + WinVerifyTrust + trusted DLL 校验 / AppId 必须非空非 0 / 显式 Tools Present 许可开关与 `allowDLSSRRPresent=false` 默认 / 强制 `C-COV-01` fail-closed 资产认证 | 见下：现行配置与授权语义 |
-| P1 现行语义明细 | 同上 + `78f321c`（Play 切质量不重建 HDRP） | — | RR 只随活动 HDRP Asset `renderPipelineSettings.allowDLSSRayReconstruction`（默认 false）与 `allowDLSSRRPresent`（默认 true）、`dlssRRRenderScale`（默认 0.5，0=optimal）、`dlssRRPreset`（默认 Default）生效；优先级 `CLI lock > PlayerPrefs 本机覆盖 > pipeline asset > Off`；`Tools/DLSS-RR/Ray Reconstruction` 只有 `Follow Pipeline Asset`；Debug 窗口 `Tools/DLSS-RR/Ray Reconstruction/Debug Window`；Editor 走主窗口 Present/Present1/ResizeBuffers/ResizeBuffers1 转 SL common，Player 走 `GetSwapChain()`，不要求 Development build；可选内容 profile 支持 `DefaultProfileId = ulong.MaxValue` 合成默认 profile，`CertifyContent` 仅作可选清单核对；`-glxRR*` 仅隔离测试/诊断；Play Mode 质量切换不得改资产序列化默认值或重建管线实例 |
+| P1 现行语义明细 | 同上 + Play 切质量不重建 HDRP 的现行约束 | — | RR 只随活动 HDRP Asset `renderPipelineSettings.allowDLSSRayReconstruction`（默认 false）与 `allowDLSSRRPresent`（默认 true）、`dlssRRRenderScale`（默认 0.5，0=optimal）、`dlssRRPreset`（默认 Default）生效；优先级 `CLI lock > PlayerPrefs 本机覆盖 > pipeline asset > Off`；`Tools/DLSS-RR/Ray Reconstruction` 只有 `Follow Pipeline Asset`；Debug 窗口 `Tools/DLSS-RR/Ray Reconstruction/Debug Window`；Editor 走主窗口 Present/Present1/ResizeBuffers/ResizeBuffers1 转 SL common，Player 走 `GetSwapChain()`，不要求 Development build；可选内容 profile 支持 `DefaultProfileId = ulong.MaxValue` 合成默认 profile，`CertifyContent` 仅作可选清单核对；`-glxRR*` 仅隔离测试/诊断；Play Mode 质量切换不得改资产序列化默认值或重建管线实例 |
 | P1 | 03 DESIGN **2026-12-28 生产 SR 宿主简化增补**（[03] 行 991–1019）与 2026-12-29 `LogicalDxgi`/`BackingDxgi` + `mvecScale` 修复（[03-HO]） | SR 旧显式用户请求菜单、PlayerPrefs 请求键、`allowDLSSSRPresent`、`PresentPermissionOff`、`QueryStreamlineSRService`/`TryGetGraphCapability` 的 `Admitted` scope 相等门控；旧 NVUnityPlugin SR 后端（旧 NVUnityPlugin SR 已退役）；旧 C-JIT-01 “SR 保留 `mvScaleX=-width`/`invertYAxis=1`（NVIDIA 插件约定）”一行在新 SR 宿主上的适用 | SR 只随活动 HDRP Asset `dynamicResolutionSettings.enableDLSS`（默认 false）开启；保留 Camera DRS/DLSS 许可、三注入点、质量/preset、MV 帧设置与输出尺寸检查；Editor + Player 共用 `GLX_SR_HOST` 真 Native SR 宿主与 `DlssSRHostBackend`；`mvecScale=(1,1)`；底层 `GetDesc().Format` 填 tag；Release/ACK/Close 必须满足真实 fence 回执 |
-| P2 | `f7793c0`（GPU retirement 见证与回调隔离）与 `3eb5346`（跨域重载退役接续、孤儿预约恢复、`EditorResidentNgx` → `DrainingSafe`、RR/SR quarantine 键拆分） | 旧代码中“关会话即释放托管 RT / 回调不隔离 / 域重载后靠旧会话状态硬判 UnknownOrFaulted 卡死”的行为；`C-LIFE-01`/`SR-RETIRE-01` 在 Editor 跨域重载与驻留 NGX 场景的落地细化 | `C-LIFE-01` 的三态 handoff、绝不重发未知批次、真实 fence + 匹配世代 RELEASE/ACK、超时/`UINT64_MAX` 非成功；驻留 NGX 未证明退役前对 **SR** 仍保持安全阻断，但对 **RR** 允许重启（`DrainingSafe`） |
+| P2 | 现行退役与隔离行为 | 旧代码中“关会话即释放托管 RT / 回调不隔离 / 域重载后靠旧会话状态硬判 UnknownOrFaulted 卡死”的旧行为；`C-LIFE-01`/`SR-RETIRE-01` 在 Editor 跨域重载与驻留 NGX 场景的落地细化 | `C-LIFE-01` 的三态 handoff、绝不重发未知批次、真实 fence + 匹配世代 RELEASE/ACK、超时/`UINT64_MAX` 非成功；驻留 NGX 未证明退役前对 **SR** 仍保持安全阻断，但对 **RR** 允许重启（`DrainingSafe`）；GPU retirement 见证与回调隔离；跨域重载退役接续、孤儿预约恢复与 RR/SR quarantine 键拆分 |
 | P3 | 02/03 DESIGN 未被上述增补覆盖的冻结合同：`C-ABI-01`、`C-LIFE-01`、`C-STATE-01`、`C-MODE-01`、`C-MOD-01`、`C-RT-01..10`、`C-ORD-01`、`C-JIT-01`（RR 部分）、`C-FAIL-01`、`SR-LIFE-01`、`SR-RES-01`、`SR-CONST-01`、`SR-DRS-01`、`SR-HDRP-01`、`SR-BYPASS-01`、`SR-PASS-01`、`SR-ABI-01` | 任何 04 重构不得以结构清理为由修改其行为 | 全部原样保持 |
 | P4（开放偏离） | 03 2026-12-28 增补对 `SR-FAIL-01` 第 4 条的临时偏离：SR 帧成功判定仅基于外层 `slEvaluateFeature == eOk`（`CorrelatedSuccess` 仅代表外层结果） | `SR-FAIL-01` 原文中“必须有受支持的底层 NGX 布尔成功关联才能消费输出” | **`SR-FAIL-01` 仍 OPEN**。本任务保留偏离标注与“外层非 OK / 拒绝 → 抑制消费并回 Classic”的行为；不得在代码注释、HANDOFF 或验收结论中写成 `SR-FAIL-01` 已解决 |
 
@@ -100,65 +100,65 @@
 ### 0.3 范围、非目标与预算保护（CL-SCOPE-01）
 
 **范围内**：
-1. Native C++ 代码结构解耦：把约 4900 行的 `GlxDLSSRR.cpp` 与双份实现的 `GlxDLSSSR.cpp` 按模块纯搬移/收敛，统一头文件与 `editorPresent` 声明，消除测试 `#include "GlxDLSSRR.cpp"` 触碰匿名 namespace 的硬耦合（分阶段解耦，见 §4.3）。
+1. Native C++ 代码结构解耦：把约 4352 行的 `GlxDLSSRR.cpp` 与双份实现的 `GlxDLSSSR.cpp`（1682 行）按模块纯搬移/收敛，统一头文件与 `editorPresent` 声明，消除测试 `#include "GlxDLSSRR.cpp"` 触碰匿名 namespace 的硬耦合（分阶段解耦，见 §4.3）。
 2. C++ 接口与内部实现可读性：落地 `CL-CPP-01` 方言与 `dialect.toml` 机器检查，先约束新增/重写代码，再按文件收敛纯搬移豁免名单。
 3. 导出表面治理：用 `.def` 白名单取代散落的 `__declspec(dllexport)`，保证生产 DLL 导出集合精确可审计；按 `D-CL-*` 批准的清单清理孤儿导出与孤儿探针（同步清理 C# 调用与 `RuntimeW1Tests.cs`）。
-4. 托管桥接与生命周期收口：P/Invoke 声明集中、`SessionState` 键属主明确、`SessionFeatureGrant` 与 `CameraRouteMode` 术语分层、跨域退役恢复与租约释放保持 `3eb5346`/`f7793c0` 不变量。
+4. 托管桥接与生命周期收口：P/Invoke 声明集中、`SessionState` 键属主明确、`SessionFeatureGrant` 与 `CameraRouteMode` 术语分层、跨域退役恢复与租约释放保持既有不变量（§5.3）。
 5. HDRP 侧解耦：统一 `DlssCameraFramePlan` 路由快照、`DlssBypassMask` 旁路收口、`DLSSPass` facade 与 SR/RR 后端边界、格式三维表集中、Guide 模块职责分层；全部以行为等价为默认前提。
 6. 验证与协作工程化：统一 CMake 构建目录（同时产出两部署 DLL 并注册完整 CTest）、导出 diff 工具、资产字节快照保护、文件级独占的 subagent 并行波次与 `CL-B0`..`CL-B4` 屏障。
 
 **非目标（明确不做）**：
-- 不改任何现存 C ABI 导出符号的**拼写**、参数顺序、结构体字节布局、枚举数值、Render Event 偏移数值。`glx_rr_editor_host_*` 虽然名字带 `editor_host`，但 Player 宿主脚本直接调用其中 10 个导出、加上 `HDCamera` 曝光栅栏路径在 Player 共 12 个 `editor_host_*` 可达，且 Runtime `NativeRREditorHost` 类在主 DLL 上声明了 37 个（见 §1.2 与 `CL-EXP-01`），**不得改名或从 `GlxDLSSRR.dll` 剥离**。
+- 不改任何现存 C ABI 导出符号的**拼写**、参数顺序、结构体字节布局、枚举数值、Render Event 偏移数值。`glx_rr_editor_host_*` 虽然名字带 `editor_host`，但主 DLL `GlxDLSSRR.dll` 现仍导出 41 个 `glx_rr_editor_host_*`：Player 路径经 `NativeRREditorHost`（Player 下 Library = `GlxDLSSRR`）的 39 个 `glx_rr_editor_host_*` 声明加上 `HDCamera.cs` 的 2 个额外曝光栅栏声明（`stage_exposure_fence`/`exposure_fence_result`）全部可达，Editor 路径同一组声明改绑 `GlxDLSSRREditorHost.dll`（见 §1.2 与 `CL-EXP-01`），**不得改名或从 `GlxDLSSRR.dll` 剥离**。
 - 不借机修 `SR-FAIL-01`、不消除开发版 SDK 水印（544×13，7,072 px，占 3.0694%）造成的正式 B2/B3 / D10 历史 FAIL、不宣称解决硬件级 TDR/真实设备移除、不宣称解决 Nsight/RenderDoc 外部 hook 冲突。历史 FAIL 与 `PARTIAL` 水印记录原样保留。
 - 不在清理/冒烟测试中消耗正式预算会话（预算 `1 session / 128 frames / 16 evaluate` 与 B2 `1 / 2100 / 700` 属于正式验收会话，只走非预算的本地图形化验收与离线测试）。
 - 不提交/推送 Git，除非 Owner 当场明确指令（按 `CL-GIT-01`）；不改动 `PLAN/02/**`、`PLAN/03/**` 与 `chat/**`。
 
 ## 1. 现状审计与“为什么必须重构”的根因分析
 
-基线审计对象：HEAD `3eb5346`（2026-12-29）。以下均为实测代码/PE 事实，不是凭感觉描述“乱”。
+审计对象：当前工作区快照。以下均为实测代码/PE 事实，不是凭感觉描述“乱”。
 
 ### 1.1 代码规模与巨型文件耦合
 
 | 位置 | 实测规模/结构 | 直接后果 |
 |---|---|---|
-| `Native/GlxDLSSRR.cpp` | **4902 行**（约 230 KiB）：1–78 头与宏；79–491 全局状态（`Guard` 非递归锁 `:112`、`session` `:127`、`unityHost` `:210-321`）；493–678 helper；680–763 快照与 `UnityPluginLoad/Unload`；765–1055 `editorSdk`；1057–1081 witness 测试导出；1083–1321 `glx_rr_init`/`options`/`prepare`；1322–1528 `n3` 离线模型；1530–2681 `n4`（`SubmissionRing`、`GenerationHost`、`EditorRunBudget`）离线模型；2683–2824 witness 全局；2875–4354 `EditorRegistration`/`EditorInfoQueue`/`EditorAllocation`/retirement；4356–4617 witness 回调；4619–4902 DRED 与包装导出。`GLX_RR_DEV_HOST` 相关代码占文本约 **44%**，`GLX_RR_UNITY_HOST_WITNESS` 约 489 行 | 改一行 Editor 宿主代码要在 4900 行里翻找；离线 N3/N4 模拟模型与生产 Streamline 提交流程混在同一文件同一批全局变量名旁边，极易误调错模型（例如以为 `submit_frame` 是生产入口，实际它已断开生产提交环） |
-| `Native/GlxDLSSSR.cpp` | 约 **1972 行 / 85 KiB**；`#ifdef GLX_SR_HOST` 与 `#else` 下各写了一份完整 `extern "C"` 导出函数集（真实现 vs fail-closed stub） | 改签名或导出名要同时改两处，漏一处就是编译失败或 stub 行为漂移；`SR-FAIL-01` 外层 `eOk` 偏离没有单一显式标注点 |
-| `Native/EditorHostPresent.cpp`（592 行）与 `Native/PlayerHostPresent.cpp`（549 行） | `editorPresent` 系列 extern 声明被手抄 3 处：`GlxDLSSRR.cpp:48-54`、`GlxDLSSSR.cpp:500-505`、Present cpp 自身头部 | 声明漂移只能靠链接器/运行时兜底；RR 与 SR 两个 cpp 各自声明同一组函数 |
-| `Runtime/DlssRRDevelopmentProbe.cs` | 单文件同时包含：①**生产核心** `DlssRREditorRegistrationBackend`（约 `:199-798`，`HDCamera.cs:548` 直接用 `Glx.DLSSRR.Runtime.DlssRREditorRegistrationBackend`，`TrySubmitExecution` `:525-584` 做即时 `ExecuteCommandBuffer` 批提交，`TryFinishExecution` `:603-638` 维护 `executionStopped` latch）；②**N1 预检探针类** `DlssRRDevelopmentProbe`（类 `:28` `public sealed class`，经 `IN1Api` 接口调 6 个 `NativeRR` A 类核心导出 `glx_rr_init`/`glx_rr_set_d3d12_device`/`glx_rr_query_support`/`glx_rr_get_optimal_settings`/`glx_rr_get_last_error`/`glx_rr_shutdown`，本文件内 **0 个 `DllImport`**；`RuntimeW2aTests` 非 Explicit 测试用 `FakeN1` 纯内存 fake 调用，只有 Explicit `ReadsFixedSizeThroughActualBridgeWithoutProductionHandoff`（`:199`）用无参构造走真 `WindowsApi`，并经 `RuntimeW2aTests.cs:195` 调 `GlxDLSSRRN3Live` 的 `glx_n3_optimal_test_device`） | 按文件名把 `DlssRRDevelopmentProbe.cs` 当“测试探针”删掉或排除，会直接炸掉生产 Editor/Player RR 注册与执行；反之想清理探针又不敢动这个文件 |
+| `Native/GlxDLSSRR.cpp` | **4352 行**（205,452 字节，约 201 KiB）：1–70 头、跨模块声明与 `static_assert`；72–202 全局结构（`Guard` 非递归锁 `:106`、`Session` `:120`、`Viewport`、`Status`）；203–341 `UnityDeviceHost`（`:203-299`，含 DRED）与 `EditorInfoQueueReport`；342–707 设备事件回调与 helper、`UnityPluginLoad/Unload`（`:636`/`:657`）；708–1037 `EditorSdkSession`（`:716`）、SDK 生命周期与联合会话导出（`editorSdkRenderEvent` `:798`、`glx_rr_present_common_health_v1` `:1026`）；1038–1216 helper/`options`/`prepare`；1217–1424 `n3` 离线模型；1425–2616 `n4`（`EditorRunBudget` `:1529`、`SubmissionRing` `:1721`、`GenerationHost` `:2192` 等）；2617–4271 `EditorRegistration`/`EditorAllocation`/票据/批处理与 retirement 导出；4272–4352 保留导出与 DRED。当前源码不含 legacy 基础导出、`glx_rr_editor_host_force_reset`、witness 块（约 489 行）与 dev host 探针开关 | 改一行 Editor 宿主代码仍要在 4300 余行里翻找；离线 N3/N4 模拟模型与生产 Streamline 提交流程仍混在同一文件同一批全局变量名旁边，极易误调错模型 |
+| `Native/GlxDLSSSR.cpp` | **1682 行**（72,482 字节，约 71 KiB）：`GLX_SR_TEST_MAPPINGS_ONLY` 纯 CPU 映射区（229–310）与 `#ifdef GLX_SR_HOST` / `#else` 下两份完整 `extern "C"` 导出函数集（真实现 311–1567，fail-closed stub 1568–1681）；当前导出 18 个 `glx_sr_*_v1`（含 `glx_sr_joint_active_session_v1`，不含 `glx_sr_force_reset_v1`，无 `GLX_SR_UNITY_RETIREMENT_WITNESS` 分支） | 改签名或导出名仍要同时改两处，漏一处就是编译失败或 stub 行为漂移；`SR-FAIL-01` 外层 `eOk` 偏离仍没有单一显式标注点 |
+| `Native/EditorHostPresent.cpp`（601 行）与 `Native/PlayerHostPresent.cpp`（567 行） | `editorPresent` 桥不再由 SR/RR cpp 各处手抄：6 个函数（`arm`/`state`/`openSdkCommon`/`closeSdkCommon`/`stop`/`health`）声明在 `GlxDLSSRR.cpp:40-46`，定义在 `EditorHostPresent.cpp:492`；Editor/Player 两侧共用 `PresentTargetSelector.h`（51 行，Present1 候选选举与空闲重绑，配 `PresentSelectorTests.cpp` 49 行）。仍无单一共享头文件 | `editorPresent` 声明虽已减到一处前置声明，但仍未形成 `PresentBridge.h` 单源；Editor 与 Player 各有一份 Present 钩子实现，任何行为调整必须双份同步 |
+| `Runtime/DlssRRExecutionBackend.cs` | 719 行，仅含**生产执行后端** `Glx.DLSSRR.Runtime.DlssRREditorRegistrationBackend`（`public sealed`，`:8`；嵌套 `ExecutionStage : uint { User = 4 }` `:48`、`BeginExecution(ulong)` `:50`、`OwnsExecutionViewport` `:133`、`TrySubmitExecution` `:370`、`TryFinishExecution` `:436`）。`HDCamera.cs:548` 直接引用该类。该文件不含任何 N1 探针类/`IN1Api` | 该文件是 Editor/Player RR 生产执行后端，绝不能按“测试探针”删除 |
 | `Runtime/DualFeatureCoordinator.cs`（215 行） | 同时放 3 个共享枚举、`RrHostRetirementFence`（跨域 SessionState 状态机）与 `DualFeatureCoordinator`（帧内路由去重） | 名字让人误以为它只是 SR/RR 路由协调器，漏看它里面还握着跨域 `RrHostRetirementFence`（且私有字段名被测试反射钉住） |
 
 ### 1.2 导出接口膨胀与孤儿 / 半孤儿生态（实测数字）
 
-- 源码共 **178 个** `extern "C"` 导出符号，全部靠 `__declspec(dllexport)` 溢出到 DLL；两个部署 DLL 实测分别导出 **85** 与 **86** 个符号（精确构成见 §3.4.1）。在对应库名上被非测试 C# `DllImport` 声明覆盖的导出数为：`GlxDLSSRR.dll` **80** 个、`GlxDLSSRREditorHost.dll` **15** 个；其余为 Unity 插件入口、测试 pin / Explicit 夹具引用或零引用孤儿（候选 Bundle 见 §7.2，处置全部经 `D-CL` 裁决，绝不按前缀猜测删除）。
-- 两个部署 DLL 都包含 `glx_rr_editor_host_*`：`GlxDLSSRR.dll` 85 个导出、`GlxDLSSRREditorHost.dll` 86 个导出（唯一差集是 `glx_rr_editor_host_rr_restart_with_resident_ngx_v2`）。Player 宿主脚本（`DlssRRPlayerHost.cs` 与 `DlssSRPlayerHost.cs`）直接调用 **10 个** `glx_rr_editor_host_*`（经 `NativeRREditorHost` 绑定 `GlxDLSSRR.dll`），加上 `HDCamera.cs` 曝光栅栏链路在 Player `User` 阶段也会调用的 `stage_exposure_fence` 与 `exposure_fence_result`（`observation_event` 已在 10 个内），Player 路径共 **12 个** `editor_host_*` 可达；而 Runtime 程序集 `NativeRREditorHost` 类自身声明了 **37 个** `editor_host_*` 导入（Library = `GlxDLSSRR`），Editor/Player 业务均可经它调主 DLL，因此**绝不能把 `editor_host_*` 前缀当 Editor 专属从主 DLL 剥离**。
-- `x86_64/` 下共 **11 个 git 跟踪的 DLL**（及 11 个 `.meta`）：4 个 Glx DLL（两个主 DLL + 探针 `GlxDLSSRRN0Probe.dll`（16 导出）与 `GlxDLSSRRN0SLDiagnostic.dll`（14 导出））+ 7 个 Streamline/NGX 运行库（`sl.common.dll`、`sl.dlss.dll`、`sl.dlss_d.dll`、`sl.interposer.dll`、`nvngx_dlss.dll`、`nvngx_dlssd.dll`、`NvLowLatencyVk.dll`）。11 个 `.meta` 中 10 个为 `Any: enabled 1, Editor: enabled 0, isPreloaded: 0`（含两个主 DLL，Editor 中经 `DllImport` 按需解析工作正常），**唯一例外是 `GlxDLSSRRN0SLDiagnostic.dll.meta:22` 为 `Editor: enabled 1`**——这会使它被纳入 Editor 原生插件加载集，即使没有任何测试用到它。
-- C# 侧非测试 `DllImport` 属性共 **116 个 = 102 个 Glx 原生库导入 + 14 个 Win32 导入**：102 个 Glx 导入分布在 `NativeRR.cs` 63、`NativeSR.cs` 17、`Editor/DlssRREditorHost.cs` 中 14 个（`GlxDLSSRREditorHost`）、`Editor/DlssSREditorHost.cs` 中 7 个（`GlxDLSSRREditorHost`）、`DlssRRLocalAcceptance.cs` 1（`GlxDLSSRREditorHost`）；14 个 Win32 导入为 `user32.dll` 13 个 + `kernel32.dll` 1 个（全在 Editor 宿主脚本中，不属于本插件 C++ ABI）。另外 HDRP `HDCamera.cs:553-560` 用全限定名 `[System.Runtime.InteropServices.DllImport]` 藏了 4 个曝光 fence 声明（普通 grep `\[DllImport` 搜不到）。测试侧另有 `RuntimeW2aTests` 1 个、`N3UnityPreflightTests` 80 个、`N0EventProbeTests` 26 个 `DllImport`。
-- **Editor 双 DLL 静态全局态并存地雷（实测代码事实）**：`Editor/DlssRREditorHost.cs` 同时调用 `NativeRREditorHost.*` **12 处**（Library = `GlxDLSSRR.dll`）与本文件 14 个本地 `DllImport`（Library = `GlxDLSSRREditorHost.dll`）；`Editor/DlssSREditorHost.cs` 同时调用 `NativeSR.*` **9 处**（Library = `GlxDLSSRR.dll`）与本文件 7 个 Glx 本地 `DllImport`（Library = `GlxDLSSRREditorHost.dll`）。由于两个 DLL 各自编译了一份 `GlxDLSSRR.cpp` 静态全局（`unityHost`、`session`、`editorSdk` 各有两份互不相通的内存实例），同一个导出符号名在不同 Library 下读写的是**不同的全局状态对象**。因此 P/Invoke 收口（`CL-PINV-01`）**只准搬声明位置、绝不改变任何声明的 Library 库名归属**，也禁止把 `GlxDLSSRREditorHost` 上的本地 `DllImport` 直接替换成 `NativeRR`/`NativeRREditorHost` 上绑定 `GlxDLSSRR` 的同名方法。
+- 两部署 DLL 实测（Python PE 解析）各导出 **66** 与 **67** 个符号，均含 2 个 Unity 入口、18 个 `glx_sr_*_v1`、41（Player）/42（EditorHost）个 `glx_rr_editor_host_*` 与 5 个基础 `glx_rr_*`（`glx_rr_get_last_error`、`glx_rr_get_host_device_generation`、`glx_rr_get_optimal_settings`、`glx_rr_get_optimal_settings_range`、`glx_rr_present_common_health_v1`；精确构成见 §3.4.1），仍全部靠 `__declspec(dllexport)` 溢出（`.def` 白名单未落地）。按编译平台解析 `Library` 后，非测试 C# `DllImport` 完整覆盖两个 DLL 的全部 `glx_*` 导出：Player 构建 `GlxDLSSRR` 64/64（余 2 个 Unity 入口未导入），Editor 构建 `GlxDLSSRREditorHost` 65/65（余 2 个 Unity 入口）。源码与部署 DLL 中不存在 legacy 基础导出、`glx_rr_editor_host_force_reset`、`glx_sr_force_reset_v1`、`glx_sr_test_stage_retirement` 与 witness `glx_rr_test_*`。
+- 两个部署 DLL 都包含 `glx_rr_editor_host_*`：`GlxDLSSRR.dll` 41 个、`GlxDLSSRREditorHost.dll` 42 个（唯一差集是 `glx_rr_editor_host_rr_restart_with_resident_ngx_v2`，现由 `GLX_RR_UNITY_HOST` 下的 `GLX_RR_EDITOR_HOST` 编译，见 `GlxDLSSRR.cpp:935`）。`Runtime/NativeRR.cs:96` 的 `NativeRREditorHost` 类声明 44 个导入（39 个 `glx_rr_editor_host_*` + 5 个基础 `glx_rr_*`），Library 按平台条件选择（`UNITY_EDITOR_WIN` → `GlxDLSSRREditorHost`，否则 `GlxDLSSRR`）；Player 构建再叠加 `HDCamera.cs:553-560` 的 2 个额外曝光栅栏声明（`stage_exposure_fence`/`exposure_fence_result`）即覆盖主 DLL 全部 41 个 `editor_host_*`，Editor 构建同一组声明改绑 `GlxDLSSRREditorHost`。因此**绝不能把 `editor_host_*` 前缀当 Editor 专属从主 DLL 剥离**。
+- `x86_64/` 下共 **9 个 git 跟踪的 DLL**（及 9 个 `.meta`）：2 个自研 DLL（两个主 DLL）+ 7 个 Streamline/NGX 运行库（`sl.common.dll`、`sl.dlss.dll`、`sl.dlss_d.dll`、`sl.interposer.dll`、`nvngx_dlss.dll`、`nvngx_dlssd.dll`、`NvLowLatencyVk.dll`）。`x86_64/` 不含任何探针 DLL。当前 9 个 `.meta` 全部为 `isPreloaded: 0, Any: enabled 1, Editor: enabled 0`。当前部署 DLL SHA256：`GlxDLSSRR.dll` = `01a8569b49765b945ddc388e4e0bf49c3de236042a94c4fc6e9bbb136b6b89e4`，`GlxDLSSRREditorHost.dll` = `34e8c558807c0c2268a3befcc3ab305701fd1a0975e60a01c5ef8f23c08ecafd`。
+- C# 侧非测试 `DllImport` 属性共 **113 个 = 95 个 Glx 原生库导入 + 18 个 Win32 导入**：`Runtime/NativeRR.cs` 44（全在 `NativeRREditorHost` 类：39 个 `editor_host_*` + 5 个基础 `glx_rr_*`）、`Runtime/NativeSR.cs` 18（17 个 `glx_sr_*` 声明 + 1 个 `EntryPoint = "glx_sr_session_open_v1"` 映射，覆盖 18 个 SR 导出）、`Editor/DlssRREditorHost.Native.cs` 20（14 Glx + 6 `user32.dll`）、`Editor/DlssSREditorHost.cs` 14（8 Glx + 6 `user32.dll`）、`Editor/EditorStreamlineJointSession.cs` 17（11 Glx + 6 `user32.dll`）；18 个 Win32 导入全部是 `user32.dll`。两运行时类的 Library 按平台选择（`NativeSR` 用 `UNITY_EDITOR` → `GlxDLSSRREditorHost`，否则 `GlxDLSSRR`；`NativeRREditorHost` 用 `UNITY_EDITOR_WIN`），Editor 文件夹本地导入全部固定 `GlxDLSSRREditorHost`。`Editor/DlssRREditorHost.cs`、`DlssRREditorHost.Recovery.cs`、`DlssRREditorHost.Session.cs` 已无 `DllImport`。另 HDRP `HDCamera.cs:553-560` 用全限定名 `[System.Runtime.InteropServices.DllImport]` 藏了 4 个曝光 fence 声明（`UNITY_EDITOR_WIN` → `GlxDLSSRREditorHost`，否则 `GlxDLSSRR`；普通 grep `\[DllImport` 搜不到）。测试侧 `DllImport` 现为 **0 个**。
+- **Editor/Player 分库绑定**：Editor 构建下 `NativeRREditorHost`、`NativeSR`、`HDCamera` 的 4 个曝光声明与 `Editor/*.cs` 的本地 `DllImport` 全部绑定 `GlxDLSSRREditorHost.dll`；Player 构建下全部绑定 `GlxDLSSRR.dll`。两个 DLL 各自编译一份 `GlxDLSSRR.cpp` 静态全局（`unityHost`、`session`、`editorSdk` 各自独立），因此 P/Invoke 收口（`CL-PINV-01`）**只准搬声明位置，绝不改变任何声明的 Library 取值、平台条件编译分支或 EntryPoint**。
 
 ### 1.3 程序集与程序集名硬编码耦合（托管层根因）
 
 1. **`Editor/*.cs` 没有 asmdef**：`Assets/Plugins/Glx.DLSSRR/Editor/` 下所有脚本被编进预定义程序集 **`Assembly-CSharp-Editor-firstpass`**（已用 `RrRetirementRecoveryTests.cs:32` 的 `Type.GetType("Glx.DLSSRR.Editor.DlssSREditorHost, Assembly-CSharp-Editor-firstpass", true)` 实测通过以及 `Runtime/DlssSRRuntimeService.cs:8` 的 `[assembly: InternalsVisibleTo("Assembly-CSharp-Editor-firstpass")]` 双向证实）。
-2. **跨 asmdef 只能字符串反射**：`Glx.DLSSRR.EditModeTests` 是 asmdef 程序集，无法引用预定义程序集 `Assembly-CSharp-Editor-firstpass`，因此 `RuntimeW1Tests.cs:435`、`SrHostSubmissionTests.cs:75`、`SrExecutionTests.cs:425`、`RrRetirementRecoveryTests.cs:32` 共 **5 处**硬编码 `"Assembly-CSharp-Editor-firstpass"` 字符串做 `Type.GetType` + 反射调属性/方法。任何给 Editor 文件夹加 asmdef 或改命名空间的“顺手清理”，都会让这些测试在运行时抛异常（编译器完全不报错）。
-3. **历史测试路径/程序集名残留**：旧文档/旧脚本里曾引用 `Glx.DLSSRR.N3PreflightTests` 程序集名和 `Tests/PlayMode/SR/` 路径——**两者在当前仓库都已不存在**（`N3UnityPreflightTests.cs` 在 `Glx.DLSSRR.PlayModeTests.dll` 内，namespace `Glx.DLSSRR.Tests.PlayMode`；`Tests/PlayMode/SR/` 目录不存在；`PLAN/03` 仓库内也没有 `validation/` 目录，原始证据在外置 `E:\DLSSSR-Evidence`）。本设计所有测试定位以真实 asmdef 与文件存在性为准。
+2. **跨 asmdef 只能字符串反射**：`Glx.DLSSRR.EditModeTests` 是 asmdef 程序集，无法引用预定义程序集 `Assembly-CSharp-Editor-firstpass`，因此 `RuntimeW1Tests.cs:410`、`SrHostSubmissionTests.cs:75`、`SrExecutionTests.cs:425`、`RrRetirementRecoveryTests.cs:32` 共 **4 处**硬编码 `"Assembly-CSharp-Editor-firstpass"` 字符串做 `Type.GetType` + 反射调属性/方法。任何给 Editor 文件夹加 asmdef 或改命名空间的“顺手清理”，都会让这些测试在运行时抛异常（编译器完全不报错）。
+3. **测试路径与程序集定位**：测试位于 `Tests/EditMode/**` 与 `Tests/PlayMode/**`；仓库中不存在 `Glx.DLSSRR.N3PreflightTests` 程序集、`Tests/PlayMode/SR/` 目录，`PLAN/03` 仓库内也没有 `validation/` 目录（原始证据在外置 `E:\DLSSSR-Evidence`）。本设计所有测试定位以真实 asmdef 与文件存在性为准。
 
 ### 1.4 离线 C++ 测试通过 `#include .cpp` 焊死内部实现
 
-实测共 **4 处** C++ 源文件 `#include` 其它 `.cpp`：`GlxRRN2Tests.cpp:3`、`GlxRRN3Tests.cpp:2`、`spike/N3UnityPreflight.cpp:17` 包含 `GlxDLSSRR.cpp`（前两者访问匿名命名空间内的 `options`、`prepare`、`n3`、`n4` 符号）；第 4 处 `GlxSRB1Tests.cpp:4` 在 `#define GLX_SR_TEST_MAPPINGS_ONLY` 下 `#include "GlxDLSSSR.cpp"`（只取 `GlxDLSSSR.cpp:238-496` 的纯 CPU 映射 helper，同时该测试 target 已链接 `Glx.DLSSRR.Native` 调真 `glx_sr_*_v1` 导出）。这导致：①把两个 cpp 拆成多文件会让相关 CTest 可执行目标与 spike target 立刻无法编译；②测试把整份 cpp 重编一遍且自己内嵌一份全局状态，与链接真 DLL 的行为未必一致；③不敢把内部函数拆到独立头文件。§4.3.2 与 §4.4.2 给出对应解耦方案（SR 侧已有 `GLX_SR_TEST_MAPPINGS_ONLY` 天然裁剪线，拆出纯 CPU 映射模块最容易）。
+实测共 **3 处** C++ 源文件 `#include` 其它 `.cpp`：`GlxRRN2Tests.cpp:3`、`GlxRRN3Tests.cpp:2` 包含 `GlxDLSSRR.cpp`（访问匿名命名空间内的 `options`、`prepare`、`n3`、`n4` 符号）；第 3 处 `GlxSRB1Tests.cpp:4` 在 `#define GLX_SR_TEST_MAPPINGS_ONLY` 下 `#include "GlxDLSSSR.cpp"`（只取 `GlxDLSSSR.cpp:229-310` 的纯 CPU 映射 helper，同时该测试 target 已链接 `Glx.DLSSRR.Native` 调真 `glx_sr_*_v1` 导出）。全仓不存在其它 `#include .cpp`。这导致：①把两个 cpp 拆成多文件会让相关 CTest 可执行目标立刻无法编译；②测试把整份 cpp 重编一遍且自己内嵌一份全局状态，与链接真 DLL 的行为未必一致；③不敢把内部函数拆到独立头文件。§4.3.2 与 §4.4.2 给出对应解耦方案（SR 侧已有 `GLX_SR_TEST_MAPPINGS_ONLY` 天然裁剪线，拆出纯 CPU 映射模块最容易）。
 
 ### 1.5 构建目录分裂与测试基线混淆（已实证的流程痛点）
 
-- 仓库外 Temp 现有构建目录各缺一半：`Temp/glx-lifecycle-native` 跑 13 个 CTest，但 `GLX_RR_BUILD_UNITY_HOST=OFF`（它的 `GlxDLSSRR.dll` 根本不是可部署的 Unity 桥 DLL）；`Temp/glx-sr-fix-build-1798479192` 构建了两个部署 DLL，但没有 `CTestTestfile.cmake`（不能跑测试）。已于本轮 DESIGN 阶段在全新外部目录验证统一 CMake 配置可同时产出两个导出集合精确为 85/86 的部署 DLL 并通过 13/13 CTest（见 §10.2 `V-BUILD`）。
-- 测试基线里“历史已知失败”与“当前真实失败”不是同一组：旧资料把 `SrB1Tests.ColdNativeAbiRejectsWithoutIssuingSessionViewportOrTicket` 和 `RuntimeW2aTests.ReadsFixedSizeThroughActualBridgeWithoutProductionHandoff` 记作基线失败，但它们现在已标 `[Explicit]`，在全量非 Explicit 跑测里被跳过。当前全量 EditMode（556 case）真实失败是 §10.2 `V-EM` 列出的 2 项（`SrHostSubmissionTests.HdrpExecutionCoreFailsClosedOnPartialLeaseBindingFailure` 与包内 `HDCameraTests.TestCameraRelativeRendering`），且 `[Explicit]` 的 `UnresolvedStreamlineOwnershipSurvivesActualEditorDomainReload` 有进程历史顺序敏感性。
+- `Native/CMakeLists.txt` 无任何 `option()`，两个部署 DLL 与全部离线测试目标**无条件构建**；当前 `add_test` 共 **15** 项（`SRB1Offline`、`PresentSelectorOffline`、`N2Offline`、`N3Offline` 及 11 个 N3/N4/W2b/WARP 用例），Release 外部目录实测 CTest 15/15。统一 `V-BUILD` 只需传入 `STREAMLINE_INCLUDE_DIR` 与 `UNITY_PLUGIN_API_DIR` 两个 `-D`。
+- 全量 EditMode 实测（2026-12-31 10:02:51Z，PLAN/10 证据 `EditMode_final.xml`）：`total="598" passed="591" failed="1" skipped="6"`，唯一失败为既有环境性基线 `UnityEngine.Rendering.HighDefinition.Tests.HDCameraTests.TestCameraRelativeRendering`（批处理 EditMode 下 HDRP 管线未初始化 NRE）。插件当前 `[Explicit]` 用例共 5 个（`SrB1Tests.cs:144`、`SrHostSubmissionTests.cs:22,874`、`RuntimeW1Tests.cs:401`、`CameraRegressionTests.cs:94`）。
 - 外部工具抓帧（Nsight Graphics / RenderDoc / OBS）与 Present 观察桥互斥：桥 arm 失败时返回 `GLX_RR_E_UNAVAILABLE`（外部 hook 占用 DXGI Present），本地开发/验收期间与宿主 Present 桥存在已知互斥，未闭合为缺陷，清理必须如实记录而不得掩盖。
 
 ### 1.6 根因归纳（对应后续章节设计手段）
 
 | 根因 | 表现 | 对应解耦设计 |
 |---|---|---|
-| 缺少物理模块边界与单一内部头 | 4902 行 cpp 混杂 N3/N4 离线模型、生产宿主、witness、生命周期；Present 声明抄 3 遍 | §4 `CL-LOCK-01`/`CL-PBRIDGE-01`/`CL-NMOD-01` 纯搬移拆分 + `src/` 内部头 |
-| 导出无白名单、探针不进隔离区 | 178 导出无 `.def`；probe DLL `.meta` Editor 自动加载；B1/C 类孤儿无人敢删 | §3.4 `CL-EXP-01` `.def` 白名单 + §7 `CL-PROBE-01` 探针闭包与 `D-CL` 决策 |
+| 缺少物理模块边界与单一内部头 | 4352 行 cpp 仍混杂 N3/N4 离线模型、生产宿主、Editor 生命周期；`editorPresent` 声明虽只在前置声明与 Present cpp 定义各一处，仍无单一共享头 | §4 `CL-LOCK-01`/`CL-PBRIDGE-01`/`CL-NMOD-01` 纯搬移拆分 + `src/` 内部头 |
+| 导出无白名单、隔离规则待守护 | 66/67 导出仍无 `.def`；`x86_64/` 仅 9 DLL 且 `.meta` 全部 `Editor:0`，不存在探针 DLL、legacy 导出或 witness 导出 | §3.4 `CL-EXP-01` `.def` 白名单；§7 `CL-PROBE-01` 探针/witness 隔离防回归 |
 | 语言间常量/状态多点手写 | Event ID 偏移 `+1..+7`、typeless backing DXGI 9/33/39/53 vs typed 10/34/41/54、D3D12 state `0x8/0x40/0xC0/0x800` 分散多处 | §3.5 `CL-EVT-01` 常量单源 + §6.5 `CL-FMT-01` JSON → C++/C# 同源生成 |
-| 托管程序集与 P/Invoke 边界松散 | Editor 进 predefined assembly 引发反射；HDRP 内嵌 4 个 `DllImport`；测试文件藏生产后端 | §2 `CL-DEP-01` + §5.1 `CL-PINV-01` 收口 + 文件归位（`CL-PROBE-01`） |
+| 托管程序集与 P/Invoke 边界松散 | Editor 进 predefined assembly 引发反射；HDRP 内嵌 4 个曝光 fence `DllImport`；Editor 侧 Glx 导入分散在 3 个 Editor 文件 | §2 `CL-DEP-01` + §5.1 `CL-PINV-01` 收口 |
 | 多时间尺度状态被一个布尔名掩盖 | RR candidate / active / submission 三态不同步导致 candidate 失败后 Mixed GI 闪烁风险 | §6.1 `CL-ROUTE-01` 三态显式快照 + §6.2 `CL-BYP-01` 掩码 1:1 映射（不改真值） |
 | 并行开发与验证无唯一 owner / 屏障门 | 多 agent 同改 `DLSSPass.cs`/`HDCamera.cs`/`CMakeLists.txt`、污染 `.meta`/资产、旧 XML 误判通过 | §8 `CL-PAR-01`、§9 `CL-BAR-01`、§10 `CL-VAL-01` 机器判据 |
 
@@ -238,7 +238,7 @@ Unity 插件目录里 `.cpp`/`.h` 若放在 `Assets/` 下，Unity 会为其生�
 ```
 Native/
   CMakeLists.txt                  # 加导出 .def、模块源列表、宏互斥 FATAL_ERROR、CMakePresets 兼容
-  CMakePresets.json               # 新增：锁定 deploy-unity（两部署 DLL + 13 CTest）与 ctest-only 两套预设，杜绝 flag 漏传
+  CMakePresets.json               # 新增：锁定 deploy-unity（两部署 DLL + 15 CTest）与 ctest-only 两套预设，杜绝 flag 漏传
   dialect.toml                    # CL-CPP-01 方言配置
   .clang-format                   # strict 文件格式化配置
   format_facts.json               # CL-FMT-01 格式/状态单一事实源
@@ -277,11 +277,8 @@ Native/
       SrFormatTable.h             # SR 格式/状态映射头（与 CL-FMT-01 同源，见 §4.4.2）
       SrBackendReal.cpp           # 原 #ifdef GLX_SR_HOST 分支的函数体（外层 eOk 偏离单点标注 SR-FAIL-01）
       SrBackendFailClosed.cpp     # 原 #else 分支函数体（fail-closed，不定义 GLX_SR_HOST 时参与编译）
-    witness/                      # 仅 GLX_RR_UNITY_HOST_WITNESS 独立测试 target 编译，绝不进部署 DLL
-      RrWitnessCallbacks.cpp
-  spike/                          # 仅保留经 D-CL-02 裁决留下的离线/N3Live 源码；按 §4.3.2 去掉 #include .cpp
 ```
-- 对 `GLX_RR_UNITY_HOST_WITNESS` 的处理（关联 `D-CL-08`）：默认从部署 target 的编译宏与源码列表中彻底排除 witness 源文件（现有 CMake 已经默认 `GLX_RR_UNITY_HOST_WITNESS=OFF`，保持 OFF，并在 CMakeLists 加与 dev host 互斥的 `FATAL_ERROR`）。若 `D-CL-08` 裁决保留独立 witness 测试构建，则用独立 CMake target `GlxDLSSRRWitnessTests` 编 `src/witness/RrWitnessCallbacks.cpp`（独立输出名 `GlxDLSSRRWitness.dll`，输出到仓库外构建目录，**绝不放进 `Assets/Plugins/Glx.DLSSRR/x86_64/` 触发 Editor 自动加载**）。
+- `GLX_RR_UNITY_HOST_WITNESS` 宏、`glx_rr_test_*` 导出与独立 witness target 在当前代码中不存在；若后续重新引入 witness 构建，必须使用独立 CMake target 且输出名放仓库外构建目录，**绝不放进 `Assets/Plugins/Glx.DLSSRR/x86_64/` 触发 Editor 自动加载**。
 
 #### 2.2.2 托管插件与 HDRP 文件目标布局
 
@@ -290,26 +287,26 @@ Native/
 Runtime/
   Contracts/...                    # 不动（Glx.DLSSRR.Contracts）
   Glx.DLSSRR.Runtime.asmdef        # 不动（引用仍只有 Contracts + Core.Runtime）
-  NativeRR.cs                      # 主 RR DllImport（保留 RuntimeW1Tests 23 项 pin 的既有声明，除非 D-CL-04 同步裁决）
-  NativeRRExposure.cs              # 【新增】接收 HDCamera.cs 移来的 4 个曝光 fence DllImport + public 包装方法（D-CL-07）
-  NativeSR.cs                      # 主 SR DllImport + 会话预约键（Library="GlxDLSSRR" 等保持原样）
+  NativeRR.cs                      # 主 RR DllImport（44 个导入全在 NativeRREditorHost 类：39 editor_host_* + 5 基础 glx_rr_*）
+  NativeRRExposure.cs              # 【新增，待落地】接收 HDCamera.cs 移来的 4 个曝光 fence DllImport + public 包装方法（D-CL-07）；当前 HDCamera.cs:553-560 仍直接声明
+  NativeSR.cs                      # 主 SR DllImport（18 个 glx_sr_*，Library 按 UNITY_EDITOR 条件选择；会话预约键保持原样）
   NativeSRHostInterop.cs           # 【新增，可选】若决定把 DlssSREditorHost.cs 的 SR 宿主导出集中到这里（CL-PINV-01）
-  NativeRREditorHostInterop.cs     # 【新增】收口 21+ 个运行时/Editor 宿主共用 glx_rr_editor_host_* DllImport，public static 供 Editor 调
-  Generated/FormatFactsTable.cs    # 【新增】gen_format_facts.py 生成（CL-FMT-01）
-  DlssRREditorRegistrationBackend.cs # 【建议新增，D-CL-03 同任务】把生产类从 DlssRRDevelopmentProbe.cs 原样搬到这里（namespace Glx.DLSSRR.Runtime 与类名不变！）
-  DlssRRDevelopmentProbe.cs        # 搬迁后只剩 DlssRRDevelopmentProbe 探针类（由 D-CL-03 决定去留/移入测试目录）；如果 D-CL-03 保留探针类，文件名就名实相符了
+  NativeRREditorHostInterop.cs     # 【新增，待落地】收口 Editor 本地 GlxDLSSRREditorHost 导入（当前 14+8+11 个属性、去重 17 个唯一符号），public static 供 Editor 调
+  Generated/FormatFactsTable.cs    # 【新增，待落地】gen_format_facts.py 生成（CL-FMT-01）
+  DlssRRExecutionBackend.cs        # 生产类 DlssRREditorRegistrationBackend（namespace Glx.DLSSRR.Runtime 与类名不变；仅生产后端）
   DualFeatureCoordinator.cs        # 只留 DualFeatureCoordinator 类（类型与签名不变）
   DualFeatureTypes.cs              # 【新增】SrFrameRoute / SrRrCandidate / SrTransitionState 三个枚举（同 namespace）
   RrHostRetirementFence.cs         # 【新增】RrHostRetirementFence 类（同 namespace internal static，四个反射字段名不改）
   DlssRRPlayerHost.cs / DlssSRPlayerHost.cs / DlssSRHostSubmission.cs / DlssSRRuntimeService.cs / DLSSRRRuntimeService.cs ...  # 保持路径，按 CL-SESS/CL-RES 收口内部 helper
 Editor/                            # 仍属 Assembly-CSharp-Editor-firstpass（除非 D-CL-14 批准加 asmdef）
-  DlssRREditorHost.cs              # Glx DllImport 清零改调 Interop（14 个 Win32 导入保留或移 Win32HostInterop.cs）；恢复/重试逻辑可拆 partial 文件（同程序集同命名空间同类型名）
-  EditorSessionRecovery.cs         # 【可选新增】从 DlssRREditorHost.cs 搬出的 retirement snapshot 恢复 partial 实现（保留 IssueRecoveryHint 双 CommandBuffer 铁律）
-  DlssSREditorHost.cs              # DllImport 清零改调 NativeSR/NativeSRHostInterop
-  DlssRRLocalAcceptance.cs         # V-GFX 验收驱动（DllImport 改调 Interop）
-  GlxDLSSRRWindowsPlayerBuild.cs    # Player 构建入口（BuildBatch 保留）
-Tests/                             # 既有 asmdef 不动；Explicit 测试按 D-CL-01/02 裁决保留隔离或退役
-x86_64/                            # 只放部署需要的 DLL（两个主 DLL + SL/NGX 运行时）；探针 DLL 处置见 CL-PROBE-01 与 D-CL-01
+  DlssRREditorHost.cs              # partial 主文件；.Native.cs 含 14 Glx + 6 Win32 本地 DllImport；.Recovery.cs/.Session.cs 无 DllImport；Glx DllImport 收口待做
+  DlssRREditorHost.Native.cs / .Recovery.cs / .Session.cs # partial 分片；IssueRecoveryHint（.Recovery.cs:104）双 CommandBuffer 铁律保持
+  DlssSREditorHost.cs              # 当前 14 个属性 = 8 Glx（GlxDLSSRREditorHost）+ 6 user32；Glx 导入收口待做
+  EditorStreamlineJointSession.cs  # Editor 联合会话；当前 17 个属性 = 11 Glx + 6 user32
+  DlssLogMenu.cs                   # 宿主目录日志开关菜单
+  GlxDLSSRRWindowsPlayerBuild.cs   # Player 构建入口（BuildBatch 保留）
+Tests/                             # 既有 asmdef 不动；当前 5 个 [Explicit] 隔离用例，非 Explicit 全量回归不得拉入
+x86_64/                            # 只放部署需要的 DLL（两个主 DLL + 7 个 SL/NGX 运行时，共 9 DLL + 9 .meta）
 ```
 HDRP 包 `Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/`（本地内嵌包，文件移动连 `.meta` 一起，GUID 不变）：
 - `RenderPipeline/Camera/HDCamera.cs`：4 个 `DllImport` 清零改调 `Glx.DLSSRR.Runtime` 的曝光包装；`DlssCameraFramePlan` 快照字段/属性；既有 `m_RRActive`/`RRTargetSize`/`streamlineSRRouteActive` 判定不改。
@@ -515,26 +512,22 @@ allow_undef = true
 
 #### 3.4.1 现状盘点（已在源码与已安装 PE 双向核实）
 
-- 源码中 `extern "C"` 导出函数合计 **178 个**（去重后，`__declspec(dllexport)` 全量溢出），已安装 PE 导出表实测（Python PE 解析与 dumpbin 双向一致）：
-  - `x86_64/GlxDLSSRR.dll`：**85** 个导出 = **2** 个 Unity 入口（`UnityPluginLoad`、`UnityPluginUnload`）+ **18** 个 `glx_sr_*_v1` + **40** 个 `glx_rr_editor_host_*` + **25** 个基础 `glx_rr_*`；
-  - `x86_64/GlxDLSSRREditorHost.dll`：**86** 个导出 = 与上完全相同的 85 个 + **唯一新增 1 个** `glx_rr_editor_host_rr_restart_with_resident_ngx_v2`（`GlxDLSSRR.cpp:1003`，仅 `GLX_RR_EDITOR_DEV_HOST` 下编译；其余 40 个 `editor_host_*` 在 `GLX_RR_DEV_HOST` 下编译，`GLX_RR_DEV_HOST` 由 `GLX_RR_EDITOR_DEV_HOST || GLX_RR_PLAYER_DEV_HOST` 派生）。
+- 已安装 PE 导出表实测（Python PE 解析，当前部署 DLL）：`__declspec(dllexport)` 全量溢出且 `.def` 白名单尚未接入。
+  - `x86_64/GlxDLSSRR.dll`：**66** 个导出 = **2** 个 Unity 入口（`UnityPluginLoad`、`UnityPluginUnload`）+ **18** 个 `glx_sr_*_v1` + **41** 个 `glx_rr_editor_host_*` + **5** 个基础 `glx_rr_*`（`glx_rr_get_last_error`、`glx_rr_get_host_device_generation`、`glx_rr_get_optimal_settings`、`glx_rr_get_optimal_settings_range`、`glx_rr_present_common_health_v1`）。
+  - `x86_64/GlxDLSSRREditorHost.dll`：**67** 个导出 = 与上完全相同的 66 个 + **唯一新增 1 个** `glx_rr_editor_host_rr_restart_with_resident_ngx_v2`（`GlxDLSSRR.cpp:935`，`GLX_RR_EDITOR_HOST` 下编译；两个部署 DLL 均定义 `GLX_RR_UNITY_HOST`，EditorHost 另定义 `GLX_RR_EDITOR_HOST`，已无 `GLX_RR_DEV_HOST` 等 flavor 宏）。源码与部署 DLL 中不存在 legacy 基础导出、`glx_rr_editor_host_force_reset`、`glx_sr_force_reset_v1`、`glx_sr_test_stage_retirement` 与 witness `glx_rr_test_*`。
 - **精确导出名单与 C# 声明对账**（以下计数均已脚本逐符号核验）：
-  - **25 个基础 `glx_rr_*` 导出**（两 DLL 全有）：`glx_rr_init`、`glx_rr_shutdown`、`glx_rr_set_d3d12_device`、`glx_rr_query_support`、`glx_rr_get_optimal_settings`、`glx_rr_get_optimal_settings_range`、`glx_rr_get_last_error`、`glx_rr_get_host_device_generation`、`glx_rr_create_viewport`、`glx_rr_allocate_viewport`、`glx_rr_update_viewport`、`glx_rr_destroy_viewport`、`glx_rr_get_state`、`glx_rr_submit_frame`、`glx_rr_get_submission_result`、`glx_rr_prepare_allocation_only`、`glx_rr_prepare_shutdown`、`glx_rr_prepare_release`、`glx_rr_get_release_receipt`、`glx_rr_cancel_unhanded_batch`、`glx_rr_begin_retirement`、`glx_rr_ack_host_retired`、`glx_rr_register_resource_generation`、`glx_rr_get_render_event_func`、`glx_rr_host_diagnostics_v1`。其中 `RuntimeW1Tests` 23 项 pin 覆盖除 `glx_rr_get_optimal_settings_range`（在 `NativeRREditorHost` 类声明）与 `glx_rr_host_diagnostics_v1`（在 EditorHost 库名下声明）外的 **23 个**。
-  - **18 个 `glx_sr_*_v1` 导出**（两 DLL 全有，精确 18 个）：`glx_sr_ack_host_retired_v1`、`glx_sr_begin_handoff_v1`、`glx_sr_begin_retirement_v1`、`glx_sr_cancel_unhanded_batch_v1`、`glx_sr_complete_handoff_v1`、`glx_sr_force_reset_v1`、`glx_sr_get_close_result_v1`、`glx_sr_get_frame_result_v1`、`glx_sr_get_optimal_settings_v1`、`glx_sr_get_recorded_frame_v1`、`glx_sr_get_release_receipt_v1`、`glx_sr_get_render_event_v1`、`glx_sr_prepare_close_v1`、`glx_sr_prepare_frame_v1`、`glx_sr_prepare_release_v1`、`glx_sr_query_support_v1`、`glx_sr_reserve_viewport_v1`、`glx_sr_session_open_v1`。其中前 17 个（除 `glx_sr_force_reset_v1` 外的 17 个）在 `NativeSR.cs`（Library = `GlxDLSSRR`）声明；`glx_sr_force_reset_v1` 在 C# 代码中零 `DllImport`。
-  - **`glx_rr_editor_host_*` 导出**：主 DLL 40 个、EditorHost DLL 41 个（多 `glx_rr_editor_host_rr_restart_with_resident_ngx_v2`）；`NativeRREditorHost` 类（`NativeRR.cs:164` 起，Library = `GlxDLSSRR`）声明其中 **37 个**（不含 `glx_rr_editor_host_force_reset`、`glx_rr_editor_host_stage_exposure_fence`、`glx_rr_editor_host_exposure_fence_result`），外加 3 个基础 `glx_rr_*`（`get_host_device_generation`、`get_optimal_settings`、`get_optimal_settings_range`）共 40 个导入；`Editor/DlssRREditorHost.cs` 在 Library = `GlxDLSSRREditorHost` 下本地声明 14 个，`HDCamera.cs` 的 `stage_exposure_fence` / `exposure_fence_result` 在 `UNITY_EDITOR_WIN` 下也走 EditorHost 库名。
+  - **5 个基础 `glx_rr_*` 导出**（两 DLL 全有）：`glx_rr_get_last_error`、`glx_rr_get_host_device_generation`、`glx_rr_get_optimal_settings`、`glx_rr_get_optimal_settings_range`、`glx_rr_present_common_health_v1`。以下 legacy 项不在当前导出集与白名单内：`glx_rr_init`、`glx_rr_shutdown`、`glx_rr_set_d3d12_device`、`glx_rr_query_support`、`glx_rr_create_viewport`、`glx_rr_allocate_viewport`、`glx_rr_update_viewport`、`glx_rr_destroy_viewport`、`glx_rr_get_state`、`glx_rr_submit_frame`、`glx_rr_get_submission_result`、`glx_rr_prepare_allocation_only`、`glx_rr_prepare_shutdown`、`glx_rr_prepare_release`、`glx_rr_get_release_receipt`、`glx_rr_cancel_unhanded_batch`、`glx_rr_begin_retirement`、`glx_rr_ack_host_retired`、`glx_rr_register_resource_generation`、`glx_rr_get_render_event_func`、`glx_rr_host_diagnostics_v1`。`RuntimeW1Tests.X64LayoutAndImportMetadataWithoutLoadingLibrary()`（`RuntimeW1Tests.cs:1126`）校验 7 项保留签名（`glx_rr_get_optimal_settings`、`glx_rr_get_optimal_settings_range`、`glx_rr_get_last_error`、`glx_rr_get_host_device_generation`、`glx_rr_editor_host_joint_status`、`glx_rr_editor_host_joint_stop_feature`、`glx_rr_editor_host_end_user_execution`）且断言 Editor 构建下 Library 为 `GlxDLSSRREditorHost`、`StdCall`、`ExactSpelling`，并以黑名单确认 `glx_rr_init`/`glx_rr_shutdown`/`glx_rr_create_viewport`/`glx_rr_submit_frame`/`glx_rr_get_render_event_func`/`glx_rr_editor_host_force_reset`/`glx_rr_host_diagnostics_v1` 不再被导入。
+  - **18 个 `glx_sr_*_v1` 导出**（两 DLL 全有，精确 18 个）：`glx_sr_ack_host_retired_v1`、`glx_sr_begin_handoff_v1`、`glx_sr_begin_retirement_v1`、`glx_sr_cancel_unhanded_batch_v1`、`glx_sr_complete_handoff_v1`、`glx_sr_get_close_result_v1`、`glx_sr_get_frame_result_v1`、`glx_sr_get_optimal_settings_v1`、`glx_sr_get_recorded_frame_v1`、`glx_sr_get_release_receipt_v1`、`glx_sr_get_render_event_v1`、`glx_sr_joint_active_session_v1`、`glx_sr_prepare_close_v1`、`glx_sr_prepare_frame_v1`、`glx_sr_prepare_release_v1`、`glx_sr_query_support_v1`、`glx_sr_reserve_viewport_v1`、`glx_sr_session_open_v1`（不含 `glx_sr_force_reset_v1`）。18 个均在 `NativeSR.cs`（Library 按 `UNITY_EDITOR` 条件选择）声明，`session_open` 以 `OpenSessionNative` + `EntryPoint = "glx_sr_session_open_v1"` 映射。
+  - **`glx_rr_editor_host_*` 导出**：主 DLL 41 个、EditorHost DLL 42 个（多 `glx_rr_editor_host_rr_restart_with_resident_ngx_v2`）；`NativeRREditorHost` 类（`NativeRR.cs:96`，Library 按平台条件选择：Editor → `GlxDLSSRREditorHost`，Player → `GlxDLSSRR`）声明 44 个导入（39 个 `glx_rr_editor_host_*` + 5 个基础 `glx_rr_*`），外加 `Editor/DlssRREditorHost.Native.cs` 14 个本地 Glx 声明（含 `rr_restart_with_resident_ngx_v2`、`stage_exposure_fence`/`exposure_fence_result` 之外的 present/reset/log 等公共入口）、`Editor/DlssSREditorHost.cs` 8 个、`Editor/EditorStreamlineJointSession.cs` 11 个（三者与 `NativeRREditorHost`/`NativeSR` 在 Editor 下同绑 `GlxDLSSRREditorHost`）；`HDCamera.cs` 的 `stage_exposure_fence`/`exposure_fence_result` 按 `UNITY_EDITOR_WIN` 选择 `GlxDLSSRREditorHost` 或 `GlxDLSSRR`。
 - **各库被 C# `DllImport` 精确需求集合（决定默认 `.def` 基线 = 现网 PE 全集的理由）**：
-  - 非测试 C# 对 `GlxDLSSRR` 的 `DllImport` 去重后共 **80 个**（24 个基础 `glx_rr_*` + 39 个 `glx_rr_editor_host_*` + 17 个 `glx_sr_*_v1`），80/80 均在 `GlxDLSSRR.dll` 85 导出内；85 减去这 80 个只剩 5 个：`UnityPluginLoad`、`UnityPluginUnload`（Unity 加载入口，必须导出）、`glx_rr_editor_host_force_reset`（孤儿，`D-CL-06`）、`glx_sr_force_reset_v1`（文档引用孤儿，`D-CL-05`）、`glx_rr_host_diagnostics_v1`（只在 `GlxDLSSRREditorHost` 库名下被声明）。
-  - 非测试 C# 对 `GlxDLSSRREditorHost` 的 `DllImport` 去重后共 **15 个**（`DlssRREditorHost.cs` 14 个 + `LocalAcceptance` 的 `glx_rr_host_diagnostics_v1`；`DlssSREditorHost.cs` 的 7 个是这 14 个的子集），15/15 均在 86 导出内。尽管其余 71 个导出未被 `DllImport("GlxDLSSRREditorHost")` 直接声明，但因外部验收脚本与跨工具诊断可能直查 EditorHost DLL，**Wave 1 默认 `.def` 白名单直接以 `CL-B0` 实测 PE 全集（85 与 86）为种子**，保证首轮 `.def` 收口差集严格为 0；后续只按 `D-CL` 裁决结果在 Wave 4 原子闭包裁剪。
-  - **测试 `DllImport("GlxDLSSRR")` 与部署 DLL 并不完全匹配**：测试侧对 `GlxDLSSRR` 的 27 个导入全部来自 `N3UnityPreflightTests.cs`，其中只有 **12 个**在现网 85 导出主 DLL 中存在，其余 **15 个全部是 `glx_rr_test_*` witness-only 导出**（`glx_rr_test_host_event`、`glx_rr_test_host_snapshot`、`glx_rr_test_generation_*`、`glx_rr_test_stage_render_buffer_lease` 等，`GLX_RR_UNITY_HOST_WITNESS` 开启时才编译），现网两个部署 DLL 中**都没有** `glx_rr_test_*` 导出。这意味着 `N3UnityPreflightTests` 中涉及这 15 个符号的用例本来就需要 witness 构建才能跑，绝不能误以为它们在现网主 DLL 上可解析，更不能把 `glx_rr_test_*` 误加进主 DLL 默认 `.def`。
-- **孤儿/低引用候选分类（不按前缀一刀切，详见 §7.2 与 §12）**：
-  - 纯孤儿：`glx_rr_editor_host_force_reset`（两个部署 DLL 都含，函数体在 `GlxDLSSRR.cpp:3176` 恒返回不可用，C# / 测试 / 文档零引用，`D-CL-06`）。
-  - 文档引用孤儿：`glx_sr_force_reset_v1`（两个部署 DLL 都含，代码零引用但 `03 DESIGN:1010` 提及，`D-CL-05`）。
-  - 旧提交环断开的离线视口接口：`glx_rr_allocate_viewport`、`glx_rr_update_viewport`、`glx_rr_destroy_viewport`、`glx_rr_get_state`、`glx_rr_submit_frame` 5 项（`D-CL-04`，受 `RuntimeW1Tests` 23 pin 与 `GlxRRN3Tests` `disconnectedABI()` 约束）。注意：**25 个基础 `glx_rr_*` 里大量仍是现役生命周期与测试 pin 接口**（如 `begin_retirement`、`prepare_release`、`get_release_receipt`、`ack_host_retired`、`cancel_unhanded_batch`、`prepare_shutdown`、`prepare_allocation_only`、`register_resource_generation` 被 `NativeRR.cs` 生命周期代码与 `RuntimeW1Tests` 使用），且 `editorAllocationRenderEvent` / `editorGenerations` 内部仍复用 legacy ring 结构与 `GLX_RR_EVENT_*` 常量（`GlxDLSSRR.cpp:3492,3524`），因此**禁止以“legacy/测试导出”为由按 `glx_rr_` 前缀批删**。
-  - 探针/见证专用目标（不进两个主 DLL）：`GlxDLSSRRN0Probe.dll`、`GlxDLSSRRN0SLDiagnostic.dll`、`GlxDLSSRRN3Preflight.dll`、`GlxDLSSRRN3Live.dll`、`GLX_RR_UNITY_HOST_WITNESS` 15 个 `glx_rr_test_*`。
+  - 非测试 C# 按编译平台解析 Library 后，对 `GlxDLSSRR` 的需求共 **64 个唯一符号**（`NativeRREditorHost` 的 44 个 `glx_rr_*` + `NativeSR` 的 18 个 `glx_sr_*_v1` + `HDCamera` 的 `stage_exposure_fence`/`exposure_fence_result` 2 个；`observation_event`/`get_host_device_generation` 已在 44 个内），恰好等于主 DLL 的 64 个 `glx_*` 导出，只余 2 个 Unity 入口；Editor 侧对 `GlxDLSSRREditorHost` 的需求为 48 个（44 + `rr_restart_with_resident_ngx_v2` + `stage_exposure_fence`/`exposure_fence_result` + `glx_sr_joint_active_session_v1`）再叠加 `NativeSR` 的全部 18 个 SR 导出，覆盖 EditorHost DLL 的全部 65 个 `glx_*` 导出，只余 2 个 Unity 入口。即当前不存在“部署导出无人声明”的孤儿。
+  - **测试 `DllImport` 现状**：测试侧 `DllImport` 为 **0 个**；两个部署 DLL 中也不含任何 `glx_rr_test_*` 导出。
+- **孤儿/低引用候选分类**：当前无零引用导出（不存在 `glx_rr_editor_host_force_reset`、`glx_sr_force_reset_v1`、断开的离线视口接口、legacy 基础导出或探针导出）；5 个基础 `glx_rr_*`、18 个 `glx_sr_*` 与 41/42 个 `editor_host_*` 均被非测试 C# 按平台绑定覆盖。
+  - 探针/见证专用目标均不存在（无 `GlxDLSSRRN0Probe.dll`、`GlxDLSSRRN0SLDiagnostic.dll`、`GlxDLSSRRN3Preflight.dll`、`GlxDLSSRRN3Live.dll`、`GLX_RR_UNITY_HOST_WITNESS`、`glx_rr_test_*`）；`x86_64/` 只有 9 个部署/运行库 DLL。
 
 #### 3.4.2 三条不可违反的导出保护红线
 
-1. **按真实调用与库名分组，绝不按 `editor_host_*` 或 `glx_rr_` 前缀一刀切删除**：`GlxDLSSRR.cpp:22-24` 中 `GLX_RR_DEV_HOST` 由 `GLX_RR_EDITOR_DEV_HOST || GLX_RR_PLAYER_DEV_HOST` 共同派生，主 DLL 与 EditorHost DLL 都编译了 `editor_host_*`；Player 宿主脚本直接调 10 个、含曝光栅栏路径共 12 个 `editor_host_*` 可达，且 Runtime 程序集 `NativeRREditorHost` 在 `GlxDLSSRR` 上声明了 37 个 `editor_host_*` 导入、Editor 脚本同时跨两个 DLL 调用（§1.2 双 DLL 全局态事实）。因此任何按前缀从主 DLL 剥离 `editor_host_*` 或 `glx_rr_` 的方案一律禁止。
+1. **按真实调用与库名分组，绝不按 `editor_host_*` 或 `glx_rr_` 前缀一刀切删除**：主 DLL 与 EditorHost DLL 仍都包含 `editor_host_*`（41/42 个）；Player 构建下 `NativeRREditorHost` 在 `GlxDLSSRR` 上声明 39 个 `editor_host_*` 导入并配合 `HDCamera` 的 2 个曝光栅栏声明覆盖主 DLL 全部 41 个 `editor_host_*`，Editor 构建下同一组声明改绑 `GlxDLSSRREditorHost`（§1.2）。因此任何按前缀从主 DLL 剥离 `editor_host_*` 或 `glx_rr_` 的方案一律禁止。
 2. **不改既有导出函数的 C ABI 签名与数值**：导出收口阶段只增删“是否导出”（`.def` 白名单），不改函数名拼写、不改参数类型/顺序、不改 `enum` 数值、不改 `structSize`。
 3. **`__declspec(dllexport)` 与 `.def` 二选一**：Wave 1 建立 `Native/exports/GlxDLSSRR.def` 与 `Native/exports/GlxDLSSRREditorHost.def` 两份显式 `EXPORTS` 清单并挂到对应 target。若头文件仍保留 `__declspec(dllexport)`，MSVC 链接器会合并二者导致 `.def` 白名单形同虚设。因此规则是：**在 `GlxDLSSRR.h` / `GlxDLSSSR.h` 中把 `GLX_RR_API` / `GLX_SR_API` 宏统一定义为空（不在本仓内部编译定义 `__declspec(dllimport)`），导出面 100% 由 `.def` 文件决定**。迁移时两步走：先开 `.def` 同时核对合并导出集合 == 基线，再在单独纯机械任务中移除源码头部的 `__declspec(dllexport)` 并复验 `V-PE` 集合仍与基线完全一致。
 
@@ -544,11 +537,11 @@ allow_undef = true
 
 - `.def` 分组注释段（初稿由 Wave 1 `tools/pe_exports.py` 从 `CL-B0` 基线 PE 导出集合自动生成并人工复核）：
   - `; --- unity_entry ---`：`UnityPluginLoad`、`UnityPluginUnload`；
-  - `; --- rr_base ---`：25 个基础 `glx_rr_*`（两份 `.def` 起步都含全量，后续按 `D-CL-04`/`D-CL-05`/`D-CL-06` 裁决同步裁剪）；
-  - `; --- rr_editor_host ---`：`GlxDLSSRR.def` 40 个、`GlxDLSSRREditorHost.def` 41 个 `glx_rr_editor_host_*`（差项为 `glx_rr_editor_host_rr_restart_with_resident_ngx_v2`）；
-  - `; --- sr_v1 ---`：上述精确 18 个 `glx_sr_*_v1` 导出（`.def` 与基线 PE 导出集用 `V-PE` 双向集合差机器核对，不靠人工数行数）。
-- **孤儿处置闭环**（`D-CL-05`、`D-CL-06`、`D-CL-04`）：
-  - 任何删除一个 C 导出 `foo` 的改动，必须在同一个原子任务/同一 Wave 内完成闭环：`.def` 移除 `foo` → 删除 `GlxDLSSRR.h`/`GlxDLSSSR.h` 声明 → 删除 `.cpp` 定义 → 全仓 grep 确认 0 代码引用（若文档引用，必须走 `D-CL-05` 流程，绝不私改 02/03 文档） → 同步更新 `RuntimeW1Tests.X64LayoutAndImportMetadataWithoutLoadingLibrary()` 的 `expected` 数组与 `NativeAbiLayoutTests`（若有）→ `V-PE` 验证“仅减少了批准删除的符号，其它符号一个不少” → EditMode `V-EM` 差集验证。
+  - `; --- rr_base ---`：5 个基础 `glx_rr_*`（`get_last_error`、`get_host_device_generation`、`get_optimal_settings`、`get_optimal_settings_range`、`present_common_health_v1`；legacy 基础导出不列入）；
+  - `; --- rr_editor_host ---`：`GlxDLSSRR.def` 41 个、`GlxDLSSRREditorHost.def` 42 个 `glx_rr_editor_host_*`（差项为 `glx_rr_editor_host_rr_restart_with_resident_ngx_v2`）；
+  - `; --- sr_v1 ---`：上述精确 18 个 `glx_sr_*_v1` 导出（含 `glx_sr_joint_active_session_v1`，不含 `glx_sr_force_reset_v1`；`.def` 与当前 66/67 PE 导出集用 `V-PE` 双向集合差机器核对，不靠人工数行数）。
+- **孤儿处置闭环**：
+  - 任何删除一个 C 导出 `foo` 的改动，必须在同一个原子任务/同一 Wave 内完成闭环：`.def` 移除 `foo` → 删除 `GlxDLSSRR.h`/`GlxDLSSSR.h` 声明 → 删除 `.cpp` 定义 → 全仓 grep 确认 0 代码引用（若文档引用，必须走 `D-CL` 决策流程，绝不私改 02/03 文档） → 同步更新 `RuntimeW1Tests.X64LayoutAndImportMetadataWithoutLoadingLibrary()` 的 `expected` 数组与 `NativeAbiLayoutTests`（若有）→ `V-PE` 验证“仅减少了批准删除的符号，其它符号一个不少” → EditMode `V-EM` 差集验证。
   - **只删 C# 的 `DllImport` 声明不会少任何 PE 导出，只删 PE 导出而留 C# `DllImport` 也不会在编译期报错**——后者会在测试或用户运行到对应调用点时才抛 `EntryPointNotFoundException`。所以“导出减少”和“C# 调用点/测试 pin 同步”必须由同一 Owner 在同一提交内完成，不可跨并行子代理分工。
 
 ---
@@ -559,47 +552,44 @@ Render Event 是 Unity 渲染线程调进 Native 的唯一通道。偏移错位�
 
 #### 3.5.1 RR 事件偏移表（基线真实值，`base = unityHost.eventId`）
 
-`unityHost.eventId` 通过 `graphics->ReserveEventIDRange(...)` 预留：
-- 非 dev 纯 Unity 宿主（`GLX_RR_UNITY_HOST` 且无 dev host 宏）：预留 **1** 个（仅 `base+0`）。
-- dev 宿主（`GLX_RR_DEV_HOST`，即 Editor 或 Player dev host）：预留 **`editorExposureFenceEvent + 1` = 8** 个（偏移 `0..7`）。
-- witness 构建（`GLX_RR_UNITY_HOST_WITNESS`）：预留 `1 + shutdownWitnessEvent` = **8** 个（但与 dev 宿主偏移含义冲突，见 §3.5.3）。
+`unityHost.eventId` 通过 `graphics->ReserveEventIDRange(...)` 预留。当前两个部署 DLL 均只定义 `GLX_RR_UNITY_HOST`（EditorHost 另定义 `GLX_RR_EDITOR_HOST`），无 `GLX_RR_DEV_HOST`/`GLX_RR_PLAYER_DEV_HOST`/`GLX_RR_EDITOR_DEV_HOST`/`GLX_RR_UNITY_HOST_WITNESS` 分支：
+- 当前 `UnityPluginLoad`（`GlxDLSSRR.cpp:648`）对 RR 宿主只调用 `ReserveEventIDRange(1)` 取回 `base`，而 `unityHostEvent`（`:366-382`）在 `GLX_RR_UNITY_HOST` 下仍对 `base+1..base+7` 调 `ConfigureEvent`，`stage_sdk_start_v2`/`stage_sdk_stop_v2` 仍返回 `base+1`/`base+2` 等偏移；SR 侧另调用 `srHostEventBase = ReserveEventIDRange(4)`（`:650`），`GetRenderEvent` 返回 `srHostEventBase + eventKind`（`+1..+3` 配置事件，见 §3.5.4）。
+- **预留计数与偏移面现状**：RR 只显式预留 1 个却沿用 `+1..+7` 的事件注册；后续修改预留或偏移前必须先按 Unity `ReserveEventIDRange` 语义复核，不得再减少预留或改变既有偏移数值。
 
-| 偏移 | 宏/内部常量名 | 回调函数（C++） | D3D12 `ConfigureEvent` flag（`GlxDLSSRR.cpp:429-442`） | `eventId/data/list` 契约要点 | 备注 / 产生位置 |
+| 偏移 | 宏/内部常量名 | 回调函数（C++） | D3D12 `ConfigureEvent` flag（`GlxDLSSRR.cpp:366-382`） | `eventId/data/list` 契约要点 | 备注 / 产生位置 |
 |---|---|---|---|---|---|
 | `+0` | `h.eventId`（base） | `UnityRenderEvent` / 宿主生命周期回调（`h.eventId` 分发器） | 默认（不加 `modifies`/`boundary`） | 由 `UnityPluginLoad` 注册的 `GLX_RR_EVENT_*` 生命周期入口调用；`data` 依具体子消息 | `GlxDLSSRR.cpp` `unityHost` 初始化与 `GlxDLSSRR.h:18-20` |
-| `+1` | `editorSdk.begin.id`（dev 构建）；witness 构建下重叠为 `GLX_RR_EVENT_VIEWPORT_CREATE` | `sdkStartCallback` | 默认 | 启动 SL/NGX SDK 会话；`issueKind=4` 补发该事件，`issuePayload = editorSdk.begin.ticket` | `GlxDLSSRR.cpp:935` |
-| `+2` | `editorSdk.end.id`（dev 构建）；witness 构建下重叠为 `GLX_RR_EVENT_VIEWPORT_UPDATE` | `sdkEndCallback` | 默认 | 结束 SDK 会话；`issueKind=5` 补发该事件，`issuePayload = end.ticket` | `GlxDLSSRR.cpp:956` |
-| `+3` | 注册事件（`glx_rr_register_resource_generation` 写出参 `*eventId = unityHost.eventId + 3`）；witness 构建下重叠为 `GLX_RR_EVENT_VIEWPORT_ALLOCATE` | 注册回调（`registerCallback`） | 默认 | `issueKind=1` 补发：`issueEventId = h.eventId + 3`，`issuePayload = r.ticket`（原 register ticket） | `GlxDLSSRR.cpp:3728` |
-| `+4` | `editorAllocationEvent`；witness 构建下重叠为 `GLX_RR_EVENT_VIEWPORT_RELEASE` | `allocCallback` | `kUnityD3D12EventConfigFlag_ModifiesCommandBuffersState` | 分配/提交批次；`event != editorReleaseEvent && !batchTicket` 直接忽略；`issueKind=6` 主事件 `issuePayload = batchTicket` | `GlxDLSSRR.cpp`（dev host 分支） |
-| `+5` | `editorPostBoundaryEvent`；witness 构建下重叠为 `GLX_RR_EVENT_EVALUATE` | `allocCallback` | `kUnityD3D12EventConfigFlag_FlushCommandBuffers` | **批次后置 boundary，带 FlushCommandBuffers 副作用**。`issueKind=3`（已取消批次补 boundary）与 `issueKind=6`（次事件 `issueSecondaryEventId = base+5`）使用；`id == -batchTicket` 时代表 cancelled boundary | `GlxDLSSRR.cpp:3649-3660` 等 |
-| `+6` | `editorReleaseEvent`；witness 构建下此处为 `registerLeaseEvent = GLX_RR_EVENT_EVALUATE + 1` | `allocCallback` | 默认 | 资源释放（`issueKind=2`：`issueEventId = base + 6`，`issuePayload = a.release`）。此事件**不受** `!batchTicket` 忽略规则约束 | `GlxDLSSRR.cpp`（dev host 分支） |
-| `+7` | `editorExposureFenceEvent`（dev 预留计数 `8` 的来源） | 曝光栅栏回调（`HDCamera.cs` 通过 `glx_rr_editor_host_observation_event` 等接口间接使用） | 默认 | 完成 `RRExposureWrite` 曝光 fence 记录/回读见证（`D-CL-07`） | `HDCamera.cs:553-560` |
+| `+1` | `editorSdk.begin.id`（`GLX_RR_UNITY_HOST` 统一宿主） | `sdkStartCallback` | 默认 | 启动 SL/NGX SDK 会话；`issueKind=4` 补发该事件，`issuePayload = editorSdk.begin.ticket` | `GlxDLSSRR.cpp:935` |
+| `+2` | `editorSdk.end.id`（`GLX_RR_UNITY_HOST` 统一宿主） | `sdkEndCallback` | 默认 | 结束 SDK 会话；`issueKind=5` 补发该事件，`issuePayload = end.ticket` | `GlxDLSSRR.cpp:956` |
+| `+3` | 注册事件（`glx_rr_register_resource_generation` 写出参 `*eventId = unityHost.eventId + 3`） | 注册回调（`registerCallback`） | 默认 | `issueKind=1` 补发：`issueEventId = h.eventId + 3`，`issuePayload = r.ticket`（原 register ticket） | `GlxDLSSRR.cpp:3728` |
+| `+4` | `editorAllocationEvent` | `allocCallback` | `kUnityD3D12EventConfigFlag_ModifiesCommandBuffersState` | 分配/提交批次；`event != editorReleaseEvent && !batchTicket` 直接忽略；`issueKind=6` 主事件 `issuePayload = batchTicket` | `GlxDLSSRR.cpp`（统一宿主分支） |
+| `+5` | `editorPostBoundaryEvent` | `allocCallback` | `kUnityD3D12EventConfigFlag_FlushCommandBuffers` | **批次后置 boundary，带 FlushCommandBuffers 副作用**。`issueKind=3`（已取消批次补 boundary）与 `issueKind=6`（次事件 `issueSecondaryEventId = base+5`）使用；`id == -batchTicket` 时代表 cancelled boundary | `GlxDLSSRR.cpp:3649-3660` 等 |
+| `+6` | `editorReleaseEvent` | `allocCallback` | 默认 | 资源释放（`issueKind=2`：`issueEventId = base + 6`，`issuePayload = a.release`）。此事件**不受** `!batchTicket` 忽略规则约束 | `GlxDLSSRR.cpp`（统一宿主分支） |
+| `+7` | `editorExposureFenceEvent`（旧 dev host 预留计数 `8` 的来源） | 曝光栅栏回调（`HDCamera.cs` 通过 `glx_rr_editor_host_observation_event` 等接口间接使用） | 默认 | 完成 `RRExposureWrite` 曝光 fence 记录/回读见证（`D-CL-07`） | `HDCamera.cs:553-560` |
 
 **边界回调通用规则**：
 1. 任何 `eventId` 到达回调时必须先做范围/宿主状态检查，再按偏移分派；所有写操作与锁内会话状态一致性遵循 `CL-LOCK-01`。
-2. C# 生产代码**只允许**使用 Native stage/prepare 导出返回的 `eventId`（或导出常量），禁止在 C# 里手写 `eventBase + 4` 之类偏移运算（现状只有 `[Explicit]` `N3UnityPreflightTests.cs:762,1278` 写了 `eventBase + 3`，属测试内部行为，若 `D-CL-02` 保留该测试则标注豁免）。
+2. C# 生产代码**只允许**使用 Native stage/prepare 导出返回的 `eventId`（或导出常量），禁止在 C# 里手写 `eventBase + 4` 之类偏移运算。
 3. Native 导出给 C# 的事件 ID 在纯搬移拆分后**数值绝对不变**；§3.5.1 的偏移常量集中到一个头文件 `src/core/RrRenderEventIds.h`（`constexpr int kRrEventSdkBegin = 1; ...` 等），C++ 内所有 `+ 4` / `+ 5` / `+ 6` 字面量替换为命名常量，但替换前后 `eventId` 数值必须逐项断言相等（可加 C++ `static_assert` 或离线单测校验）。
 
 #### 3.5.2 为什么 `issueKind=6` 的 boundary 必须在另一个 CommandBuffer 里录制
 
 D3D12 配置中 `+4` 带 `ModifiesCommandBuffersState`、`+5` 带 `FlushCommandBuffers`。Unity 的 Render Event `FlushCommandBuffers` 语义要求它作用于**已经提交的先前命令列表**，且 Native 内部 `a.list` 记录的是设置过批次状态的命令列表指针。因此：
 
-- `Editor/DlssRREditorHost.cs:1089-1097` 的 `IssueRecoveryHint` 现状契约**必须逐字保留**：先用新 `CommandBuffer` 录主事件（`issueEventId`）并 `Graphics.ExecuteCommandBuffer`；当 `issueKind == 6 && issueSecondaryEventId > 0 && (allocFlags & 1) != 0`（`allocFlags` bit0 = `started`）时，**另建第二个新 `CommandBuffer`** 录制 `issueSecondaryEventId`（boundary）并单独 `ExecuteCommandBuffer`，保留注释 `// The boundary must be recorded on a different command list than the batch that set a.list.`。
-- 任何清理/重构（包括将来把 `IssueRecoveryHint` 从 `DlssRREditorHost.cs` 搬到新的 `EditorSessionRecovery.cs`）若把两个事件合进同一个 `CommandBuffer`，会改变提交顺序和 `FlushCommandBuffers` 目标，视为违反 `CL-EVT-01` 与 `CL-RET-01`。新增静态检查测试（EditMode 读源码或封装 `BuildRecoveryCommandBuffers(issue)` 纯函数并单测返回的 `CommandBuffer` 数量为 2）锁定这一点。
+- `Editor/DlssRREditorHost.Recovery.cs:104-125` 的 `IssueRecoveryHint` 现状契约**必须逐字保留**：先用新 `CommandBuffer` 录主事件（`issueEventId`）并 `Graphics.ExecuteCommandBuffer`；当 `issueKind == 6 && issueSecondaryEventId > 0 && (allocFlags & 1) != 0`（`allocFlags` bit0 = `started`）时，**另建第二个新 `CommandBuffer`** 录制 `issueSecondaryEventId`（boundary）并单独 `ExecuteCommandBuffer`，保留注释 `// The boundary must be recorded on a different command list than the batch that set a.list.`。
+- 任何清理/重构若把 `IssueRecoveryHint` 的两个事件合进同一个 `CommandBuffer`，会改变提交顺序和 `FlushCommandBuffers` 目标，视为违反 `CL-EVT-01` 与 `CL-RET-01`。新增静态检查测试（EditMode 读源码或封装 `BuildRecoveryCommandBuffers(issue)` 纯函数并单测返回的 `CommandBuffer` 数量为 2）锁定这一点。
 
 #### 3.5.3 宏组合地雷与 CMake 硬隔离
 
-在 `GlxDLSSRR.cpp:392-393` 与 `444-451` 中，`GLX_RR_UNITY_HOST_WITNESS` 复用了 `GLX_RR_EVENT_VIEWPORT_CREATE..EVALUATE`（数值 `1..5`）并在 `+6` 放 `registerLeaseEvent`、`+7` 放 `shutdownWitnessEvent`。它与 dev host 的 `+1..+6` 语义**一一重叠**。若有人同时打开 `GLX_RR_UNITY_HOST_WITNESS` 和 `GLX_RR_BUILD_PLAYER_DEV_HOST` / `GLX_RR_BUILD_EDITOR_DEV_HOST`，`ConfigureEvent` 的 flag 与回调分派会互相覆盖且可能编译不报错或报难懂的宏重定义警告。
+当前仓库不存在 `GLX_RR_UNITY_HOST_WITNESS`、`GLX_SR_UNITY_RETIREMENT_WITNESS`、dev-host flavor 宏、witness 代码块与 `glx_rr_test_*` 导出，因此不存在宏组合重叠面。
 
 规则：
-- Wave 1 在 `Native/CMakeLists.txt` 顶部（各 target 定义前）加入硬互斥检查：
-  - `GLX_RR_UNITY_HOST_WITNESS` 与 (`GLX_RR_BUILD_PLAYER_DEV_HOST` OR `GLX_RR_BUILD_EDITOR_DEV_HOST`) 同时为 ON → `message(FATAL_ERROR "GLX_RR_UNITY_HOST_WITNESS overlaps render event offsets +1..+6 with dev hosts; configure in a separate external build dir")`；
-  - 同理校验 `GLX_SR_UNITY_RETIREMENT_WITNESS` 与部署 dev host 组合按既有 CMake 规则隔离。
-- `Native/exports/EventOffsets` 只在一个 C++ 头文件中定义；若后续 Owner 批准把 dev host 与 witness 合进同一二进制（默认**不**做），必须先重排偏移并经 Owner 单独批准新 `eventId` 契约，绝不暗改 `+1..+7`。
+- 当前 `Native/CMakeLists.txt` 已无任何 `option()`；若今后重新引入 witness 或 dev-host 构建 flavor，必须同时在 `Native/CMakeLists.txt` 加入与部署 target 的硬互斥 `FATAL_ERROR` 检查，并在独立外部构建目录输出，绝不装入 `x86_64/`。
+- 事件偏移常量当前定义在 `GlxDLSSRR.cpp:301`（`editorAllocationEvent=4`、`editorPostBoundaryEvent=5`、`editorReleaseEvent=6`、`editorExposureFenceEvent=7`）；`CL-EVT-01` 要求的单头集中化仍未落地，任何改动不得暗改 `+1..+7` 数值。
 
 #### 3.5.4 SR Render Event 模式（保持现状良好结构）
 
-SR 走干净的导出查询模式：`glx_sr_get_render_event_v1(eventKind, out callback, out eventId)`（`GlxDLSSSR.cpp:1425` 声明/导出、`:1771` 实现；dispatcher `srHostEvent` 在 `:1235`，内部 `kind = eventId - h.eventBase`，`eventId = h.eventBase + eventKind`）。C# 侧 `NativeSR.cs` / `DlssSREditorHost.cs` 通过该查询函数拿 `callback` 与 `eventId` 再 `IssuePluginEventAndData`。清理规则：
+SR 走干净的导出查询模式：`glx_sr_get_render_event_v1(eventKind, out callback, out eventId)`（`GlxDLSSSR.cpp:1271` 起；dispatcher `srHostEvent` 在 `GlxDLSSSR.cpp` 内，内部 `kind = eventId - h.eventBase`，`eventId = h.eventBase + eventKind`）。C# 侧 `NativeSR.cs` / `DlssSREditorHost.cs` 通过该查询函数拿 `callback` 与 `eventId` 再 `IssuePluginEventAndData`。清理规则：
 
 - RR 侧保留现有“stage 导出返回 eventId”的机制（不改 C# 接口形状，避免无谓 ABI 变更），只做常量命名化；
 - SR 侧保持 `glx_sr_get_render_event_v1` 单一查询入口，禁止在 C# 另写 `eventBase + kind` 计算；
@@ -613,7 +603,7 @@ SR 走干净的导出查询模式：`glx_sr_get_render_event_v1(eventKind, out c
 
 #### 4.1.1 基线锁事实（纯搬移期绝对冻结）
 
-`GlxDLSSRR.cpp:112` 定义了全局唯一的非递归 `SRWLOCK` 保护包装 `Guard`（配合全局 `session` 于 `:127`、全局 `unityHost` 于 `:210-321` 以及 `editorSdk` 等静态状态）。渲染事件回调在 Unity **渲染线程**触发，`extern "C"` 导出函数多数在 Unity **主线程**调用。非递归锁意味着：
+`GlxDLSSRR.cpp:106` 定义了全局唯一的非递归 `SRWLOCK` 保护包装 `Guard`（配合全局 `session` 于 `:120`、全局 `unityHost` 于 `:203-299` 以及 `editorSdk` 等静态状态）。渲染事件回调在 Unity **渲染线程**触发，`extern "C"` 导出函数多数在 Unity **主线程**调用。非递归锁意味着：
 
 - **同一线程持锁期间绝不能再次进入任何会取同一 `Guard` 的函数**（无论导出函数还是内部 helper）。否则 `SRWLOCK` 非递归获取直接死锁。拆模块时最容易引入的 bug 就是把原来内联在锁外的一段代码搬进了持锁区间内调用，而那段代码内部又拿了锁。
 - 因此 **`CL-LOCK-01` 的第一铁律是：纯搬移阶段（Wave 2 的机械拆分）禁止改变任何锁的获取位置、持锁范围、`lock` 与 `unlock` 之间的语句集合**。所有模块文件共享同一个锁入口（由 `NativeRrContext.h` / `LockGuard.h` 暴露统一的 `RrLockGuard` RAII 或保留 `Guard` 原名包装），不得为每个新模块各自新建一把 `SRWLOCK`（多把锁会带来锁序反转死锁）。
@@ -629,7 +619,7 @@ SR 走干净的导出查询模式：`glx_sr_get_render_event_v1(eventKind, out c
 
 #### 4.1.3 `HostContext` 聚合的正确做法（不改静态存储期与地址）
 
-当前 `session`、`unityHost`、`editorSdk`、`EditorAllocation` 等是跨 4902 行访问的文件级全局对象，且大量函数通过引用它们形成隐式耦合。清理分两步：
+当前 `session`、`unityHost`、`editorSdk`、`EditorAllocation` 等是跨 4352 行访问的文件级全局对象，且大量函数通过引用它们形成隐式耦合。清理分两步：
 
 - **Wave 2（纯结构收敛）**：把分散在 `GlxDLSSRR.cpp:79-491` 的全局结构定义搬到对应模块头/源文件，并在 `src/core/RrHostContext.h` 中通过**引用/指针聚合**定义 `struct RrHostContext { RrSessionState& session; UnityHostState& unityHost; EditorSdkState& editorSdk; ... };`，并提供 `inline RrHostContext& Host()` 返回指向**原全局静态对象**的引用聚合。这样原全局对象的地址、静态初始化时机、线程可见性 100% 不变，调用点只把 `session.xxx` 改为 `ctx.session.xxx`（或保留原全局名 alias，二者取 diff 最小者，由 `D-CL-13` 决定）。
 - **禁止**在纯搬移波次把静态全局对象改成函数内 `static` 懒构造单例（改变构造时机与线程首次竞争行为）或按实例 `new` 出来（改变生命周期）。
@@ -640,7 +630,7 @@ SR 走干净的导出查询模式：`glx_sr_get_render_event_v1(eventKind, out c
 
 #### 4.2.1 现状问题
 
-- `EditorHostPresent.cpp`（592 行）与 `PlayerHostPresent.cpp`（549 行）各自实现 Present 观察/钩子，而它们的对外 `editorPresent` 系列函数声明被**手工重复抄了三遍**：`GlxDLSSRR.cpp:48-54`、`GlxDLSSSR.cpp:500-505`、`EditorHostPresent.cpp` / `PlayerHostPresent.cpp` 头部各自声明。手写重复声明一旦某处参数/调用约定不一致，就是链接期或运行期 ABI 事故。
+- `EditorHostPresent.cpp`（601 行）与 `PlayerHostPresent.cpp`（567 行）各自实现 Present 观察/钩子。`editorPresent` 6 个函数不再各处手抄：现仅有 `GlxDLSSRR.cpp:40-46` 的一处前置声明与 `EditorHostPresent.cpp:492` 的定义（`GlxDLSSSR.cpp` 已不再声明 `editorPresent`）；仍缺单一共享头，声明依赖人工同步。另有 `PresentTargetSelector.h`（51 行）以纯头函数承载 Present1 候选选举与空闲重绑逻辑，由 `PresentSelectorTests.cpp`（`PresentSelectorOffline` CTest）覆盖。
 - RR、SR 与宿主状态里直接查询桥状态裸数值（如 `state() == 1` 代表 armed/attached 之类），外部调试工具（Nsight Graphics、RenderDoc、OBS）注入 DXGI 时 Present 桥 arm 失败返回 `GLX_RR_E_UNAVAILABLE`，上层只看到模糊失败而分不清是“外部 hook 冲突”还是“内部状态机错”。
 
 #### 4.2.2 接口设计（C 兼容 vtable struct，禁止 C++ 虚继承跨模块扩散）
@@ -663,7 +653,7 @@ struct PresentBridgeApi {
 ```
 
 规则：
-1. **既有 extern "C" 函数名全部保留原名原签名**（如 `editorPresent_...`），声明集中在 `PresentBridge.h` 内 `extern "C"` 块，删除 `GlxDLSSRR.cpp:48-54` 与 `GlxDLSSSR.cpp:500-505` 的手抄声明。不引入类继承体系（遵循 `CL-CPP-01`）。
+1. **既有 extern "C" 函数名全部保留原名原签名**（如 `editorPresent_...`），声明集中在 `PresentBridge.h` 内 `extern "C"` 块，替代 `GlxDLSSRR.cpp:40-46` 的前置声明与 `EditorHostPresent.cpp:492` 的定义。不引入类继承体系（遵循 `CL-CPP-01`）。
 2. **能力/原因查询只做增量信息**：`get_last_block_reason()` 把 arm 失败的具体原因（外部 hook 冲突 / swapchain 不支持 / 已在退役 / 内部参数错）暴露给 Native 日志与宿主诊断导出。裸 `state() == 1` 的既有判断在纯搬移轮**保持原判断值不变**（`CL-GOV-01` 语义不变原则）；新增 `kPresentCapPresentCommon = 1u << 0` 等位常量只在诊断文案与日志中使用，或在替换 `state()==1` 时保证常量等于 `1` 对应的 bit 语义并加单测验证等价。
 3. **“Present common 每帧恰好一次”的代码真身（禁止虚构符号名）**：上游 `02` 契约文档与部分旧资料把“每渲染帧公共 Present 簿记/SL 帧号推进”统称为 `presentCommon`。实测 Native 源码中**不存在名为 `presentCommon` 的 C++ 函数或 DLL 导出**，也**禁止**在 C# 写 `DllImport("sl.common.dll", EntryPoint = "presentCommon")` 或在 Native 用 `GetProcAddress` 查找 `"presentCommon"`。真实实现是：
    - 从 `sl.common.dll` 动态解析的手动钩子入口：`slHookPresent1`、`slHookAfterPresent`、`slHookResizeSwapChainPre`（`EditorHostPresent.cpp:187-189` 通过 `inside(...)` 动态解析，调用点 `:266,287`；`PlayerHostPresent.cpp` 内同样通过 `inside(...)` 取得）；
@@ -674,17 +664,17 @@ struct PresentBridgeApi {
    - 不把原本在 RR `Guard` 外的 `editorPresent` 调用搬进 `Guard` 内，也不把原本在 `Guard` 内的 `editorPresent::stop()` 悄悄挪到锁外；
    - 纯 C `PresentBridgeApi`（如引入）只是对既有 `editorPresent_*` 函数的薄函数指针表转发，**不引入新的同步原语、不改变加锁线程与时机**。
 5. **外部 hook 冲突不伪装成功**：若 Nsight/RenderDoc/OBS 导致桥 arm 失败或 `GetSwapChain()` 不可用，Native 返回原有失败码（如 `GLX_RR_E_UNAVAILABLE`）并在日志打印明确原因字符串；上层回退 Classic 的路径保持现状，绝不绕过失败强开 RR/SR（与 02/03 已知外部工具互斥边界一致，写入 `HANDOFF.md` 未证明边界）。
-6. **RR/SR 共用桥声明单源但行为分域**：`GlxDLSSRR.cpp:48-54`、`GlxDLSSSR.cpp:500-505` 与两个 Present cpp 中的 `editorPresent` 声明全部收敛到 `PresentBridge.h`（内部命名空间或 `extern "C"` 保持原链接名，禁止改导出名）。`GlxDLSSRR.cpp` 与 `GlxDLSSSR.cpp` 拆分后不得各自复制一份 Present 状态机；SR 侧继续按 §2.1.2 备案共享该桥（遵循 `CL-PRIO-01`），不另建并行桥实例。
+6. **RR/SR 共用桥声明单源但行为分域**：`GlxDLSSRR.cpp:40-46` 与两个 Present cpp 中的 `editorPresent` 声明/定义全部收敛到 `PresentBridge.h`（内部命名空间或 `extern "C"` 保持原链接名，禁止改导出名）。`GlxDLSSRR.cpp` 与 `GlxDLSSSR.cpp` 拆分后不得各自复制一份 Present 状态机；SR 侧继续按 §2.1.2 备案共享该桥（遵循 `CL-PRIO-01`），不另建并行桥实例。
 
 ---
 
 ### 4.3 RR Native 核心模块边界（CL-NMOD-01 · 上半）
 
-#### 4.3.1 `GlxDLSSRR.cpp`（4902 行）纯搬移拆分映射表
+#### 4.3.1 `GlxDLSSRR.cpp`（当前 4352 行）纯搬移拆分映射表
 
-目标：把单个 4902 行 cpp 按职责拆到 `Native/src/` 下的独立 `.cpp` + 内部 `.h`，`Native/GlxDLSSRR.cpp` 最终只保留 `extern "C"` 薄壳导出与参数转发（或直接由各模块定义导出，二选一由 Wave 1 目录方案固定：**推荐方案 B——各模块 `.cpp` 内定义自己域的 `extern "C"` 导出，原 `GlxDLSSRR.cpp` 缩为空壳或被移空并从 CMake 移除但保留文件位以免破坏其它 `#include` 者的过渡期**，见 §4.3.2 对 `#include GlxDLSSRR.cpp` 的特殊处理）。
+目标：把单个 4352 行 cpp 按职责拆到 `Native/src/` 下的独立 `.cpp` + 内部 `.h`，`Native/GlxDLSSRR.cpp` 最终只保留 `extern "C"` 薄壳导出与参数转发（或直接由各模块定义导出，二选一由 Wave 1 目录方案固定：**推荐方案 B——各模块 `.cpp` 内定义自己域的 `extern "C"` 导出，原 `GlxDLSSRR.cpp` 缩为空壳或被移空并从 CMake 移除但保留文件位以免破坏其它 `#include` 者的过渡期**，见 §4.3.2 对 `#include GlxDLSSRR.cpp` 的特殊处理）。
 
-下表行号为基线 `3eb5346` 实测行区间，用于 Wave 2 纯搬移映射核对（拆分时行号会变，用**函数名集合**核对完整性，行区间仅作导航参考）：
+下表列出新模块与现有 `GlxDLSSRR.cpp`（4352 行）内容块的对应关系；行区间仅作大致导航，Wave 2 拆分核对以**函数名集合**为准（当前主要锚点见 §1.1）：
 
 | 新模块文件（位于 `Native/src/rr/` 除注明外） | 承接现有行区间 / 内容块 | 模块职责（允许做什么） | 明确禁止承担的职责 |
 |---|---|---|---|
@@ -698,31 +688,26 @@ struct PresentBridgeApi {
 | `RrAllocationTickets.cpp` | 2875–3471（`EditorRegistration` / `EditorInfoQueue` / `EditorAllocation` 数据结构、票据申请、format family 映射 1421–1431） | 分配票据、`prepare_allocation_only`、`cancel_unhanded_batch`、注册代际校验 | 不决定 C# 帧路由 |
 | `RrBatchAndRetirement.cpp` | 3472–3692（batch 回调语义 3472–3513、retirement snapshot `issueKind`/`allocFlags` 3628–3681） | batch execute 回调（幂等 start、cancelled boundary 匹配）、`prepare_shutdown`/`begin_retirement`/`prepare_release`/`get_release_receipt`/`ack_host_retired`、退休快照导出 | 不在回调内直接碰 C# 对象 |
 | `RrEditorRegistration.cpp` | 2875–4354 中剩余 registration/viewport/lease 导出部分 | `glx_rr_editor_host_*` 分配/释放/resize/discard/recovery snapshot 等导出薄壳 | 纯参数转换 + 调内部模块函数 |
-| `src/witness/RrWitnessCallbacks.cpp`（独立宏门控） | 1057–1081、2683–2824、4356–4617（`GLX_RR_UNITY_HOST_WITNESS` 块与 15 个 `glx_rr_test_*`） | 仅隔离 witness 测试目标编译 | **绝不编进** `GlxDLSSRR.dll` / `GlxDLSSRREditorHost.dll` |
-| `RrDredAndMiscExports.cpp` | 4619–4902（DRED 查询/诊断、`glx_rr_get_render_event_func` 返回 `nullptr`、断开的旧 `submit_frame` 等） | DRED 状态导出、保留的兼容导出（去留按 `D-CL-04`/`D-CL-06`） | — |
+| `RrDredAndMiscExports.cpp` | 对应 `GlxDLSSRR.cpp:4272-4352` 的保留导出与 DRED 诊断（`glx_rr_get_host_device_generation` 等） | DRED 状态导出与保留的 5 个基础 `glx_rr_*`（`get_last_error`/`get_host_device_generation`/`get_optimal_settings`/`get_optimal_settings_range`/`present_common_health_v1`） | — |
 
 #### 4.3.2 处理 `#include "GlxDLSSRR.cpp"` 与匿名命名空间测试耦合
 
-`GlxRRN2Tests.cpp`、`GlxRRN3Tests.cpp`、`spike/N3UnityPreflight.cpp` 当前都直接 `#include "GlxDLSSRR.cpp"`，并直接访问匿名命名空间里的 `options`、`prepare`、`n3`、`n4` 内部符号。直接拆 `.cpp` 会导致这三个测试**编译立刻失败**。采用两步法（严格遵守“先保编译等价，再谈解耦”）：
+`GlxRRN2Tests.cpp`、`GlxRRN3Tests.cpp` 当前仍直接 `#include "GlxDLSSRR.cpp"`，并直接访问匿名命名空间里的 `options`、`prepare`、`n3`、`n4` 内部符号。直接拆 `.cpp` 会导致这两个测试**编译立刻失败**。采用两步法（严格遵守“先保编译等价，再谈解耦”）：
 
 1. **第一步（Wave 2 纯搬移时保持兼容 TU）**：拆分时把 `GlxDLSSRR.cpp` 改造成“聚合翻译单元（umbrella TU）”，内容仅为按依赖顺序 `#include "src/rr/RrCoreGlobals.cpp"` ...（或 `#include` 各模块的实现 `.inc`）？**注意**：`#include .cpp` 在本设计里被 `CL-DEP-01` 判为反模式，因此采用更干净的等价替代：
    - 把各模块拆成正常的独立编译 `.cpp`（每个 `.cpp` 配内部头 `.h` 声明需要跨文件共享的 `internal` 函数/结构，去掉原来的匿名命名空间或用命名空间 `glx::rr::internal` 代替匿名命名空间——同一命名空间 `glx::rr::internal` 跨 TU 链接是标准 C++ 内部接口方式，不需要 `extern` 导出到 DLL，因为这些符号不在 `.def` 里）；
-   - `GlxRRN3Tests.cpp` 与 `GlxRRN2Tests.cpp` 改为链接 `Glx.DLSSRR.Native`（或链接一个静态库 `GlxRrCoreStatic`）并 `#include "src/rr/RrSubmissionTypes.h"` / `RrGenerationRing.h`（内部头，非导出 ABI）替代 `#include "GlxDLSSRR.cpp"`。测试 exe 链接的静态核心库必须与两个部署 DLL 链接的是同一组 `src/rr` 编译单元（不导出 `.def` 符号到 DLL 外部 ABI），保证 CTest 测的是与 DLL 内完全同源的代码。这样 `GlxRRN3Tests` 不再重复编译 4902 行 cpp（**构建速度直接受益**，也消除 ODR 重复定义风险）。
-     - **宏一致性补充（已实测源码约束）**：`n3`/`n4` 代码段（`:1322-2681`）不访问 `Guard`/`session`/`unityHost` 全局对象，但含少量 `#ifdef GLX_RR_DEV_HOST` 成员（如 `:2263` `discardUnpublished`、`:2562` `cancelUnhanded*`）。当前 `GlxRRN3Tests` 经 `configure_bridge` 编译时**不定义** `GLX_RR_DEV_HOST`，而两个部署 DLL **定义**它。因此 `n3`/`n4` 模块（`RrSubmissionTypes.cpp`、`RrGenerationRing.cpp`）通过 CMake 共享源列表函数（如 `rr_internal_model_sources()`）+ 消费方各自既有编译宏编译（DLL target 用 dev-host 宏；测试 exe 用测试宏；需要时配 `target_include_directories` 链 `d3d12`/`sl` 头路径），**内部符号不通过 `.def` 导出到 DLL ABI**；测试对导出函数的直接断言链接 `Glx.DLSSRR.Native`（现有 `target_link_libraries` 模式保持不变）。
-   - 为降低单步改动量，此替换允许放在 Wave 2 的**纯搬移紧随任务**（同一 Wave 的不同独立小任务，分开 diff 审核）：先让模块 `.cpp` 独立编译链接通过，再改 3 个测试文件的 include/链接方式，跑 `V-CTEST` 13/13 证明等价。
-2. **`spike/N3UnityPreflight.cpp` 的复用编译矩阵（最易漏验）**：同一个 `Native/spike/N3UnityPreflight.cpp` 文件被 **2 个不同 CMake target** 以不同宏/包含路径配置编译；同目录 `spike/CMakeLists.txt` 还构建另外两个独立源文件的探针 target：
-   - `GlxDLSSRRN3Preflight`：`Native/CMakeLists.txt:34-39` 在 `NOT GLX_RR_BUILD_N1 AND NOT GLX_SR_BUILD_B2_PREFLIGHT` 时 `add_subdirectory(spike); return()`（此模式下 `:45-51` 的工作树外构建目录检查不会执行到），由 `Native/spike/CMakeLists.txt:17-25` 的 `GLX_RR_N3_UNITY_PREFLIGHT`（默认 OFF）控制编译 `N3UnityPreflight.cpp`，对应 `N3UnityPreflightTests.cs` 中 3 个 `GlxDLSSRRN3Preflight` 的 `glx_n3_preflight_*` 导入；
-   - `GlxDLSSRRN3Live`：主 `CMakeLists.txt:181-189` 的 `GLX_RR_N3_UNITY_LIVE`（默认 OFF）开启时编译 `spike/N3UnityPreflight.cpp`，调 `configure_bridge(...)` 并定义 `GLX_RR_N3_UNITY_LIVE`（对应 `N3UnityPreflightTests.cs` 中 48 个 + `RuntimeW2aTests.cs` 中 1 个指向 `GlxDLSSRRN3Live` 的导入，其中含 `EntryPoint = "glx_n3_preflight_result"` 的跨名映射 `:168`）；
-   - 同 `spike/CMakeLists.txt` 在 probe 独立模式（`GLX_RR_BUILD_N1=OFF` 且 `GLX_SR_BUILD_B2_PREFLIGHT=OFF`）下还**无条件**编译 `GlxDLSSRRN0Probe`（源文件 `N0EventProbe.cpp`，`:9-15`）与 `GlxDLSSRRN0SLDiagnostic`（源文件 `N0StreamlineDiagnostic.cpp`，仅当定义了 `STREAMLINE_INCLUDE_DIR`，`:27-45`）——**这两个 target 的源文件不是 `N3UnityPreflight.cpp`**。
-   因此拆分 `GlxDLSSRR.cpp` 后，若 `D-CL-02` 保留 `N3UnityPreflight.cpp`：必须改为包含 `src/rr/` 内部头（`RrSubmissionTypes.h` / `RrGenerationRing.h` 等）（`glx::rr::internal` 命名空间）并去掉 `#include "../GlxDLSSRR.cpp"`（链接对应核心 target 或按 CMake 依赖组合源文件），且 `CL-B2` 离线验证**不仅要跑默认 `V-BUILD` + `V-CTEST`，还要额外做两次只验证编译链接的独立构建**：① probe 模式 `-DGLX_RR_BUILD_N1=OFF -DGLX_RR_N3_UNITY_PREFLIGHT=ON -DSTREAMLINE_INCLUDE_DIR=<外部SDK>`（同时验证 `GlxDLSSRRN3Preflight` 与 N0 probe target 是否仍配置/编译，若 N0 已按 `D-CL-01` 移除则只验 N3Preflight）；② bridge 模式 `-DGLX_RR_N3_UNITY_LIVE=ON`（其它参数同 `V-BUILD`）。两次产物都放各自独立外部 `-B` 目录，**绝不安装进 `x86_64/`**，也不运行其 Explicit Unity 测试（避开会话预算）。若 `D-CL-02` 裁决退役 `GlxDLSSRRN3Live`，只删主 `CMakeLists.txt:181-189` 块与对应 Explicit 测试；`GlxDLSSRRN3Preflight` 是否同步退役在 `D-CL-02` 裁决中单独写明，不得顺手连带删除未批准的 target。
+   - `GlxRRN3Tests.cpp` 与 `GlxRRN2Tests.cpp` 改为链接 `Glx.DLSSRR.Native`（或链接一个静态库 `GlxRrCoreStatic`）并 `#include "src/rr/RrSubmissionTypes.h"` / `RrGenerationRing.h`（内部头，非导出 ABI）替代 `#include "GlxDLSSRR.cpp"`。测试 exe 链接的静态核心库必须与两个部署 DLL 链接的是同一组 `src/rr` 编译单元（不导出 `.def` 符号到 DLL 外部 ABI），保证 CTest 测的是与 DLL 内完全同源的代码。这样 `GlxRRN3Tests` 不再重复编译 4352 行 cpp（**构建速度直接受益**，也消除 ODR 重复定义风险）。
+     - **宏一致性补充（已实测源码约束）**：当前 `n3`/`n4` 代码段（`GlxDLSSRR.cpp:1217-2584`）不访问 `Guard`/`session`/`unityHost` 全局对象，也不含 `GLX_RR_DEV_HOST` 差异成员。当前 `GlxRRN3Tests` 与两个部署 DLL 都经 `configure_bridge` 编译；拆分后 `n3`/`n4` 模块（`RrSubmissionTypes.cpp`、`RrGenerationRing.cpp`）通过 CMake 共享源列表函数（如 `rr_internal_model_sources()`）编入测试与 DLL target，**内部符号不通过 `.def` 导出到 DLL ABI**；测试对导出函数的直接断言链接 `Glx.DLSSRR.Native`（现有 `target_link_libraries` 模式保持不变）。
+   - 为降低单步改动量，此替换允许放在 Wave 2 的**纯搬移紧随任务**（同一 Wave 的不同独立小任务，分开 diff 审核）：先让模块 `.cpp` 独立编译链接通过，再改 2 个测试文件的 include/链接方式，跑 `V-CTEST` 15/15 证明等价。
+2. **无 `spike/` 复用编译矩阵**：当前 `Native/` 下没有 `spike/` 目录，`Native/CMakeLists.txt` 不引用 `add_subdirectory(spike)` 或 `GLX_RR_N3_UNITY_LIVE`，也不存在任何 probe target。拆分 `GlxDLSSRR.cpp` 时只需保证现有 15 项 CTest 不变。
 
 #### 4.3.3 静态核心库 + 两个薄 DLL target（推荐目标形态）
 
 为避免 `GlxDLSSRR.dll` 与 `GlxDLSSRREditorHost.dll` 各自把同一批 `.cpp` 编译两遍导致编译宏漂移，Wave 2 末或 Wave 3 把公共实现收敛为 **OBJECT 库或 STATIC 库 `GlxRrCore`**（不导出符号，纯内部链接）：
 
-- `GlxRrCore` 编译单元**不定义** `GLX_RR_EDITOR_DEV_HOST` / `GLX_RR_PLAYER_DEV_HOST` 特有宏时无法共享的问题，用“按宏差异隔离编译目标”解决：
+- `GlxRrCore` 编译单元**不定义** `GLX_RR_EDITOR_HOST` 差异宏时无法共享的问题，用“按宏差异隔离编译目标”解决：
   - 纯公共模块（`RrD3D12Helpers`、`DxgiFormatFacts`、通用锁与句柄工具）编成无宏差异的 `GlxRrCommon` 静态库，两 DLL 共享；
-  - 带 `GLX_RR_DEV_HOST` 差异的宿主核心仍按当前 CMake 的两个 target 各自编译对应模块 `.cpp`（因为 EditorHost 与 Player dev host 的 `UnityHost`/`editorSdk` 行为确实不同），但每个 `.cpp` 文件物理独立、行数 < 800、职责单一，CMake 用 source list 明确列出而非编译 4902 行巨兽。**不强求为了共享静态库而抹平 Editor 与 Player 的真实差异**。
+  - 带 `GLX_RR_EDITOR_HOST` 差异的宿主核心仍按当前 CMake 的两个 target 各自编译对应模块 `.cpp`（当前 Player target 定义 `GLX_RR_UNITY_HOST GLX_SR_HOST`，EditorHost target 另加 `GLX_RR_EDITOR_HOST GLX_SR_EXPORTS`；不存在 `GLX_RR_DEV_HOST`，Editor 与 Player 的 `UnityHost`/`editorSdk`/Present 行为仍不同），但每个 `.cpp` 文件物理独立、行数 < 800、职责单一，CMake 用 source list 明确列出而非编译 4352 行巨兽。**不强求为了共享静态库而抹平 Editor 与 Player 的真实差异**。
 
 ---
 
@@ -730,7 +715,7 @@ struct PresentBridgeApi {
 
 #### 4.4.1 现状双份问题
 
-`Native/GlxDLSSSR.cpp`（约 1972 行 / 85 KiB）内部用 `#ifdef GLX_SR_HOST` / `#else` 把整套 `extern "C" __declspec(dllexport)` 导出函数写了**两遍**（真实现一遍、无 `GLX_SR_HOST` 的 fail-closed stub 一遍）。后果：
+`Native/GlxDLSSSR.cpp`（当前 1682 行 / 72,482 字节，约 71 KiB）内部用 `#ifdef GLX_SR_HOST` / `#else` 把整套 `extern "C" __declspec(dllexport)` 导出函数写了**两遍**（真实现 312–1567 行；无 `GLX_SR_HOST` 的 fail-closed stub 1568–1681 行；不存在 `GLX_SR_UNITY_RETIREMENT_WITNESS` 子分支，`#else` 只在 `GLX_SR_TEST_MAPPINGS_ONLY` 离线测试编译路径被编译）。后果：
 - 两份导出参数列表/返回值靠人工保持同步，改一处忘另一处就编译或行为不一致；
 - `SR-FAIL-01` 相关的“外层 `eOk` 偏离”逻辑散落在真实现各处，stub 与真实分支的返回码含义不直观；
 - 审计无法一眼看出“哪些函数在 stub 下是纯拒绝、哪些是合法查询”。
@@ -746,26 +731,26 @@ Native/src/sr/
   SrBackendFailClosed.cpp  # 无 GLX_SR_HOST 时的 fail-closed 实现（替代原 #else 整份导出复制）
   SrFormatTable.h          # SR 格式/状态映射唯一来源（与 CL-FMT-01 同源）
 ```
-- **规则 1（ABI 数值与导出名零变化）**：**18 个 `glx_sr_*_v1` 导出**（精确名单见 §3.4.1：17 个在 `NativeSR.cs` 声明 + 未在 C# 声明的 `glx_sr_force_reset_v1`）以及宿主侧共用的 `glx_rr_editor_host_*` Present/观察桥导出，函数名、签名、`structSize`、枚举数值逐项不变。C# 反查依据：`NativeSR.cs` 17 个 `DllImport`（Library = `GlxDLSSRR`）、`Editor/DlssSREditorHost.cs` 7 个 Glx `DllImport`（Library = `GlxDLSSRREditorHost`，该文件 13 个 `DllImport` 中另 6 个是 `user32.dll` Win32 API，不要混算）、`Editor/DlssRREditorHost.cs` 14 个 `GlxDLSSRREditorHost` `DllImport`。`GlxDLSSSR.h` 与 `NativeSR.cs` 的 POD 布局 pin（`Win64AbiUsesFixedLayoutsWithoutLoadingDll` 等测试与 `GlxSRB1Tests.cpp` 顶部 `static_assert`）必须原样通过。
+- **规则 1（ABI 数值与导出名零变化）**：**18 个 `glx_sr_*_v1` 导出**（精确名单见 §3.4.1：含 `glx_sr_joint_active_session_v1`，不含 `glx_sr_force_reset_v1`；全部 18 个在 `NativeSR.cs` 声明）以及宿主侧共用的 `glx_rr_editor_host_*` Present/观察桥导出，函数名、签名、`structSize`、枚举数值逐项不变。C# 反查依据：`NativeSR.cs` 18 个 Glx `DllImport`（Library 按 `UNITY_EDITOR` 条件选择：Editor → `GlxDLSSRREditorHost`，否则 `GlxDLSSRR`）、`Editor/DlssSREditorHost.cs` 14 个 `DllImport`（8 个 Glx 固定 `GlxDLSSRREditorHost` + 6 个 `user32.dll`）、`Editor/EditorStreamlineJointSession.cs` 17 个（11 Glx + 6 `user32.dll`）、`Editor/DlssRREditorHost.Native.cs` 20 个（14 Glx + 6 `user32.dll`）。`GlxDLSSSR.h` 与 `NativeSR.cs` 的 POD 布局 pin（`Win64AbiUsesFixedLayoutsWithoutLoadingDll` 等测试与 `GlxSRB1Tests.cpp` 顶部 `static_assert`）必须原样通过。
 - **规则 2（fail-closed 行为零弱化）**：无 `GLX_SR_HOST` 时，`SrBackendFailClosed.cpp` 对每个函数返回什么码（如 `SR_E_UNAVAILABLE` / 不支持码）必须与当前 `#else` 分支**逐函数对齐成表**写入测试注释或单测（离线单测可新增一个只编 `SrBackendFailClosed.cpp` 的小 CTest 目标验证纯 stub 拒绝，见 §10.2 `V-BUILD` 注记——新增测试只增不减）。
 - **规则 3（`SR-FAIL-01` 偏离标注显式化）**：03 批准的“外层 `eOk` 偏离”（`CorrelatedSuccess` 仅看外层 `slEvaluateFeature` 返回值、未做 feature 内 correlation 深度校验）保留原行为，但在 `SrBackendReal.cpp` 唯一判定点上方写**一处**醒目注释：
   `// SR-FAIL-01 OPEN: owner-approved 2026-12-28 outer-eOk deviation (03 DESIGN addendum); do not treat outer eOk as proof of correlated feature output.`
   清理任务**不得**顺手把这里改成“严格 correlation 校验”来假装关闭 `SR-FAIL-01`（那会改变运行时行为与失败回退语义）。
-- **规则 4（`glx_sr_force_reset_v1` 处置）**：按 `D-CL-05` 执行；默认建议**保留导出并在函数头注释标明“代码零引用，03 DESIGN:1010 文字提及；保留用于外部诊断兼容”**，直到 Owner 明确授权上游文档同步后才删。
+- **规则 4（`glx_sr_force_reset_v1` 处置）**：该符号不在当前导出集与实现中（`GlxDLSSSR.cpp`/`GlxDLSSSR.h` 中不存在），后续不得重新加回；`03 DESIGN` 的文字引用按 `CL-GOV-01` 保持只读不改。
 
 #### 4.4.2a `GlxSRB1Tests.cpp` 去 `#include "GlxDLSSSR.cpp"`（利用现成 `GLX_SR_TEST_MAPPINGS_ONLY` 裁剪线）
 
-`GlxDLSSSR.cpp` 已有现成的测试专用条件编译分界：`:238` `#ifdef GLX_SR_TEST_MAPPINGS_ONLY` 到 `:496` `#endif` 之间全是**纯 CPU 投影/映射函数**（`mapSupportReply`、`mapOptimalReply`、`mapOptimalOptions`、`mapOptimalResult`、`validBatch`、`validOptimalQuery`、`frameValidation`、`optimalValidation`、`sameKey`、`composeReservation`、`composeFirstFrameBatch` 等，以及 `hasHeader` 等头部校验纯函数），`:498` `#ifndef GLX_SR_TEST_MAPPINGS_ONLY` 到 `:1972` 才是 `editorPresent` 声明与真/stub `extern "C"` 导出。`GlxSRB1Tests.cpp` 在第 4 行 `#include "GlxDLSSSR.cpp"` 只是为了内嵌这段纯函数，同时在 `CMakeLists.txt:134` 已经 `target_link_libraries(GlxSRB1Tests PRIVATE Glx.DLSSRR.Native)` 调用真 DLL 的 `glx_sr_*_v1` 导出。
+`GlxDLSSSR.cpp` 已有现成的测试专用条件编译分界：`GlxDLSSSR.cpp:229` `#ifdef GLX_SR_TEST_MAPPINGS_ONLY` 到 `:310` `#endif` 之间全是**纯 CPU 投影/映射函数**（`mapSupportReply`、`mapOptimalReply`、`mapOptimalOptions`、`mapOptimalResult`、`validBatch`、`validOptimalQuery`、`frameValidation`、`optimalValidation`、`sameKey`、`composeReservation`、`composeFirstFrameBatch` 等，以及 `hasHeader` 等头部校验纯函数），`:311` `#ifndef GLX_SR_TEST_MAPPINGS_ONLY` 到 `:1682` 才是真/stub `extern "C"` 导出（`editorPresent` 声明已不在该文件）。`GlxSRB1Tests.cpp` 在第 4 行 `#include "GlxDLSSSR.cpp"` 只是为了内嵌这段纯函数，同时在 `CMakeLists.txt:65` 已经 `target_link_libraries(GlxSRB1Tests PRIVATE Glx.DLSSRR.Native)` 调用真 DLL 的 `glx_sr_*_v1` 导出。
 
 因此拆 SR 时最顺手的零行为变更做法：
-1. 把 `GlxDLSSSR.cpp:238-496`（加上它们依赖的少量前置纯类型/常量声明）原样搬进 `Native/src/sr/SrCpuMappings.h`（`inline` 纯函数或配 `SrCpuMappings.cpp` 声明/定义对，命名空间 `glx::sr::mappings` 或保持原全局内部链接名——若 `GlxSRB1Tests.cpp` 按原名非限定调用，则保持原函数名/签名不变，`inline` 或放 `glx::sr::mappings` 后测试文件加 `using namespace glx::sr::mappings;` 最小一行适配）；
+1. 把 `GlxDLSSSR.cpp:229-310`（加上它们依赖的少量前置纯类型/常量声明）原样搬进 `Native/src/sr/SrCpuMappings.h`（`inline` 纯函数或配 `SrCpuMappings.cpp` 声明/定义对，命名空间 `glx::sr::mappings` 或保持原全局内部链接名——若 `GlxSRB1Tests.cpp` 按原名非限定调用，则保持原函数名/签名不变，`inline` 或放 `glx::sr::mappings` 后测试文件加 `using namespace glx::sr::mappings;` 最小一行适配）；
 2. 生产 `GlxDLSSSR.cpp`（拆后薄壳）也 `#include "src/sr/SrCpuMappings.h"`（或编译 `SrCpuMappings.cpp`）使用同一份映射逻辑，保证测试测到的纯函数与生产 DLL 内的纯函数**是同一个源文件**（不再靠 `#include .cpp` 复制）；
 3. `GlxSRB1Tests.cpp` 删除 `#define GLX_SR_TEST_MAPPINGS_ONLY` / `#include "GlxDLSSSR.cpp"` / `#undef GLX_SR_TEST_MAPPINGS_ONLY` 三行，改为 `#include "src/sr/SrCpuMappings.h"`；顶部全部 `LAYOUT`/`OFFSET` `static_assert` 一字不改（类型仍来自 `GlxDLSSSR.h`）；链接 `Glx.DLSSRR.Native` 保持不变。
 4. 若 Wave 2 把 `GlxSRB1Tests.cpp` 改 include 与 `GlxDLSSSR.cpp` 拆分分给不同人做，必须串行（都改 `GlxDLSSSR.cpp`/`GlxSRB1Tests.cpp`/`CMakeLists.txt` 相邻区域）——按 `CL-PAR-01` 本组划给同一个 N-Split 内部切片。
 
 #### 4.4.3 格式映射逻辑归口
 
-`GlxDLSSRR.cpp:1421-1431` 的 `sameUnityStorageFamily`（typeless family 比较：`R16G16B16A16_FLOAT` ↔ `R16G16B16A16_TYPELESS`(9)、`D32_FLOAT`(40)/`R32_FLOAT`(41) ↔ `R32_TYPELESS`(39)、`R16G16_FLOAT` ↔ `R16G16_TYPELESS`(33)、`R16_FLOAT` ↔ `R16_TYPELESS`(53) 等）与 SR 侧 backing format 映射（C# `DLSSPass.StreamlineSR.cs:119-132` 的 `R16G16B16A16_SFloat→9`、`R32_SFloat→39`、`R16G16_SFloat→33`、`R16_SFloat→53`）统一到 `CL-FMT-01` 的单一事实表，消除 C++ 一份 switch、C# 一份 switch 两边各自维护导致的漂移风险。
+`GlxDLSSRR.cpp:1316-1344` 的 `sameUnityStorageFamily`（typeless family 比较：`R16G16B16A16_FLOAT` ↔ `R16G16B16A16_TYPELESS`(9)、`D32_FLOAT`(40)/`R32_FLOAT`(41) ↔ `R32_TYPELESS`(39)、`R16G16_FLOAT` ↔ `R16G16_TYPELESS`(33)、`R16_FLOAT` ↔ `R16_TYPELESS`(53) 等）与 SR 侧 backing format 映射（C# `DLSSPass.StreamlineSR.cs:119-132` 的 `R16G16B16A16_SFloat→9`、`R32_SFloat→39`、`R16G16_SFloat→33`、`R16_SFloat→53`）统一到 `CL-FMT-01` 的单一事实表，消除 C++ 一份 switch、C# 一份 switch 两边各自维护导致的漂移风险。
 
 ---
 
@@ -777,33 +762,33 @@ Native/src/sr/
 
 | 文件 | 所属程序集 | 当前 `[DllImport` 属性数 | 处置方式（遵守 `CL-DEP-01` 方向） |
 |---|---|---|---|
-| `Runtime/NativeRR.cs` | `Glx.DLSSRR.Runtime` | **63 = `NativeRR` 类 23 + `NativeRREditorHost` 类 40** | 文件内有两个类：`NativeRR`（`:107`）23 个 `DllImport` 全在 `GlxDLSSRR` 上，被 `RuntimeW1Tests.cs:1193` 的 23 项签名 pin 钉住（§5.1.3），**这 23 项非经 `D-CL` 不动**；`NativeRREditorHost`（`:164`）40 个 `DllImport`（37 个 `glx_rr_editor_host_*` + 3 个基础 `glx_rr_*`）也在 `GlxDLSSRR` 上，但**不在 `typeof(NativeRR)` pin 范围内**，供 Editor 与 Player 宿主共同调用（其中 `end_user_execution` 的 C# 方法当前零调用，因 Editor RR 在本地 `:115` 另有声明；默认原样保留不删） |
-| `Runtime/NativeSR.cs` | `Glx.DLSSRR.Runtime` | 17 | **保留为唯一 SR C ABI P/Invoke 声明点** |
-| 新增 `Runtime/NativeRRExposure.cs`（或并入 `NativeRRInterop.cs`） | `Glx.DLSSRR.Runtime` | 0 → 4 | 接收从 HDRP `HDCamera.cs:553-560` 移来的 4 个曝光 fence 原生声明（`glx_rr_editor_host_observation_event`、`glx_rr_get_host_device_generation`、`glx_rr_editor_host_stage_exposure_fence`、`glx_rr_editor_host_exposure_fence_result`） |
-| 新增 `Runtime/NativeRREditorHostInterop.cs` | `Glx.DLSSRR.Runtime` | 0 → 15 唯一 extern（源自 22 处原声明去重：14+7+1=22，并集 15） | **只接收原本 Library 就是 `GlxDLSSRREditorHost` 的声明**：来自 `Editor/DlssRREditorHost.cs` 的 14 个、`Editor/DlssSREditorHost.cs` 的 7 个与 `DlssRRLocalAcceptance.cs` 的 1 个（三者并集恰好 15 个唯一符号，各提供唯一 extern 声明与公共包装方法，三方调用方共用同一组托管包装）。**严禁把其中 `GlxDLSSRREditorHost` 的 extern 与 `NativeRREditorHost`（Library = `GlxDLSSRR`）的同名 extern 合并复用**——合并会改变目标 DLL 从而改变静态全局实例（§1.2 地雷） |
-| `Editor/DlssRREditorHost.cs` | **`Assembly-CSharp-Editor-firstpass`**（`Assets/Plugins/.../Editor/` 无 asmdef，已用 `RrRetirementRecoveryTests.cs:32` 的 `Type.GetType(..., "Assembly-CSharp-Editor-firstpass", true)` 实测通过及 `Runtime/DlssSRRuntimeService.cs:8` 的 `[assembly: InternalsVisibleTo("Assembly-CSharp-Editor-firstpass")]` 双向证实） | 22 = 14 Glx（`GlxDLSSRREditorHost`）+ 8 Win32（`user32.dll` 7、`kernel32.dll` 1） | **14 个 Glx `DllImport` 清零**：移到 `NativeRREditorHostInterop.cs` 中 Library = **`GlxDLSSRREditorHost`** 的新 extern 声明 + `public static` 包装方法（**不可**改为调用 `NativeRREditorHost` 在 `GlxDLSSRR` 上的同名方法，见 §1.2）；本文件原有调用 `NativeRREditorHost.*`（12 处，走 `GlxDLSSRR`）的 12 处保持原样不动。**8 个 Win32 导入原样留在本文件**（保持原属性不变，不进 Runtime） |
-| `Editor/DlssSREditorHost.cs` | 同上 `Assembly-CSharp-Editor-firstpass` | 13 = 7 Glx（`GlxDLSSRREditorHost`）+ 6 Win32（`user32.dll`） | **7 个 Glx `DllImport` 清零**：移到 `NativeRREditorHostInterop.cs` 中 Library = **`GlxDLSSRREditorHost`** 的声明与公共包装（若与 `DlssRREditorHost.cs` 迁来的声明同名同签名，复用 `NativeRREditorHostInterop` 中同一个 `GlxDLSSRREditorHost` extern 声明即可——因为两者 Library 相同；不可放进 `NativeSR.cs` 因 `NativeSR.cs` 绑定 `GlxDLSSRR`）；6 个 Win32 `user32.dll` 原样留在本文件 |
-| `Editor/DlssRRLocalAcceptance.cs` | `Assembly-CSharp-Editor-firstpass` | 1（`glx_rr_host_diagnostics_v1`，Library = `GlxDLSSRREditorHost`） | 声明改调 `NativeRREditorHostInterop` 的同名公共包装方法（保留 `V-GFX` 诊断能力） |
+| `Runtime/NativeRR.cs` | `Glx.DLSSRR.Runtime` | **44 = `NativeRREditorHost` 类 44（39 个 `glx_rr_editor_host_*` + 5 个基础 `glx_rr_*`）** | 文件只含 `NativeRREditorHost` 类（`:96`；Library 条件：`UNITY_EDITOR_WIN` → `GlxDLSSRREditorHost`，否则 `GlxDLSSRR`），不存在 legacy `NativeRR` 类。被 `RuntimeW1Tests.cs:1126` 的 7 项保留签名 pin + 7 项 legacy 黑名单钉住（§5.1.3）；供 Editor 与 Player 宿主共同调用，`DlssRRExecutionBackend`/Player 宿主直接依赖 |
+| `Runtime/NativeSR.cs` | `Glx.DLSSRR.Runtime` | 18（18 个 `glx_sr_*_v1`，含 `OpenSessionNative` + `EntryPoint = "glx_sr_session_open_v1"` 映射） | **保留为唯一 SR C ABI P/Invoke 声明点**；Library 条件：`UNITY_EDITOR` → `GlxDLSSRREditorHost`，否则 `GlxDLSSRR` |
+| 新增 `Runtime/NativeRRExposure.cs`（或并入 `NativeRRInterop.cs`） | `Glx.DLSSRR.Runtime` | 0 → 4（**待落地**，当前 0） | 接收从 HDRP `HDCamera.cs:553-560` 移来的 4 个曝光 fence 原生声明（`glx_rr_editor_host_observation_event`、`glx_rr_get_host_device_generation`、`glx_rr_editor_host_stage_exposure_fence`、`glx_rr_editor_host_exposure_fence_result`），保留 `UNITY_EDITOR_WIN` Library 条件 |
+| 新增 `Runtime/NativeRREditorHostInterop.cs` | `Glx.DLSSRR.Runtime` | 0 → 17 个唯一符号（**待落地**，当前 0；源自 Editor 本地 Glx 声明：`DlssRREditorHost.Native.cs` 14 个属性 + `DlssSREditorHost.cs` 8 个 Glx + `EditorStreamlineJointSession.cs` 11 个 Glx，去重 17 个唯一符号，全部 Library = `GlxDLSSRREditorHost`） | **只接收原本 Library 就是 `GlxDLSSRREditorHost` 的声明**；注意 Editor 构建下 `NativeRREditorHost`/`NativeSR` 也已绑定 `GlxDLSSRREditorHost`，收口实现时须按平台条件与五元组核对，**Player 构建的对应调用仍须绑定 `GlxDLSSRR`**（§1.2） |
+| `Editor/DlssRREditorHost.cs`（及 `.Recovery.cs`/`.Session.cs`） | **`Assembly-CSharp-Editor-firstpass`**（`Assets/Plugins/.../Editor/` 无 asmdef，已用 `RrRetirementRecoveryTests.cs:32` 的 `Type.GetType(..., "Assembly-CSharp-Editor-firstpass", true)` 实测通过及 `Runtime/DlssSRRuntimeService.cs:8` 的 `[assembly: InternalsVisibleTo("Assembly-CSharp-Editor-firstpass")]` 双向证实） | 0（partial 拆分后 `.Native.cs` 承载 20 个属性：14 Glx（`GlxDLSSRREditorHost`）+ 6 `user32.dll`；`.Recovery.cs` 调用 `NativeRREditorHost.*` 12 处） | 14 个 Glx `DllImport` 仍待清零移到 `NativeRREditorHostInterop.cs`（Library = **`GlxDLSSRREditorHost`**）；6 个 Win32 导入原样留在 `.Native.cs` |
+| `Editor/DlssSREditorHost.cs` | 同上 `Assembly-CSharp-Editor-firstpass` | 14 = 8 Glx（`GlxDLSSRREditorHost`）+ 6 Win32（`user32.dll`） | 8 个 Glx `DllImport` 清零移到 `NativeRREditorHostInterop.cs`；6 个 Win32 `user32.dll` 原样保留；本文件同时调用 `NativeSR.*` 11 处（Editor 下 `NativeSR` 亦绑 `GlxDLSSRREditorHost`） |
+| `Editor/EditorStreamlineJointSession.cs` | 同上 `Assembly-CSharp-Editor-firstpass` | 17 = 11 Glx（`GlxDLSSRREditorHost`）+ 6 Win32（`user32.dll`） | Editor 联合会话宿主；11 个 Glx 导入清零移 Interop，6 个 Win32 原样保留 |
 | HDRP `Camera/HDCamera.cs`（`RRExposureFenceWitness` 内 4 个全限定名 `[System.Runtime.InteropServices.DllImport]`，`:553-560`） | `Unity.RenderPipelines.HighDefinition.Runtime` | 4（全限定属性，简单 grep `\[DllImport` 会漏检） | 4 个声明移入插件 `Runtime/NativeRRExposure.cs` 并提供干净的 `public static` C# 包装方法；`HDCamera.cs` 改为直接调用该方法（HDRP asmdef 已引用 `Glx.DLSSRR.Runtime`，**零新增 asmdef 引用**），HDRP 程序集实现 **`DllImport` 数为 0** |
-| 测试：`Tests/EditMode/WP-R/RuntimeW2aTests.cs` 1 个（`GlxDLSSRRN3Live` 的 `glx_n3_optimal_test_device`）、`Tests/PlayMode/N3UnityPreflightTests.cs` 80 个（`GlxDLSSRR` 27 + `GlxDLSSRRN3Live` 48 + `GlxDLSSRRN3Preflight` 3 + Win32 `kernel32`/`kernel32.dll` 2）、`Tests/PlayMode/N0EventProbeTests.cs` 26 个（`GlxDLSSRRN0Probe` 14 + `GlxDLSSRRN0SLDiagnostic` 12） | 测试 asmdef | 107 | 按 `D-CL-01`/`D-CL-02` 决定去留；保留的测试豁免，但必须在源码扫描测试的白名单中按**精确文件路径**列出 |
+| 测试 asmdef | **0** | 测试侧无任何 `DllImport`，无需白名单豁免；若后续测试新增 `DllImport`，按 `CL-PINV-01` 精确路径登记 |
 
-**非测试插件代码 `DllImport` 属性基线合计 = 116 个属性**（`NativeRR.cs` 文件 63 + `NativeSR.cs` 17 + Editor 两宿主文件 22+13 + `LocalAcceptance` 1 = 116；其中 **102 个 Glx 原生库导入属性 + 14 个 Win32 `user32`/`kernel32` 导入属性**；HDRP `HDCamera.cs` 的 4 个另计）。注意“属性个数 116”与“唯一 extern 方法数/唯一导出符号数”是不同口径：`NativeRR.cs` 63 个属性分布在 2 个类（`NativeRR` 23 + `NativeRREditorHost` 40），Editor 三文件 22+13+1 个 Glx 属性按 Library=`GlxDLSSRREditorHost` 去重后只有 15 个唯一符号；迁移时以“每个原调用点的 `(Library, EntryPoint, 签名, CallingConvention, ExactSpelling)` 五元组完全不变”为判据，不要求最终 extern 方法属性总数等于 116（收口去重后 Glx extern 声明数会小于原属性数，这是正常的去重，必须在 `PInvokeCentralizationTests` 与任务报告中按 `(Library, EntryPoint)` 集合核对而不错误比对属性总数）。“P/Invoke 收口”后的终态目标（若 `D-CL-07` 采纳推荐方案）：非测试代码中所有 Library 为 **`GlxDLSSRR*` 系原生库**（`GlxDLSSRR`、`GlxDLSSRREditorHost`）的 `[DllImport` / `[System.Runtime.InteropServices.DllImport` 只出现在 §5.1.1 指定的 `Runtime/Native*.cs` 互操作文件中；`Runtime/` 其余文件与 HDRP 包任何文件一律为 0（Win32 `user32.dll`/`kernel32.dll` 也不允许出现在 HDRP 或插件 `Runtime/` 业务文件中，只按上表留在 `Editor/` 宿主或 `Editor/Win32HostInterop.cs` 白名单内）。由新增 EditMode 测试 `PInvokeCentralizationTests` 遍历插件 `.cs` 与 HDRP `Runtime/**/*.cs` 源码文本做源码扫描机器强制。扫描器必须正确处理以下已实测存在的写法，不得写死单行正则后漏报/误报：① 全限定属性 `[System.Runtime.InteropServices.DllImport(...)]`（`HDCamera.cs:553-560` 现状）；② 库名用本文件或类内 `const string` 标识符（如 `DllImport(Dll, ...)`、`DllImport(Library, ...)`），需在扫描文件内解析 `const string <ident> = "..."` 常量表；③ 属性参数跨行书写（用括号配平解析而非 `[^\n]` 单行匹配）；④ Win32 `user32.dll`/`kernel32.dll` 白名单仅允许出现在 `Editor/` 宿主白名单文件，绝不因扫描 `user32` 字样误报 `GlxDLSSRR*`；⑤ 白名单按 `GlxDLSSRR` 与 `GlxDLSSRREditorHost` **两个独立 Library 集合分别核对**，严禁把同一 EntryPoint 在两个 Library 下混为一谈。
+**非测试插件代码 `DllImport` 属性基线合计 = 113 个属性**（`NativeRR.cs` 44 + `NativeSR.cs` 18 + `Editor/DlssRREditorHost.Native.cs` 20 + `Editor/DlssSREditorHost.cs` 14 + `Editor/EditorStreamlineJointSession.cs` 17 = 113；其中 **95 个 Glx 原生库导入属性 + 18 个 Win32 `user32.dll` 导入属性**；HDRP `HDCamera.cs` 的 4 个另计）。注意“属性个数 113”与“唯一 extern 方法数/唯一导出符号数”是不同口径：`NativeRR.cs` 44 个属性全在 `NativeRREditorHost` 一个类；Editor 三文件 14+8+11 个 Glx 属性按 Library=`GlxDLSSRREditorHost` 去重后只有 17 个唯一符号（且 Editor 下 `NativeRREditorHost`/`NativeSR` 也绑到同一 EditorHost 库，Player 下二者绑 `GlxDLSSRR`）；迁移时以“每个原调用点的 `(Library, EntryPoint, 签名, CallingConvention, ExactSpelling)` 五元组完全不变”为判据，不要求最终 extern 方法属性总数等于 113（收口去重后 Glx extern 声明数会小于原属性数，这是正常的去重，必须在 `PInvokeCentralizationTests` 与任务报告中按 `(Library, EntryPoint)` 集合核对而不错误比对属性总数）。“P/Invoke 收口”后的终态目标（若 `D-CL-07` 采纳推荐方案）：非测试代码中所有 Library 为 **`GlxDLSSRR*` 系原生库**（`GlxDLSSRR`、`GlxDLSSRREditorHost`）的 `[DllImport` / `[System.Runtime.InteropServices.DllImport` 只出现在 §5.1.1 指定的 `Runtime/Native*.cs` 互操作文件中；`Runtime/` 其余文件与 HDRP 包任何文件一律为 0（Win32 `user32.dll`/`kernel32.dll` 也不允许出现在 HDRP 或插件 `Runtime/` 业务文件中，只按上表留在 `Editor/` 宿主或 `Editor/Win32HostInterop.cs` 白名单内）。由新增 EditMode 测试 `PInvokeCentralizationTests` 遍历插件 `.cs` 与 HDRP `Runtime/**/*.cs` 源码文本做源码扫描机器强制。扫描器必须正确处理以下已实测存在的写法，不得写死单行正则后漏报/误报：① 全限定属性 `[System.Runtime.InteropServices.DllImport(...)]`（`HDCamera.cs:553-560` 现状）；② 库名用本文件或类内 `const string` 标识符（如 `DllImport(Dll, ...)`、`DllImport(Library, ...)`），需在扫描文件内解析 `const string <ident> = "..."` 常量表；③ 属性参数跨行书写（用括号配平解析而非 `[^\n]` 单行匹配）；④ Win32 `user32.dll`/`kernel32.dll` 白名单仅允许出现在 `Editor/` 宿主白名单文件，绝不因扫描 `user32` 字样误报 `GlxDLSSRR*`；⑤ 白名单按 `GlxDLSSRR` 与 `GlxDLSSRREditorHost` **两个独立 Library 集合分别核对**，严禁把同一 EntryPoint 在两个 Library 下混为一谈。
 
 #### 5.1.2 互操作文件写法规范
 
 1. 所有 POD 结构体加 `[StructLayout(LayoutKind.Sequential, Pack = 8)]`（与 `C-ABI-01` / `SR-ABI-01` 对齐；现有 15 个 SR POD 的 compile-time `sizeof`/offset 断言见 `GlxSRB1Tests.cpp`），枚举底层类型显式 `int`（或上游已冻结的精确宽度，禁止擅自改 `byte`/`short`）。
 2. 数组/指针参数优先使用非 unsafe 的 `IntPtr` 或既有固定签名（`NativeRR` 已用 `NativeRRResourceDesc*` 且 `RuntimeW1Tests` 对参数类型字符串做精确比较，**不要为了好看把 `NativeRRResourceDesc*` 改成 `ref` 数组而破坏 pin 或 `C-ABI-01`**）。
-3. **移动已有 `DllImport` 时属性逐字保留，库名归属绝不重定向**：每个被移动的 `DllImport` 必须原样保留其原有的全部命名参数与常量表达式——包括 `ExactSpelling`（`HDCamera.cs:553-560` 原样是 `ExactSpelling = true`）、原显式 `CallingConvention`、原 `SetLastError`、原 `EntryPoint`（若原本未写 `EntryPoint` 则 extern 方法名也保持原名或显式补上原名 `EntryPoint` 字符串），**禁止在纯搬移中新增、删除或翻转任何属性参数**。具体已核实的两个特例：① `glx_rr_host_diagnostics_v1` 在 `Editor/DlssRRLocalAcceptance.cs` 原声明使用 **`CallingConvention.Cdecl`**（C++ 侧 `GLX_CALL` 宏亦为 `__cdecl`，见 §3.3），移动后**必须继续是 `Cdecl`**，绝不能改成 `StdCall`；② `HDCamera.cs` 的 4 个声明原本只写 `[DllImport(Library, ExactSpelling = true)]`（未显式写 `CallingConvention`，C# 默认 `Winapi`，在 Windows x64 等价 StdCall），移动后在 `NativeRRExposure.cs` 的 private extern 声明保持这两个参数原样（公共 `public static` 包装方法调用它们）。`RuntimeW1Tests.cs:1245-1258` 只对 `NativeRR` 类上的 23 项 pin 断言 `StdCall`，不会检查新类。`Library` 常量必须逐字保留原取值逻辑：原本 Library 为 `"GlxDLSSRR"` 的保持 `"GlxDLSSRR"`，原本为 `"GlxDLSSRREditorHost"` 的保持 `"GlxDLSSRREditorHost"`；移动 `HDCamera.cs` 的 4 个函数时保留 `#if UNITY_EDITOR_WIN` → `"GlxDLSSRREditorHost"`、`#else` → `"GlxDLSSRR"`（以 `HDCamera.cs` 内 `Library` 常量定义原文为准）的条件编译分支，不允许互换。留在 `Editor/` 的 14 个 Win32 `user32.dll`/`kernel32.dll` 导入同样保持原有属性与常量拼写原样不动（`user32.dll` 带后缀与 `user32` 不带后缀都原样保留，不要顺手规范化）。
+3. **移动已有 `DllImport` 时属性逐字保留，库名归属绝不重定向**：每个被移动的 `DllImport` 必须原样保留其原有的全部命名参数与常量表达式——包括 `ExactSpelling`（`HDCamera.cs:553-560` 原样是 `ExactSpelling = true`）、原显式 `CallingConvention`、原 `SetLastError`、原 `EntryPoint`（若原本未写 `EntryPoint` 则 extern 方法名也保持原名或显式补上原名 `EntryPoint` 字符串），**禁止在纯搬移中新增、删除或翻转任何属性参数**。具体已核实的特例：① `HDCamera.cs` 的 4 个声明原本只写 `[DllImport(Library, ExactSpelling = true)]`（未显式写 `CallingConvention`，C# 默认 `Winapi`，在 Windows x64 等价 StdCall），移动后在 `NativeRRExposure.cs` 的 private extern 声明保持这两个参数原样（公共 `public static` 包装方法调用它们）；② `RuntimeW1Tests.X64LayoutAndImportMetadataWithoutLoadingLibrary()`（`RuntimeW1Tests.cs:1126`）检查的 7 项保留签名要求 `StdCall`、`ExactSpelling`、`EntryPoint == 方法名`，且 EditMode 下断言 Library 为 `GlxDLSSRREditorHost`，拆分或移动声明时必须保持这些属性与平台条件不变。`Library` 平台条件必须逐字保留：`NativeRREditorHost`（`UNITY_EDITOR_WIN` → `GlxDLSSRREditorHost` / 否则 `GlxDLSSRR`）、`NativeSR`（`UNITY_EDITOR` → `GlxDLSSRREditorHost` / 否则 `GlxDLSSRR`）、`HDCamera`（同 `UNITY_EDITOR_WIN` 分支）、Editor 文件夹本地声明固定 `GlxDLSSRREditorHost`；留在 `Editor/` 的 18 个 `user32.dll` 导入同样保持原有属性与常量拼写原样不动。
 4. 跨 `Assembly-CSharp-Editor-firstpass` 调用的包装类必须为 `public static class` 且方法 `public static`；不依赖 `InternalsVisibleTo`（避免程序集改名时授权失效）。
 
 #### 5.1.3 `RuntimeW1Tests` 签名 pin 同步纪律（最易踩坑点）
 
-`Tests/EditMode/WP-R/RuntimeW1Tests.cs` 的 `X64LayoutAndImportMetadataWithoutLoadingLibrary()`（`L1192–1258`）**不加载 DLL**，而是通过反射枚举 `typeof(NativeRR)` 上所有带 `[DllImport]` 的静态方法，与 `L1218–1240` 的 23 个精确签名字符串做 `CollectionAssert.AreEquivalent`，并逐个断言 `DllImport` 属性参数、`StdCall`、`NativeRRRenderEventFunc` 委托封送。
+`Tests/EditMode/WP-R/RuntimeW1Tests.cs` 的 `X64LayoutAndImportMetadataWithoutLoadingLibrary()`（`RuntimeW1Tests.cs:1126`）**不加载 DLL**：校验关键 DTO 的 `Marshal.SizeOf/OffsetOf`，并反射 `typeof(NativeRREditorHost)` 上带 `[DllImport]` 的方法，与 7 项保留签名（`glx_rr_get_optimal_settings`、`glx_rr_get_optimal_settings_range`、`glx_rr_get_last_error`、`glx_rr_get_host_device_generation`、`glx_rr_editor_host_joint_status`、`glx_rr_editor_host_joint_stop_feature`、`glx_rr_editor_host_end_user_execution`）做 `CollectionAssert.AreEquivalent`，逐个断言 Library = `GlxDLSSRREditorHost`（EditMode）、`EntryPoint == 方法名`、`ExactSpelling`、`StdCall`；再用黑名单断言 `glx_rr_init`、`glx_rr_shutdown`、`glx_rr_create_viewport`、`glx_rr_submit_frame`、`glx_rr_get_render_event_func`、`glx_rr_editor_host_force_reset`、`glx_rr_host_diagnostics_v1` 不再被导入。
 
 因此：
-- 往 `NativeRR` 类上**新增、删除或改签名任何一个 `DllImport`**，都会让这个非 Explicit EditMode 测试立刻失败；
-- 若把曝光 fence 4 个 `DllImport` 放进 `NativeRR` 类，就必须在同一个 Wave 同一 commit 里把 `RuntimeW1Tests.cs:1218-1240` 的 `expected` 从 23 项扩为 27 项并核对输出消息；若放进新文件 `NativeRRExposure.cs` 的新静态类，则 `NativeRR` 的 23 项 pin 完全不动（**推荐放新文件 `NativeRRExposure.cs`**，减少共享文件冲突，也为 `CL-PAR-01` 并行 ownership 减少争用）；
-- 删除 `NativeRR` 上的 B2 旧接口（`glx_rr_allocate_viewport` 等 5 项中的可删项，由 `D-CL-04` 定）时，`RuntimeW1Tests` 的 `expected` 数组与布局 pin 若涉及被删 DTO（如 `NativeRRFrameDesc` 若仍被其它测试引用则保留 DTO）必须同步原子提交，禁止“删了 Native 导出忘了删测试 pin”跨天留红。
+- 改动 `NativeRREditorHost` 类上这 7 项保留声明的签名或属性，或把黑名单符号加回来，都会让这个非 Explicit EditMode 测试立刻失败；
+- 若把曝光 fence 4 个 `DllImport` 放进新文件 `NativeRRExposure.cs` 的新静态类，则 `NativeRREditorHost` 的现有反射断言完全不动（**推荐放新文件 `NativeRRExposure.cs`**，减少共享文件冲突，也为 `CL-PAR-01` 并行 ownership 减少争用）；
+- 任何 `NativeRREditorHost` 声明增删（如收口 `Editor` 本地导入到 `NativeRREditorHostInterop`）必须同 commit 同步 §5.1.1 计数、`NativeRREditorHostInterop` 平台条件分支与本测试，禁止跨天留红。
 
 #### 5.1.4 DTO 布局机器自检
 
@@ -851,15 +836,15 @@ Native/src/sr/
 
 ### 5.3 退役栅栏与跨域恢复不变量（CL-RET-01）
 
-本节冻结 `3eb5346` 已经验证通过的退役恢复行为。这是上一轮“第二次进 Play 报 `SR retirement could not be verified` / `the previous Streamline session has not retired`”的修复核心，清理**只许搬位置，不许改判定**。
+本节冻结已经验证通过的退役恢复行为，是解决“第二次进 Play 报 `SR retirement could not be verified` / `the previous Streamline session has not retired`”问题后的核心约束，清理**只许搬位置，不许改判定**。
 
 #### 5.3.1 SessionState 键精确清单（跨域重载持久化，拼写逐字符冻结）
 
-| SessionState 键字符串 | 读写属主（类） | 含义与清理后归属文件 |
+| SessionState 键字符串 | 读写属主（类） | 含义与归属文件 |
 |---|---|---|
 | `Glx.DLSSRR.UnitySessionReserved` | `RrHostRetirementFence`（`DualFeatureCoordinator.cs` 内常量） | **RR 侧**会话预约键：为 true 且 `s_Owner == null` 表示“有未收尾的 RR/Editor 原生会话预约（孤儿预约）” |
 | `Glx.DLSSRR.RetiredWithResidentNgx` | `RrHostRetirementFence` | 上一轮退役时 native `nvngx_dlssd.dll` 是否仍驻留（resident NGX） |
-| `Glx.DLSSRR.RrRetirementUnverified` | `DlssRREditorHost.cs:84`（RR quarantine） | **RR 专属**退役未验证隔离键——**绝不与 SR 隔离键共用**（`3eb5346` 修复点之一） |
+| `Glx.DLSSRR.RrRetirementUnverified` | `DlssRREditorHost.cs:84`（RR quarantine） | **RR 专属**退役未验证隔离键——**绝不与 SR 隔离键共用** |
 | `Glx.DLSSRR.NativeSessionQuarantined` | `DlssRREditorHost.cs:83` | RR native 会话隔离标记 |
 | `Glx.DLSSSR.UnitySessionReserved` | `NativeSR.cs:390` `EditorSessionReservation`（**注意是 `DLSSSR` 多一个 S**） | **SR 侧**会话预约键；`NativeSR.BlocksRrHost` / `HasStaleReservation` 读取它——与 RR 的 `Glx.DLSSRR.UnitySessionReserved` 拼写不同，写测试与重构时最易抄错 |
 | `Glx.DLSSRR.SrRetirementUnverified` | `Editor/DlssSREditorHost.cs:22` `QuarantinedKey` | **SR 侧**退役未验证隔离键；只有它置位才把 `DlssSREditorHost.RrHandoffState` 推到 `UnknownOrFaulted`，RR 的 `RrRetirementUnverified` 不得污染它（`RrAndSrUnverifiedKeysDoNotCrossContaminate` 测试锁定） |
@@ -875,7 +860,7 @@ Native/src/sr/
   1. `s_Faulted` → `UnknownOrFaulted`；
   2. `s_EditorRecoveryActive` → `DrainingSafe`（恢复进行中对外表现为 DrainingSafe 而非 Faulted，见 `OrphanReservationIsFailClosedUntilRecoveryAndSurvivesFailedCompletion`）；
   3. `s_Owner == null && EditorSessionMayBeLive`（`UNITY_EDITOR` 下即 `SessionState` 的 reservation 为 true）→ `UnknownOrFaulted`（**孤儿预约 fail-closed**，阻止新 `Begin()`）；
-  4. `EditorResidentNgx` 为 true → **`DrainingSafe`**（`3eb5346` 修复点：驻留 NGX 时仍允许 RR 重启 `Begin()`，但 `RrHostRetirementFence.State` 不是 `Ready` 期间 SR 端 `RrHandoffState` 不得是 `Ready`，实测为 `DrainingSafe` 而非 `UnknownOrFaulted`，从而**只挡 SR 不误杀 RR**）；
+  4. `EditorResidentNgx` 为 true → **`DrainingSafe`**（驻留 NGX 时仍允许 RR 重启 `Begin()`，但 `RrHostRetirementFence.State` 不是 `Ready` 期间 SR 端 `RrHandoffState` 不得是 `Ready`，实测为 `DrainingSafe` 而非 `UnknownOrFaulted`，从而**只挡 SR 不误杀 RR**）；
   5. `s_Owner != null` 或 `s_ReleaseFrame == Time.frameCount` → `DrainingSafe`（完成释放后的**当帧一帧冷却**）；
   6. 其余 → `Ready`。
 - 关键转换语义：
@@ -885,14 +870,14 @@ Native/src/sr/
   - `BeginEditorRecovery()`：当 `s_Owner != null || s_Faulted || s_EditorRecoveryActive` 时返回 false，否则置 `s_EditorRecoveryActive = true` 返回 true（重入第二次调用必须返回 false，已被测试断言）。
   - `CompleteEditorRecovery(verified, bool? editorResidentNgx = null)`：失败 `verified=false` → `s_EditorRecoveryActive=false`、`s_Faulted=true`、**保留预约**；成功 → 清 `s_Owner`、`s_ReleaseFrame = Time.frameCount`、若 `editorResidentNgx` 非 null 则写入（传 null 保持旧值），erase reservation、`s_EditorRecoveryActive=false`。
   - `QuarantineEditorSession()`：reservation=true 且 `s_Faulted=true`。
-- **驻留 NGX（`EditorResidentNgx`）导致 Editor SR 自动启动保持暂停的边界（`3eb5346` 有意设计，非缺陷）**：第 4 优先级 `EditorResidentNgx == true` 使 `RrHostRetirementFence.State` 停在 `DrainingSafe`（直到下一次非驻留 NGX 的 RR `Complete(owner, true, false)` 才把 `Glx.DLSSRR.RetiredWithResidentNgx` 清为 false；`RrRetirementRecoveryTests.ResidentNgxRetirementStaysDrainingSafeForSrButAllowsRrRestart` 专门锁定“RR 可重启但 State 仍 DrainingSafe”）。而 Editor SR 自动启动条件要求 `RrHostRetirementFence.State == Ready`（`DlssSREditorHost.cs:168`，`NativeSR.cs:407` 亦检查 `Ready`）。因此一次驻留 NGX 的 RR 会话退役后，Editor SR 自动启动会被有意暂缓（防止在 `nvngx_dlssd.dll` 仍驻留时启动 SR），直到完成一次干净非驻留 RR 周期或 Owner 显式会话复位。清理**严禁**加定时器、域重载回调或初始化钩子自动清掉 `RetiredWithResidentNgx`（那会让驻留 NGX 未释放时强开 SR）；此 UX 边界写入 HANDOFF 未证明/已知行为边界。另：`DlssSREditorHost.QuarantinedKey` 值是 `"Glx.DLSSRR.SrRetirementUnverified"`（前缀是 `Glx.DLSSRR` 而键名中段是 `Sr...`），与 `Glx.DLSSSR.UnitySessionReserved`（中段 `DLSSSR`）拼写不对称是历史事实，**禁止“修正拼写”**。
+- **驻留 NGX（`EditorResidentNgx`）导致 Editor SR 自动启动保持暂停的边界（有意设计，非缺陷）**：第 4 优先级 `EditorResidentNgx == true` 使 `RrHostRetirementFence.State` 停在 `DrainingSafe`（直到下一次非驻留 NGX 的 RR `Complete(owner, true, false)` 才把 `Glx.DLSSRR.RetiredWithResidentNgx` 清为 false；`RrRetirementRecoveryTests.ResidentNgxRetirementStaysDrainingSafeForSrButAllowsRrRestart` 专门锁定“RR 可重启但 State 仍 DrainingSafe”）。而 Editor SR 自动启动条件要求 `RrHostRetirementFence.State == Ready`（`DlssSREditorHost.cs:168`，`NativeSR.cs:407` 亦检查 `Ready`）。因此一次驻留 NGX 的 RR 会话退役后，Editor SR 自动启动会被有意暂缓（防止在 `nvngx_dlssd.dll` 仍驻留时启动 SR），直到完成一次干净非驻留 RR 周期或 Owner 显式会话复位。清理**严禁**加定时器、域重载回调或初始化钩子自动清掉 `RetiredWithResidentNgx`（那会让驻留 NGX 未释放时强开 SR）；此 UX 边界写入 HANDOFF 未证明/已知行为边界。另：`DlssSREditorHost.QuarantinedKey` 值是 `"Glx.DLSSRR.SrRetirementUnverified"`（前缀是 `Glx.DLSSRR` 而键名中段是 `Sr...`），与 `Glx.DLSSSR.UnitySessionReserved`（中段 `DLSSSR`）拼写不对称是历史事实，**禁止“修正拼写”**。
 
 #### 5.3.3 Native `RetirementSnapshot` 字段与 `issueKind` 0–6 完整映射表
 
 Native `glx_rr_editor_host_retirement_snapshot_v1`（`GlxDLSSRR.cpp:3628-3681`）填充结构（C# `NativeRREditorHost.RetirementSnapshot`，`structSize = Marshal.SizeOf`，错 size 返回 `RRResult.InvalidArg`，见 `RrRetirementRecoveryTests.cs:141-153`）：
 - `allocFlags` 位定义：`started=1, cancelled=2, retiring=4, releaseStarted=8, unsafe=16`。
 - `frameExec = r.frameExecution()`；`batchTicket = frameExec ? a.evaluate : a.tickets.allocate`。
-- `issueSecondaryEventId` 初始化为 `-1`（`3eb5346` 修复项，防残留上一次值被 C# `> 0` 误判）。
+- `issueSecondaryEventId` 初始化为 `-1`（防残留上一次值被 C# `> 0` 误判）。
 
 | `issueKind` | Native 触发条件（精确表达式） | `issueEventId` | `issueSecondaryEventId` | 回调（`callback` 字段） | `issuePayload` | C# 侧含义 |
 |---|---|---|---|---|---|---|
@@ -923,7 +908,7 @@ C# `StepEditorRecovery` 循环不变量（`DlssRREditorHost.cs:1071-1159` 及后
 
 #### 5.4.1 “CPU 录制完成” ≠ “GPU 执行完成” ≠ “宿主已确认退役”
 
-跨模块资源生命周期最大的错误来源就是把三个时刻混为一谈。`C-LIFE-01`、`SR-RETIRE-01` 与 `f7793c0` 修订共同确立了下面的严格链条，拆分到任何新文件/新类都必须保持顺序不变：
+跨模块资源生命周期最大的错误来源就是把三个时刻混为一谈。`C-LIFE-01`、`SR-RETIRE-01` 与退役栅栏契约共同确立了下面的严格链条，拆分到任何新文件/新类都必须保持顺序不变：
 
 1. **命令记录（CPU record）**：渲染线程/主线程把 Render Event 或 native evaluate 命令录进 `CommandBuffer`。此时 GPU 可能根本还没执行，**绝不能**因“已录制/已提交”就销毁 `RenderTexture` 或释放 D3D12 资源。
 2. **Native 回执（release receipt）**：`glx_rr_get_release_receipt(...)` / `glx_rr_prepare_release` / `get_release_receipt` 等返回带 `completed` fence 值的 `NativeRRReleaseReceipt`（24 字节，`completed` offset 16，`RuntimeW1Tests:1195-1214` pin）。Native 侧只有确认 GPU fence 越过该 release 点后才给出“已退役”回执。
@@ -936,9 +921,9 @@ C# `StepEditorRecovery` 循环不变量（`DlssRREditorHost.cs:1071-1159` 及后
 - release 返回 `Pending` → 下一 tick 轮询，不重复发冲突命令，不销毁 RT；
 - release 失败或超时无法验证 GPU fence → **不销毁**仍可能被 GPU 读取的 lease 资源，进入 quarantine / `s_Faulted` 并保留 reservation（`CL-RET-01`）；
 - SR 侧：`NativeSR.BlocksRrHost` 在 `m_Reserved || m_CloseObservedFrame == unityFrame`（或 SR SessionState 预约键）期间持续为 true，保证 SR 刚释放的当帧 RR 不会立刻抢占会话；
-- `f7793c0` 加固点（不得回退）：
+- 退役生命周期加固点（不得回退）：
   - GPU 退役验证必须先通过 fence 证据，host 回调隔离（native 回调中抛出的托管异常不得逃逸进 native/Unity 崩溃进程，必须捕获并转为失败状态）；
-  - Play Mode 改画质不重建 HDRP pipeline（`78f321c` + `HDRenderPipelineAsset.ApplyRuntimeDynamicResolutionSettings` + `SetPlayModeStreamlineSRQuality`，见 `CL-PASS-01` / §6.4）；
+  - Play Mode 改画质不重建 HDRP pipeline（由 `HDRenderPipelineAsset.ApplyRuntimeDynamicResolutionSettings` + `SetPlayModeStreamlineSRQuality` 实现，见 `CL-PASS-01` / §6.4）；
   - 一帧 `DrainingSafe` 冷却帧内禁止把“刚 release 完”当成“立即可重启”。
 
 #### 5.4.3 SR 资源绑定与失败回退衔接
@@ -949,7 +934,7 @@ SR 的 `Lease` 生命周期与 RR 对称但接口独立：
 - SR 结果分类唯一权威为 `DLSSPass.StreamlineSR.cs:134-149` 的 `ClassifyStreamlineSROutcome`（`SuppressConsumption` / `RejectClassic` / `ConsumeSrOutput` / `ConsumeSpatialFallback`）及 `TryDeclareStreamlineSRPass` / `ExecuteStreamlineSRPass` 中的组合判定（`:676-684` 的快速成功条件 `handed && Handoff==Handed && Outcome==Pending && Disposition==None && Observation==NoCall && Failure==Ok && BatchId != 0` 是“已投递待异步回执、先消费输出”的契约条件，清理时**不得擅自把 Pending 改成必须 Evaluated 才消费**，否则会改变帧投递模型——真实后果详见 §6.3 与 §12 `D-CL-*` 边界说明）。
 ## 6. HDRP 集成层解耦（路由、Bypass、DLSS Pass、RT/格式/Guide 契约）
 
-本章所有文件路径相对于本地内嵌 HDRP 包 `Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/`，插件路径相对于 `Custom_HDRP/Assets/Plugins/Glx.DLSSRR/`。基线行号为 `3eb5346`（含 `78f321c`/`acb5af5`/`f85cafe`）实测位置。
+本章所有文件路径相对于本地内嵌 HDRP 包 `Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Runtime/`，插件路径相对于 `Custom_HDRP/Assets/Plugins/Glx.DLSSRR/`。基线行号为当前源码实测位置。
 
 ### 6.1 统一相机帧路由计划（CL-ROUTE-01）
 
@@ -1094,9 +1079,9 @@ internal enum DlssBypassMask : uint
 | 改造域 | 上游契约 | 当前实现文件与精确位置 | 关键不变量 |
 |---|---|---|---|
 | Pipeline Asset RR/SR 许可与缩放字段 | `C-STATE-01` + 02 简化增补 / `SR-DRS-01` + 03 增补 | `RenderPipeline/Settings/RenderPipelineSettings.cs:141-144`（默认值）与 `:413-421`：`allowDLSSRayReconstruction`(false)、`allowDLSSRRPresent`(true)、`dlssRRRenderScale`(0.5f)、`dlssRRPreset`(Default)；SR 由 `drs.enableDLSS` 表示 | `drs.enabled` 对 RR 模式为 **false**（RR 自己用 software DRS pin），对 SR/DynRes/TAAU 为 true |
-| 运行时无重建改资产 API | `78f321c` / `acb5af5` / `SR-DRS-01` | `RenderPipeline/HDRenderPipelineAsset.cs:107-123` `ApplyRuntimeDynamicResolutionSettings(in GlobalDynamicResolutionSettings, bool allowDLSSRayReconstruction, bool allowDLSSRRPresent, float dlssRRRenderScale, DlssRRPreset)` 直接写 `m_RenderPipelineSettings` 不调 `OnValidate()`；`:119-122` 在 Editor PlayMode 调 `SetPlayModeStreamlineSRQuality`；`:125-150` `effectiveDynamicResolutionSettings` 与 `s_PlayModeStreamlineSRQualities` | 永不因 Play Mode 画质/上采样档切换触发 `PrepareRebuild`；消费点 `HDRenderPipeline.cs:1408,2347` 与 `DLSSPass.StreamlineSR.cs:447` 必须读 `effectiveDynamicResolutionSettings` |
+| 运行时无重建改资产 API | `C-STATE-01` / `SR-DRS-01` | `RenderPipeline/HDRenderPipelineAsset.cs:107-123` `ApplyRuntimeDynamicResolutionSettings(in GlobalDynamicResolutionSettings, bool allowDLSSRayReconstruction, bool allowDLSSRRPresent, float dlssRRRenderScale, DlssRRPreset)` 直接写 `m_RenderPipelineSettings` 不调 `OnValidate()`；`:119-122` 在 Editor PlayMode 调 `SetPlayModeStreamlineSRQuality`；`:125-150` `effectiveDynamicResolutionSettings` 与 `s_PlayModeStreamlineSRQualities` | 永不因 Play Mode 画质/上采样档切换触发 `PrepareRebuild`；消费点 `HDRenderPipeline.cs:1408,2347` 与 `DLSSPass.StreamlineSR.cs:447` 必须读 `effectiveDynamicResolutionSettings` |
 | Inspector Upscaler 入口 | `C-MOD-01` UI + 03 增补 | `Editor/RenderPipeline/HDRenderPipelineUI.cs`（约 496–650）：`UpscalerMode { Off, DynamicResolution, TAAU, DLSSSuperResolution, DLSSRayReconstruction }`，`GetUpscalerMode`/`SetUpscalerMode` | `SetUpscalerMode` 设置 `drs.enabled` 仅 DynRes/TAAU/SR 为 true，RR 为 false；`enableDLSS` 仅 SR 为 true；RR 同时把 `allowDLSSRRPresent = true`；离开 TAAU 重置 filter 为 CatmullRom |
-| Debug Console 实时上采样切换 | `78f321c`/`acb5af5`/`f85cafe` | `Assets/Plugins/Glx.GraphicsDebugConsole/Runtime/Catalog/RpTunableCatalog.cs:37-67,243-348`（`UpscalerModeFieldId = "dynamicRes.upscalerMode"` 与 5 个模式名 `"Off","Dynamic Resolution","TAAU","DLSS Super Resolution","DLSS Ray Reconstruction"`；live 字段 `EditPhase = CommandPhase.Immediate, RebuildRequired = false`）；`HdrpPipelineBackend.cs:350-414` `TryApplyLiveField`、`:420-469` baseline 捕获与相机 DR 权限授予、`:472-510` `RestoreDrLive` | live 路径走 `ApplyRuntimeDynamicResolutionSettings` 与 `SetPipelineAllowsRayReconstruction`/`TryClearUserOverride`（PlayerPrefs `Glx.DLSSRR.FollowPipelineAsset`）；MSAA/LitShaderMode/buffer format（`RpTunableCatalog.cs:193-196`，`f85cafe`）仍是 `RebuildRequired=true` 的 Pipeline 阶段 draft → Apply → `OnValidate` 重建，不要混为一谈；`lockMode` 下 `TryClearUserOverride` 返回 false 而 console 忽略返回值是已知边界（记风险表，不在清理中擅改语义） |
+| Debug Console 实时上采样切换 | `C-MOD-01` UI / `SR-DRS-01` | `Assets/Plugins/Glx.GraphicsDebugConsole/Runtime/Catalog/RpTunableCatalog.cs:37-67,243-348`（`UpscalerModeFieldId = "dynamicRes.upscalerMode"` 与 5 个模式名 `"Off","Dynamic Resolution","TAAU","DLSS Super Resolution","DLSS Ray Reconstruction"`；live 字段 `EditPhase = CommandPhase.Immediate, RebuildRequired = false`）；`HdrpPipelineBackend.cs:350-414` `TryApplyLiveField`、`:420-469` baseline 捕获与相机 DR 权限授予、`:472-510` `RestoreDrLive` | live 路径走 `ApplyRuntimeDynamicResolutionSettings` 与 `SetPipelineAllowsRayReconstruction`/`TryClearUserOverride`（PlayerPrefs `Glx.DLSSRR.FollowPipelineAsset`）；MSAA/LitShaderMode/buffer format（`RpTunableCatalog.cs:193-196`）仍是 `RebuildRequired=true` 的 Pipeline 阶段 draft → Apply → `OnValidate` 重建，不要混为一谈；`lockMode` 下 `TryClearUserOverride` 返回 false 而 console 忽略返回值是已知边界（记风险表，不在清理中擅改语义） |
 | HDRP 相机帧循环 pin/preflight 锚点 | `C-STATE-01`、`C-ORD-01` | `RenderPipeline/HDRenderPipeline.cs`：`TryPinRRSize` `:1199-1219`，`IsRRCameraEligible` `:1221-1222`，`IsRRPlatformSupported` `:1224-1226`，`ApplyPipelineRRSettings` `:1228-1236`（`:2372` 每相机帧调用），`SetupRRCandidate` `:1238-1307`（`:2390-2391` 调用），DRS 循环 `:2344-2429`（`:2368` `PollGraphTransitionBeforeRrPin`），最终 preflight `:2687-2701`（`Resize(hdCamera)` → `FinalizeRRPreflight` → 复查 quality RTR/pathTracing/XR/`!Postprocess` → `ApplyRRPreflight` → `BeginPostProcessFrame`），`:2761-2767` Editor 非 AOV 相机 flush `cmd` 并 `RegisterRREditorResources` | `PollGraphTransitionBeforeRrPin` 返回 `UnknownOrFaulted` 时拒绝原因 `RetirementFaulted` 并 `continue`（跳过该相机整帧渲染）；`DrainingSafe` 走一帧 Classic（`RetirementPending`）；unpin 时 `ClearSelectedCamera` + `UpdateAndUseCamera(camera, drsSettings)`（`:2405-2410`）；`runUpscalerFilterOnFullResolution = rrPinned \|\| filter == TAAU`（`:2429`） |
 | AA / jitter / MV / 矩阵 | `C-MODE-01`、`C-JIT-01` | `RenderPipeline/Camera/HDCamera.cs:1001-1076`、`:1331-1333`、`:1821-1822`、`:1973,1984`、`:2166-2176`；`RenderPipeline/HDRenderPipeline.cs:2876-2881`（非 Game 相机关 ObjectMotionVectors 和 TransparentsWriteMotionVector） | 见 §6.4；非 Game 相机的 `ObjectMotionVectors` 关闭不影响 `MainCamera` 门但 preflight 仍要求 `MotionVectors` FS |
 | Post 链执行顺序与 BeforePost 锚点 | `C-ORD-01`、`SR-HDRP-01` | `RenderPipeline/HDRenderPipeline.PostProcess.cs:580-692`；`RenderPipeline/HDRenderPipeline.RenderGraph.cs:199-201,398-413` | 见 §6.3.3 的执行顺序与三注入点表 |
@@ -1123,9 +1108,9 @@ internal enum DlssBypassMask : uint
 
 #### 6.3.4 RR 即时 `ExecuteCommandBuffer` 绕批与三层 fallback 真相（严禁误改）
 
-1. **即时执行中断了 RenderGraph 批次**：`DlssRREditorRegistrationBackend`（位于 `Runtime/DlssRRDevelopmentProbe.cs:199-798` 内，**名字像 probe 但它是生产执行后端**）的 `TrySubmitExecution`（`:525-584`）先把 graph producer pass 的 `cmd` 命令通过 `context.ExecuteCommandBuffer(cmd)` 立即提交并 `cmd.Clear()`，再同步 CPU 立即 `context.ExecuteCommandBuffer(batch)` 执行 native evaluate 批次并同步返回 handoff 布尔值。之后 pass 回调剩余部分（`output -> postSource` blit 和 readback）继续录进已清空的 `ctx.cmd`，由 RenderGraph 在该 pass 回调返回后再执行——因此 GPU 上顺序仍是 **guide/input snapshot → native batch → postSource blit**。清理时**严禁**把 `context.ExecuteCommandBuffer(cmd)` 或 `ExecuteCommandBuffer(batch)` 删掉改成“全靠 RenderGraph 自然批处理”（会改变 RR 与后续 postSource 拷贝之间的先后保证），也不改 `clearEditorFrameTags` 在 evaluate 后立即执行（`GlxDLSSRR.cpp:1805-1809` 注释：RR 是该帧唯一 feature，无后续 tag 消费者）。
+1. **即时执行中断了 RenderGraph 批次**：`DlssRREditorRegistrationBackend`（位于 `Runtime/DlssRRExecutionBackend.cs:8`，**类名不含 probe 但它是生产执行后端**）的 `TrySubmitExecution`（`:370`）先把 graph producer pass 的 `cmd` 命令通过 `context.ExecuteCommandBuffer(cmd)` 立即提交并 `cmd.Clear()`，再同步 CPU 立即 `context.ExecuteCommandBuffer(batch)` 执行 native evaluate 批次并同步返回 handoff 布尔值。之后 pass 回调剩余部分（`output -> postSource` blit 和 readback）继续录进已清空的 `ctx.cmd`，由 RenderGraph 在该 pass 回调返回后再执行——因此 GPU 上顺序仍是 **guide/input snapshot → native batch → postSource blit**。清理时**严禁**把 `context.ExecuteCommandBuffer(cmd)` 或 `ExecuteCommandBuffer(batch)` 删掉改成“全靠 RenderGraph 自然批处理”（会改变 RR 与后续 postSource 拷贝之间的先后保证），也不改 `clearEditorFrameTags` 在 evaluate 后立即执行（当前 `GlxDLSSRR.cpp:1647,3163` 等调用点；注释：RR 是该帧唯一 feature，无后续 tag 消费者）。
 2. **三层 fallback 及“native SpatialFallback 不会无限持续”**：
-   - **L1 Native C++ 内部 fallback**：分配/evaluate 失败或预算关闭时，native `recordEditorFallback` 做 `list.CopyResource(output, fallback)`（`GlxDLSSRR.cpp:3250-3270`，带正确 `COPY_SOURCE`/`COPY_DEST` state request）并返回 `GLX_RR_OUTCOME_SPATIAL_FALLBACK`。但托管回执校验 `TryFinishExecution`（`DlssRRDevelopmentProbe.cs:603-638`）在 `:630` 执行 `executionStopped |= outcome != Success || allocationHandoff == Unknown`；同时 Editor 宿主 `DlssRREditorHost.cs:1794-1803`（`succeeded = outcome == Success && sdkResult == 0 && handoffAccepted && handoffEntries == 1`，非成功则把相机报 `Off/Faulted` 并抛错进入清理/drain）和 Player 宿主 `DlssRRPlayerHost.cs:480-532` 都会把任何非 `Success` outcome 当作**宿主停止条件**。因此 RR 的 native spatial fallback 是一次过渡保护帧，随后宿主会停止执行，**不是长期运行的降级 RR 模式**。
+   - **L1 Native C++ 内部 fallback**：分配/evaluate 失败或预算关闭时，native `recordEditorFallback` 做 `list.CopyResource(output, fallback)`（`GlxDLSSRR.cpp:3012` 起，带正确 `COPY_SOURCE`/`COPY_DEST` state request）并返回 `GLX_RR_OUTCOME_SPATIAL_FALLBACK`。但托管回执校验 `TryFinishExecution`（`DlssRRExecutionBackend.cs:436`）在 `:464` 执行 `executionStopped |= outcome != Success || allocationHandoff == Unknown`；同时 Editor 宿主 `DlssRREditorHost.Session.cs:332`（`succeeded = outcome == Success && sdkResult == 0 && handoffAccepted && handoffEntries == 1`，非成功则把相机报 `Off/Faulted` 并抛错进入清理/drain）和 Player 宿主 `DlssRRPlayerHost.cs:478-493` 都会把任何非 `Success` outcome 当作**宿主停止条件**（Player 宿主对 `SpatialFallback && sdkResult==0` 有 `nonFatalFallback` 例外）。因此 RR 的 native spatial fallback 是一次过渡保护帧，随后宿主会停止执行，**不是长期运行的降级 RR 模式**。
    - **L2 `RRBeforePostPass` 内托管 fallback**：`nativeSubmitted == false` 时 `cmd.CopyTexture(d.fallback, d.output)`，仍返回 `postSource` 让后续 post 链继续跑；当帧 `m_RRActive` 仍是 preflight 设定的值（若 `m_RRActive == true` 当帧降噪器已旁路，靠 `fallback` 或 GPU 拷贝兜底），后续帧由 camera snapshot / host stop 反应。
    - **L3 HDRP `BeforePostSpatialFallbackPass`**：`RenderRRBeforePost` 返回 default 时把低分辨率 `source` 空间放大到全分辨率并切 `AfterDynamicResUpscale`，post 链在全分辨率跑。
 
@@ -1159,7 +1144,7 @@ internal enum DlssBypassMask : uint
 
 ### 6.4 Jitter、Motion Vector、曝光、矩阵与 DRS 契约
 
-本节各公式均已在上游 `C-JIT-01`（其 SR 旧 `mvScaleX=-width` 条目被 03 `2026-12-29` `de52568` 修正覆盖，见 `CL-PRIO-01`）和现行代码中核实。清理**只做位置收敛，不改任何数值与符号**。
+本节各公式均已在上游 `C-JIT-01`（其 SR 旧 `mvScaleX=-width` 条目被 03 增补覆盖，见 `CL-PRIO-01`）和现行代码中核实。清理**只做位置收敛，不改任何数值与符号**。
 
 #### 6.4.1 Jitter 与抗锯齿（RR 和 SR 共用生成源）
 
@@ -1176,7 +1161,7 @@ internal enum DlssBypassMask : uint
 - **解码哨兵位置（三处一致保留）**：`RRInputCapture.DecodeMotion`（`RR/RRInputCapture.cs:18`，`stored.x > 1f ? Vector2.zero : stored`）、`RRGuideCapture.shader` `DepthMotion` pass（`mv.x > 1.0 ? float2(0,0) : mv`）、SR `GPUCopy.compute`（`motion.x > 1.0 ? float2(0,0) : motion`）。
 - **MV 使用的矩阵**：`MotionVectorVertexShaderCommon.hlsl:121` 用 unjittered VP（`UNITY_MATRIX_UNJITTERED_VP` = `_NonJitteredViewProjMatrix`，`ShaderVariablesMatrixDefsHDCamera.hlsl:28-29`）与 `UNITY_MATRIX_PREV_VP` = `_PrevViewProjMatrix`（`HDCamera.cs:1973` 令 `prevViewProjMatrix = nonJitteredViewProjMatrix`，`:1984` 设 `nonJitteredViewProjMatrix`）。对象 MV 走 stock `unity_MatrixPreviousM` / `unity_PrevObjectToWorldArray`（`ShaderVariables.hlsl:95`、`Core/ShaderLibrary/UnityInstancing.hlsl:399,445-450`、`ShaderVariablesFunctions.hlsl:155`、`MotionVectorVertexShaderCommon.hlsl:234,252`），不改动。
 - **两侧 SDK 参数统一为**：
-  - `mvecScale = (1, 1)`（RR 在 native `constants()` 强校验 `mvecScaleX/Y == 1` 并写 `{1,1}`，`GlxDLSSRR.cpp:1340-1362`；SR C# `BuildStreamlineSRConstants` 同样 `mvecScale=(1,1)`，`de52568` 按 `C-JIT-01` 恢复）；
+  - `mvecScale = (1, 1)`（RR 在 native `constants()` 强校验 `mvecScaleX/Y == 1` 并写 `{1,1}`，`GlxDLSSRR.cpp:1340-1362`；SR C# `BuildStreamlineSRConstants` 同样 `mvecScale=(1,1)`，与 `C-JIT-01` 一致）；
   - `motionVectorsJittered = false`（C# `RRInputCapture.cs:15`、native 校验 `!motionVectorsJittered`；SR `orthographicProjection=false`、`motionVectors3D=false`、`motionVectorsDilated = eFalse` 在 SR native `fillConstants` 显式设 `:1024`）；
   - `cameraMotionIncluded = true`、`depthInverted = true`（RR `RRInputCapture.DepthInverted = true` 与 `DepthJittered = true`（`:14-15`），native `constants()` 要求 `depthInverted == 1`；SR `depthInverted` 由 C# 传）；
   - SR 额外常量（保留原值）：`motionVectorsInvalidValue = 65000f`（`DLSSPass.StreamlineSR.cs:86`）、`cameraPinholeOffset = (0,0)`。注意 native SR `fillConstants`（`GlxDLSSSR.cpp:994-1025`）包含 `cameraPinholeOffset`，RR native `constants()` 未显式给 `motionVectorsDilated` 赋值（依赖 `sl::Constants{}` 默认构造值）——**保持现状不改**，记入未证明边界（`sl.dlss_d` 默认值行为）。
@@ -1201,10 +1186,10 @@ internal enum DlssBypassMask : uint
 - **RR 固定曝光分支**：`TryResolveRRExposure`（`RRDispatch.cs:164-191`）在 `!exposureControlFS` 时直接给中性 `preExposure = 1, exposureScale = 1`；否则尝试 `TryGetRRFixedExposure`（`PostProcess.cs:1038-1060`：`Game` 相机、`exposureControlFS`、`useCurrentCamera`、模式为 Fixed 或 UsePhysicalCamera → `preExposure = ConvertEV100ToExposure(EV100 - compensation)`，`DoFixedExposure` 用 `exposureCS` 写 `currentExposureTextures.current` 于 `:1062-1073`）。普通自动曝光在此函数返回 false。
 - **RR 自动曝光（生产 User 路径——不是纯测试 witness！）**：
   - 判定 `HDCamera.RRExposureFenceWitness.AppliesTo`（`HDCamera.cs:548-551`）在 `(live && editor.OwnsExecutionViewport(viewport)) || (editor.BoundExecutionStage == ExecutionStage.User && editor.OwnsExecutionViewport(viewport))` 时为 true。**生产 User stage（正常 Editor Game View 与用户 Player 路径）无需任何 CLI flag 即命中第二项**，这就是 §5.1 必须保留其 4 个 native fence 函数并把它们移入插件 Runtime Interop 的原因。
-  - 链路：`PostProcess.cs:1218-1226`（`editorExposureControl` true → `rrExposureNativeFence = true`、`observe = true`、`rrExposureWrite = TrackRRExposureWrite(nextExposure)`）→ 直方图/平均亮度曝光 compute 之后 `PostProcess.cs:1431,1448` 调 `rrExposureWrite.RecordReadback(ctx.cmd, rrExposureNativeFence)` 录曝光拷贝/readback 并调 `glx_rr_editor_host_stage_exposure_fence`（`HDCamera.cs:636-638`）→ `FinalizeRRPreflight`（`RRDispatch.cs:74-89`）`writer.FreezeFor(hdCamera, bound, waitForReadback: userExecution)`（内部 `AsyncGPUReadback.Request(...).WaitForCompletion()` 见 `HDCamera.cs:598`，返回 `completed >= target && completed != ulong.MaxValue` 判据见 `:585-591`）产出 `RRExposureInputProof` → 用 `DlssRRExposure.TryResolve` 解析 `preExposure`（`exposureScale = 1`，preflight 校验有限且 `preExposure > 0` 于 `RRDispatch.cs:296-298`；native `snapshot` `GlxDLSSRR.cpp:1405` 强校验 `exposureScale == 1` 并在 `options()` `:1240-1241` 写入 `o.preExposure`/`o.exposureScale`）→ `inputs.exposureReset` 时调 `service.StageFrameReset(cameraId)`（`RRDispatch.cs:99-100` → `EditorRegistration.StageExecutionReset`，`DLSSRRRuntimeService.cs:234-249`，更新 reset revision）→ `BeginPostProcessFrame` 建 `m_RRExposureInputWitness`（`PostProcess.cs:444-451`）→ `ObserveRRExposureInput` pass（`PostProcess.cs:345-362`）核对曝光稳定（`!resetPostProcessingHistory`）、RTHandle 身份与冻结内容版本后设 `beforePostBound` → `StageRREditorBeforePost` 回调（`RRGuideCapture.cs:191-202`）校验 `exposureProof.AuthorizesSubmission(...)` 与 `witness.beforePostBound` 后才提交 native。
+  - 链路：`PostProcess.cs:1218-1226`（`editorExposureControl` true → `rrExposureNativeFence = true`、`observe = true`、`rrExposureWrite = TrackRRExposureWrite(nextExposure)`）→ 直方图/平均亮度曝光 compute 之后 `PostProcess.cs:1431,1448` 调 `rrExposureWrite.RecordReadback(ctx.cmd, rrExposureNativeFence)` 录曝光拷贝/readback 并调 `glx_rr_editor_host_stage_exposure_fence`（`HDCamera.cs:636-638`）→ `FinalizeRRPreflight`（`RRDispatch.cs:74-89`）`writer.FreezeFor(hdCamera, bound, waitForReadback: userExecution)`（内部 `AsyncGPUReadback.Request(...).WaitForCompletion()` 见 `HDCamera.cs:598`，返回 `completed >= target && completed != ulong.MaxValue` 判据见 `:585-591`）产出 `RRExposureInputProof` → 用 `DlssRRExposure.TryResolve` 解析 `preExposure`（`exposureScale = 1`，preflight 校验有限且 `preExposure > 0` 于 `RRDispatch.cs:296-298`；native `snapshot` `GlxDLSSRR.cpp:1300` 强校验 `exposureScale == 1` 并在 `options()` `:1135-1136` 写入 `o.preExposure`/`o.exposureScale`）→ `inputs.exposureReset` 时调 `service.StageFrameReset(cameraId)`（`RRDispatch.cs:99-100` → `EditorRegistration.StageExecutionReset`，`DLSSRRRuntimeService.cs:234-249`，更新 reset revision）→ `BeginPostProcessFrame` 建 `m_RRExposureInputWitness`（`PostProcess.cs:444-451`）→ `ObserveRRExposureInput` pass（`PostProcess.cs:345-362`）核对曝光稳定（`!resetPostProcessingHistory`）、RTHandle 身份与冻结内容版本后设 `beforePostBound` → `StageRREditorBeforePost` 回调（`RRGuideCapture.cs:191-202`）校验 `exposureProof.AuthorizesSubmission(...)` 与 `witness.beforePostBound` 后才提交 native。
 - **纯诊断曝光项（可与生产隔离）**：`-glxRRExposureFenceDryRun`、`-glxRRLiveEvaluation` 或 `-glxRRBeforeEvaluateProof` 配合 `-glxRRLiveExposureFence`（`HDCamera.cs:543-546`）只影响非 User stage 准入与纯 readback 参考观察；`RRGuideCapture.CaptureExposure`（`:553-568`）只往 `ProductionReference` 回调喂异步 readback 参考值，**从不直接喂给 native SDK options**（RR 不为曝光打 Exposure texture tag，只传 `preExposure`/`exposureScale`）。
 - **SR 曝光**：`SrExposurePolicy.SdkAuto`（native `useAutoExposure = eTrue`），C# 传 `preExposure`（见 §6.3.5）和 `exposureScale = 1f`、`hasExposure = false`；native SR evaluate 即使 `useAutoExposure = eTrue` 仍会写 `options.preExposure = f.frame.preExposure` 和 `exposureScale`（`GlxDLSSSR.cpp:1126-1127`），保留原样。
-- **`indicatorInvertAxisY = eTrue` 红线**：RR native `options()` 与 SR `mapOptimalOptions`（`GlxDLSSSR.cpp:81-82`）都设置了 `indicatorInvertAxisY = eTrue`（RR 由 commit `8897a72` 引入，用于补偿 HDRP 呈现下 SDK 指示水印 Y 向反转）。**严禁在“可读性清理”时把它当多余配置删掉**（删了开发版水印会上下颠倒）。
+- **`indicatorInvertAxisY = eTrue` 红线**：RR native `options()` 与 SR `mapOptimalOptions`（`GlxDLSSSR.cpp:81-82`）都设置了 `indicatorInvertAxisY = eTrue`（用于补偿 HDRP 呈现下 SDK 指示水印 Y 向反转）。**严禁在“可读性清理”时把它当多余配置删掉**（删了开发版水印会上下颠倒）。
 
 #### 6.4.5 DRS 锁定与缩放计算（RR 自定义软件 DRS vs SR `SR-DRS-01`）
 
@@ -1222,7 +1207,7 @@ internal enum DlssBypassMask : uint
 
 #### 6.5.1 为什么必须拆成三维（typeless 修复的根因）
 
-Unity D3D12 的 float `RenderTexture` 底层分配的是 **TYPELESS storage**（如 `R16G16B16A16_TYPELESS` = 9），而逻辑视图/采样格式是 typed（`R16G16B16A16_FLOAT` = 10）。过去 SR 宿主把 `GetDesc().Format`（backing）与托管上报的 typed 逻辑格式做相等比较导致每帧拒绝；commit `de52568` 的修法是把逻辑 typed 格式与底层 backing 格式分开上报，native 端 tag 用 `resource.nativeFormat = texture->GetDesc().Format`（RR `GlxDLSSRR.cpp:1789`；SR `GlxDLSSSR.cpp:1110`）并做同族校验。清理必须把这件事从两处散落的 switch 收敛成**一张同源表**，并区分以下 3 个概念 + 状态位：
+Unity D3D12 的 float `RenderTexture` 底层分配的是 **TYPELESS storage**（如 `R16G16B16A16_TYPELESS` = 9），而逻辑视图/采样格式是 typed（`R16G16B16A16_FLOAT` = 10）。SR 宿主必须把逻辑 typed 格式与底层 backing 格式分开上报，否则把 `GetDesc().Format`（backing）与托管上报的 typed 逻辑格式做相等比较会导致每帧拒绝；native 端 tag 用 `resource.nativeFormat = texture->GetDesc().Format`（RR `GlxDLSSRR.cpp:1789`；SR `GlxDLSSSR.cpp:1110`）并做同族校验。清理必须把这件事从两处散落的 switch 收敛成**一张同源表**，并区分以下 3 个概念 + 状态位：
 
 ```csharp
 readonly struct StreamlineTextureFormatFacts
@@ -1306,37 +1291,29 @@ native 提交快照校验（`GlxDLSSRR.cpp:1396-1419`）：
 
 1. C# 调用方文件（含它的 `DllImport` 声明、构造/调用方法）；
 2. 调用这些方法的测试方法或测试文件（注意 `[TestCase]` 展开与非 Explicit 调用方——有些导出表面上是 probe，却被非 Explicit 单元测试 pin 住）；
-3. C++ 导出函数定义（`GlxDLSSRR.cpp` / `GlxDLSSSR.cpp` / `spike/*.cpp`）与头文件声明（`GlxDLSSRR.h` / `GlxDLSSSR.h`）；
+3. C++ 导出函数定义（`GlxDLSSRR.cpp` / `GlxDLSSSR.cpp` / `EditorHostPresent.cpp` / `PlayerHostPresent.cpp` / `PresentBridge` 相关实现）与头文件声明（`GlxDLSSRR.h` / `GlxDLSSSR.h` / `PresentBridge.h` / `PresentTargetSelector.h`）；
 4. `.def` 导出白名单条目（若该 Bundle 曾进部署 DLL）；
 5. CMake option / target / `add_test` 注册（若该 Bundle 有专属构建目标或 CTest）；
 6. 部署目录 `Assets/Plugins/Glx.DLSSRR/x86_64/` 中的 DLL 二进制及其 `.meta`（**删除 `.meta` 必须与删除 DLL 成对进行**，且不得删到 Streamline/NGX 运行时或主 DLL 的 `.meta`）以及测试反射字符串（`Type.GetType`）。
 
 **铁律：删 C# 调用方与删 C++ 导出必须在同一个 Wave 内由同一 Owner（或 Integrator 串行）原子提交**。若只删 C# `DllImport`，PE 导出一点没少（白名单清理无效果）；若只删 PE 导出，编译全绿但跑测试或用户触发路径时才炸 `EntryPointNotFoundException`。
 
-### 7.2 各候选 Bundle 精确画像与推荐处置（供 `D-CL` 选择）
+### 7.2 待处置 Bundle 精确画像与推荐处置（供 `D-CL` 选择）
 
 | Bundle ID | 组成与精确引用点 | 部署面影响 | 推荐默认处置（最终由对应 `D-CL` 定） |
 |---|---|---|---|
-| `BUNDLE-N0`（关联 `D-CL-01`） | `Tests/PlayMode/N0EventProbeTests.cs`（namespace `Glx.DLSSRR.Tests.PlayMode`，4 个方法**全部 `[UnityTest, Explicit]`**：`Explicit` 属性行分别在 **`:96`、`:173`、`:205`、`:239`**，首个方法 `ReadsActiveCameraColorBufferGraphicsFormat` 位于 `:98`，第 4 个 `Explicit` 带 `Category = "N0SLDiagnostic"`（`:239-240`）；共 26 个 `DllImport`：`GlxDLSSRRN0Probe` 14 + `GlxDLSSRRN0SLDiagnostic` 12；内部使用 `camera.Render()`，批处理 PlayMode 中 `camera.Render()` 不触发完整管线初始化的教训已在记忆中备案）+ `x86_64/GlxDLSSRRN0Probe.dll`（16 导出）+ `x86_64/GlxDLSSRRN0SLDiagnostic.dll`（14 导出，**`.meta` 当前 `Any=1, Editor=1`**）+ 对应 `spike/` 源码/target（`N0EventProbe.cpp`、`N0StreamlineDiagnostic.cpp`，构建关系见 §4.3.2） | 两个 probe DLL 在 `x86_64/`；其中 `GlxDLSSRRN0SLDiagnostic.dll.meta` 的 `Editor: enabled 1` 使它进入 Editor 原生插件加载集 | **最低必做（不依赖删留决策的卫生修复）**：无论 `D-CL-01` 选保留还是退役，只要 DLL 仍在 `x86_64/` 就把 `GlxDLSSRRN0SLDiagnostic.dll.meta:22` 的 `enabled: 1` 改为 `enabled: 0`（`Any` 保持 `1`、`isPreloaded` 保持 `0`、GUID 不动），使其 `platformData` 与同目录两个主 DLL `.meta` 完全一致（§7.3）。若 Owner 批准退役整个 N0 探针包：连测试文件（或仅这 4 个 Explicit 测试）、两个 DLL 与其 `.meta`（成对移动/删除）、对应源码与 `spike/CMakeLists.txt` target 一起闭包退役，`V-PE` 核对主两 DLL 导出集合不受影响；测试删除量写入 `test_delta_manifest.json`（这 4 个均为 Explicit，非 Explicit `total` 不变，`skipped` 数按 `V-EM` 规则核对） |
-| `BUNDLE-N3N4`（关联 `D-CL-02`） | `Tests/PlayMode/N3UnityPreflightTests.cs`（33 个方法**全部 `[Explicit]`**；80 个 `DllImport` 实测按库拆分为：**48 个** `GlxDLSSRRN3Live` + **3 个** `GlxDLSSRRN3Preflight` + **27 个**主库 `GlxDLSSRR` + **2 个** Win32 `kernel32`/`kernel32.dll`）。关键事实：27 个主库 `GlxDLSSRR` 导入里只有 **12 个**在现网 85 导出主 DLL 中，另外 **15 个是 `glx_rr_test_*` witness-only 导出**（需 `GLX_RR_UNITY_HOST_WITNESS=ON` 构建才有，现网部署 DLL 不含，见 §3.4.1）。源码侧 `spike/N3UnityPreflight.cpp` 被 `GlxDLSSRRN3Preflight`（`GLX_RR_N3_UNITY_PREFLIGHT`，`spike/CMakeLists.txt:17-25`）与 `GlxDLSSRRN3Live`（`GLX_RR_N3_UNITY_LIVE`，主 `CMakeLists.txt:181-189`）**两个 target** 复用编译，均 `#include "../GlxDLSSRR.cpp"`，默认都不在 `x86_64/` | 两个 N3/N4 DLL 默认不进 `x86_64/`；不增加主两 DLL 导出（witness 15 项默认也不编进主 DLL） | **推荐保留 C++ 离线 N3/N4 模型与 13 个 CTest**（它们守护提交环/回执/取消边界逻辑，是 `V-CTEST` 核心资产），对 `N3UnityPreflightTests.cs` 的 33 个 Explicit 夹具与 spike 源码按 Owner 选择：A) **原样保留测试源码**（默认最保守，`V-EM`/`V-PM` 严禁宽泛 filter 误匹配；`N3UnityPreflight.cpp` 按 §4.3.2 去掉 `#include "../GlxDLSSRR.cpp"` 改链接/内部头，并在 `CL-B2` 额外验证 `GLX_RR_N3_UNITY_PREFLIGHT=ON` 与 `GLX_RR_N3_UNITY_LIVE=ON` 两种独立构建能编译链接通过——产物只放仓库外构建目录不进 `x86_64/`）；B) Owner 明确批准退役时，把 `N3UnityPreflightTests.cs` 迁出 `Assets/`（归档到非 Assets 目录）并按需退役 `GlxDLSSRRN3Live` target（`GlxDLSSRRN3Preflight` 去留单独写明）。由于那 15 个 `glx_rr_test_*` 本就不在部署主 DLL 中，清理主 DLL 导出时**不要**为它们新增或删除导出项；若选 B 删了测试对它们的 C# 引用，witness 源码仍受 `D-CL-08` 约束 |
-| `BUNDLE-DEVPROBE`（关联 `D-CL-03`） | **两部分必须分开**：①生产类 `Glx.DLSSRR.Runtime.DlssRREditorRegistrationBackend`（`Runtime/DlssRRDevelopmentProbe.cs:199` `public sealed class ... : IDlssRRBackend, IDlssRRRenderSizeRangeBackend`，文件内 0 `DllImport`，调用 `NativeRR`/`NativeRREditorHost`；`HDCamera.cs` 与 RR 提交链直接依赖）；②N1 预检探针类 `DlssRRDevelopmentProbe`（同文件 `:28` `public sealed class`，通过 `IN1Api` 接口调用 6 个核心 `NativeRR.glx_rr_*` 函数：`glx_rr_init`、`glx_rr_set_d3d12_device`、`glx_rr_query_support`、`glx_rr_get_optimal_settings`、`glx_rr_get_last_error`、`glx_rr_shutdown`，本文件 **0 个 `DllImport`、不独占任何 C++ 导出**）。测试侧 `Tests/EditMode/WP-R/RuntimeW2aTests.cs`：7 个非 Explicit `[Test]`（方法分别在 `:74`、`:94`、`:112`、`:134`、`:155`、`:250`、`:287`，其中用 `new DlssRRDevelopmentProbe(new FakeN1())` 纯内存 fake 测参数门/重试/shutdown 语义）+ **2 个 `[Explicit]`**（`ReadsFixedSizeThroughActualBridgeWithoutProductionHandoff` 属性行 `:197` 含 `DllImport("GlxDLSSRRN3Live")` 的 `glx_n3_optimal_test_device`；`ColdNativeAbiIssuesNoViewportTicketOrCallback` 属性行 `:228` 走 `NativeRR` 冷 ABI） | `DlssRREditorRegistrationBackend` **是活生产代码**，绝不能删；删 `DlssRRDevelopmentProbe` 类也**不会减少任何一个部署 DLL 的 PE 导出**（它复用 6 个核心导出，其唯一专属 C# 导入是测试里 `GlxDLSSRRN3Live` 的 `glx_n3_optimal_test_device`） | **必做（与 `D-CL-03` 选哪项无关）**：把 `DlssRREditorRegistrationBackend` 原样搬进独立文件 `Runtime/DlssRREditorRegistrationBackend.cs`（namespace `Glx.DLSSRR.Runtime`、类名、`public sealed` 修饰符、接口列表、所有方法签名与逻辑逐字不变），`DlssRRDevelopmentProbe.cs` 迁出该类后只保留 `DlssRRDevelopmentProbe` 本体。**探针类本体**由 `D-CL-03` 选：A) **保留 `DlssRRDevelopmentProbe` 类与其 7 个纯 fake 单测**（推荐默认：零额外 native 导出负担，非 Explicit 单测覆盖 shutdown 失败锁会话、异常映射等有价值逻辑；`RuntimeW2aTests.cs` 文件名保持不变以免外部路径引用断链，或仅按 Owner 要求改名并同 commit 核对引用）；B) Owner 明确批准退役探针类：连同 `RuntimeW2aTests.cs` 中直接 `new DlssRRDevelopmentProbe` 的非 Explicit 测试方法与 2 个 Explicit 中调用它的部分**逐项精确核对后**原子退役（**严禁整文件删除 `RuntimeW2aTests.cs`**，其中还有 `HDCamera` 路由/Reset 等不依赖探针类的测试如 `:250`/`:287` 若实读确认不 `new` 探针则保留——执行前必须逐方法确认构造方式并写入 `test_delta_manifest.json`），非 Explicit `total` 与 `expected_skipped_after` 按 `V-EM` 公式重算；关联的 `GlxDLSSRRN3Live` 导入按 `D-CL-02` 联动处理 |
-| `BUNDLE-VIEWPORT-LEGACY`（关联 `D-CL-04`） | 5 个已断开生产提交环的旧导出：`glx_rr_allocate_viewport`、`glx_rr_update_viewport`、`glx_rr_destroy_viewport`、`glx_rr_get_state`、`glx_rr_submit_frame`（以及同域的 `glx_rr_get_submission_result` 若也仅测试引用——以 `RuntimeW1Tests` pin 列表核对）。被 `NativeRR.cs` 声明、`RuntimeW1Tests.X64LayoutAndImportMetadataWithoutLoadingLibrary()`（`RuntimeW1Tests.cs:1193`，`expected` 23 项于 `:1218-1240`）pin 住，C++ `GlxRRN3Tests.cpp` 的 `disconnectedABI()` 测试也验证其断开 ABI 行为 | 在当前两个主 DLL 中导出（属于 85 导出集合内） | **推荐默认保留**（它们已被 `disconnectedABI()` CTest 和 `RuntimeW1Tests` pin 双重覆盖，删除会同时动 C++ CTest 与 C# 非 Explicit 布局测试，收益仅是少 5 个名字；若 Owner 明确追求极致瘦身选“删除”，必须同 commit 改 `NativeRR.cs`、`.def`、`RuntimeW1Tests.cs` 的 `expected` 与相关 layout pin、`GlxRRN3Tests.cpp` 的 `disconnectedABI()`，并保证 CTest 13 项逻辑不减覆盖——若删整个 CTest case 则违反 `V-CTEST` N 不减规则，需改写该 case 为验证导出不存在或调整 CTest 计划并获 Owner 批准） |
-| `BUNDLE-ORPHAN-FORCE-RESET`（关联 `D-CL-06`） | `glx_rr_editor_host_force_reset`（`GlxDLSSRR.cpp:3176-3179` 定义，`GlxDLSSRR.h` 声明；函数体恒返回 `GLX_RR_E_UNAVAILABLE`）——全仓 C#、测试、文档**零引用** | 在两个部署 DLL 中都导出（同时属于主 DLL 85 导出与 EditorHost DLL 86 导出集合，由 `GLX_RR_DEV_HOST` 门控） | **推荐直接删除**（纯代码与文档双零引用孤儿，符合用户“测试完没删的孤儿接口”清理目标）；按 §3.4.3 孤儿闭环在**同一原子任务**中同时从两份 `.def`、`GlxDLSSRR.h`、`.cpp` 移除（删前再次全仓 grep `force_reset` 区分 RR 版与 SR 版 `glx_sr_force_reset_v1`），验收 `V-PE` 对新 allowlist `only_in_dll == ∅ && only_in_allowlist == ∅`，且对 `CL-B0` 旧基线的差集恰好是这一对 DLL 各减 1 个 `glx_rr_editor_host_force_reset`（85→84、86→85，若同批还批准删其它项则按批准差集清单精确核对） |
-| `BUNDLE-SR-FORCE-RESET`（关联 `D-CL-05`） | `glx_sr_force_reset_v1`（`GlxDLSSSR.h:193`、`GlxDLSSSR.cpp:1712` 真实现 + `:1967` stub）——代码零引用，但 `03 DESIGN:1010` 明文提及 | 在主 DLL / EditorHost DLL 导出中 | **推荐保留**（或至少先移入 `.def` 白名单保留导出并注释“03 DESIGN:1010 引用，代码未调用”）。理由：本任务铁律 `CL-GOV-01` 禁改 `PLAN/03`，若删导出而不改 03 文档就造成文档-代码不一致；若 Owner 愿意走独立上游文档变更授权，也可同步在获授权的 03 文档修订 commit 中一并删除 |
-| `BUNDLE-EXPOSURE-FENCE`（关联 `D-CL-07`） | 4 个导出：`glx_rr_editor_host_observation_event`、`glx_rr_get_host_device_generation`、`glx_rr_editor_host_stage_exposure_fence`、`glx_rr_editor_host_exposure_fence_result`。声明于 `HDCamera.cs:553-560`（Library 在 `UNITY_EDITOR_WIN` 下为 `GlxDLSSRREditorHost`，否则 `GlxDLSSRR`），被 `RRExposureFenceWitness` 调用；而 `AppliesTo`（`:548-551`）在 `BoundExecutionStage == ExecutionStage.User` 时为 true——**这是生产自动曝光栅栏链路**，不只是 CLI 测试 witness（§6.4.4） | 两 DLL 的导出集合内 | **强烈推荐保留 4 个功能与全部 4 个导出**，只做 P/Invoke 位置收口：把声明移到插件 `Runtime/NativeRRExposure.cs`（保留 `#if UNITY_EDITOR_WIN` Library 分支），`HDCamera.cs` 改调托管包装方法使 HDRP 零 `DllImport`。`RuntimeW1Tests` 23 项 pin 因放新类而不受影响。**禁止**把整个 `RRExposureFenceWitness` 当测试代码删除 |
-| `BUNDLE-RR-WITNESS-MACRO`（关联 `D-CL-08`） | `GLX_RR_UNITY_HOST_WITNESS` 宏控制的约 489 行代码、15 个 `glx_rr_test_*` 导出与 `GlxDLSSRR.h:18-20` 的 `GLX_RR_EVENT_VIEWPORT_CREATE..EVALUATE` 偏移 1..5 | 默认 `OFF` 不进部署 DLL，但与 dev host 偏移重叠（§3.5.3 地雷） | **推荐保留隔离宏分支代码**但：①Wave 2 把纯 witness 代码块集中到 `Native/src/witness/` 文件；②CMake 加 `FATAL_ERROR` 禁止它与 dev host 同时编译（`CL-EVT-01`）；③若构建独立 witness 测试 target，输出 DLL 名与目录隔离，绝不写进 `x86_64/`。若 Owner 选彻底删除 witness 宏与代码块，必须确认无任何当前非 Explicit 测试引用 `GLX_RR_EVENT_VIEWPORT_*` 常量 |
+| `BUNDLE-EXPOSURE-FENCE`（关联 `D-CL-07`） | 4 个导出：`glx_rr_editor_host_observation_event`、`glx_rr_get_host_device_generation`、`glx_rr_editor_host_stage_exposure_fence`、`glx_rr_editor_host_exposure_fence_result`。声明位于 `HDCamera.cs:553-560`（Library 在 `UNITY_EDITOR_WIN` 下为 `GlxDLSSRREditorHost`，否则 `GlxDLSSRR`），被 `RRExposureFenceWitness` 调用；`AppliesTo`（`:548-551`）在 `BoundExecutionStage == ExecutionStage.User` 时为 true——**这是生产自动曝光栅栏链路** | 两 DLL 的导出集合内（4 个符号均保留） | **保留 4 个功能与全部 4 个导出**，只做 P/Invoke 位置收口：把声明移到插件 `Runtime/NativeRRExposure.cs`（保留 `#if UNITY_EDITOR_WIN` Library 分支），`HDCamera.cs` 改调托管包装方法使 HDRP 零 `DllImport`；不触碰 `NativeRREditorHost` 现有 7 项保留签名 pin。**禁止**把整个 `RRExposureFenceWitness` 当测试代码删除 |
+
+当前源码中不存在其它待清理的探针、witness 或孤儿导出 Bundle；若未来重新引入 witness/探针构建，必须按 §3.5.3 与 `CL-PROBE-01` 独立隔离，绝不写入 `x86_64/`。
 
 ### 7.3 `x86_64/` 目录与 `.meta` 自动加载卫生
 
-1. **Editor 原生插件加载审计与 `.meta` 精确规则**：Unity 对 `Assets/` 下原生插件 `.dll` 的加载分两层：`isPreloaded: 1` 会在加载器初始化时立即预加载；而 `platformData` 中 `Editor: enabled: 1` 会把 DLL 纳入 Editor 平台插件集合（编辑器会话可加载），`Any: enabled: 1` 同时让它进入 AnyPlatform 导入配置。`x86_64/` 11 个 git 跟踪 DLL 的现状已核实：
-   - 10 个 DLL（两个主 DLL `GlxDLSSRR.dll`/`GlxDLSSRREditorHost.dll`、`GlxDLSSRRN0Probe.dll` 和 7 个 Streamline/NGX DLL）的 `.meta` 均为 `isPreloaded: 0`、`Any: enabled: 1`、`Editor: enabled: 0`；
-   - **唯一例外**是 `GlxDLSSRRN0SLDiagnostic.dll.meta`：`isPreloaded: 0`、`Any: enabled: 1`、`Editor: enabled: 1`（`enabled: 0` 在第 22 行）。
-   - **最小且经过对侧实证的标准修复**：若保留 `GlxDLSSRRN0SLDiagnostic.dll` 在 `x86_64/`，**只把它的 `.meta` 第 22 行 `Editor` 下 `enabled: 1` 改为 `enabled: 0`**（`Any` 保持 `1`、GUID 保持 `bf2cb15413f245b4caea3db9199ac174` 不变）。这样它的 `platformData` 与 `GlxDLSSRR.dll.meta` **逐字节一致**（仅 GUID 不同），既消除 `Editor=1` 的显式 Editor 插件挂载，又保留与两个主 DLL 完全相同的 Editor `DllImport` 按需解析条件（两个主 DLL 在同样 `Any=1, Editor=0` 下已被 Editor `DllImport` 反复实测可正常加载）。
-   - **严禁把 `Any` 改成 `0`**（尤其不要写 `Any=0, Editor=0`）：`Any=0` 会把 DLL 从通用平台配置排除，改变 Player 打包拷贝与按名解析行为，风险远大于收益。**也不建议把探针 DLL 移到非 `Assets/` 目录配合 `NativeLibrary.Load` 作为默认方案**——现有测试用 `DllImport("GlxDLSSRRN0SLDiagnostic")` 按名加载，移出 `Assets/` 后反而需要改测试加载器。改完 `.meta` 后 Integrator 在独占 Unity 窗口做一次 Editor 启动日志检查（确认 `GlxDLSSRRN0SLDiagnostic.dll` 未在启动阶段被加载、其 `UnityPluginLoad` 未运行）并确认 `GlxDLSSRR.dll`/`GlxDLSSRREditorHost.dll` 的 `DllImport` 调用正常；改 `.meta` 的任务归 `D-CL-01`（或 Wave 1 独立元数据小任务，由 Integrator 执行并记录字节前后 sha256，**绝不碰其它 10 个 `.meta`**）。
-2. **不改主 DLL `.meta` 的 GUID 与导入配置**：部署覆盖只替换二进制字节（`V-INSTALL`），禁止删旧建新或重命名主 DLL 导致 Unity 重新生成 GUID 或重置 `PluginImporter` 平台配置（当前两个主 DLL 均为 `Any=1, Editor=0`，改动它们会引发 Editor 加载错副本或找不到入口）。
+1. **Editor 原生插件加载审计与 `.meta` 现状**：Unity 对 `Assets/` 下原生插件 `.dll` 的加载分两层：`isPreloaded: 1` 会在加载器初始化时立即预加载；而 `platformData` 中 `Editor: enabled: 1` 会把 DLL 纳入 Editor 平台插件集合（编辑器会话可加载），`Any: enabled: 1` 同时让它进入 AnyPlatform 导入配置。`x86_64/` 为 **9 个 git 跟踪 DLL**（两个主 DLL + 7 个 Streamline/NGX DLL），9 个 `.meta` 全部为 `isPreloaded: 0`、`Any: enabled: 1`、`Editor: enabled: 0`。
+   - 未来若新增任何 `x86_64/` 原生插件 DLL，**只允许**沿用 `isPreloaded: 0, Any: enabled: 1, Editor: enabled: 0`；**严禁把 `Any` 改成 `0`**（会把 DLL 从通用平台配置排除，改变 Player 打包拷贝与按名解析行为）；删除 DLL 必须成对删除 `.meta`。
+   - 主 DLL `.meta` GUID 不得变更：部署覆盖只替换二进制字节（`V-INSTALL`），禁止删旧建新或重命名主 DLL 导致 Unity 重新生成 GUID 或重置 `PluginImporter` 平台配置。
 3. **`.meta` 生成统一归 Integrator 独占窗口（与 `CL-PAR-01` 联动）**：Wave 0 由 Integrator 预建所有新增目录及其目录 `.meta`；Wave 1–4 各 Lane 新建 `.cs`/`.cpp`/`.h` 等文件时**不手写 `.meta`、不启动 Unity 刷 `.meta`**，只在 lane report `new_files` 中如实列出，由 Integrator 在该批收活后的**独占 Unity 资产刷新窗口**让 Unity 统一生成 `.meta`，随后把新生成的 `.meta` 路径并入该 Lane 的 `changed_files` 快照核对（细则见 §8.3）。
 
-### 7.4 `RuntimeW1Tests` 与 `RuntimeW2aTests` 测试基线同步表
+### 7.4 `RuntimeW1Tests` 与测试基线同步表
 
 `V-EM` 的差集判据不仅要求“失败集合不扩大”，还要求 `total` 与跳过数可解释。因此每个涉及测试删除/移动的 `D-CL` 任务必须产出一份 `test_delta_manifest.json` 放进证据目录，字段包括：
 - `removed_non_explicit_fullnames`（精确到 NUnit `fullname`）；
@@ -1371,20 +1348,20 @@ Integrator 在 `CL-B3` 合并各并行 Wave 任务时，把各任务的 `test_de
 
 ```text
 Wave 0（准备与基线，Integrator 串行；只读审计子代理可并行）
-  ├─ 跑 CL-B0（基线与契约签收屏障：统一 CMake 构建 + 13 CTest + PE 85/86 基线 + EditMode 基线 + 保护资产快照）
+  ├─ 跑 CL-B0（基线与契约签收屏障：统一 CMake 构建 + 15 CTest + PE 66/67 基线 + EditMode 基线 + 保护资产快照）
   ├─ Integrator 预建所有新增目录及目录 .meta、落盘接口骨架（DlssCameraFramePlan / DlssBypassMask 字段签名、格式表 schema 草案、dialect.toml 初版）
   └─ Integrator 记录骨架 SHA256 到 ownership_wave0.json（此步属于 CL-B0 后准备动作，不另设屏障）
        │
 Wave 1（工具与基座基础设施，3 Lane 并行，owned_files 两两不相交）
-  ├─ Lane W1-NativeBuild（CL-T-02）：CMakePresets.json、Native/CMakeLists.txt 的 .def 接线与互斥检查、exports/*.def（初稿=85/86 全集）、tools/pe_exports.py、tools/check_parallel_ownership.py
+  ├─ Lane W1-NativeBuild（CL-T-02）：CMakePresets.json、Native/CMakeLists.txt 的 .def 接线与互斥检查、exports/*.def（初稿=当前 66/67 全集）、tools/pe_exports.py、tools/check_parallel_ownership.py
   ├─ Lane W1-Dialect（CL-T-03）：dialect.toml 定稿、tools/check_dialect.py、.clang-format（不碰 CMakeLists.txt 与 .def）
   └─ Lane W1-AbiCheck（CL-T-04）：NativeAbiLayoutTests（新文件）+ abi_layout_manifest.json + PInvokeCentralizationTests（新测试文件，不碰 RuntimeW1Tests.cs）
   ├─ 每个 Lane 合并单元合入时由 Integrator 过 CL-B2（离线质量门）
   └─ Wave 1 全部合入后跑屏障 CL-B1（接口、骨架与工具冻结屏障：核对 Wave 0 骨架公开字段未变、冻结 dialect/.def/工具脚本与接口 SHA256）
        │
 Wave 2（Native 纯搬移解耦 ∥ 托管互操作收口与类型实现，3 Lane 文件零交集）
-  ├─ Lane N-Split（CL-T-05，单 Lane 内部按 RR→SR 顺序切片）：独占 GlxDLSSRR.cpp、GlxDLSSSR.cpp、Native/CMakeLists.txt（源列表）、GlxRRN2Tests.cpp、GlxRRN3Tests.cpp、GlxSRB1Tests.cpp、spike/N3UnityPreflight.cpp 及全部新增 src/**/*.cpp/.h 与其 CMake 源列表；按 §4.3.3 分宏差异处理两个 DLL
-  ├─ Lane M-Bridge（CL-T-06）：独占 Runtime/NativeRR.cs（仅当需要同步布局注释/DTO 时，23 项 pin 默认不动）、Runtime/NativeSR.cs、新建 Runtime/NativeRRExposure.cs、Runtime/NativeRREditorHostInterop.cs（15 个 Library=GlxDLSSRREditorHost 符号收口）、Runtime/DlssRREditorRegistrationBackend.cs（从 DevProbe 原样抽出）与 Runtime/DlssRRDevelopmentProbe.cs、Editor/DlssRREditorHost.cs 的 Glx DllImport 区域与恢复 partial 抽取、Editor/DlssSREditorHost.cs 的 Glx DllImport 区域、Editor/DlssRRLocalAcceptance.cs 的诊断 DllImport 区域、Runtime/DualFeatureCoordinator.cs 三文件拆分（DualFeatureTypes.cs / RrHostRetirementFence.cs）、HDCamera.cs 的 RRExposureFenceWitness 4 个 DllImport 移除与包装调用
+  ├─ Lane N-Split（CL-T-05，单 Lane 内部按 RR→SR 顺序切片）：独占 GlxDLSSRR.cpp、GlxDLSSSR.cpp、EditorHostPresent.cpp、PlayerHostPresent.cpp、PresentTargetSelector.h、Native/CMakeLists.txt（源列表）、GlxRRN2Tests.cpp、GlxRRN3Tests.cpp、GlxSRB1Tests.cpp、PresentSelectorTests.cpp 及全部新增 src/**/*.cpp/.h 与其 CMake 源列表；按 §4.3.3 分宏差异处理两个 DLL
+  ├─ Lane M-Bridge（CL-T-06）：独占 Runtime/NativeRR.cs（仅当需要同步布局注释/DTO 时，7 项保留签名 pin 默认不动）、Runtime/NativeSR.cs、新建 Runtime/NativeRRExposure.cs、Runtime/NativeRREditorHostInterop.cs（`glx_rr_editor_host_*` 导出收口，当前分散在 DlssRREditorHost.Native.cs / DlssSREditorHost.cs / EditorStreamlineJointSession.cs 三个 Editor 文件的 `DllImport`）、Editor/DlssRREditorHost.cs 的 Glx DllImport 区域与恢复 partial 保持、Editor/DlssSREditorHost.cs 的 Glx DllImport 区域、Editor/EditorStreamlineJointSession.cs 的联合会话导入区域、Runtime/DualFeatureCoordinator.cs 三文件拆分（DualFeatureTypes.cs / RrHostRetirementFence.cs）、HDCamera.cs 的 RRExposureFenceWitness 4 个 DllImport 移除与包装调用（`Runtime/DlssRRExecutionBackend.cs` 已是生产后端落点，不在本 Lane 再抽）
   │    ※ 关键保护：M-Bridge 对 HDCamera.cs 仅限 RRExposureFenceWitness 区域（Wave 2 其它 Lane 严禁碰 HDCamera.cs）；Editor/DlssRREditorHost.cs 在 Wave 2 只归 M-Bridge 一家，Wave 3/4 其它任务如需改它必须另排串行切片
   └─ Lane H-Types（CL-T-07）：只改 Wave 0 已建骨架的 DlssCameraFramePlan.cs（填实现，不改已冻结公开字段签名）、DlssBypassMask.cs，以及 format_facts.json 的 C#/C++ 生成产物接入（生成器脚本若已在 Wave 1 工具链冻结则只运行不改工具；若生成器本身需新建，归 Wave 1 或 Integrator，不在 H-Types 边跑边改 schema）
   ├─ 每个合并单元过 CL-B2（纯搬移审计 + V-DIALECT + V-BUILD + V-CTEST + V-PE；N3 双复用配置编译链接验证）
@@ -1397,14 +1374,13 @@ Wave 3（HDRP 路由/Bypass/DLSSPass 接线与格式表切换，按精确文件�
   ├─ 每个合并单元过 CL-B2（含 HDRP Tests/Runtime/RayTracingRR 源码字符串断言预检）
   └─ Wave 3 全部合入后跑 CL-B3（含非 Explicit EditMode/PlayMode、跨域域重载、图形化 Game View 本地验收）
        │
-Wave 4（孤儿导出/探针清理，严格按 Owner 已裁决的 D-CL-* 执行）
-  └─ 单 Lane 串行（或 Integrator 亲自做）：每个删除原子包 = 对应 native 导出实现 + 两份 .def 同步项 + C# P/Invoke 声明与调用脚本 + RuntimeW1Tests.cs（若涉 23 pin）+ test_delta_manifest.json。
+Wave 4（残余导出收口与可选 asmdef 化；当前仅余 `D-CL-07` 的 `BUNDLE-EXPOSURE-FENCE` 与可选的 `D-CL-14`）
+  └─ 单 Lane 串行（或 Integrator 亲自做）：每个删除/收口原子包 = 对应 native 导出实现 + 两份 .def 同步项 + C# P/Invoke 声明与调用脚本 + RuntimeW1Tests.cs（若涉 7 项保留签名 pin）+ test_delta_manifest.json。
      因为多个包都会改 RuntimeW1Tests.cs、.def 和 Native/CMakeLists.txt，禁止把多个孤儿包拆给并发子代理；D-CL-14（Editor asmdef 化）若批准，放在 Wave 4 末尾或独立后续单独串行执行。
   └─ 每个原子包/批次过 CL-B2 → CL-B3（若 D-CL-14 执行，必须在其之后单独再跑一次完整 CL-B3）
        │
 Wave 5（终验与封存，Integrator 串行）
   └─ 屏障 CL-B4（全新干净构建目录全量离线 + 最终安装 DLL 完整重跑 CL-B3 全套 + 按 D-CL-11 执行 V-PLAYER + V-SEAL + 文档与 HANDOFF 一致性核对）
-```
 ```
 
 **为什么 Wave 4 宁可串行**：删 C++ 导出后 C# 代码**照样能编译通过**，错误要等到运行对应 `[DllImport]` 测试时才以 `EntryPointNotFoundException` 爆出；而 `RuntimeW1Tests.cs` 的导出/结构 pin 测试又会立刻在普通 EditMode 报错。如果并发删除多个包还共享一个 `RuntimeW1Tests.cs`，很容易出现“一半导出删了、pin 清单忘了同步、Explicit 测试还在调用已删符号”的三方不一致。串行删一批、同步一批、跑一次 `RuntimeW1Tests` + PE diff，总耗时更短且不会留下半删状态。
@@ -1515,14 +1491,14 @@ E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\PLAN\04-DLSS_Plugin_Clean\DESIGN.md（先�
 ### 9.2 `CL-B0`（基线与契约签收屏障）
 
 - **进入条件**：
-  - Owner 已阅读本文与 `HANDOFF.md`，对本文件版本（`rev1` 或修订版）给出开工许可；
+  - Owner 已阅读本文与 `HANDOFF.md`，对本文件设计契约给出开工许可；
   - §12 中标记为“阻塞 Wave 1/2”的 `D-CL-*` 已裁决并记录到 HANDOFF（未裁决的非阻塞项可以留着，但对应 Wave 4 任务不得提前动工）；
-  - 已确认当前 `HEAD` 与本文头部记录一致，或若不一致已由 Integrator 更新本文基线字段并重新核对审计事实。
+  - 已确认当前工作区源码与本文实测事实一致；若发车前代码已变化，由 Integrator 更新本文对应实测字段并重新核对审计事实。
 - **执行步骤**：`V-ASSET`（pre-run 快照与保护文件清单）→ 环境探测（Unity 版本与路径、MSVC/CMake 版本、Python 版本、`clang-format`/`clang-tidy` 可用性、Streamline 头在 `/permissive-` 与严格开关下的最小 TU 编译验证）→ `V-BUILD`（统一 CMake 目录）→ `V-CTEST` → `V-PE`（基线导出集合与 SHA256）→ `V-EM`（非 Explicit EditMode 全量基线口径，收集既有失败测试全名集合；若需要 PlayMode 基线，再同口径执行 `V-PM`）→ `V-ASSET`（post-run 恢复与 sha256 复核）。
 - **出口判据**：
-  1. 统一 CMake 构建目录**同时**成功生成两个部署 DLL（`GlxDLSSRR.dll`、`GlxDLSSRREditorHost.dll`）和全部离线 C++ 测试可执行文件，CTest 100% 通过（当前基线 13/13；若 Wave 0 前已调整测试注册，以基线记录的测试集合 100% 通过为准）。
-  2. PE 导出基线快照落盘（当前基线 `GlxDLSSRR.dll` = 85 导出，`GlxDLSSRREditorHost.dll` = 86 导出，以实测复核数为准）。
-  3. 静态基线测量落盘（此时尚未进入 Wave 1，**不要求 `check_dialect.py` 已存在**）：统计并记录 4 个 `#include "*.cpp"` 源文件及其行号、`GlxDLSSRR.cpp`/`GlxDLSSSR.cpp` 行数与导出函数行号清单、以及各源文件初版 `grandfather` 候选规模测量（方言 checker 本身及其正反例自测、初始 strict/grandfather 清单落盘统一在 `CL-B1` 验收，见 §9.3）。
+  1. 统一 CMake 构建目录**同时**成功生成两个部署 DLL（`GlxDLSSRR.dll`、`GlxDLSSRREditorHost.dll`）和全部离线 C++ 测试可执行文件，CTest 100% 通过（当前基线 15/15；若后续调整测试注册，以基线记录的测试集合 100% 通过为准）。
+  2. PE 导出基线快照落盘（当前基线 `GlxDLSSRR.dll` = 66 导出，`GlxDLSSRREditorHost.dll` = 67 导出，以实测复核数为准）。
+  3. 静态基线测量落盘（此时尚未进入 Wave 1，**不要求 `check_dialect.py` 已存在**）：统计并记录 3 个 `#include "*.cpp"` 源文件及其行号、`GlxDLSSRR.cpp`（4352 行）/`GlxDLSSSR.cpp`（1682 行）行数与导出函数行号清单、以及各源文件初版 `grandfather` 候选规模测量（方言 checker 本身及其正反例自测、初始 strict/grandfather 清单落盘统一在 `CL-B1` 验收，见 §9.3）。
   4. EditMode 基线 XML 判读满足 `CL-VAL-01` 的 XML 新鲜度与收尾校验，已知失败测试集合已导出为机器可读列表（`baseline_editmode_failures.json`），供后续 `CL-B3`/`CL-B4` 做集合差比较。
   5. 保护资产跑前/跑后 sha256 一致；基线证据已写入**非 Temp 外置根**（见 `CL-VAL-01`）并在 `HANDOFF.md` 建立索引链接。
 - **未通过处理**：基线构建或 CTest 不过，说明起点不干净——先停下清理/对齐环境（例如关掉占用 DLL 的残留 Unity 进程前必须先确认它是不是用户正在用的会话并征求 Owner 同意），禁止在基线未过的状态下开始改代码。
@@ -1544,7 +1520,7 @@ E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\PLAN\04-DLSS_Plugin_Clean\DESIGN.md（先�
 - **出口判据**（机器判读，不接受口头“应该没影响”）：
   1. 编译 0 error；strict 文件 `/WX` 开启（若启用）且无新增 warning 违规。
   2. `V-DIALECT` 退出码 `0`；`dialect.toml` 的 `[[grandfather]]` 条目集合与上一通过屏障相比**无新增项**（纯搬移新建文件若来自 grandfather 源块且尚未清理，只能继承原 grandfather 配额——即拆分后旧文件 grandfather 条目移除、新文件条目加入时，按**对应关系映射表**核对总祖父代码行数不增加，防止借拆分洗白新写代码）。
-  3. `V-CTEST` 全过（当前 13/13，或 Wave 1 后批准增加的测试全部通过）。
+  3. `V-CTEST` 全过（当前 15/15，或后续批准增加的测试全部通过）。
   4. `V-PE` 导出集合与当前批准导出白名单文件**完全相等**（集合差 `only_in_dll == 0` 且 `only_in_allowlist == 0`）。纯搬移切片额外要求 `exports_added = []`、`exports_removed = []`。
   5. 纯搬移切片审计通过：被移动函数/类的可执行语句序列与原文一致（允许 namespace 前缀、include、`static` 改普通内部链接声明、统一格式化空白差异；禁止夹带判断条件/顺序/日志级别/锁范围变化）。
 - **说明**：`CL-B2` 通过后**不等于**可以宣称 Unity 行为等价，只说明离线 C++ 与 ABI 边界完好。
@@ -1556,7 +1532,7 @@ E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\PLAN\04-DLSS_Plugin_Clean\DESIGN.md（先�
 - **出口判据**：
   1. 定向测试类 100% 通过（`total > 0` 且 `failed == 0` 且 `skipped == 0` 或 skip 项均为契约明示跳过）；非 Explicit 全量集的新增失败集合为空（`actual_failures - baseline_failures == ∅`）。若某个原本在基线里失败的测试现在通过了，不判错，但必须在报告中注明并更新后续基线说明（不得反向把基线 FAIL 洗白成 PASS 用于 RR 正式验收）。
   2. 所有参与验证的 XML 均满足新鲜度（mtime ≥ 命令启动时刻）与 `</test-run>` 收尾标记检查；进程退出码与 XML 同时记录（注意 Unity 某些失败场景退出码非 0 但 XML 齐全，按 XML 统计判读并解释退出码）。
-  3. 图形化验收报告 verdict 为 `LocalPass`（或该驱动实际的成功字段值）且 `exitCode == 0`，验收覆盖进出 Play ≥2 周期、目标功能 RR 有真实帧产出（帧回执/计数非 0）、资源租约/retirement fence 收口无残留异常日志。
+  3. 图形化验收结果文件存在、完整且判定字段为成功（`LocalPass` 口径；驱动为临时 `-executeMethod` 脚本，其成功字段定义与驱动 SHA256 须写入本轮 `manifest.json`）且 `exitCode == 0`，验收覆盖进出 Play ≥2 周期、目标功能 RR 有真实帧产出（帧回执/计数非 0）、资源租约/retirement fence 收口无残留异常日志，临时驱动 `.cs`/`.meta` 已清理。
   4. 跨域域重载用例通过，且验证后 `SessionState` 隔离键未残留在污染其它测试的状态（`RrRetirementRecoveryTests` 自带 SetUp/TearDown 保护）。
   5. `V-ASSET` 复核保护资产 sha256 全部恢复为 pre-run 值；`git status --porcelain` 与 pre-run 快照相比**只新增本波预期源码/测试文件变化**，没有场景、画质资产、GraphicsSettings/QualitySettings 或字体图集残留脏改动。
   6. 证据目录位于非 Temp 外置根（§10.1），`HANDOFF.md` 已追加本轮证据链接与结果（只写状态与链接，不新造契约阈值）。
@@ -1609,7 +1585,7 @@ E:\GitHub\Glx.Custom_HDRP\Custom_HDRP\PLAN\04-DLSS_Plugin_Clean\DESIGN.md（先�
 
 - **保护清单（所有 Unity 运行与 Player 构建前后必须核对）**：
   - 当前已知用户脏/易回写配置：`Custom_HDRP/ProjectSettings/GraphicsSettings.asset`（当前 HEAD 与工作副本去 CR 后内容一致，仅 CRLF 行尾差异）、`Custom_HDRP/ProjectSettings/QualitySettings.asset`、`Custom_HDRP/ProjectSettings/ProjectSettings.asset`、`Custom_HDRP/ProjectSettings/EditorBuildSettings.asset`。
-  - 验收驱动会加载/改动的场景与管线资产：`Custom_HDRP/Assets/Art/ClassicSponza/Scenes/Sponza_2.unity`、`Custom_HDRP/Assets/Plugins/Glx.DLSSRR/Config/SponzaRREnabledPipeline.asset`、`Custom_HDRP/Assets/Plugins/Glx.DLSSRR/Config/SponzaCamera1SignedProfile.asset`。
+  - 验收驱动会加载/改动的场景与管线资产：`Custom_HDRP/Assets/Art/ClassicSponza/Scenes/Sponza_2.unity` 与其引用的管线资产 `Custom_HDRP/Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset`、`Custom_HDRP/Assets/Art/ClassicSponza/Settings/HDRP/HDRP High Fidelity.asset` 等 Quality 管线资产（原 `Assets/Plugins/Glx.DLSSRR/Config/SponzaRREnabledPipeline.asset`、`SponzaCamera1SignedProfile.asset` 已不存在，`Config/` 目录已无）。
   - 已核实的 6 文件封存基线集（当前磁盘字节与封存 manifest 哈希一致；**但恢复源永远用跑前新鲜字节备份，绝不把旧哈希写死成恢复目标**——哈希只用于发车前判断“是否偏离封存基线”）：`Custom_HDRP/ProjectSettings/ProjectSettings.asset`、`Custom_HDRP/ProjectSettings/QualitySettings.asset`、`Custom_HDRP/Assets/Art/ClassicSponza/Settings/HDRP/HDRenderPipelineAsset.asset`、`Custom_HDRP/Assets/Art/ClassicSponza/Scenes/Sponza_2.unity`、`Custom_HDRP/Assets/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset`、`Custom_HDRP/Assets/Art/ClassicSponza/Settings/HDRP/HDRP High Fidelity.asset`（以上 6 条路径已于 2026-12-29 `find` 实测存在）。
   - 同名易混 Volume Profile（仓库内有两个 `Scene Settings Profile - Day.asset`，都纳入保护清单）：`Custom_HDRP/Assets/Art/ClassicSponza/Profiles/Scene Settings Profile - Day.asset` 与 `Custom_HDRP/Assets/Art/ClassicSponza/Scenes/Sponza_2/Scene Settings Profile - Day.asset`。发车脚本启动时把上述全部文件写入 `protected-assets.txt` 并逐个检查文件存在（缺任一文件立即报错），运行前后做全量字节备份 + sha256 对照。
   - 批处理测试已知副作用资产：`QualitySettings.asset`，以及运行 GraphicsDebug 测试时会动态补字形而改写的 `NotoSansSC-Regular SDF` 字体图集资产（若本轮测试过滤器包含 GraphicsDebug 测试则几乎必现）。
@@ -1631,26 +1607,16 @@ CTEST_EXE="C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/C
 BUILD_DIR="C:/Users/Gaolingxiang/AppData/Local/Temp/glx-cl-build-main"   # Integrator 正式门用；子代理换成各自 lane 目录
 "$CMAKE_EXE" -S "E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Assets/Plugins/Glx.DLSSRR/Native" \
   -B "$BUILD_DIR" -G "Visual Studio 17 2022" -A x64 \
-  -DGLX_RR_BUILD_N1=ON \
-  -DGLX_RR_BUILD_UNITY_HOST=ON \
-  -DGLX_RR_BUILD_PLAYER_DEV_HOST=ON \
-  -DGLX_RR_BUILD_EDITOR_DEV_HOST=ON \
-  -DGLX_RR_UNITY_HOST_WITNESS=OFF \
-  -DGLX_SR_B1_TESTS=ON \
-  -DGLX_RR_N3_TESTS=ON \
-  -DGLX_RR_N3_WARP_TESTS=ON \
-  -DGLX_SR_UNITY_RETIREMENT_WITNESS=OFF \
-  -DGLX_RR_N3_UNITY_LIVE=OFF \
   -DSTREAMLINE_INCLUDE_DIR="E:/GitHub/Streamline/include" \
   -DUNITY_PLUGIN_API_DIR="D:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Data/PluginAPI"
 "$CMAKE_EXE" --build "$BUILD_DIR" --config Release
 ```
 
 判读与已知输出说明：
-- 期望产物（`Release/` 下）：`GlxDLSSRR.dll`（target `Glx.DLSSRR.Native`，带 `PlayerHostPresent.cpp` + `GLX_SR_HOST`）、`GlxDLSSRREditorHost.dll`（带 `EditorHostPresent.cpp` + `GLX_RR_EDITOR_DEV_HOST` + `GLX_SR_HOST`）、`GlxSRB1Tests.exe`、`GlxRRN3Tests.exe`。
+- 期望产物（`Release/` 下）：`GlxDLSSRR.dll`（target `Glx.DLSSRR.Native`，源 `GlxDLSSRR.cpp`/`GlxDLSSSR.cpp`/`PlayerHostPresent.cpp`，宏 `GLX_RR_UNITY_HOST` + `GLX_SR_HOST`）、`GlxDLSSRREditorHost.dll`（带 `EditorHostPresent.cpp`，宏 `GLX_RR_UNITY_HOST` + `GLX_RR_EDITOR_HOST` + `GLX_SR_HOST` + `GLX_SR_EXPORTS`）、`GlxSRB1Tests.exe`、`GlxPresentSelectorTests.exe`、`GlxRRN2Tests.exe`、`GlxRRN3Tests.exe`。`Native/CMakeLists.txt` 已无任何 `option()`，上列全部 target 无条件构建并注册 15 项 CTest。
 - 已知无害警告：`MSB8064`（`generate.stamp.rule` 大小写路径差导致的增量 stamp 提示）在 Windows 大小写不敏感文件系统上可出现，只要后续编译与链接步骤完成、退出码 `0`，判通过；但**严禁**把 `error MSB...` 当警告放过。
-- **基线 `3eb5346` 已实测验证（2026-12-29）**：上述命令在外部全新目录 `C:/Users/Gaolingxiang/AppData/Local/Temp/glx-cl-design-verify` 一次配置成功，`cmake --build` 退出码 `0`，产出两 DLL 与 `GlxSRB1Tests.exe` / `GlxRRN3Tests.exe`，`ctest` 13/13 通过（0.56s）；用 PE 导出目录解析对比，新构建 `GlxDLSSRR.dll`（85 导出）与现网 `x86_64/GlxDLSSRR.dll` 导出集合**完全相同**（`only_new=[]`、`only_dep=[]`），新构建 `GlxDLSSRREditorHost.dll`（86 导出）与现网同名文件导出集合**完全相同**。注意 `GlxSRB1Tests` 链接的是带 `GLX_SR_HOST` 的 `Glx.DLSSRR.Native`（测试的是“无 Unity Device/Present 环境下真宿主的 fail-closed 拒绝”路径而非纯 stub 编译路径）；若 Wave 1 希望额外覆盖纯 `#else` stub 编译路径，应新增独立测试可执行目标（单独编译一份不定义 `GLX_SR_HOST` 的 `GlxDLSSSR.cpp`）而不是减少现有 CTest。Wave 1 可以把这组 `-D` 收敛为默认 ON 或单一预设（CMakePresets.json），使命令进一步缩短且不会漏 flag。
-- `GLX_RR_N2_TESTS` 默认保持 `OFF`（与基线 13 个 CTest 口径一致），除非 Owner 批准纳入（`GlxRRN2Tests.cpp` 同样 `#include GlxDLSSRR.cpp`，拆分时必须保证它能继续编译，见 §4.3 解耦方案）。
+- **当前基线构建事实**：Release 外部目录 CTest **15/15**（含 `PresentSelectorOffline`）且双 DLL 安装 SHA256 与重建匹配；当前部署 DLL 实测导出为 Player **66** / Editor **67**（构成见 §3.4.1）。`Native/CMakeLists.txt` 不含 `-DGLX_RR_BUILD_*` 或探针类构建开关，命令中不传这些参数。注意 `GlxSRB1Tests` 链接的是带 `GLX_SR_HOST` 的 `Glx.DLSSRR.Native`（测试“无 Unity Device/Present 环境下真宿主的 fail-closed 拒绝”路径）；若希望额外覆盖纯 `#else` stub 编译路径，应新增独立测试可执行目标（单独编译一份不定义 `GLX_SR_HOST` 的 `GlxDLSSSR.cpp`）而不是减少现有 CTest。
+- `GlxRRN2Tests` 现与其它离线测试一样无条件构建并注册为 `N2Offline`（`GlxRRN2Tests.cpp` 同样 `#include GlxDLSSRR.cpp`，拆分时必须同步保证它能继续编译，见 §4.3 解耦方案）。
 
 #### `V-CTEST`（离线 CTest）
 
@@ -1658,7 +1624,7 @@ BUILD_DIR="C:/Users/Gaolingxiang/AppData/Local/Temp/glx-cl-build-main"   # Integ
 "$CTEST_EXE" --test-dir "$BUILD_DIR" -C Release --output-on-failure
 ```
 
-- 判读：退出码 `0`，输出 `100% tests passed, 0 tests failed out of N`，其中 `N` 等于当前批准测试注册数（`CL-B0` 基线 `N = 13`；若 Wave 2 按 §4.4.2 规则 2 新增“无 `GLX_SR_HOST` 纯 fail-closed stub”独立 CTest 目标或其它获批测试，则 `N` 单调增加，例如 `13 → 14`，`N` 的新值写入当波 `HANDOFF.md` 执行记录）。**禁止**减少 `N` 来凑全过（包括通过关 `GLX_RR_N3_WARP_TESTS` 等 `-D` 选项把 CTest 减回 4/5 个再宣称全过——`V-BUILD` 固定参数集已锁定 WARP 测试开启）。**禁止**出现 `No tests were found` 却算通过（空测试是构建配置错误的信号）。
+- 判读：退出码 `0`，输出 `100% tests passed, 0 tests failed out of N`，其中 `N` 等于当前批准测试注册数（当前基线 `N = 15`，即 `Native/CMakeLists.txt` 的 15 条 `add_test`；若 Wave 2 按 §4.4.2 规则 2 新增“无 `GLX_SR_HOST` 纯 fail-closed stub”独立 CTest 目标或其它获批测试，则 `N` 单调增加，`N` 的新值写入当波 `HANDOFF.md` 执行记录）。**禁止**减少 `N` 来凑全过（不得通过删 `add_test` 或重新引入构建选项把 CTest 减回更少条目再宣称全过）。**禁止**出现 `No tests were found` 却算通过（空测试是构建配置错误的信号）。
 
 #### `V-DIALECT`（方言与格式机器检查）
 
@@ -1673,7 +1639,7 @@ python "E:/GitHub/Glx.Custom_HDRP/Custom_HDRP/Assets/Plugins/Glx.DLSSRR/Native/t
 #### `V-PE`（PE 导出白名单、SHA256 与 DLL 信息核验）
 
 - 工具：通过 VS2022 `vcvars64.bat`（`C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat`）环境执行 `dumpbin /exports <dll>`，或 Python `pefile` 解析导出表；封装在 `Native/tools/pe_exports.py`，输出规范化 JSON：`{"dll": "...", "exports": ["UnityPluginLoad", ...], "count": N, "sha256": "...", "machine": "x64"}`。
-- 说明：PE 文件含链接时间戳，两次独立构建的 `SHA256` 不同是正常现象（实测统一构建产物 sha256 与现网 `8da3c872...`/`b090b3c7...` 不同但导出集合逐项一致）。因此 `V-PE` 判断 ABI/导出等价用**导出符号集合比较**，SHA256 只用于追踪“哪一份二进制被部署/封存”。
+- 说明：PE 文件含链接时间戳，两次独立构建的 `SHA256` 不同是正常现象（实测统一构建产物 sha256 与当前部署 `01a8569b...`/`34e8c558...` 不同但导出集合逐项一致）。因此 `V-PE` 判断 ABI/导出等价用**导出符号集合比较**，SHA256 只用于追踪“哪一份二进制被部署/封存”。
 - 比对规则：用 Python 集合比较当前导出与目标白名单（或 `CL-B0` 基线导出列表）：`only_in_dll`（未批准的意外导出）与 `only_in_allowlist`（被误删/拼错的应有导出）**两个集合必须都为空**。同时核对 DLL 机器类型为 x64、无 `0` 字节导出数。纯搬移切片额外断言导出集合哈希与基线相等。
 - 可选 ABI smoke（不启动 Unity）：用 Python `ctypes.CDLL` 在**独立子进程**中加载构建目录 DLL，调用只读无副作用导出（如版本/状态查询或 `glx_rr_editor_host_retirement_snapshot_v1` 传错误 size 验证返回 `InvalidArg`）确认导出可解析且基本 ABI 未破坏；带 D3D12/SL 副作用的函数不在此 smoke 里乱调。
 
@@ -1714,14 +1680,13 @@ END_EPOCH=$(date +%s)
 4. **基线差集比较**（`CL-B3`/`CL-B4` 非 Explicit 全量回归用）：
    - 定向回归类（如 `Glx.DLSSRR.Tests.EditMode.RrRetirementRecoveryTests`）：要求 `failed == 0` 且 `total` 等于该类当前测试数（基线 `RrRetirementRecoveryTests` 为 5 个）。
    - 非 Explicit 全量 EditMode 集：要求 `actual_failed_fullnames ⊆ baseline_failed_fullnames`（新增失败集合为空）。若发现新增失败，逐个列出 `fullname`、失败消息首行和对应 diff 文件，按 `CL-BAR-01` 停线规则处理。
-   - **基线 `3eb5346` 已实测全量 EditMode 口径**（2026-12-29，命令 `-batchmode -force-d3d12 -runTests -testPlatform EditMode` 不带 `-nographics`/`-quit`/`-testFilter`，证据 `Temp/glx-rr-crossdomain-evidence/EditModeResults.xml`）：`total="556" passed="546" failed="2" skipped="8"`（其中插件命名空间 `Glx.DLSSRR.Tests.EditMode.*` 共 221 个 case：214 pass / 1 fail / 6 Explicit skip）。基线 `baseline_failed_fullnames` 恰为以下两项：
-     1. `Glx.DLSSRR.Tests.EditMode.SrHostSubmissionTests.HdrpExecutionCoreFailsClosedOnPartialLeaseBindingFailure`（`Tests/EditMode/SR/SrHostSubmissionTests.cs:1514-1533`，`failSlot=Depth` 时 `Expected: False But was: True`，独立单跑亦复现，属真实非 Explicit 现存失败——**清理任务不擅自修它**，只要求不新增失败、不退化其它 555 项）；
-     2. `UnityEngine.Rendering.HighDefinition.Tests.HDCameraTests.TestCameraRelativeRendering`（HDRP 包 `Tests/Editor/HDCameraTests.cs:16`，批处理 EditMode 下 `HDRenderPipeline.currentPipeline` 未初始化导致 `HDCamera.cs:1136` 空引用）。
-     跳过项 `skipped="8"` 中 6 个为插件 Explicit 跳过、2 个为 Core `TimedScopeTests` Ignored；任何 `passed` 下降或新增 `failed` 即不通过差集门。若 Wave 清理恰好经 Owner `D-CL` 裁决修复了第 1 项，必须单独 commit 并同步把基线失败集合缩容，不允许混入纯搬移 commit。
-5. **过滤器防 Explicit 污染**：Unity Test Runner 默认会运行标记 `[Explicit]` 的测试吗？——Unity 的 `testFilter` 若按 namespace 通配匹配或 `-testFilter` 指定类名，**被显式点名的 `[Explicit]` 测试会执行**；不带 `-testFilter` 的全量 `-runTests` 通常跳过 `[Explicit]`，但使用 `-testFilter "Glx.DLSSRR"` 这类宽泛子串过滤时可能把 `N3UnityPreflightTests` / `N0EventProbeTests` 等 `[Explicit]` 套件拉进来（历史上 `N3UnityPreflightTests` 33 个 Explicit 曾造成非预期环境污染与失败）。因此：
+   - **当前基线已实测全量 EditMode 口径**（2026-12-31 10:02:51Z，命令 `-batchmode -force-d3d12 -runTests -testPlatform EditMode` 不带 `-nographics`/`-quit`/`-testFilter`，证据见 `PLAN/10-DLSS_RR_EditorFeature_01` 的 `EditMode_final.xml`）：`total="598" passed="591" failed="1" skipped="6"`。基线 `baseline_failed_fullnames` 恰为以下一项：
+     1. `UnityEngine.Rendering.HighDefinition.Tests.HDCameraTests.TestCameraRelativeRendering`（HDRP 包 `Tests/Editor/HDCameraTests.cs:16`，批处理 EditMode 下 `HDCameraTests` 夹具的管线未初始化导致 `HDCamera.cs:1136` 空引用，属既有环境性基线失败——**清理任务不擅自修它**，只要求不新增失败、不退化其它 590 项）。
+     任何 `passed` 下降或新增 `failed` 即不通过差集门。若后续清理经 Owner `D-CL` 裁决顺带修复该基线失败，必须单独 commit 并同步把基线失败集合缩容，不允许混入纯搬移 commit。
+5. **过滤器防 Explicit 污染**：Unity 的 `testFilter` 若按 namespace 通配匹配或 `-testFilter` 指定类名，**被显式点名的 `[Explicit]` 测试会执行**；不带 `-testFilter` 的全量 `-runTests` 通常跳过 `[Explicit]`，但使用 `-testFilter "Glx.DLSSRR"` 这类宽泛子串过滤时可能把 `[Explicit]` 用例拉进来。当前仓库插件 `[Explicit]` 用例共 5 个，登记如下：`SrB1Tests.ColdNativeAbiRejectsWithoutIssuingSessionViewportOrTicket`、`SrHostSubmissionTests.UnresolvedStreamlineOwnershipSurvivesActualEditorDomainReload`、`SrHostSubmissionTests.MarshalledFrameReachesColdNativeWithoutIssuingATicket`、`RuntimeW1Tests.UserStopWhilePausedRetiresRrAcrossTwoPlaySessions`、`CameraRegressionTests.PresentSwitchPreservesClassicPixelsWithoutAdmittedHost`。因此：
    - 全量非 Explicit 回归：**不传 `-testFilter`**（或传 Unity 测试程序集限定 `-testFilter` 组合前先在 `CL-B0` 用一个小集实测确认 Explicit 被跳过，记录实际运行的 `test-case fullname` 列表中不含已登记的 Explicit 类名清单）。判读脚本显式检查 `actual_run_fullnames` 与仓库登记的所有 `[Explicit]` 测试类全名交集为空——若交集非空，判过滤器配置错误，不将其计入代码回归结论也不消耗其对应设备/会话预算。
    - 定向测试类：`-testFilter` 用**完整命名空间 + 类名**精确指定单个类（如 `Glx.DLSSRR.Tests.EditMode.RrRetirementRecoveryTests`），要跑多个类时优先用 NUnit 精确过滤语法（若 Unity 2022 支持分号分隔则先在 `CL-B0` 实测一次，否则每个定向类单独跑一轮或接受同类精确命名前缀），禁止靠记忆猜分号语法直接跑。
-6. **显式测试（Explicit）政策**：`N0EventProbeTests`、`N3UnityPreflightTests`、`RuntimeW2aTests` 内的 Explicit 方法及 `DlssRRDevelopmentProbe` 驱动的测试属于隔离探针/预检夹具。**清理过程中不主动跑它们**，除非：该 Wave 恰好改动了它们调用的导出且 Owner 在 `D-CL` 中批准保留并验证（此时单独一轮、单独证据目录跑，并核对它们要求的独立 probe DLL 是否在 `x86_64` 或工程指定路径可用——注意 `N3UnityPreflight` 需要的 `GlxDLSSRRN3Live.dll` **默认不在** `x86_64`，未构建该 DLL 时它们的失败属于缺夹具而非本次代码回归）。它们未来若被移除，走 `CL-PROBE-01` 的完整依赖闭包删除，不留半截。
+6. **显式测试（Explicit）政策**：上述 5 个 `[Explicit]` 用例分两类——`SrHostSubmissionTests` 两项 SDK-free 隔离用例（需在未加载 Streamline 的独立 Editor/无 Unity 设备的隔离环境运行）与 `SrB1Tests` 一项 SDK-free 用例属于隔离环境夹具；`RuntimeW1Tests.UserStopWhilePausedRetiresRrAcrossTwoPlaySessions`、`CameraRegressionTests.PresentSwitchPreservesClassicPixelsWithoutAdmittedHost` 属于图形化 Play/Optional 夹具（需图形 D3D12 Editor 或独立 Play 会话）。**非 Explicit 全量回归中不主动跑它们**；仅按专题验证（`V-DR` 等）以精确方法全名单独一轮、单独证据目录运行。当前仓库不存在任何探针/见证测试夹具；未来若引入探针测试，走 `CL-PROBE-01` 的完整依赖闭包增删，不留半截。
 
 #### `V-DR`（跨域重载与退役栅栏专项）
 
@@ -1734,41 +1699,34 @@ END_EPOCH=$(date +%s)
 
 目的：按用户验证习惯，由代理自己重编部署 DLL 后启动**新的图形化 Editor 会话**（不加 `-batchmode`，让真实 Game View / DXGI swapchain 跑起来），用 `-executeMethod` 驱动真实场景验收并自动退出、落盘证据；不要求用户手动重启 Editor 复现。
 
-标准调用（RR 跨域/生命周期/resize 本地验收，入口已核实为 `Glx.DLSSRR.Editor.DlssRRLocalAcceptance.Start`）：
+入口：将本轮验收驱动作为**临时 `.cs` 脚本**暂存到插件 `Editor/` 目录（运行后必须删除 `.cs` 与 `.meta`），驱动从环境变量读取外置证据目录（当前代码认可的 `GLX_RR_TEST_DUMP_DIR`，或驱动自定义变量），在结束时写结果文件并调用 `EditorApplication.Exit`；驱动 `.cs` 与落盘结果的 SHA256 一并封存。仓库中不存在常驻 `DlssRRLocalAcceptance` 驱动或 `GLX_RR_ACCEPTANCE_*` / `GLX_RR_HOST_*` 环境变量。
+
+标准调用模板：
 
 ```bash
 ACC_DIR="$EVID_ROOT/gfx-$RUN_ID"; mkdir -p "$ACC_DIR"
 # 环境变量在启动 Unity 的同一 shell 内 export（或 PowerShell $env: 设置后启动进程）
-export GLX_RR_DRED=1                              # 生命周期基线要求 flags & 0x41 == 0x41；不开 DRED 会在 edit-baseline 失败
-export GLX_RR_ACCEPTANCE_DIR="$ACC_DIR"           # 验收输出目录（写外置非 Temp 路径）
-export GLX_RR_ACCEPTANCE_REENTER_PLAY=1           # 开启二次进出 Play 验收
-export GLX_RR_ACCEPTANCE_RESIZE=1                 # 开启 active resize 验收
-export GLX_RR_ACCEPTANCE_LIFECYCLE=1              # 开启生命周期 fixture 验收
-export GLX_RR_HOST_DISPLAY=GameView               # Reenter/Resize/Lifecycle 模式强制要求 GameView（默认 OffscreenPreview 会被拒）
-# 可选渲染尺寸参数：GLX_RR_HOST_OUTPUT / GLX_RR_HOST_INPUT / GLX_RR_HOST_QUALITY / GLX_RR_HOST_PRESET
-# 驱动 Command.txt 只记录命令行不记录 env，必须额外落盘 Env.txt 供复核
-printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_ACCEPTANCE_DIR=$ACC_DIR" \
-  "GLX_RR_ACCEPTANCE_REENTER_PLAY=$GLX_RR_ACCEPTANCE_REENTER_PLAY" \
-  "GLX_RR_ACCEPTANCE_RESIZE=$GLX_RR_ACCEPTANCE_RESIZE" \
-  "GLX_RR_ACCEPTANCE_LIFECYCLE=$GLX_RR_ACCEPTANCE_LIFECYCLE" \
-  "GLX_RR_HOST_DISPLAY=$GLX_RR_HOST_DISPLAY" > "$ACC_DIR/Env.txt"
+export GLX_RR_DRED=1                            # 生命周期基线要求 flags & 0x41 == 0x41；须在 UnityPluginLoad 之前设置
+export GLX_RR_TEST_DUMP_DIR="$ACC_DIR"          # 驱动输出目录（写外置非 Temp 路径）
+# 可选渲染尺寸/模式参数由临时驱动脚本的常量或环境变量控制；命令与 env 必须一并落盘
+printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_TEST_DUMP_DIR=$GLX_RR_TEST_DUMP_DIR" > "$ACC_DIR/Env.txt"
 "$UNITY_EXE" \
   -projectPath "E:/GitHub/Glx.Custom_HDRP/Custom_HDRP" \
   -force-d3d12 \
-  -executeMethod Glx.DLSSRR.Editor.DlssRRLocalAcceptance.Start \
+  -executeMethod <临时驱动类>.Start \
   -logFile "$ACC_DIR/Editor.log"
 ```
 
 判读规则：
-- 进程退出码 `0`，且 `$ACC_DIR/Acceptance.xml` 存在（XML 文件末尾完整）且根元素 `<rr-local-user-acceptance result="LocalPass" ... playReentry="true" displayMode="GameView">`，`cycles` 达到驱动设定值（`CycleCount = 2`）。反例（已实测）：未设 `GLX_RR_DRED=1` 且默认 `OffscreenPreview` 时，`Acceptance.xml` 在 `edit-baseline` 报 `flags="0x40"`、ExitCode `1`。
-- 日志与报告中确认：进入 Play 后 Editor RR 宿主启动成功、没有 `SR retirement could not be verified` / `the previous Streamline session has not retired` 残留阻断、resize 后输出尺寸正确切换、退役有真实 fence/ACK 收口、无未解释 native crash 或 `d3d12` device removed 错误。
-- 驱动内部行为说明（写进设计避免误读）：`DlssRRLocalAcceptance` 本身**不会强行替用户打开 RR**，它要求 pipeline asset 已带 RR 许可 flag（默认加载 `Assets/Plugins/Glx.DLSSRR/Config/SponzaRREnabledPipeline.asset`）并使用共享用户选项；它会保存/恢复 EditorPrefs、临时切换场景管线资产引用并在结束恢复。`V-ASSET` 必须在它跑完后再次核对 `SponzaRREnabledPipeline.asset` 和 `Sponza_2.unity` 的 sha256 已回到跑前值。
+- 进程退出码 `0`，且驱动写出的结果文件存在、末尾完整、判定字段为成功（判定字段名由临时驱动定义，写入本轮 `manifest.json`）。
+- 日志与结果中确认：进入 Play 后 Editor RR 宿主启动成功、没有 `SR retirement could not be verified` / `the previous Streamline session has not retired` 残留阻断、resize 后输出尺寸正确切换、退役有真实 fence/ACK 收口、无未解释 native crash 或 `d3d12` device removed 错误。反例留痕：未设 `GLX_RR_DRED=1` 时 DRED flags 读回 `0x40` 而失败，属预期诊断信号。
+- 驱动默认要求当前加载的 pipeline asset 已带 RR 许可 flag（场景 `Sponza_2.unity` 引用的管线资产）并使用共享用户选项；若驱动临时切换场景/管线资产引用或写 EditorPrefs，必须在结束恢复。`V-ASSET` 必须在它跑完后核对场景与管线资产 sha256 已回到跑前值，并确认临时 `.cs`/`.meta` 已删除、仓库无残留。
 - **SR 图形化验收的诚实边界**：目前 SR 真宿主修复后尚未完成 PlayMode/Player 实跑签收（见 [03-HO]）。`V-GFX` 默认验收 **RR 宿主与跨域退役等价性**；是否顺带做 SR 新宿主实跑观察（只记录 SR 首帧日志、`slEvaluateFeature` 外层 `eOk`、是否有抖动/马赛克、经典回退是否干净，判为 `SR-observation-only`）由 `D-CL-12` 决定，**绝不把清理轮的 SR 观察结果写成 03 SR 正式签收**。SR 观察严禁用外层 `eOk` 宣称 `SR-FAIL-01` 关闭。
 
 #### `V-PLAYER`（可选 Windows 非 Development Player 验证）
 
 - 范围：仅在 Owner 批准时执行。Player 构建会回写 `QualitySettings.asset` 与 `ProjectSettings` 行尾（CRLF 变化），因此必须完整执行 `V-ASSET` 字节快照恢复。
-- 构建入口（已核实，批处理可用）：`-batchmode -quit -force-d3d12 -buildTarget StandaloneWindows64 -executeMethod Glx.DLSSRR.Editor.GlxDLSSRRWindowsPlayerBuild.BuildBatch`，环境变量 `DLSSRR_BUILD_CONFIG=Release`（输出位置由该脚本读取的配置/环境变量决定，Wave 0 核对脚本源码确认输出目录参数后一律重定向到仓库外目录，如 `E:/Builds/CL-Player-Verify/<run>`，不污染仓库根目录；新宿主已取消 Development build 强制要求）。
+- 构建入口（已核实，批处理可用）：`-batchmode -quit -force-d3d12 -buildTarget StandaloneWindows64 -executeMethod Glx.DLSSRR.Editor.GlxDLSSRRWindowsPlayerBuild.BuildBatch`，环境变量 `DLSSRR_BUILD_CONFIG=Release`（输出位置由该脚本读取的配置/环境变量决定，Wave 0 核对脚本源码确认输出目录参数后一律重定向到仓库外目录，如 `E:/Builds/CL-Player-Verify/<run>`，不污染仓库根目录；当前宿主不要求 Development build）。
 - 实跑判读：启动 Player 并传入图形环境正常退出参数（若 Player 支持 `-executeMethod` 不适用，用游戏内自动验收组件或命令行参数 `-glxRR*` 隔离测试参数驱动退出），检查 `Player.log`：SR `AfterSceneLoad` 自动启动（若 SR 在测试资产开启）、RR 宿主 `GetSwapChain()` 路径建立与 `presentCommon` 成功、无 D3D12 崩溃、退出恢复干净。结果单独封存，不与 Editor 结果混写。
 
 #### `V-SEAL`（证据封存）
@@ -1803,39 +1761,32 @@ printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_ACCEPTANCE_DIR=$ACC_DIR" \
 - `HT/` = `Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/Tests/Editor/`
 - 新建源文件的 `.meta` 与跨波次 `owned_files` 交接一律按 `CL-PAR-01`（§8.3–8.4）由 Integrator 处理；交接完成后在对应 `ownership_wave<N>.json` 中显式改写 Owner，禁止并发双写。
 
+
 ### 11.1 任务总览与依赖拓扑
 
 | 任务 ID | 名称 | Wave | 执行者 | 前置依赖（任务 / 屏障） | 合并单元粒度 | 必过屏障 | 需 `test_delta_manifest.json` |
 |---|---|---|---|---|---|---|---|
-| `CL-T-01` | 基线采集、目录骨架预建与 N0SL 元数据卫生 | Wave 0 | Integrator（只读审计子代理可并行） | Owner 签收 DESIGN + 批准开工；阻塞 Wave 1 的 `D-CL-*` 裁决 | 纯准备单元（无运行时逻辑改动） | `CL-B0` | 否（只产基线 `baseline_editmode_failures.json`） |
+| `CL-T-01` | 基线采集与目录骨架预建 | Wave 0 | Integrator（只读审计子代理可并行） | Owner 签收 DESIGN + 批准开工；阻塞 Wave 1 的 `D-CL-*` 裁决 | 纯准备单元（无运行时逻辑改动） | `CL-B0` | 否（只产基线 `baseline_editmode_failures.json`） |
 | `CL-T-02` | CMake 统一预设、`.def` 导出接线与 PE/所有权工具 | Wave 1 | Lane `W1-NativeBuild` | `CL-T-01`（`CL-B0` 通过） | 工具/构建合并单元 | `CL-B2`、`CL-B1` | 否 |
 | `CL-T-03` | `dialect.toml` 定稿、方言检查器与 `.clang-format` | Wave 1 | Lane `W1-Dialect` | `CL-T-01`（`CL-B0` 通过，`D-CL-09` 已裁决） | 工具合并单元 | `CL-B2`、`CL-B1` | 否 |
 | `CL-T-04` | ABI 布局自检、P/Invoke 集中化守护测试与格式表生成器 | Wave 1 | Lane `W1-AbiCheck` | `CL-T-01`（`CL-B0` 通过） | 测试/生成器合并单元 | `CL-B2`、`CL-B1` | 是（记录新增非 Explicit 测试） |
-| `CL-T-05` | Native 纯搬移解耦（RR → SR → Present 桥 → witness 隔离） | Wave 2 | Lane `N-Split`（内部严格顺序切片） | `CL-T-02`、`CL-T-03`、`CL-T-04`（`CL-B1` 通过） | 每刀纯搬移一个合并单元（见 §4.3.3） | 每片 `CL-B2`；全合入后 `CL-B3` | 否（不改测试增删） |
-| `CL-T-06` | 托管 P/Invoke 收口、生产 Backend 抽出与协调器/曝光接线 | Wave 2 | Lane `M-Bridge` | `CL-T-01`（骨架）；合入前与 `CL-T-05` 过 `CL-B1` 接口核对 | 按文件域分 2–3 个逻辑合并单元（见卡） | 每单元 `CL-B2`；全合入后 `CL-B3` | 是（若改动非 Explicit 测试可见性/新增测试） |
+| `CL-T-05` | Native 纯搬移解耦（RR → SR → Present 桥） | Wave 2 | Lane `N-Split`（内部严格顺序切片） | `CL-T-02`、`CL-T-03`、`CL-T-04`（`CL-B1` 通过） | 每刀纯搬移一个合并单元（见 §4.3.3） | 每片 `CL-B2`；全合入后 `CL-B3` | 否（不改测试增删） |
+| `CL-T-06` | 托管 P/Invoke 收口与协调器/曝光接线 | Wave 2 | Lane `M-Bridge` | `CL-T-01`（骨架）；合入前与 `CL-T-05` 过 `CL-B1` 接口核对 | 按文件域分 2–3 个逻辑合并单元（见卡） | 每单元 `CL-B2`；全合入后 `CL-B3` | 是（若改动非 Explicit 测试可见性/新增测试） |
 | `CL-T-07` | 帧路由计划与 Bypass 掩码实现、格式表代码生成接入 | Wave 2 | Lane `H-Types` | `CL-T-01`（骨架）；生成器依赖 `CL-T-04` 冻结（`CL-B1`） | 类型实现 + 生成产物合并单元 | `CL-B2`、Wave 2 合入后 `CL-B3` | 是 |
 | `CL-T-08` | HDRP 相机/管线帧计划接线与 `RRGuideCapture` partial 拆分 | Wave 3 | Lane `H-Core` | Wave 2 全部任务（`CL-B3` 通过） | 帧计划接线与 Guide 拆分分 2 个合并单元 | 每单元 `CL-B2`；全合入后 `CL-B3` | 是（新增测试时） |
 | `CL-T-09` | `DLSSPass` RR/SR 后端 partial 拆分与 Facade 化 | Wave 3 | Lane `H-DLSSPass` | Wave 2 全部任务（`CL-B3` 通过） | SR partial 拆分与 RR facade 分 2 个合并单元 | 每单元 `CL-B2`；全合入后 `CL-B3` | 是（新增测试时） |
 | `CL-T-10` | HDRP 8 处旁路散点切换到 `DlssBypassMask` 与等价测试 | Wave 3 | Lane `H-Effects` | `CL-T-07`（掩码实现就绪）；合入与 `CL-T-08` 顺序协调 | 旁路掩码替换 + 等价测试合并单元 | `CL-B2`（含源码字符串断言预检）、`CL-B3` | 是 |
-| `CL-T-11` | `BUNDLE-N0` 按 `D-CL-01` 处置 | Wave 4 | Integrator 或单串行子代理 | `CL-T-08`、`CL-T-09`、`CL-T-10`（Wave 3 `CL-B3` 通过）；`D-CL-01` 裁决 | 1 个闭包 Bundle 原子合并单元 | `CL-B2` → `CL-B3` | 是（选退役时） |
-| `CL-T-12` | `BUNDLE-N3N4` 按 `D-CL-02` 处置（联动 `N3Live` / DevProbe 导入） | Wave 4 | Integrator 或单串行子代理 | `CL-T-11`（顺序串行）；`D-CL-02` 裁决 | 1 个闭包 Bundle 原子合并单元 | `CL-B2` → `CL-B3` | 是（选 B 退役时） |
-| `CL-T-13` | `BUNDLE-DEVPROBE` 探针类本体按 `D-CL-03` 收尾 | Wave 4 | Integrator 或单串行子代理 | `CL-T-12`（顺序串行）；`D-CL-03` 裁决 | 1 个原子合并单元（Backend 抽出已在 `CL-T-06` 完成） | `CL-B2` → `CL-B3` | 是（选 B 时必交） |
-| `CL-T-14` | `BUNDLE-VIEWPORT-LEGACY` 按 `D-CL-04` 处置 | Wave 4 | Integrator 或单串行子代理 | `CL-T-13`（顺序串行）；`D-CL-04` 裁决 | 1 个原子合并单元（导出 + pin + CTest 同改） | `CL-B2` → `CL-B3` | 视是否动非 Explicit 用例（选 B 通常不涉及删 C# 测试方法，仍交 manifest 核对） |
-| `CL-T-15` | `BUNDLE-ORPHAN-FORCE-RESET` 按 `D-CL-06` 闭环删除 | Wave 4 | Integrator 或单串行子代理 | `CL-T-14`（顺序串行）；`D-CL-06` 裁决 | 1 个孤儿闭环原子合并单元 | `CL-B2`（`V-PE` 差集核对）→ `CL-B3` | 是（涉 `RuntimeW1Tests` pin 数组更新） |
-| `CL-T-16` | `BUNDLE-SR-FORCE-RESET` 按 `D-CL-05` 处置 | Wave 4 | Integrator 或单串行子代理 | `CL-T-15`（顺序串行）；`D-CL-05` 裁决 | 1 个原子合并单元 | `CL-B2` → `CL-B3`（仅保留时不改导出，仍核 `V-PE`） | 仅当选删除且动 pin 时 |
-| `CL-T-17` | `BUNDLE-EXPOSURE-FENCE` 终态核对（确认 `CL-T-06` 收口且无残留内嵌声明） | Wave 4 | Integrator 或单串行子代理 | `CL-T-16`（顺序串行）；`D-CL-07` 裁决 | 核对/收尾单元（默认纯验证，零删除） | 若零改动则并入 `CL-T-16` 的 `CL-B3` 报告；若有改动单独 `CL-B2` → `CL-B3` | 否（默认） |
-| `CL-T-18` | `BUNDLE-RR-WITNESS-MACRO` 与 witness 构建隔离按 `D-CL-08` 终核 | Wave 4 | Integrator 或单串行子代理 | `CL-T-17`（顺序串行）；`D-CL-08` 裁决 | 1 个 witness 隔离合并单元 | `CL-B2`（双宏互斥负例验证）→ 若动代码则 `CL-B3` | 若选彻底删除且动测试则必交 |
-| `CL-T-19` | （可选）`Glx.DLSSRR.Editor` asmdef 化与程序集名引用清理 | Wave 4 末或独立后续 | Integrator 串行（不并发） | `CL-T-11`..`CL-T-18` 完成；`D-CL-14` 明确批准 | 1 个独立程序集切换合并单元 | `CL-B2` → 完整 `CL-B3`（含 `V-DR` 与 `V-GFX`） | 是（若测试文件引用方式变更导致用例集合变化） |
-| `CL-T-20` | 终验、证据封存与 `HANDOFF.md` 终稿 | Wave 5 | Integrator 串行 | `CL-T-01`..`CL-T-18` 及全部批准的 `D-CL` 任务完成；`D-CL-11`/`D-CL-12` 范围确定 | 验证/文档单元（不改产品代码；发现问题退回对应 Wave） | `CL-B4` | 汇总全部 `test_delta_manifest.json` 核对终值 |
+| `CL-T-17` | `BUNDLE-EXPOSURE-FENCE` P/Invoke 收口与终核（`D-CL-07`） | Wave 4 | Integrator 或单串行子代理 | Wave 3 `CL-B3` 通过；`D-CL-07` 裁决 | 1 个收口/核对原子合并单元 | `CL-B2` → `CL-B3` | 否（默认不改测试集合） |
+| `CL-T-19` | （可选）`Glx.DLSSRR.Editor` asmdef 化与程序集名引用清理 | Wave 4 末或独立后续 | Integrator 串行（不并发） | `CL-T-17` 完成；`D-CL-14` 明确批准 | 1 个独立程序集切换合并单元 | `CL-B2` → 完整 `CL-B3`（含 `V-DR` 与 `V-GFX`） | 是（若测试文件引用方式变更导致用例集合变化） |
+| `CL-T-20` | 终验、证据封存与 `HANDOFF.md` 终稿 | Wave 5 | Integrator 串行 | `CL-T-01`..`CL-T-10`、`CL-T-17` 及批准的 `CL-T-19` 完成；`D-CL-11`/`D-CL-12` 范围确定 | 验证/文档单元（不改产品代码；发现问题退回对应 Wave） | `CL-B4` | 汇总全部 `test_delta_manifest.json` 核对终值 |
 
 ### 11.2 Wave 0 任务卡
 
 #### `CL-T-01`（Wave 0 · 基线与骨架预建）
 - **执行者与并发属性**：Integrator 独占串行；只读代码审计子代理可并行，但不得写 `Assets/`、`Packages/`、`Native/`。
-- **前置条件**：`CL-GOV-01`、`CL-SCOPE-01`；Owner 对 DESIGN `rev1` 的开工许可；§12 标记为“阻塞 Wave 1”的 `D-CL-*` 已在 `HANDOFF.md` 记录裁决。
+- **前置条件**：`CL-GOV-01`、`CL-SCOPE-01`；Owner 对 DESIGN 终稿的开工许可；§12 标记为“阻塞 Wave 1”的 `D-CL-*` 已在 `HANDOFF.md` 记录裁决。
 - **`owned_files`**：无既有产品源码所有权（本任务对代码文件零修改）；仅允许写入：
-  - 新增目录骨架与空骨架文件（按 §2.2 与 §6 冻结签名）：`H/RenderPipeline/Camera/DlssCameraFramePlan.cs`（含 `DlssFrameRouteKind`、`DlssCameraFramePlan` 字段/构造骨架，不含 `HDCamera` 引用）、`H/RenderPipeline/Camera/DlssBypassMask.cs`、`P/Runtime/Generated/`（目录）、`P/Native/exports/`（目录）、`P/Native/src/{common,present,rr,sr,witness}/`（目录）。骨架文件精确清单以 Wave 0 落盘并写入 `ownership_wave0.json` 的列表为准，不私增第 6 章外的新类型或文件。
-  - 保护文件 `.meta` 卫生（`CL-PROBE-01`）：仅当 `P/x86_64/GlxDLSSRRN0SLDiagnostic.dll` 仍存在时，把 `P/x86_64/GlxDLSSRRN0SLDiagnostic.dll.meta` 中 `Editor` 平台 `enabled` 改为 `0`（精确单行修改；记录修改前后字节与 SHA256；**不碰其它任何 `.meta`**）。若 Owner 希望该卫生项留到 Wave 1 执行，按 §7.3 由 Integrator 在 Wave 1 独立窗口做并记入本任务补遗。
+  - 新增目录骨架与空骨架文件（按 §2.2 与 §6 冻结签名）：`H/RenderPipeline/Camera/DlssCameraFramePlan.cs`（含 `DlssFrameRouteKind`、`DlssCameraFramePlan` 字段/构造骨架，不含 `HDCamera` 引用）、`H/RenderPipeline/Camera/DlssBypassMask.cs`、`P/Runtime/Generated/`（目录）、`P/Native/exports/`（目录）、`P/Native/src/{common,present,rr,sr}/`（目录）。骨架文件精确清单以 Wave 0 落盘并写入 `ownership_wave0.json` 的列表为准，不私增第 6 章外的新类型或文件。
   - 骨架文件的公开字段签名 SHA256 清单 `ownership_wave0.json`（写入仓库外 `GLX_CL_WORKDIR` 并在外置证据目录归档副本）。
 - **执行步骤**：按 `CL-B0` 步骤链执行 `V-ASSET`（pre）→ 环境探测与严格开关最小 TU 编译验证 → `V-BUILD` → `V-CTEST` → `V-PE` → `V-EM`（必要时 `V-PM`）→ `V-ASSET`（post）。在用户原工程 `GraphicsSettings.asset` 上**只做 sha256 快照与记录**，绝不恢复成他人值或顺手提交。
 - **出口与交付**：满足 `CL-BAR-01` 的 `CL-B0` 出口判据；`baseline_editmode_failures.json`、PE 导出基线 JSON、保护资产 pre/post SHA256 表、骨架冻结 SHA256 表全部写入非 Temp 外置证据目录，并在 `HANDOFF.md` 追加 `file:///` 链接（只写状态与链接）。
@@ -1847,8 +1798,7 @@ printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_ACCEPTANCE_DIR=$ACC_DIR" \
 - **`owned_files`**（独占）：
   - `P/Native/CMakeLists.txt`、`P/Native/CMakePresets.json`（新增）
   - `P/Native/exports/GlxDLSSRR.def`、`P/Native/exports/GlxDLSSRREditorHost.def`（本波初稿 = 两库当前完整导出集，实现 `CL-EXP-01` 首波零差集切换）
-  - `P/Native/tools/pe_exports.py`（新增）、`P/Native/tools/check_parallel_ownership.py`（新增）
-  - 若 `spike/CMakeLists.txt` 需要配合顶层 CMake 选项接线，仅在本任务中改（Wave 1 其它 Lane 禁止碰任何 `CMakeLists.txt`）。
+  - `P/Native/tools/pe_exports.py`（新增）、`P/Native/tools/check_parallel_ownership.py`（新增）。
 - **禁改**：`dialect.toml`、`tools/check_dialect.py`、任何 `.cpp`/`.cs` 源文件、`x86_64/` 已安装 DLL（Wave 1 `CL-B2`/`CL-B1` 不部署 DLL）。
 - **交付要点**：`CMakePresets.json` 提供 §2.2.1 所述部署桥接预设与仅离线测试预设（含 WARP 开关映射到 §10 `V-BUILD`/`V-CTEST` 口径）；`.def` 经 `LINK_FLAGS` 或源文件 `.def` 依赖接入两个部署 target，移除源码隐式 `dllexport` 与 `.def` 双源冲突的方式按 `CL-EXP-01` 执行（若需改头文件宏 `GLX_RR_EXPORTS`/`GLX_SR_EXPORTS` 定义而不改任何声明签名，须发 `interface_change_request` 由 Integrator 串行代改或并入本 Lane 独占补充清单——若波及 `GlxDLSSRR.h`/`GlxDLSSSR.h`，必须在发车前把两头文件显式列入本任务 `owned_files`，否则保持头文件不动、靠 `.def` 收敛链接导出并验证 `V-PE`）。`check_parallel_ownership.py` 覆盖 §8.3 全部发车前检查（`owned_files` 两两交集、保护脏文件隔离、`interface_freeze_sha256` 核对、交活全仓哈希差集扫描）。
 - **出口**：本合并单元过 `CL-B2`（重点 `V-PE` 差集为空）；全部 Wave 1 Lane 合入后随 `CL-B1` 验收工具自测与冻结。
@@ -1887,13 +1837,12 @@ printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_ACCEPTANCE_DIR=$ACC_DIR" \
 - **前置条件**：`CL-B1` 通过（`.def`、CMakePresets、`dialect.toml`、工具脚本冻结哈希已记录）；`D-CL-13` 已裁决（默认按推荐项）。
 - **`owned_files`**（Lane 内独占；Lane 内部严格按下列切片顺序串行推进，不允许同时开两个内部切片改同一文件）：
   - 既有 Native 源与头：`P/Native/GlxDLSSRR.cpp`、`P/Native/GlxDLSSRR.h`（仅内部声明/注释与宏门控，不改公开 ABI 数值）、`P/Native/GlxDLSSSR.cpp`、`P/Native/GlxDLSSSR.h`、`P/Native/EditorHostPresent.cpp`、`P/Native/PlayerHostPresent.cpp`（仅 `PresentBridge.h` 声明替换与桥接口收口范围，见 `CL-PBRIDGE-01`）。
-  - `P/Native/CMakeLists.txt`（**在 Wave 2 期间所有权由 Wave 1 的 `W1-NativeBuild` 显式移交本 Lane 并在 `ownership_wave2.json` 登记**；本波其它 Lane 一律不得改它）、`P/Native/CMakePresets.json`（若需为 N3 双复用验证增加只构建预设）。
-  - 既有测试/夹具 cpp（仅去 `#include "*.cpp"`、改内部头 include、`using` 适配与 CMake 链接调整；不改测试断言与 case 数量）：`P/Native/GlxRRN2Tests.cpp`、`P/Native/GlxRRN3Tests.cpp`、`P/Native/GlxSRB1Tests.cpp`、`P/Native/spike/N3UnityPreflight.cpp`、`P/Native/spike/CMakeLists.txt`（若 N0 target 未在 Wave 4 前退役，保持其原 target 定义，仅处理 `N3UnityPreflight.cpp` 依赖）。
+  - `P/Native/CMakeLists.txt`（**在 Wave 2 期间所有权由 Wave 1 的 `W1-NativeBuild` 显式移交本 Lane 并在 `ownership_wave2.json` 登记**；本波其它 Lane 一律不得改它）。
+  - 既有测试/夹具 cpp（仅去 `#include "*.cpp"`、改内部头 include、`using` 适配与 CMake 链接调整；不改测试断言与 case 数量）：`P/Native/GlxRRN2Tests.cpp`、`P/Native/GlxRRN3Tests.cpp`、`P/Native/GlxSRB1Tests.cpp`、`P/Native/PresentSelectorTests.cpp`。
   - 新增文件（路径严格按 §2.2.1 与 §4.3.1 已修正清单）：
     - `P/Native/src/common/` 下：`LockGuard.h`、`GenerationHandle.h`、`DxgiStorageFamily.h`（及按需 `.cpp`）、`PresentBridge.h`（放 `src/present/PresentBridge.h`）。
     - `P/Native/src/rr/` 下：`RrCoreGlobals.h/.cpp`、`RrSubmissionTypes.h/.cpp`（原 `n3` 段 `:1322-1528`，**两个部署 target 均编译**）、`RrGenerationRing.h/.cpp`（原 `n4` 段 `:1530-2681`，按 §4.3.2 共享源列表函数 + 消费方原宏编译，**两个部署 target 均编译**）、`RrD3D12Helpers.h/.cpp`、`RrPluginLifecycle.cpp`、`RrEditorSdkLifecycle.cpp`、`RrCoreInitOptions.cpp`、`RrAllocationTickets.cpp`、`RrBatchAndRetirement.cpp`、`RrEditorRegistration.cpp`、`RrDredAndMiscExports.cpp`、`RrInternal.h`（跨 rr 模块 `glx::rr::internal` 声明）。
     - `P/Native/src/sr/` 下：`SrExportShell.cpp`、`SrInternal.h`、`SrBackendReal.cpp`、`SrBackendFailClosed.cpp`、`SrCpuMappings.h`（或配 `.cpp`，按 §4.4.2a 原函数名/签名保留）、`SrFormatTable.h`（若与 `FormatFactsTable.h` 合并则只留薄转发并说明）。
-    - `P/Native/src/witness/RrWitnessCallbacks.cpp`（仅 witness 隔离 target 编译）。
     - 可选新增纯 stub CTest 目标源文件 `P/Native/GlxSRStubTests.cpp`（按 §4.4.2 规则 2 验证 `SrBackendFailClosed` 逐函数拒绝码对齐表；**只增不减**，新增后按 `V-CTEST` 规则把新 `N` 写入 `HANDOFF.md` 执行记录）。
 - **禁改**：任何 C# 文件；`x86_64/` 已安装 DLL（部署只由 Integrator 在 `CL-B3` 的 `V-INSTALL` 中做）；`P/Native/dialect.toml`（如需把已纯搬移清理完的块从 grandfather 对应表映射到新文件名，由 Integrator 按 `CL-B2` grandfather 对应关系映射表在合并窗口统一更新，子代理只提交映射建议表）；`format_facts.json` 与生成器脚本（需要 `FormatFactsTable.h` 时按 §4.3.1 先搬 `sameUnityStorageFamily` 纯函数到 `src/common/DxgiStorageFamily.h`，格式表替换放后续独立逻辑切片）。
 - **内部切片顺序（每刀一个纯搬移合并单元，先 RR 后 SR 再测试 include 替换）**：
@@ -1901,34 +1850,32 @@ printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_ACCEPTANCE_DIR=$ACC_DIR" \
   2. `Rr-Slice-2`：`n3`（`RrSubmissionTypes`）与 `n4`（`RrGenerationRing`）**整块**纯搬移（它们不碰 `Guard`，依赖 POD 头与 Streamline 头）。原匿名命名空间符号改 `glx::rr::internal` 或具名内部命名空间（保持外部调用名最小适配）。
   3. `Rr-Slice-3`：SDK 生命周期（`RrEditorSdkLifecycle`）、init/options/prepare（`RrCoreInitOptions`）与 `RrPluginLifecycle`。
   4. `Rr-Slice-4`：分配/注册/批与退役状态机（`RrAllocationTickets`、`RrBatchAndRetirement`、`RrEditorRegistration`）+ DRED/misc（`RrDredAndMiscExports`）。原样保持非递归 `Guard` 获取/释放边界与顺序，严禁把锁范围“顺手优化”。
-  5. `Rr-Slice-5`：`GLX_RR_UNITY_HOST_WITNESS` 块集中到 `src/witness/RrWitnessCallbacks.cpp` 与独立 target/宏门控（按 `D-CL-08` 默认推荐项）；CMake 增加 witness 宏与 dev host 互斥 `FATAL_ERROR`（属 `CL-EVT-01` 宏隔离，默认部署配置行为不变）。
-  6. `Test-Switch`：`GlxRRN2Tests.cpp`/`GlxRRN3Tests.cpp`/`spike/N3UnityPreflight.cpp` 去 `#include "../GlxDLSSRR.cpp"`（或 `"GlxDLSSRR.cpp"`）改内部头 include + 共享源列表/链接调整；主 `GlxDLSSRR.cpp` 收缩为按 §2.2.1 保留文件位的薄壳（或按 `CMakeLists.txt` 源列表移除编译、保留文件注释指向）。完成后 `GlxDLSSRR.cpp` 本身不再被任何 `.cpp` `#include`（验收前用 `Grep` 全仓验证 `#include.*GlxDLSSRR\.cpp` 0 命中）。
-  7. `SR-Slice-1`：按 §4.4.2a 把 `GlxDLSSSR.cpp:238-496` 纯映射段搬入 `SrCpuMappings.h`（或 `.cpp`），先改 `GlxSRB1Tests.cpp` 删 3 行 `GLX_SR_TEST_MAPPINGS_ONLY`/`#include`/`#undef` 改 include 该头（`static_assert` 全不动），跑通 `SRB1Offline`。
-  8. `SR-Slice-2`：按 §4.4.2 把 `GlxDLSSSR.cpp` 拆成单层 `SrExportShell.cpp`（18 个 `glx_sr_*_v1` 导出唯一一份 `extern "C"` 定义）+ `SrBackendReal.cpp` + `SrBackendFailClosed.cpp`；`GlxDLSSSR.cpp` 原地保留薄壳或纯转发（按 §2.2.1）。`SR-FAIL-01` 注释（§4.4.2 规则 3 原文）放在真后端唯一判定点上方；`glx_sr_force_reset_v1` 本波一律保留（即使 `D-CL-05` 裁决删除也留到 Wave 4 `CL-T-16` 执行，本波不动任何导出集合）。新增 `SrBackendFailClosed` 纯拒绝 CTest（如批准加入）只增不减。
+  5. `Test-Switch`：`GlxRRN2Tests.cpp`/`GlxRRN3Tests.cpp` 去 `#include "../GlxDLSSRR.cpp"`（或 `"GlxDLSSRR.cpp"`）改内部头 include + 共享源列表/链接调整（当前实测共 3 处 `#include .cpp`，见 §2.2 头部；原 `spike/N3UnityPreflight.cpp` 已删除）；主 `GlxDLSSRR.cpp` 收缩为按 §2.2.1 保留文件位的薄壳（或按 `CMakeLists.txt` 源列表移除编译、保留文件注释指向）。完成后 `GlxDLSSRR.cpp` 本身不再被任何 `.cpp` `#include`（验收前用 `Grep` 全仓验证 `#include.*GlxDLSSRR\.cpp` 0 命中）。
+  6. `SR-Slice-1`：按 §4.4.2a 把 `GlxDLSSSR.cpp:238-496` 纯映射段搬入 `SrCpuMappings.h`（或 `.cpp`），先改 `GlxSRB1Tests.cpp` 删 3 行 `GLX_SR_TEST_MAPPINGS_ONLY`/`#include`/`#undef` 改 include 该头（`static_assert` 全不动），跑通 `SRB1Offline`。
+  7. `SR-Slice-2`：按 §4.4.2 把 `GlxDLSSSR.cpp` 拆成单层 `SrExportShell.cpp`（18 个 `glx_sr_*_v1` 导出唯一一份 `extern "C"` 定义）+ `SrBackendReal.cpp` + `SrBackendFailClosed.cpp`；`GlxDLSSSR.cpp` 原地保留薄壳或纯转发（按 §2.2.1）。`SR-FAIL-01` 注释（§4.4.2 规则 3 原文）放在真后端唯一判定点上方；本切片不动任何导出集合。新增 `SrBackendFailClosed` 纯拒绝 CTest（如批准加入）只增不减。
 - **纯搬移硬边界**：除本节明确允许的“匿名命名空间 → `glx::rr::internal` 命名空间限定 / 头文件声明与 `using` 适配 / `D-CL-13` 全局引用别名写法”外，函数体语句序列、判断顺序、锁区间、日志文本与级别、Render Event 数值一律逐字保持（判据引用 `CL-BAR-01` `CL-B2` 纯搬移审计条款）。
-- **双复用构建验证**：每个切片过 `CL-B2` 时按 §4.3.2 额外验证 `GLX_RR_N3_UNITY_PREFLIGHT` 与 `GLX_RR_N3_UNITY_LIVE` 两种独立配置在各自外部 `-B` 目录编译链接通过（产物不进 `x86_64/`）。
-- **交付物**：各切片 patch 与纯搬移前后函数名集合对照表（搬入集合 == 搬出集合，无函数丢失或重复定义）、grandfather 新旧文件映射建议表、双复用配置构建日志、`CL-B2` 报告。Wave 2 合入后由 Integrator 跑 `CL-B3`。
+- **离线构建验证**：每个切片过 `CL-B2` 时按 §4.3.2 验证全部现有 CTest（15 项）编译通过且 `V-CTEST` 全过；若未来重新引入多宏复用 target，再按其外部 `-B` 目录编译链接验证要求执行。
+- **交付物**：各切片 patch 与纯搬移前后函数名集合对照表（搬入集合 == 搬出集合，无函数丢失或重复定义）、grandfather 新旧文件映射建议表、构建与测试日志、`CL-B2` 报告。Wave 2 合入后由 Integrator 跑 `CL-B3`。
 
 #### `CL-T-06`（Wave 2 · Lane `M-Bridge`：托管 P/Invoke 收口与类型拆分）
 - **前置条件**：`CL-T-01` 骨架与 `CL-B1` 接口冻结就绪；与 `CL-T-05` 的 native 函数签名核对清单已确认（`EntryPoint` 字符串一个不改）。
 - **`owned_files`**（独占；对 `HDCamera.cs` 仅限曝光见证区域，精确行区间在 `ownership_wave2.json` 用锚点字符串+上下文哈希标注）：
-  - `P/Runtime/NativeRR.cs`（**代码零改动**：`internal static class NativeRR` 上 23 个 pin 导入与 `internal static class NativeRREditorHost` 40 个导入及嵌套/同文件 DTO 全部原地保留——`RrRetirementRecoveryTests` 靠 `NativeRR.cs:6` 的 `InternalsVisibleTo("Glx.DLSSRR.EditModeTests")` 直接调用 `NativeRREditorHost.glx_rr_editor_host_retirement_snapshot_v1` 与 `NativeRREditorHost.RetirementSnapshot`，移动或改名都会破坏现有测试与 Runtime 调用方）、`P/Runtime/NativeSR.cs`（代码零改动或仅注释；Library 常量与 DTO 布局原样）。
+  - `P/Runtime/NativeRR.cs`（**代码零改动**：当前仅含 `internal static class NativeRREditorHost` 的 44 个导入〔39 个 `glx_rr_editor_host_*` + 5 个基础 `glx_rr_*`，`:96` 起〕及嵌套/同文件 DTO——`RrRetirementRecoveryTests` 靠 `NativeRR.cs:6` 的 `InternalsVisibleTo("Glx.DLSSRR.EditModeTests")` 直接调用 `NativeRREditorHost.glx_rr_editor_host_retirement_snapshot_v1` 与 `NativeRREditorHost.RetirementSnapshot`，移动或改名都会破坏现有测试与 Runtime 调用方；`RuntimeW1Tests` 为 7 项保留签名 pin + legacy 黑名单）、`P/Runtime/NativeSR.cs`（代码零改动或仅注释；Library 常量与 DTO 布局原样）。
   - 新增 `P/Runtime/NativeRRExposure.cs`（接收 `HDCamera.cs:553-560` 区域 4 个曝光 fence `DllImport`，保留 `#if UNITY_EDITOR_WIN` Library 分支原逻辑，提供 `public static` 托管包装方法）。
-  - 新增 `P/Runtime/NativeRREditorHostInterop.cs`（在 `Glx.DLSSRR.Runtime` 程序集内声明 **`public static class NativeRREditorHostInterop`**，供无 IVT 的 `Assembly-CSharp-Editor-firstpass` 调用；本文件内的 `[DllImport]` 逐条照搬原 `Editor/DlssRREditorHost.cs` / `Editor/DlssRRLocalAcceptance.cs` 中的 Glx 导入声明（含原 `Library` 常量值——15 个唯一 `GlxDLSSRREditorHost` 符号及原 `Library="GlxDLSSRR"` 宿主导出——与 `EntryPoint`/`ExactSpelling`/`CallingConvention`/`ref`/`out`/指针签名），并加 `public static` 包装方法转发；所有签名参数/返回类型只用 `Runtime` 可见 DTO 与基元，需要暴露给 Editor 调用的方法/参数 struct 若为 `internal` 则在运行时程序集内改为 `public` 或在包装层用 Runtime `public` DTO 转换——`internal` struct 改 `public` 属程序集可见性放宽、不改二进制布局，且需同步确认不撞名）。
+  - 新增 `P/Runtime/NativeRREditorHostInterop.cs`（在 `Glx.DLSSRR.Runtime` 程序集内声明 **`public static class NativeRREditorHostInterop`**，供无 IVT 的 `Assembly-CSharp-Editor-firstpass` 调用；本文件内的 `[DllImport]` 逐条照搬原 `Editor/DlssRREditorHost.Native.cs` / `Editor/DlssSREditorHost.cs` / `Editor/EditorStreamlineJointSession.cs` 中的 Glx 导入声明（`Library` 常量值保持原样——`UNITY_EDITOR_WIN` → `GlxDLSSRREditorHost`，否则 `GlxDLSSRR`；注意完整 `glx_rr_editor_host_*` 导入声明已存在于 `NativeRR.cs` 的 `NativeRREditorHost`（44 个导入），新建 Interop 文件应复用/包装既有声明，避免重复 `EntryPoint` 漂移；原 `Editor/DlssRRLocalAcceptance.cs` 已删除不再有诊断导入）与 `EntryPoint`/`ExactSpelling`/`CallingConvention`/`ref`/`out`/指针签名），并加 `public static` 包装方法转发；所有签名参数/返回类型只用 `Runtime` 可见 DTO 与基元，需要暴露给 Editor 调用的方法/参数 struct 若为 `internal` 则在运行时程序集内改为 `public` 或在包装层用 Runtime `public` DTO 转换——`internal` struct 改 `public` 属程序集可见性放宽、不改二进制布局，且需同步确认不撞名）。
   - 新增 `P/Runtime/NativeSRHostInterop.cs`（§2.2.2 可选文件的落实：接收 `DlssSREditorHost.cs` 的 SR 宿主 Glx 导入，签名同样只使用 Runtime 可见类型；若某签名含 Editor-only 类型，保留包装转换在 Editor 侧而不破坏本 asmdef 边界）。
-  - `P/Runtime/DlssRREditorRegistrationBackend.cs`（新增：把 `DlssRRDevelopmentProbe.cs` 中 `public sealed class DlssRREditorRegistrationBackend` **原样整类**搬入，namespace、`public sealed`、接口列表、方法签名与实现逐字不变）。
-  - `P/Runtime/DlssRRDevelopmentProbe.cs`（移除已搬出的 Backend 类；`DlssRRDevelopmentProbe` 探针类本体原样保留在 `Runtime`——其去留是 Wave 4 `CL-T-13` 的事，本任务不删它）。
+  - `P/Runtime/DlssRRExecutionBackend.cs`（生产后端 `public sealed class DlssRREditorRegistrationBackend` 当前所在文件，含 `ExecutionStage.User = 4`、`BeginExecution(ulong)` 等；仅生产后端，无探针类型）。
   - `P/Runtime/DualFeatureCoordinator.cs`、`P/Runtime/DualFeatureTypes.cs`（新增）、`P/Runtime/RrHostRetirementFence.cs`（新增）：按 §2.2.2 三文件拆分，**原 namespace、类/枚举 `internal`/`public` 修饰符、所有成员与签名逐字不变**（特别核对 `RrHostRetirementFence` 的反射字段名 `s_Owner`/`s_Faulted`/`s_EditorRecoveryActive`/`s_ReleaseFrame` 不变——`RrRetirementRecoveryTests` 靠反射按名字段读写）。
   - `P/Runtime/InternalsVisibleTo` 所在文件（若 `NativeRR.cs` 持有 `[assembly: InternalsVisibleTo("Glx.DLSSRR.EditModeTests")]` 保持不动；若新增 interop 内部类需暴露给测试程序集，复用已有特性文件追加而不改字符串拼写——优先把 Interop 类/包装方法声明为 `public` 以避免改 IVT）。
-  - `P/Editor/DlssRREditorHost.cs`（Glx `DllImport` 清零改调 Interop；Win32 `user32`/`kernel32` 导入处理与恢复/重试 partial 抽取见合并单元划分；14 个 Win32 导入若移 `P/Editor/Win32HostInterop.cs` 须列入 `owned_files`）、`P/Editor/EditorSessionRecovery.cs`（可选新增 partial 恢复文件，同程序集 `Assembly-CSharp-Editor-firstpass`、同 namespace、同类型名 `partial`；保留 `IssueRecoveryHint` 双 CommandBuffer 铁律，见 `CL-RET-01`）、`P/Editor/DlssSREditorHost.cs`（Glx `DllImport` 清零改调 Interop/`NativeSR`；`user32` Win32 导入不在 `CL-PINV-01` Glx 库范围内，保持原样或移 `Win32HostInterop.cs`）、`P/Editor/DlssRRLocalAcceptance.cs`（仅 Glx 诊断 `DllImport` 改调 Interop 区域，验收驱动流程一行不改）。
+  - `P/Editor/DlssRREditorHost.cs` 及其 partial（`DlssRREditorHost.Native.cs`、`DlssRREditorHost.Recovery.cs`、`DlssRREditorHost.Session.cs`：Glx `DllImport` 清零改调 Interop；Win32 `user32`/`kernel32` 导入处理与恢复/重试 partial 见合并单元划分；14 个 Win32 导入若移 `P/Editor/Win32HostInterop.cs` 须列入 `owned_files`；保持 `DlssRREditorHost.Recovery.cs` 的 `IssueRecoveryHint` 双 CommandBuffer 铁律，见 `CL-RET-01`）、`P/Editor/DlssSREditorHost.cs`（Glx `DllImport` 清零改调 Interop/`NativeSR`；`user32` Win32 导入不在 `CL-PINV-01` Glx 库范围内，保持原样或移 `Win32HostInterop.cs`）、`P/Editor/EditorStreamlineJointSession.cs`（联合会话 `glx_rr_editor_host_observation_event`/`glx_rr_get_host_device_generation` 导入收口）。
   - `H/RenderPipeline/Camera/HDCamera.cs`（**仅限** `RRExposureFenceWitness` 的 4 个 `DllImport` 删除与改调 `NativeRRExposure` 包装；其余任何路由、jitter、曝光写入逻辑零改动）。
   - `P/Tests/EditMode/pinvoke_allowlist.json`（**跨波次交接文件**：Wave 1 `CL-T-04` 交来，本任务在 Wave 2 收紧为上述固定白名单文件集合与各自的 `(EntryPoint, Library)` 清单并核对 `PInvokeCentralizationTests` 转绿；不得放宽到允许其它非测试文件新增 Glx `DllImport`）。
-- **`owned_files` 明确不含**：`RuntimeW1Tests.cs`、`P/Runtime/NativeRR.cs` 的方法体与声明（`NativeRR.cs` 代码零改动）。**已实读 `RuntimeW1Tests.cs:1242-1252` 确认 pin 机制**：该测试只反射 `typeof(NativeRR)` 上的 `[DllImport]` 方法并与 23 项 `expected` 比对（含 `Library == "GlxDLSSRR"`、方法名即 `EntryPoint`、`StdCall` 断言）。`NativeRR.cs` 代码不动则该 pin 天然 100% 通过；`NativeRRExposure.cs` 对 `glx_rr_get_host_device_generation` 的同名 `DllImport` 位于不同类中，不影响 `typeof(NativeRR)` 反射结果，由 `pinvoke_allowlist.json` 显式登记允许文件集合即可。`NativeRREditorHost`（`internal`）的现有 Runtime 调用方（若有）继续原样调用它，不要求它们改走新 Interop；`PInvokeCentralizationTests` 的白名单文件集合固定为 `NativeRR.cs`、`NativeSR.cs`、`NativeRRExposure.cs`、`NativeRREditorHostInterop.cs`、`NativeSRHostInterop.cs`（以及 `Editor/` 若保留 Win32 `user32`/`kernel32` 导入——`PInvokeCentralizationTests` 的 Glx 原生库收口范围只对 `Library` 以 `GlxDLSSRR` 开头的 `DllImport` 做非白名单文件零容忍，`user32`/`kernel32` 不判违规但单列报告）。
+- **`owned_files` 明确不含**：`RuntimeW1Tests.cs`、`P/Runtime/NativeRR.cs` 的方法体与声明（`NativeRR.cs` 代码零改动）。**pin 机制（当前基线）**：`RuntimeW1Tests` 反射 `typeof(NativeRREditorHost)` 上的 `[DllImport]` 方法，与 7 项保留签名 pin 及 legacy 黑名单比对（含 `Library`、方法名即 `EntryPoint`、`StdCall` 断言，详见 §5.1.3）。`NativeRR.cs` 代码不动则该 pin 天然 100% 通过；`NativeRRExposure.cs` 对 `glx_rr_get_host_device_generation` 的同名 `DllImport` 位于不同类中，不影响 `typeof(NativeRREditorHost)` 反射结果，由 `pinvoke_allowlist.json` 显式登记允许文件集合即可。`NativeRREditorHost`（`internal`）的现有 Runtime 调用方（若有）继续原样调用它，不要求它们改走新 Interop；`PInvokeCentralizationTests` 的白名单文件集合固定为 `NativeRR.cs`、`NativeSR.cs`、`NativeRRExposure.cs`、`NativeRREditorHostInterop.cs`、`NativeSRHostInterop.cs`（以及 `Editor/` 若保留 Win32 `user32`/`kernel32` 导入——`PInvokeCentralizationTests` 的 Glx 原生库收口范围只对 `Library` 以 `GlxDLSSRR` 开头的 `DllImport` 做非白名单文件零容忍，`user32`/`kernel32` 不判违规但单列报告）。
 - **合并单元划分（Lane 内部串行，共 3 个逻辑合并单元）**：
   1. `M-Unit-1`：新建 `NativeRRExposure.cs` + `HDCamera.cs` 曝光见证区域收口 + `pinvoke_allowlist.json` 同步。
-  2. `M-Unit-2`：`DlssRREditorRegistrationBackend` 原样抽出 + `DualFeatureCoordinator.cs` 三文件拆分（纯类型搬运，验证 `RuntimeW1Tests` / 退役恢复测试全绿）。
-  3. `M-Unit-3`：`NativeRREditorHostInterop.cs` / `NativeSRHostInterop.cs` 新建与 `Editor/` 三文件 Glx `DllImport` 改调 Interop + `Editor/DlssRREditorHost.cs` 恢复 partial 抽取（`NativeSR.cs` 已有的 Library=`GlxDLSSRR` 导入若原 Editor 声明与 `NativeSR` 内声明同签名且 `NativeSR` 对应方法为 `public`，优先直接调 `NativeSR` 而不在 `NativeSRHostInterop` 重复声明）；完成后 Editor 三文件与 `HDCamera.cs` 的 Glx `DllImport` 属性数降为 0，全项目 Glx `DllImport` 属性总数从 §5.1 基线（非测试 116 + `HDCamera` 4）收缩到白名单文件内的保留数并在合并报告中列出精确前后对照表（允许因 Editor/Runtime 去重而减少，禁止任何新 `EntryPoint` 或既有 `EntryPoint` 漏声明导致运行期 `EntryPointNotFoundException`——每个原 `EntryPoint` 必须在剩余白名单文件中至少存在 1 个有效声明）。
-- **禁改**：程序集名（不新建 asmdef，不改 `InternalsVisibleTo` 程序集字符串目标）；`RuntimeW2aTests.cs`（本任务不删测试）；任何 C++ 文件与 `.def`。
+  2. `M-Unit-2`：`DlssRREditorRegistrationBackend` 已在 `Runtime/DlssRRExecutionBackend.cs`（无需再抽出）+ `DualFeatureCoordinator.cs` 三文件拆分（纯类型搬运，验证 `RuntimeW1Tests` / 退役恢复测试全绿）。
+  3. `M-Unit-3`：`NativeRREditorHostInterop.cs` / `NativeSRHostInterop.cs` 新建与 `Editor/` 三文件 Glx `DllImport` 改调 Interop（`NativeSR.cs` 已有的 Library=`GlxDLSSRR` 导入若原 Editor 声明与 `NativeSR` 内声明同签名且 `NativeSR` 对应方法为 `public`，优先直接调 `NativeSR` 而不在 `NativeSRHostInterop` 重复声明）；完成后 Editor 三文件与 `HDCamera.cs` 的 Glx `DllImport` 属性数降为 0，全项目 Glx `DllImport` 属性总数从当前基线（非测试 113 = 95 Glx + 18 `user32`，其中 `HDCamera` 4 个）收缩到白名单文件内的保留数并在合并报告中列出精确前后对照表（允许因 Editor/Runtime 去重而减少，禁止任何新 `EntryPoint` 或既有 `EntryPoint` 漏声明导致运行期 `EntryPointNotFoundException`——每个原 `EntryPoint` 必须在剩余白名单文件中至少存在 1 个有效声明）。
+- **禁改**：程序集名（不新建 asmdef，不改 `InternalsVisibleTo` 程序集字符串目标）；任何 C++ 文件与 `.def`。
 - **出口**：每合并单元过 `CL-B2`（含离线预编译核对，不部署 DLL）；合并进主工作区后由 Integrator 统一跑 `CL-B3`（其中 `V-EM` 必须包含 `RrRetirementRecoveryTests`、`RuntimeW1Tests`、全部 `NativeRR`/`NativeSR` 布局 pin 测试；`V-DR` 与 `V-GFX` 全过）。Wave 2 全部 Lane 合入后整波再过一次完整 `CL-B3`。
 
 #### `CL-T-07`（Wave 2 · Lane `H-Types`：帧计划与 Bypass 掩码实现、格式表产物接入）
@@ -1996,125 +1943,38 @@ printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_ACCEPTANCE_DIR=$ACC_DIR" \
   - 保留既有源码字符串断言依赖的关键字面量或同步由 Integrator 更新对应源码断言测试（若 `RayTracingRR` 测试 pin 住了原表达式字符串，发 `interface_change_request` 由 Integrator 统一同步测试断言并归入本合并单元 `test_delta` 说明，不得悄悄绕过断言）。
 - **`test_delta_manifest.json`**：必填 `added_non_explicit_fullnames`。
 - **出口**：`CL-B2`（源码字符串断言预检通过）+ 随 Wave 3 整波 `CL-B3`。
-### 11.6 Wave 4 任务卡（探针/孤儿闭包退役，严格单 Lane 串行）
+### 11.6 Wave 4 任务卡（残余导出收口与可选 asmdef 化，严格单 Lane 串行）
 
 串行纪律（`CL-PROBE-01` 与 §8.2 Wave 4 拓扑的具体落实）：
-1. `CL-T-11` → `CL-T-12` → `CL-T-13` → `CL-T-14` → `CL-T-15` → `CL-T-16` → `CL-T-17` → `CL-T-18` 严格一个接一个执行（前一个任务 `CL-B3` 通过并记录证据后，下一个任务才允许发车；**仅当某 `D-CL` 裁决为“保留/零删除”时，对应任务退化为纯核对并立即归档状态，不占额外 Unity 轮次，可与紧邻的前一纯核对单元合并记录一次 `CL-B3` 证据链接，但任务卡状态仍逐项填写**）。`CL-T-19` 只有 `D-CL-14` 明确批准时才执行，放在上述全部完成之后。
-2. 每个删除型合并单元的 `owned_files` 模板（按该 Bundle 实涉项裁剪并写进 `ownership_wave4_<task>.json`）：该导出/类的 C++ 定义与声明（`GlxDLSSRR.cpp/.h` 或 `src/rr/*`、`GlxDLSSSR.cpp/.h` 或 `src/sr/*`）、两份 `.def`（`P/Native/exports/GlxDLSSRR.def`、`GlxDLSSRREditorHost.def`）、C# `DllImport` 所在白名单 Interop 文件、对应测试文件、`P/Native/CMakeLists.txt` 与/或 `P/Native/spike/CMakeLists.txt`（仅当该 Bundle 涉及 CMake target）、`P/Tests/EditMode/pinvoke_allowlist.json`（若白名单文件内 `EntryPoint` 清单变化）。以上文件在该单元执行期间**全部由同一个串行 Lane（或 Integrator）独占**，禁止拆给并发子代理。
-3. **无 Git commit 下的删除回滚保障（`CL-GIT-01` 默认不提交的前提）**：删除任何已存在的源码、测试、DLL 或 `.meta` 前，先原样复制到本轮外置证据目录下的 `retired-backup/<TaskId>/`（保留相对仓库路径目录结构并附 SHA256 清单）。回滚按 `CL-BAR-01` §9.7 字节备份恢复，绝不依赖 `git checkout`/`git reset`（那会冲掉未提交的前序 Wave 成果，**全程严禁 `git checkout --` / `git restore` / `git reset` 作用于工作区**）。
-4. 每个任务按 `CL-PROBE-01` §7.4 产出 `test_delta_manifest.json`（只增删对应 Bundle 的测试项；Explicit 属性变化与 `skipped` 数变化一一对应）。所有文档引用（含 `PLAN/02`、`PLAN/03`）只作为只读输入核对，**永不修改**（`CL-GOV-01`）。
+1. `CL-T-17` 先执行；`CL-T-19` 只有 `D-CL-14` 明确批准时才执行，放在其后。
+2. 每个收口/删除型合并单元的 `owned_files` 模板（按实际改动裁剪并写进 `ownership_wave4_<task>.json`）：该导出/类的 C++ 定义与声明（`GlxDLSSRR.cpp/.h` 或 `src/rr/*`、`GlxDLSSSR.cpp/.h` 或 `src/sr/*`）、两份 `.def`（`P/Native/exports/GlxDLSSRR.def`、`GlxDLSSRREditorHost.def`）、C# `DllImport` 所在白名单 Interop 文件、对应测试文件、`P/Native/CMakeLists.txt`（仅当涉及构建 target）、`P/Tests/EditMode/pinvoke_allowlist.json`（若白名单文件内 `EntryPoint` 清单变化）。以上文件在该单元执行期间**全部由同一个串行 Lane（或 Integrator）独占**，禁止拆给并发子代理。
+3. **无 Git commit 下的回滚保障（`CL-GIT-01` 默认不提交的前提）**：删除或移动任何已存在的源码、测试、DLL 或 `.meta` 前，先原样复制到本轮外置证据目录下的 `retired-backup/<TaskId>/`（保留相对仓库路径目录结构并附 SHA256 清单）。回滚按 `CL-BAR-01` §9.7 字节备份恢复，绝不依赖 `git checkout`/`git reset`（那会冲掉未提交的前序 Wave 成果，**全程严禁 `git checkout --` / `git restore` / `git reset` 作用于工作区**）。
+4. 每个任务按 `CL-PROBE-01` §7.4 产出 `test_delta_manifest.json`（只增删对应的测试项；Explicit 属性变化与 `skipped` 数变化一一对应）。所有文档引用（含 `PLAN/02`、`PLAN/03`）只作为只读输入核对，**永不修改**（`CL-GOV-01`）。
 
-#### `CL-T-11`（Wave 4 · `BUNDLE-N0` 按 `D-CL-01` 处置）
-- **前置条件**：Wave 3 `CL-B3` 通过；`D-CL-01` 已裁决。`CL-T-01` 已把 `GlxDLSSRRN0SLDiagnostic.dll.meta` 的 `Editor.enabled` 改为 `0`（若 `CL-T-01` 当时该 DLL 不存在或延后未做且 DLL 仍存在，本任务无论 A/B 先补做该 `.meta` 卫生修复并记录前后 SHA256）。
-- **选项对应闭包**：
-  - 选 `A`（闭包退役）时 `owned_files`：
-    - `P/Tests/PlayMode/N0EventProbeTests.cs`（4 个 `[UnityTest, Explicit]` 全在其中；若文件内确无其它非 Explicit 测试——基线已核实 4/4 全 Explicit——整文件连同其 `.meta` 退役；若执行前复扫发现新增非 Explicit 方法则只退役探针相关方法并停下报告 Owner 复核）
-    - `P/x86_64/GlxDLSSRRN0Probe.dll` + `.meta`、`P/x86_64/GlxDLSSRRN0SLDiagnostic.dll` + `.meta`（删除前确认 Unity Editor 未打开占用 DLL；若 `.dll` 被外部残留进程锁定，按 §9.5/§9.7 流程报告，不强杀用户进程）
-    - `P/Native/spike/N0EventProbe.cpp`（及同名 `.h` 若存在——先 `ls` 确认精确文件集再列清单）、`P/Native/spike/N0StreamlineDiagnostic.cpp`（含各自 `.meta`）
-    - `P/Native/spike/CMakeLists.txt`（移除 `GlxDLSSRRN0Probe` 与 `GlxDLSSRRN0SLDiagnostic` 两个 target 及仅为它们存在的选项；保留 `GlxDLSSRRN3Preflight` target 不动）
-    - `P/Tests/EditMode/pinvoke_allowlist.json` 的测试豁免段（移除已退役测试文件路径，仅当 `PInvokeCentralizationTests` 含测试路径白名单时改）
-  - 选 `B`（保留探针包）时：只核对 `.meta` `Editor.enabled == 0` 与 `Any == 1`、`isPreloaded == 0` 未被改回（`CL-PROBE-01`），并把 `N0EventProbeTests.cs` 精确文件路径登记进 `PInvokeCentralizationTests` 的测试源码豁免名单（若 Wave 1 `CL-T-04` 已按路径豁免 Explicit 测试则零改动）。此分支不改任何导出与生产代码，与 `CL-T-12`（若其也为纯核对）合并做一次 `CL-B2`/`CL-B3` 记录。
-- **出口（选 A）**：两份部署 DLL 的 PE 导出集合相对本波开始前**零变化**（N0 符号本来就不在两个主 DLL 中）；probe 模式 CMake 配置在不再传 N0 相关选项下成功（若传 `-DGLX_RR_N3_UNITY_PREFLIGHT=ON` 构建只产出 N3Preflight）；过 `CL-B2` → `V-INSTALL` 非必需（主 DLL 未变则核对 SHA256 未变即可，主 DLL SHA256 若因 CMake 变化重编而不同则照常安装新编 DLL）→ `CL-B3`（`V-EM` 非 Explicit `total` 与基线公式一致，`Explicit` skipped 减少量 == 移除的 Explicit 用例数；`V-DR`/`V-GFX` 通过，Editor 启动日志不再出现 N0 诊断 DLL 加载/witness 行为）。
-
-#### `CL-T-12`（Wave 4 · `BUNDLE-N3N4` 按 `D-CL-02` 处置）
-- **前置条件**：`CL-T-11` 完成；`D-CL-02` 已裁决。`CL-T-05` 已完成 `N3UnityPreflight.cpp` 去 `#include .cpp`（保留源码时）。
-- **选项对应闭包**：
-  - 选 `A`（推荐默认：原样保留 33 个 Explicit 测试源码 + N3Preflight/N3Live 保留）：本任务只做核对与防护——确认 `P/Native/CMakeLists.txt` 默认不开启 `GLX_RR_N3_UNITY_LIVE`（默认 OFF）；在 `V-EM`/`V-PM` 过滤规则说明中确认 33 个 Explicit 用例不会被非 Explicit 过滤器误匹配（`CL-VAL-01`）；核对 `P/Tests/PlayMode/N3UnityPreflightTests.cs` 精确路径在 `PInvokeCentralizationTests` 测试豁免白名单中（该文件 80 个 `DllImport` 属 Explicit 测试专有）。本分支**不改导出、不删 target、不改测试文件**，与相邻纯核对项共用一轮 `CL-B3` 证据。
-  - 选 `B`（Owner 批准退役测试源码）时 `owned_files`：
-    - `P/Tests/PlayMode/N3UnityPreflightTests.cs` 及其 `.meta`（退役迁出 `Assets/`，字节备份存入 `retired-backup/CL-T-12/`）
-    - `P/RuntimeW2aTests.cs` 的实际路径 `P/Tests/EditMode/WP-R/RuntimeW2aTests.cs`（**只处理与 `GlxDLSSRRN3Live` 相关的 Explicit 用例 `ReadsFixedSizeThroughActualBridgeWithoutProductionHandoff`**（`DllImport("GlxDLSSRRN3Live")` 位于 `:197` 所在方法区域）与 `RuntimeW2aTests` 中另一个 Explicit 用例若引用相关符号的部分——先逐方法实读两个 Explicit 方法体确认边界，非 Explicit 7 个方法一个不动；若整方法退役则写 `removed_non_explicit_fullnames` 为空、Explicit 删除清单单列并同步 `expected_skipped_after`）
-    - `P/Native/CMakeLists.txt` 中 `GLX_RR_N3_UNITY_LIVE` / `GlxDLSSRRN3Live` 块（`:181-189` 原位置，按 `D-CL-02` 裁决文字执行：**`D-CL-02` 必须分别写明 `GlxDLSSRRN3Live` 与 `GlxDLSSRRN3Preflight` 的去留，未明确批准退役的 target 一个不许删**）。若裁决含 `GlxDLSSRRN3Preflight`，连带 `P/Native/spike/CMakeLists.txt` 与 `P/Native/spike/N3UnityPreflight.cpp`（仅当两个 target 都已裁决退役才删 `N3UnityPreflight.cpp` 源码；否则保留源码）。
-  - 两个主 DLL 导出集合在选 A/B 下均**零变化**（15 个 `glx_rr_test_*` witness 导出本就不在默认部署 DLL 内，本任务严禁为它们增删导出项；witness 代码本身归 `CL-T-18`）。
-- **出口**：`test_delta_manifest.json`（选 A 时全零差异）→ 若改测试或 CMake 则 `CL-B2`（含若保留 target 时的双复用配置编译链接验证）→ `CL-B3`。
-
-#### `CL-T-13`（Wave 4 · `BUNDLE-DEVPROBE` 探针类本体按 `D-CL-03` 收尾）
-- **前置条件**：`CL-T-12` 完成（避免与 `RuntimeW2aTests.cs` 竞争修改）；`D-CL-03` 已裁决。Backend 生产类抽取在 Wave 2 `CL-T-06` 已完成，本任务**绝不移动或改动 `DlssRREditorRegistrationBackend.cs`**。
-- **选项对应闭包**：
-  - 选 `A`（推荐默认：保留 `DlssRRDevelopmentProbe` 类与 7 个纯 fake 单测）：
-    - `DlssRRDevelopmentProbe` 通过 `IN1Api` 调 `NativeRR` 的 6 个核心 `glx_rr_*` 导入，这 6 个导入都在 `NativeRR.cs`（已在白名单文件内），因此本分支对 native 导出、`.def`、测试文件**零改动**，仅核对 `DlssRRDevelopmentProbe.cs` 不再包含 `DlssRREditorRegistrationBackend` 类、文件名与类名相符。
-    - 关联 Explicit 中 `GlxDLSSRRN3Live` 导入（`RuntimeW2aTests.cs` `:197` 区域）的去留按 `CL-T-12` 结果核对（若 `CL-T-12` 选 A 保留，则该 Explicit 用例原样保留）。
-    - 本分支为纯核对单元，无需单独占一轮 Unity，并入下一执行单元的 `CL-B3` 报告（或在后续全为纯核对时直接引用 Wave 3 证据并在 `CL-T-20` 终验覆盖）。
-  - 选 `B`（Owner 明确批准退役探针类本体）时 `owned_files`：
-    - `P/Runtime/DlssRRDevelopmentProbe.cs`（整文件退役并删除对应 `.meta`；退役前字节备份）
-    - `P/Tests/EditMode/WP-R/RuntimeW2aTests.cs`（**严禁整文件删除**：先逐方法实读 9 个测试方法，把直接 `new DlssRRDevelopmentProbe` 的非 Explicit 测试方法与 2 个 Explicit 中调用它的部分精确圈出；不构造探针的测试方法（如 `:250`、`:287` 若实读确认不构造探针）一律原样保留）
-    - `P/Tests/EditMode/pinvoke_allowlist.json`（若因删测试而含测试路径豁免，同步清理）
-  - **本任务不删 C++ 导出**：`DlssRRDevelopmentProbe` 调用的 6 个 `glx_rr_init`/`set_d3d12_device`/`query_support`/`get_optimal_settings`/`get_last_error`/`shutdown` 是 `RuntimeW1Tests` 23 pin 与主 RR 路径在用的核心导出，选 B 也只删托管探针类与专属测试，绝不动这 6 个导出。早期误以为它独占 19 个 `editor_host` 导出的旧审计结论已被 §7.2 实测纠正（它 `0 DllImport`、走 `IN1Api`→`NativeRR`），执行代理以 §7.2 与本卡为准。
-- **出口（选 B）**：`test_delta_manifest.json` 精确给出被删非 Explicit 用例 `fullname`（用于重算 `V-EM` `total`）与 Explicit `skipped` 变化 → `CL-B2` → `CL-B3`（重点确认 `HDCamera`/RR 生产链编译与运行完全不依赖已退役探针类）。
-
-#### `CL-T-14`（Wave 4 · `BUNDLE-VIEWPORT-LEGACY` 按 `D-CL-04` 处置）
-- **前置条件**：`CL-T-13` 完成；`D-CL-04` 已裁决。
-- **选项对应闭包**：
-  - 选 `A`（推荐默认：保留 5 个断开兼容导出）：
-    - `glx_rr_allocate_viewport`、`glx_rr_update_viewport`、`glx_rr_destroy_viewport`、`glx_rr_get_state`、`glx_rr_submit_frame`（以及 `glx_rr_get_submission_result`——它仍被 `RuntimeW1Tests` 23 pin 钉住且由 `GlxRRN3Tests` `disconnectedABI()` 覆盖）继续保留在 `.def`、`GlxDLSSRR.h`、`src/rr/` 实现与 `NativeRR.cs` 中。
-    - 零代码改动；在 `HANDOFF.md` 决策记录中写明“保留理由：受 `RuntimeW1Tests` 23 pin 与 `disconnectedABI()` CTest 双重契约覆盖”。纯核对，不占独立 Unity 轮次。
-  - 选 `B`（Owner 批准删除）时 `owned_files`：
-    - `P/Native/exports/GlxDLSSRR.def`、`P/Native/exports/GlxDLSSRREditorHost.def`（移除经批准的具体符号——先核对两库各自实际导出集合）
-    - `P/Native/GlxDLSSRR.h`（对应声明，25 个 generic `glx_rr_*` 中经批准的那几项）与定义所在的 `P/Native/src/rr/*.cpp`（在 `RrCoreInitOptions.cpp` / `RrEditorRegistration.cpp` / `RrDredAndMiscExports.cpp` 中以实际落盘位置为准，发车时 Grep 函数名精确定位）
-    - `P/Runtime/NativeRR.cs`（删除对应 `[DllImport]` 声明；若 `NativeRRFrameDesc` 等 DTO 仍被其它保留声明或测试引用则保留 DTO 不动）
-    - `P/Tests/EditMode/WP-R/RuntimeW1Tests.cs`（同步 `expected` 23 项数组为删除后的精确集合；若 pin 里的结构体 `SizeOf` 断言仍独立有效则保留结构体断言不动）
-    - `P/Native/GlxRRN3Tests.cpp`（`disconnectedABI()` 改写：不能整 case 删除导致 `V-CTEST` N 减少；改为验证新 ABI 边界/仍保留的断开语义断言，具体改写后断言点清单在合并报告写明，CTest 注册测试数与 case 覆盖保持 `V-CTEST` 规则）
-    - `P/Tests/EditMode/NativeAbiLayoutTests.cs` 与 `P/Tests/EditMode/pinvoke_allowlist.json`（若引用了已删 extern 方法，同步更新）
-- **出口（选 B）**：`V-PE` 对删除前导出集合的差集**精确等于**本任务批准删除的符号集合（`only_in_allowlist == ∅`，其它符号一个不少）→ `CL-B2`（`V-CTEST` N 不减且全过）→ `CL-B3`（`V-EM` 非 Explicit 失败差集为空，`RuntimeW1Tests` 全绿）。`test_delta_manifest.json` 如实列出测试方法是否因拆分重写而改名（方法全名变化必须同时列 `removed_*` 与 `added_*` 保持公式闭合）。
-
-#### `CL-T-15`（Wave 4 · `BUNDLE-ORPHAN-FORCE-RESET` 按 `D-CL-06` 闭环删除）
-- **前置条件**：`CL-T-14` 完成；`D-CL-06` 已裁决（推荐默认选删除；若 Owner 选保留则与相邻纯核对项合并记录，流程同 `CL-T-14` A 分支）。
-- **选删除时 `owned_files`**：
-  - `P/Native/exports/GlxDLSSRR.def`、`P/Native/exports/GlxDLSSRREditorHost.def`（各移除 `glx_rr_editor_host_force_reset`）
-  - `P/Native/GlxDLSSRR.h`（声明）、`P/Native/src/rr/` 下其实际定义文件（基线原 `GlxDLSSRR.cpp:3176-3179`，Wave 2 后按函数名 grep 定位，定义在 `GLX_RR_DEV_HOST` 相关段——删除时连同只被它使用的局部 helper 一并核对，**不影响任何共用 helper**）
-  - 全仓 grep 二次确认 `glx_rr_editor_host_force_reset` 0 代码引用（注意区分 `glx_sr_force_reset_v1`，后者不归本任务）。该符号不在 `RuntimeW1Tests` 23 项内、C# 无声明，因此通常只改 `.def` + `.h` + `.cpp` 三处；若执行时发现 `NativeAbiLayoutTests`/`pinvoke_allowlist.json` 登记了它则同步列入 `owned_files` 清理。
-- **出口（选删除）**：`V-PE` 相对本任务开始前导出集合差集：主 DLL 与 EditorHost DLL **各恰好减少 `glx_rr_editor_host_force_reset` 1 个符号**，其余符号集合完全相等（累计对 `CL-B0` 的差集 = 之前各批准任务差集 + 本符号）→ `CL-B2` → `CL-B3`。若 Owner 选 `A=删除` 之外的保留项，`test_delta_manifest.json` 全零。
-
-#### `CL-T-16`（Wave 4 · `BUNDLE-SR-FORCE-RESET` 按 `D-CL-05` 处置）
-- **前置条件**：`CL-T-15` 完成；`D-CL-05` 已裁决。
-- **选项对应闭包**：
-  - 选 `A`（推荐默认：保留导出）：
-    - 保留 `glx_sr_force_reset_v1` 在两份 `.def` 与 PE 导出表中；在 `SrExportShell.cpp`（或 `GlxDLSSSR.h` 声明处，取注释位置最靠近声明且不违反纯搬移原则的一处）补一行注释说明“代码零引用，`PLAN/03` DESIGN 文字提及；保留用于外部诊断兼容，未经 Owner 上游文档授权不删”。
-    - **只改注释不改任何代码逻辑**；因源文件注释变化会触发重编导致 DLL 二进制 SHA256 变化，仍需走一次 `CL-B2`（`V-PE` 导出集合零变化）并安装验证（或把该注释并入 Wave 2 `CL-T-05` 已拆好的 `SrExportShell.cpp` 在 Wave 4 本任务直接改，均属正常源码改动，照常 `V-BUILD` + `V-CTEST` + `CL-B3` 主 DLL 部署核对）。纯核对且不编辑文件的分支可零改动免 Unity 轮次。
-  - 选 `B`（Owner 明确授权删除导出）时 `owned_files`：
-    - 两份 `.def`（移除 `glx_sr_force_reset_v1`）
-    - `P/Native/GlxDLSSSR.h`（原 `:193` 声明）
-    - `P/Native/src/sr/` 下真实现与 fail-closed stub **两处内部函数/定义**（原 `GlxDLSSSR.cpp:1712` 与 `:1967` 双实现对应位置，按函数名 grep 确保 `#ifdef GLX_SR_HOST` 与 `#else` 两侧都清理干净，不留单边死代码）
-    - 全仓 grep 确认代码 0 引用；`P/Native/GlxSRB1Tests.cpp` 若有引用先核实（基线 C# 零引用，C++ `GlxSRB1Tests` 若有调用则必须先停下回报 Owner——因为那会改变测试覆盖，需 Owner 确认后把 `GlxSRB1Tests.cpp` 加入 `owned_files` 同步）。
-    - **上游文档约束**：`PLAN/03` DESIGN 对该符号的文字提及保持原样不动（`CL-GOV-01` 永不修改 03）；在 `HANDOFF.md` 登记“代码已删、`03 DESIGN` 文字为历史未同步描述（经 Owner `D-CL-05=B` 明确授权代码删除）”。
-- **出口（选 B）**：`V-PE` 差集 = 两库各减 `glx_sr_force_reset_v1`（精确按 `.def` 差集核对）→ `CL-B2`（`V-CTEST` 全过）→ `CL-B3`。`test_delta_manifest.json`（仅当改动测试文件时非空差异）。
-
-#### `CL-T-17`（Wave 4 · `BUNDLE-EXPOSURE-FENCE` 终态核对）
-- **前置条件**：`CL-T-16` 完成；`D-CL-07` 已裁决（推荐默认保留 4 个生产曝光栅栏导出，功能与导出已在 `CL-T-06` 保留并收口）。
-- **核对内容（默认零代码改动）**：
-  1. Grep `HDCamera.cs` 确认其中 `[DllImport` 属性总数为 `0`，4 个曝光调用改走 `Glx.DLSSRR.Runtime.NativeRRExposure` 的 `public` 包装方法，且 `#if UNITY_EDITOR_WIN` 下 Library 选择分支与原行为一致（Editor 走 `GlxDLSSRREditorHost`，非 Editor Windows 走 `GlxDLSSRR`——以 `CL-T-06` 保留的原条件编译为准）。
-  2. 核对 `4 个导出`（`glx_rr_editor_host_observation_event`、`glx_rr_get_host_device_generation`、`glx_rr_editor_host_stage_exposure_fence`、`glx_rr_editor_host_exposure_fence_result`）在对应 `.def` 与实际部署 PE 导出表中均存在（`glx_rr_get_host_device_generation` 本就属于 `NativeRR` 23 pin 集合，仍在 `NativeRR` 类中）。
-  3. 核对 `RRExposureFenceWitness.AppliesTo` 生产 `ExecutionStage.User` 触发逻辑未被删改（`CL-ROUTE-01`/`CL-FMT-01` 曝光链不受影响）。
+#### `CL-T-17`（Wave 4 · `BUNDLE-EXPOSURE-FENCE` P/Invoke 收口与终核）
+- **前置条件**：Wave 3 `CL-B3` 通过；`D-CL-07` 已裁决（推荐默认保留 4 个生产曝光栅栏导出）。若 `CL-T-06` 的 `M-Unit-1` 已先行完成 `NativeRRExposure` 收口，则本任务只做终核；否则本任务一并完成收口。
+- **执行内容（推荐默认方案）**：
+  1. 新建 `P/Runtime/NativeRRExposure.cs`，接收 `HDCamera.cs:553-560` 的 4 个曝光 fence `[System.Runtime.InteropServices.DllImport]` 声明（保留 `UNITY_EDITOR_WIN` Library 分支与 `ExactSpelling = true` 原属性），提供 `public static` 包装方法。
+  2. `HDCamera.cs` 的 `RRExposureFenceWitness` 区域改调包装方法，使 HDRP 程序集 `[DllImport` 属性总数为 `0`；`RRExposureFenceWitness.AppliesTo` 的 `ExecutionStage.User` 生产触发逻辑与其余曝光代码一行不改。
+  3. 核对 4 个导出（`glx_rr_editor_host_observation_event`、`glx_rr_get_host_device_generation`、`glx_rr_editor_host_stage_exposure_fence`、`glx_rr_editor_host_exposure_fence_result`）在两份 `.def`（`CL-T-02` 落地后）与实际部署 PE 导出表中均存在。
+  4. 同步 `pinvoke_allowlist.json`（若已建）与 `PInvokeCentralizationTests` 白名单。
 - **仅当 `D-CL-07` 裁决为其它方案（不推荐，属行为变更）时**：必须升级为独立 `D-CL` 变更单元，附上游 `C-` 契约影响评估与 Owner 书面批准，不能在本任务顺手删导出。
-- **出口**：默认纯核对，直接附核对命令输出快照（grep 结果与 `V-PE` 导出存在性核对 JSON）归入 Wave 4 当前证据目录，不单独跑 `CL-B3`（若上一任务未跑 `CL-B3` 则需随最近一次 `CL-B3` 覆盖）。
-
-#### `CL-T-18`（Wave 4 · `BUNDLE-RR-WITNESS-MACRO` 与 witness 构建隔离终核）
-- **前置条件**：`CL-T-17` 完成；`D-CL-08` 已裁决（默认推荐保留隔离宏分支代码并严格隔离构建 target）。
-- **选项对应闭包**：
-  - 选 `A`（推荐默认：保留隔离宏分支 + 物理/CMake 隔离）：
-    - 核对 `P/Native/CMakeLists.txt`：`GLX_RR_UNITY_HOST_WITNESS` 默认 `OFF`；存在 `FATAL_ERROR` 禁止它与 `GLX_RR_EDITOR_DEV_HOST` / `GLX_RR_PLAYER_DEV_HOST`（dev host 宏）同时开启（该互斥在 Wave 1 `CL-T-02` 或 Wave 2 `CL-T-05` 应已落地，此处做负例实测：`cmake` 同时传两个互斥 `-D` 期望配置失败退出码非 0 并命中 `FATAL_ERROR` 文案，**负例测试预期失败属通过判据，不算停线故障**）。
-    - 若 `D-CL-08` 批准独立 witness 测试 target（`GlxDLSSRRWitnessTests` → 输出 `GlxDLSSRRWitness.dll` 到仓库外 `-B` 目录）：核对 `src/witness/RrWitnessCallbacks.cpp` 不被两个部署 target 的源列表包含，witness DLL 不在 `P/x86_64/` 出现，也不存在任何指向 `GlxDLSSRRWitness.dll` 的 `Editor=1` 插件 `.meta`。
-    - 核对 15 个 `glx_rr_test_*` 不在默认部署 DLL 导出表中（`V-PE` 报告 `glx_rr_test_*` 数量为 0，除非 Owner 明确批准部署 witness——默认必须 0）。
-    - 若 CMake 互斥检查在前序 Wave 已齐且代码零改动，本分支仅落盘负例测试日志与 PE 核对 JSON，免独立 Unity 轮次；若需补 CMake 互斥 `FATAL_ERROR` 行（只改 CMake 不改 cpp），过 `CL-B2` 后视产物 SHA256 是否变化决定是否 `V-INSTALL`（CMake 配置检查改动通常不改 DLL 二进制，以实测 SHA256 对比决定）。
-  - 选 `B`（Owner 批准彻底删除 witness 宏与代码块）时 `owned_files`：
-    - `P/Native/src/witness/RrWitnessCallbacks.cpp`（及 `.meta`，若目录空则连空目录 `.meta` 一并清理，目录清理在 Unity 关闭或 Integrator 独占刷新窗口做）、`P/Native/CMakeLists.txt`（`GLX_RR_UNITY_HOST_WITNESS` 选项与 target）
-    - `P/Native/GlxDLSSRR.h` 中仅被 witness 使用的宏常量（`GLX_RR_EVENT_VIEWPORT_CREATE..EVALUATE` 偏移 1..5——**删前必须 Grep 全仓含 `GlxRRN3Tests.cpp`、HDRP 包、`P/Editor`、`P/Runtime` 确认 0 非 Explicit 引用**；若 `GlxDLSSRR.cpp`/`src/rr` 的非 witness 代码也用这些偏移常量则保留常量只删 witness 回调，严禁删共用事件偏移！`CL-EVT-01` 事件偏移单一来源不可破坏）
-    - `P/Tests/EditMode/WP-R/RuntimeW2aTests.cs` 或其它引用 `glx_rr_test_*` 的非 Explicit 测试若存在（基线预期只在 `N3UnityPreflightTests.cs` 或 `D-CL-02` 已处理的 Explicit 处引用，实读核对后列精确文件；动非 Explicit 测试则填 `test_delta_manifest.json`）
-- **出口**：`V-PE`（默认部署两 DLL 不含任何 `glx_rr_test_*`）+ 宏互斥负例配置日志 → 若改代码过 `CL-B2` → 按需 `CL-B3`。
+- **出口**：`CL-B2`（含 `V-PE` 导出存在性核对）→ `CL-B3`（`V-EM`/`V-DR`/`V-GFX`）。若与 `CL-T-06` `M-Unit-1` 合并执行，则共用后者的 `CL-B3`。
 
 #### `CL-T-19`（可选 · `D-CL-14`：`Glx.DLSSRR.Editor` asmdef 化）
-- **前置条件**：`CL-T-11`..`CL-T-18` 全部完成；`D-CL-14` 明确裁决“执行”。未批准时本任务在 `HANDOFF.md` 标记 `deferred-by-owner`（Owner 暂缓）并直接跳到 `CL-T-20`。
+- **前置条件**：`CL-T-17` 完成；`D-CL-14` 明确裁决“执行”。未批准时本任务在 `HANDOFF.md` 标记 `deferred-by-owner`（Owner 暂缓）并直接跳到 `CL-T-20`。
 - **`owned_files`**（Integrator 串行独占，不开并发子代理）：
   - 新增 `P/Editor/Glx.DLSSRR.Editor.asmdef` 及其 `.meta`（由 Integrator 在独占 Unity 刷新窗口生成 GUID；引用 `Glx.DLSSRR.Contracts`、`Glx.DLSSRR.Runtime`、HDRP Runtime、HDRP Editor、Core.Runtime 等实际编译所需 asmdef——**先核对原 predefined `Assembly-CSharp-Editor-firstpass` 能看到的 HDRP Editor 类型来自哪个 asmdef，避免漏引用或引用了不存在的 asmdef 名**；`includePlatforms` 设为 `Editor`；**禁止引用任何 Test asmdef**）
   - `P/Runtime/DlssSRRuntimeService.cs`（`:8` 的 `[assembly: InternalsVisibleTo("Assembly-CSharp-Editor-firstpass")]` 改为 `"Glx.DLSSRR.Editor"`；若 `Runtime/` 内仍有 predefined 以外的程序集访问该 internal——`Assembly-CSharp-Editor-firstpass` 本就会消失，故只需核对插件内是否还有其它 predefined 脚本访问 `DlssSRRuntimeService` 的 internal，若有则保留或迁移并记录）
   - 4 处 `Type.GetType` 字符串所在测试文件：`P/Tests/EditMode/WP-R/RuntimeW1Tests.cs`（`:435` 区域）、`SrHostSubmissionTests.cs`（`:75` 区域）、`SrExecutionTests.cs`（`:425` 区域）、`RrRetirementRecoveryTests.cs`（`:32` 区域）——改为 `typeof(DlssSREditorHost)`（需同步把 4 个文件所属 EditMode/PlayMode 测试 asmdef 加入本任务 `owned_files` 增加对 `Glx.DLSSRR.Editor` 的引用，并核对无循环依赖；`P/Tests/PlayMode/` 若引用 Editor 类需检查 `includePlatforms` 是否含 Editor 或保持字符串反射改新程序集名 `"Glx.DLSSRR.Editor"`——**对 PlayMode asmdef 若无法引用 Editor-only asmdef，则保持原 `Type.GetType` 字符串的命名空间类型全名部分不动，只把逗号后的程序集段替换为 `Glx.DLSSRR.Editor`（形如 `"Glx.DLSSRR.Editor.DlssSREditorHost, Glx.DLSSRR.Editor"`），保持原 `Type.GetType` 语义**）
   - 全仓 grep `"Assembly-CSharp-Editor-firstpass"` 命中的其它生产/测试代码点（发车前先 grep 生成完整清单并全部列入 `ownership_wave4_cl-t-19.json`，不在清单内的文件不擅自改；用户配置/ProjectSettings 命中项只报告不动）。
 - **禁改**：`Runtime/` 程序集名与 asmdef 名；任何 native 代码与导出。
-- **出口**：`test_delta_manifest.json`（若用例集合未变则全零差异）→ `CL-B2` → 完整 `CL-B3`（`V-EM` + `V-PM` 非 Explicit + `V-DR` 跨域域重载 + `V-GFX` 全部通过，`V-GFX` 通过即证明 `DlssRRLocalAcceptance` 在 `Glx.DLSSRR.Editor` 程序集下 `-executeMethod` 仍可被 Unity 找到）。
+- **出口**：`test_delta_manifest.json`（若用例集合未变则全零差异）→ `CL-B2` → 完整 `CL-B3`（`V-EM` + `V-PM` 非 Explicit + `V-DR` 跨域域重载 + `V-GFX` 全部通过，`V-GFX` 通过即证明临时 `-executeMethod` 验收驱动在 `Glx.DLSSRR.Editor` 程序集下仍可被 Unity 找到）。
 
 ### 11.7 Wave 5 任务卡（终验与封存）
 
 #### `CL-T-20`（Wave 5 · `CL-B4` 终验、证据封存与文档收尾）
-- **前置条件**：`CL-T-01`..`CL-T-18` 及所有 Owner 批准执行的 Wave 4/后续原子任务均已通过各自要求的屏障；未执行的 `D-CL` 项均在 `HANDOFF.md` 标为 `deferred-by-owner` 或 `not-approved`；`D-CL-11`（`V-PLAYER`）与 `D-CL-12`（`SR-observation-only`）范围明确。
+- **前置条件**：`CL-T-01`..`CL-T-10`、`CL-T-17` 及所有 Owner 批准执行的 `CL-T-19`/后续原子任务均已通过各自要求的屏障；未执行的 `D-CL` 项均在 `HANDOFF.md` 标为 `deferred-by-owner` 或 `not-approved`；`D-CL-11`（`V-PLAYER`）与 `D-CL-12`（`SR-observation-only`）范围明确。
 - **执行者与并发属性**：Integrator 全程串行独占，不派子代理跑终验。
 - **`owned_files`**：只允许修改 `Custom_HDRP/PLAN/04-DLSS_Plugin_Clean/HANDOFF.md`（追加终验状态与证据链接）以及仓库外证据目录 `EVID_ROOT` 下的封存产物。若终验发现产品代码 bug：**禁止在本任务里顺手修代码**——把对应 Wave 任务状态退回 `in_progress`/`halted`，按 §9.7 熔断/回滚规则回到该任务所有者修复并重跑其 `CL-B2`/`CL-B3`，修完后重跑完整 `CL-B4`。
 - **执行步骤**（严格按 `CL-BAR-01` §9.6 与 `CL-VAL-01`）：
@@ -2125,11 +1985,11 @@ printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_ACCEPTANCE_DIR=$ACC_DIR" \
   5. 上游只读审计：核对 `PLAN/02`、`PLAN/03` 与本目录 `chat/` 相对基线 0 改动（`git status`/`git diff` 与 sha256 对照）；生成 strict/grandfather 统计表、导出变化总账与 `D-CL` 逐项对账表。
   6. 执行 `V-SEAL`（`manifest.json` 含 `worktree.patch` 与未提交 diff SHA256、`CMakeCache.txt` 副本、DLL SHA256 与导出 JSON、测试 XML 清单与统计、保护资产 pre/post SHA256、`SHA256SUMS.txt`）。
 - **出口与收尾**：满足 `CL-B4` 全部出口判据；更新 `HANDOFF.md`：所有 `CL-T-*` 状态、`CL-B0`..`CL-B4` 状态、三态分层（已证通过 / 证据不足待核对 / 正式 FAIL）、证据 `file:///` 链接表（含 `SHA256SUMS.txt`）、剩余已知限制（含 `SR-FAIL-01` 未闭合与历史水印 FAIL 原判定）与 Git 未提交工作区状态说明。随后按 `CL-GIT-01` **停下向 Owner 报告，等待验收/提交指示，不自行 `git commit` 或 `git push`**。
-## 12. Owner 决策项（`D-CL-01`..`D-CL-14`）与风险登记册
+## 12. Owner 决策项（`D-CL-*`）与风险登记册
 
 ### 12.1 `D-CL` 决策项唯一定义表
 
-本节是 `D-CL-01`..`D-CL-14` 选项语义、推荐默认与阻塞级别的**唯一定义点**（`CL-GOV-01`）。前文按 `D-CL-NN` 引用具体选项字母时，以本表为准；`HANDOFF.md` 只记录 Owner 对每个 ID 选择了哪个字母及签收状态，不复制选项描述。
+本节是 `D-CL-*` 选项语义、推荐默认与阻塞级别的**唯一定义点**（`CL-GOV-01`）。前文按 `D-CL-NN` 引用具体选项字母时，以本表为准；`HANDOFF.md` 只记录 Owner 对每个 ID 选择了哪个字母及签收状态，不复制选项描述。
 
 “阻塞级别”与 `CL-B0` 进入条件（§9.2）和 Wave 发车条件的对应关系：
 - **阻塞 Wave 1（`CL-B0` 前必须签收）**：未裁决则 `CL-B0` 不得进入、Wave 1 不得发车。
@@ -2139,26 +1999,19 @@ printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_ACCEPTANCE_DIR=$ACC_DIR" \
 
 | 决策 ID | 议题与关联对象 | 选项定义（★ = 推荐默认） | 推荐默认理由摘要 | 阻塞级别 | 影响任务 |
 |---|---|---|---|---|---|
-| `D-CL-01` | `BUNDLE-N0` 探针包（`N0EventProbeTests.cs` 4 个全 Explicit 用例、两个 N0 probe DLL 及 `.meta`、`spike/` 两个 N0 源文件与 target）去留 | **A ★**：闭包退役整个 N0 探针包（删测试文件、两 DLL 与各自 `.meta`、两个 spike 源文件与对应 CMake target，保留 `N3UnityPreflight` target 不动；删前字节备份外置证据目录）。**B**：保留探针源码、DLL 与 target，仅维持 `.meta` 卫生修复与测试路径白名单豁免 | N0 4 个用例 100% Explicit 且使用 `camera.Render()` 批处理不可靠模式；`GlxDLSSRRN0SLDiagnostic.dll.meta` 原配置会随 Editor 启动加载探针；整包退役干净消除自动加载面，且不碰两个主 DLL 任何导出 | 阻塞 Wave 4 对应任务（不阻塞 Wave 1；`.meta` `Editor.enabled=0` 卫生修复在 `CL-T-01` 无论选 A/B 均先行完成） | `CL-T-01`（卫生项）、`CL-T-11` |
-| `D-CL-02` | `BUNDLE-N3N4`（`N3UnityPreflightTests.cs` 33 个全 Explicit 用例、`spike/N3UnityPreflight.cpp`、`GlxDLSSRRN3Live` 与 `GlxDLSSRRN3Preflight` 两 target 各自去留、`RuntimeW2aTests.cs` 中指向 `N3Live` 的 Explicit 导入） | **A ★**：保留测试源码与 `N3Preflight`/`N3Live` 两 target（`N3UnityPreflight.cpp` 按 §4.3.2 改内部头并过双复用编译验证；`PInvokeCentralizationTests` 按精确测试文件路径豁免；严禁非 Explicit 过滤误匹配）。**B**：Owner 明确批准退役测试源码并迁出 `Assets/`；对 `GlxDLSSRRN3Live` 与 `GlxDLSSRRN3Preflight` 两个 target 在裁决中**分别写明**退役或保留（未写明退役的 target 默认保留；只删 `N3UnityPreflight.cpp` 源码的前提是依赖它的两个 target 均已裁决退役） | C++ 离线 N3/N4 模型与 13 个 CTest 是生产 `RrGenerationRing`/`RrSubmissionTypes` 核心逻辑的守护者必须保留；而 33 个 Explicit Unity 夹具 100% 不日常跑、依赖未部署 spike DLL，选 A 最保守且无需 Owner 改测试基线，选 B 可进一步去源码噪音但须单独授权 | **阻塞 Wave 1（`CL-B0` 前签收）**——决定 Wave 2 `CL-T-05` 是否要投入改 `N3UnityPreflight.cpp` 与双复用矩阵（选 B 且退役全部复用 target 时 Wave 2 跳过 spike 源改写） | `CL-T-05`（Wave 2 范围裁剪）、`CL-T-12` |
-| `D-CL-03` | `BUNDLE-DEVPROBE` 探针类 `DlssRRDevelopmentProbe` 本体去留（生产类 `DlssRREditorRegistrationBackend` 抽出与 `DlssRRDevelopmentProbe.cs` 瘦身**无条件必做**，不在本选项内） | **A ★**：保留 `DlssRRDevelopmentProbe` 类与其 7 个纯 fake 单测（`RuntimeW2aTests.cs` 文件名不动）；其引用的 `N3Live` Explicit 导入按 `D-CL-02` 联动。**B**：退役探针类本体，连同 `RuntimeW2aTests.cs` 中直接 `new DlssRRDevelopmentProbe` 的非 Explicit 方法与 2 个 Explicit 中调它的部分逐项核对后原子退役（不构造探针的方法保留，严禁整文件删），写 `test_delta_manifest.json` | 已实测该类 `0 DllImport`、经 `IN1Api` 调 6 个核心 `NativeRR` 导入、**不独占任何 native 导出**；保留它只有源码体积成本而没有 DLL 导出负担，且 7 个纯内存 fake 单测覆盖 shutdown 锁会话/参数门等有效分支 | 阻塞 Wave 4 对应任务（不阻塞 Wave 1–3；Backend 抽取与文件名瘦身在 Wave 2 `CL-T-06` 无条件完成） | `CL-T-06`（Backend 抽出必做）、`CL-T-13` |
-| `D-CL-04` | `BUNDLE-VIEWPORT-LEGACY`（5 个断开兼容导出 `glx_rr_allocate_viewport`/`update_viewport`/`destroy_viewport`/`get_state`/`submit_frame`，关联 `get_submission_result` pin）去留 | **A ★**：全部保留在 `.def` 与导出表（继续受 `RuntimeW1Tests` 23 pin 与 `GlxRRN3Tests` `disconnectedABI()` 覆盖）。**B**：删除批准的旧导出子集，同一原子任务同步改两份 `.def`、头声明、`.cpp` 实现、`NativeRR.cs`、`RuntimeW1Tests.cs` `expected` 数组、`disconnectedABI()` CTest 改写（CTest N 不减、覆盖不丢） | 这批导出虽断开生产提交环但已被非 Explicit C# pin 与 C++ CTest 双重锁定为兼容契约，删 5 个名字收益极小却要同时撼动 C++ 与 C# 测试基线 | 阻塞 Wave 4 对应任务 | `CL-T-14` |
-| `D-CL-05` | `BUNDLE-SR-FORCE-RESET`（`glx_sr_force_reset_v1`：代码 0 引用但 `PLAN/03` DESIGN 文字提及）去留 | **A ★**：保留导出，在 `SrExportShell.cpp` 导出函数头加注释标明“代码零引用，03 DESIGN 文字提及，保留外部诊断兼容”。**B**：Owner 明确授权代码侧删除（同步删两份 `.def`、头声明、`GLX_SR_HOST` 真实现与 stub 两处定义；`PLAN/03` 文档仍不在本任务修改，在 `HANDOFF.md` 登记文档历史描述未同步） | 本任务 `CL-GOV-01` 铁律永不修改 `PLAN/03`；删导出而不改 03 会造成上游文档与二进制不一致，保留一个导出符号成本为零 | 阻塞 Wave 4 对应任务 | `CL-T-16`（Wave 2 `CL-T-05` 一律保留） |
-| `D-CL-06` | `BUNDLE-ORPHAN-FORCE-RESET`（`glx_rr_editor_host_force_reset`：恒返回不可用、C#/测试/文档 0 引用的纯孤儿）去留 | **A ★**：闭包直接删除（两份 `.def` + `GlxDLSSRR.h` + `.cpp` 定义同一原子单元删净，grep 复核 0 引用，`V-PE` 精确核对两 DLL 各减 1）。**B**：保留导出并加注释（不推荐，无文档或调用方价值） | 唯一满足“代码与文档双零引用”的 RR 孤儿导出，正是用户要求清理的典型目标 | 阻塞 Wave 4 对应任务 | `CL-T-15` |
-| `D-CL-07` | `BUNDLE-EXPOSURE-FENCE`（4 个导出：`observation_event`、`get_host_device_generation`、`stage_exposure_fence`、`exposure_fence_result` 与 `RRExposureFenceWitness`）处置 | **A ★**：保留全部 4 个导出与曝光栅栏功能；只把 `HDCamera.cs` 内 4 个 `DllImport` 收口到 `P/Runtime/NativeRRExposure.cs` 并提供 `public` 包装方法让 `HDCamera.cs` 零 `DllImport`（已在 Wave 2 `CL-T-06` 执行）。**B**：废弃/修改曝光栅栏功能或删导出（**不推荐且属行为变更**，须另附上游曝光/`C-` 契约影响评估与 Owner 专项授权，不随清理执行） | 已实读 `AppliesTo` 确认它在 `BoundExecutionStage == ExecutionStage.User` 时启用，是**生产自动曝光栅栏链路**而非纯 CLI 测试探针，旧审计把它当测试代码删是错误的 | 阻塞 Wave 4 核对项确认（P/Invoke 收口本身在 Wave 2 `CL-T-06` 按 A 必做执行） | `CL-T-06`（收口）、`CL-T-17`（终核） |
-| `D-CL-08` | `BUNDLE-RR-WITNESS-MACRO`（`GLX_RR_UNITY_HOST_WITNESS` 约 489 行、15 个 `glx_rr_test_*` 导出与事件偏移常量）隔离或退役 | **A ★**：保留隔离宏分支代码，集中到 `src/witness/RrWitnessCallbacks.cpp`，CMake 加与 dev host 互斥 `FATAL_ERROR`；如需独立 witness 测试 target，输出独立命名 DLL 到仓库外构建目录，绝不进 `x86_64/`；部署两 DLL 恒不含这 15 个导出。**B**：彻底删除 witness 宏、代码块与专用 target（删 `GLX_RR_EVENT_VIEWPORT_*` 常量前先确认 0 非 witness 引用，共用事件偏移绝不删） | 默认 `OFF` 不进部署 DLL，保留隔离代码不占部署导出也不增运行风险；无论选 A/B，Wave 2 `CL-T-05` 都先做纯搬移隔离集中，B 的删除留到 Wave 4 单独可回滚步骤 | 阻塞 Wave 4 对应任务（不阻塞 Wave 1/2 纯搬移隔离） | `CL-T-05`（Wave 2 隔离集中）、`CL-T-18` |
+| `D-CL-07` | `BUNDLE-EXPOSURE-FENCE`（4 个导出：`observation_event`、`get_host_device_generation`、`stage_exposure_fence`、`exposure_fence_result` 与 `RRExposureFenceWitness`）处置 | **A ★**：保留全部 4 个导出与曝光栅栏功能；只把 `HDCamera.cs` 内 4 个 `DllImport` 收口到 `P/Runtime/NativeRRExposure.cs` 并提供 `public` 包装方法让 `HDCamera.cs` 零 `DllImport`（由 `CL-T-06` `M-Unit-1` 或 `CL-T-17` 执行）。**B**：废弃/修改曝光栅栏功能或删导出（**不推荐且属行为变更**，须另附上游曝光/`C-` 契约影响评估与 Owner 专项授权，不随清理执行） | 已实读 `AppliesTo` 确认它在 `BoundExecutionStage == ExecutionStage.User` 时启用，是**生产自动曝光栅栏链路**而非纯 CLI 测试探针，旧审计把它当测试代码删是错误的；当前 `HDCamera.cs:553-560` 仍保留 4 个 `DllImport`，收口尚未执行，须由 `CL-T-06` `M-Unit-1` 或 `CL-T-17` 完成 | 阻塞 Wave 4 核对项确认（P/Invoke 收口本身在 Wave 2 `CL-T-06` 按 A 必做执行） | `CL-T-06`（收口）、`CL-T-17`（终核） |
 | `D-CL-09` | strict C++ 编译期方言兜底强度（CMake source `COMPILE_OPTIONS` 与 `dialect.toml` 一致性） | **A ★**：strict 源文件启用 `/WX` + `/permissive-`；`/GR-`（关 RTTI）作为附加子项——当 `CL-B0` 最小 TU 验证证明 Streamline 2.14.16 头与 Unity 插件头在 `/GR-` 下无 `dynamic_cast`/`typeid` 编译问题则一并开启，否则记录原因仅保留 `/WX;/permissive-`（`/GR-` 子项默认随验证通过而启用，无需 Owner 二次回复）。**B**：strict 源文件只开 `/permissive-` 不强制 `/WX`（warning 报告但不阻断合并，需靠 `V-DIALECT` 脚本与 `CL-B2` 人工核对 warning 增量） | 源码已实测 0 `dynamic_cast`/`0 typeid`/`0 throw`/`0 new`，主要风险在外部 Streamline 头兼容性，`CL-B0` 最小 TU 验证可无成本探明；`/WX` 能从编译器层面封死新增 warning 劣化 | **阻塞 Wave 1（`CL-B0` 前签收）** | `CL-T-02`（CMake 属性接线）、`CL-T-03`（`dialect.toml` 对齐） |
 | `D-CL-10` | `RrCandidate` 提前 pin 与 `FinalizeRRPreflight` 失败回退并存导致 Mixed GI 相邻帧采样流不一致（交替闪烁张力，§6.4.6）是否在本清理中根治 | **A ★**：**不在本清理中根治**。本清理只按 `CL-ROUTE-01` 在 `DlssCameraFramePlan` 中显式区分 `RrCandidate` 与 `RrActive`（保持基线 `m_RRActive` 赋值真值不变）以便后续诊断；根治另立独立上游变更任务。**B**：Owner 要求本任务顺带调整 pin 时机（**不推荐**，会改变 `C-STATE-01`/`C-FAIL-01` 渲染状态机与画质行为，必须走独立上游契约修订流程，不属于清理范围） | 该问题属上游渲染状态机行为变更而非解耦清理，`CL-SCOPE-01` 与 `CL-GOV-01` 明确禁止借清理顺手改运行时行为 | 非本任务实施范围（仅登记；A 不阻塞任何阶段，选 B 须另立任务不在本 WBS 20 项内） | `CL-T-07`/`CL-T-08` 仅落实字段分离，不做行为修改 |
 | `D-CL-11` | `CL-B4` 是否包含 `V-PLAYER`（非 Development Windows Player 构建与实跑） | **A ★**：本轮默认**不执行** `V-PLAYER`（标 `deferred-by-owner`），以 `V-GFX` + `V-DR` + 离线 CTest 作为清理等价性证据边界（`V-PLAYER` 会触发 Player 构建、回写 `QualitySettings.asset`/行尾并增加构建环境变量）。**B**：Owner 要求执行 `V-PLAYER`（在 `CL-B4` 按 `CL-VAL-01` 完整执行含 `V-ASSET` 快照恢复与输出目录外置） | Player 生产链路在 Wave 2/3 未改 P/Invoke 布局与事件 ABI，且历史 Player 链路非本次 RR 抖动主战场；把耗时与资产回写风险隔离在可选项中 | 仅终验选项（不阻塞 Wave 1–4；最迟在 `CL-T-20` 开始前裁决） | `CL-T-20` |
 | `D-CL-12` | 是否在验收中附带做 SR 新宿主实跑观察（`SR-observation-only`） | **A**：在 `V-GFX` 之外另开独立目录做一次隔离的 SR 实跑观察，只记录首帧日志、外层 `slEvaluateFeature` 返回 `eOk`、画面抖动/马赛克/回退现象描述，结论字段标 `SR-observation-only`（不作 PASS/FAIL 签收判定）。**B ★**：不额外跑 SR 观察，本轮 `V-GFX` 只验 RR 宿主与跨域退役等价性 | SR 真宿主尚未完成 PlayMode/Player 实跑签收且 `SR-FAIL-01` 未闭合；不额外跑可避免触碰 SR 会话预算并把外层 `eOk` 误读成通过的风险降到零。若 Owner 选 A，结果也只作观察记录 | 仅终验选项（不阻塞 Wave 1–4；最迟在 `CL-T-20` 开始前裁决） | `CL-T-20`（仅选 A 时含子步骤） |
-| `D-CL-13` | Wave 2 Native 全局状态收敛时，`RrHostContext` 引用聚合的调用点写法（§4.1 `CL-LOCK-01` 段） | **A ★**：`RrHostContext` 聚合原全局静态对象的引用，并提供 `Host()` 返回聚合引用，同时**保留原全局变量名的引用别名**（或保持原全局名直接指向原对象、仅在模块接口用 `Host()`），使 4900 行内绝大多数 `session.xxx`/`unityHost.xxx` 调用点**零改写**，纯搬移 diff 最小、锁与线程可见性 100% 不变。**B**：把全部跨模块调用点批量改写为 `ctx.session.xxx` 形式（引用 `RrHostContext` 显式传递），改动上千行调用点，纯搬移审计噪声与漏改风险显著增大 | 原全局对象地址、静态初始化时机、非递归 `Guard` 语义完全不变是 `CL-LOCK-01` 底线；方案 A 用最小 diff 达成物理拆文件，避免为“好看”引入大规模机械替换风险 | **阻塞 Wave 2（`CL-B0` 前按 §9.2 一并签收）** | `CL-T-05`（`Rr-Slice-1` 起） |
+| `D-CL-13` | Wave 2 Native 全局状态收敛时，`RrHostContext` 引用聚合的调用点写法（§4.1 `CL-LOCK-01` 段） | **A ★**：`RrHostContext` 聚合原全局静态对象的引用，并提供 `Host()` 返回聚合引用，同时**保留原全局变量名的引用别名**（或保持原全局名直接指向原对象、仅在模块接口用 `Host()`），使约 4400 行内绝大多数 `session.xxx`/`unityHost.xxx` 调用点**零改写**，纯搬移 diff 最小、锁与线程可见性 100% 不变。**B**：把全部跨模块调用点批量改写为 `ctx.session.xxx` 形式（引用 `RrHostContext` 显式传递），改动上千行调用点，纯搬移审计噪声与漏改风险显著增大 | 原全局对象地址、静态初始化时机、非递归 `Guard` 语义完全不变是 `CL-LOCK-01` 底线；方案 A 用最小 diff 达成物理拆文件，避免为“好看”引入大规模机械替换风险 | **阻塞 Wave 2（`CL-B0` 前按 §9.2 一并签收）** | `CL-T-05`（`Rr-Slice-1` 起） |
 | `D-CL-14` | 是否为 `Assets/Plugins/Glx.DLSSRR/Editor/` 新建 `Glx.DLSSRR.Editor.asmdef`（消灭 predefined `Assembly-CSharp-Editor-firstpass` 程序集名硬编码） | **A ★**：本轮**不新建** Editor asmdef（维持 `Assembly-CSharp-Editor-firstpass` 不变，`CL-T-06` 已把其 Glx `DllImport` 全部收口到 Runtime Interop 消除 native 风险）；asmdef 化留作后续独立任务。**B**：批准在本轮 Wave 4 末尾（`CL-T-19`）单独串行执行 asmdef 化，同步改 `InternalsVisibleTo`、4 处 `Type.GetType` 与测试 asmdef 引用，并单独跑完整 `CL-B3` | 程序集名变更会一次性波及 `Type.GetType`、IVT 与预编译程序集解析，和 Native 拆分/路由接线混在同一轮会放大排障面；拆到独立原子步骤（或下一轮）风险最可控 | 阻塞可选任务 `CL-T-19`（不阻塞 Wave 1–3 及其它 Wave 4 任务） | `CL-T-19` |
 
 ### 12.2 决策签收、默认生效与变更规则
 
-1. **推荐默认一键签收口径**：Owner 回复“`D-CL-01`..`D-CL-14` 按 §12.1 推荐默认执行”（或对个别编号另行指定字母，如“`D-CL-02=B` 且 `N3Live`/`N3Preflight` 都退役，其余按推荐默认”），即构成完整裁决。`D-CL-09` 选 A 时 `/GR-` 子项由 `CL-B0` 编译探针结果自动决定并在 `HANDOFF.md` 记录。
+1. **推荐默认一键签收口径**：Owner 回复“`D-CL-07`、`D-CL-09`..`D-CL-14` 按 §12.1 推荐默认执行”（或对个别编号另行指定字母，如“`D-CL-09=B`，其余按推荐默认”），即构成完整裁决。`D-CL-09` 选 A 时 `/GR-` 子项由 `CL-B0` 编译探针结果自动决定并在 `HANDOFF.md` 记录。
 2. **记录位置**：每次裁决与后续变更都追加/更新 `HANDOFF.md` 的决策签收表：记录 `D-CL` ID、所选字母（或 `deferred-by-owner`）、裁决时间（UTC+8 或 UTC 注明）、Owner 原话摘要、执行状态；`HANDOFF.md` 不复述选项全文与阈值。
-3. **阻塞约束落地**：`D-CL-02`、`D-CL-09`、`D-CL-13` 标记为 `CL-B0` 前须签收；若 Owner 只对 `D-CL-09`/`D-CL-13` 签收而 `D-CL-02` 留空，`CL-B0` 不得进入（严格满足 §9.2）。Wave 4 的 `D-CL-01`/`03`/`04`/`05`/`06`/`07`/`08` 若未在 `CL-B0` 一并裁决，对应 Wave 4 任务保持 `pending`（其中纯核对/默认核对类单元未裁决前同样不得擅删任何文件）。
+3. **阻塞约束落地**：`D-CL-09`、`D-CL-13` 标记为 `CL-B0` 前须签收；§9.2 中列出的阻塞 Wave 1/2 的 `D-CL` 若有留空，`CL-B0` 不得进入。Wave 4 的 `D-CL-07` 若未在 `CL-B0` 一并裁决，`CL-T-17` 保持 `pending` 不得动工；`D-CL-14` 仅阻塞可选任务 `CL-T-19`。
 4. **中途改裁决**：任何 `D-CL` 签收后若要改选，在 Owner 明确确认新选项后，先把 `HANDOFF.md` 受影响任务状态改为 `replan-required` 并暂停相关 Lane；已由该决策驱动的已完成代码改动需通过该任务的合并 patch/外置字节备份评估回退或补刀，重跑对应 `CL-B2`/`CL-B3` 后才恢复推进。严禁在子代理执行途中口头改裁决让它“顺手改方向”。
 ### 12.3 风险登记册（`RSK-01`..`RSK-22`）
 
@@ -2166,15 +2019,15 @@ printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_ACCEPTANCE_DIR=$ACC_DIR" \
 
 | 风险 ID | 失效模式与根因 | 高危阶段 / 任务 | 潜在后果 | 缓解与机器兜底（引用契约） | 残余注意点 |
 |---|---|---|---|---|---|
-| `RSK-01` | 源码仍保留隐式 `__declspec(dllexport)` 或与 `.def` 叠加链接，`.def` 写了白名单但 PE 导出没收敛 | Wave 1 `CL-T-02` | `.def` 形同虚设，85/86 导出原样漏出，后续删符号差集失真 | `CL-EXP-01` 规定导出单源方式；`CL-B1` 与每次 `CL-B2` 的 `V-PE` 做 `only_in_dll == ∅ && only_in_allowlist == ∅` 双向差集（不是只查白名单存在） | 第三方 `.obj`/静态库若带 `dllexport` 也会进 PE，`V-PE` 是唯一真相来源 |
+| `RSK-01` | 源码仍保留隐式 `__declspec(dllexport)` 或与 `.def` 叠加链接，`.def` 写了白名单但 PE 导出没收敛 | Wave 1 `CL-T-02` | `.def` 形同虚设，当前 66/67 导出（历史基线 85/86）原样漏出，后续删符号差集失真 | `CL-EXP-01` 规定导出单源方式；`CL-B1` 与每次 `CL-B2` 的 `V-PE` 做 `only_in_dll == ∅ && only_in_allowlist == ∅` 双向差集（不是只查白名单存在） | 第三方 `.obj`/静态库若带 `dllexport` 也会进 PE，`V-PE` 是唯一真相来源 |
 | `RSK-02` | 被 `glx_rr_editor_host_*` 命名误导，把 Player 生产链也在用的 21+ 个接口当 Editor 测试代码删掉或移出 Player DLL | Wave 1 `.def` 起草、Wave 2 `CL-T-05`、Wave 4 孤儿删除 | Player RR/SR 宿主启动或 Present 观察桥 `EntryPointNotFoundException` | `CL-EXP-01` 明确保护 Player 用 `editor_host_*` 集合；`.def` 两库起步全集零差集，任何删项必须走对应 `D-CL` 并在合并说明列出 `DlssRRPlayerHost.cs`/`DlssSRPlayerHost.cs` 引用核对结果 | `D-CL-11` 默认不跑 Player 实跑，因此 Player 导出保护主要靠 `.def` 静态清单与 PE 核对兜底，不能偷懒删 `editor_host_*` |
 | `RSK-03` | 把 `n3`/`n4`（`RrSubmissionTypes`/`RrGenerationRing`）误当纯离线模型只编进测试 target；或测试与 DLL 使用不同 `GLX_RR_DEV_HOST` 宏编出不同类布局 | Wave 2 `CL-T-05` | 部署 DLL 漏编生产 `GenerationHost`/`SubmissionRing` 实现（链接失败或运行期行为缺失）；或类成员布局 ODR 不一致引发内存踩踏 | 本文已按源码实测修正 §2.2/§4.3.1/§4.3.2（生产引用点 `:3135`/`:3137` 等）；采用共享源列表函数 + 各 target 自身宏编译，测试链接导出走 `Glx.DLSSRR.Native`，内部代码同源不同宏副本不跨边界传 C++ 类对象 | 测试与 DLL 跨边界交互若传 `n4` 类指针会踩不同宏类布局——测试只通过 DLL 导出 C ABI 交互，内部 `n3/n4` 测试在测试 exe 内自包含运行（`CL-ABI-01` 纯 C 边界） |
 | `RSK-04` | 拆 TU 时改动非递归 SRWLOCK `Guard` 的获取范围、顺序或跨函数持锁调用路径 | Wave 2 `CL-T-05` | 同线程二次加锁死锁（现有非递归锁直接挂起）或锁外读写全局状态产生竞态 | `CL-LOCK-01` 明令纯搬移期禁改锁范围；`CL-B2` 纯搬移审计逐函数核对锁区间语句序列；`CL-B3` `V-GFX` 与 `V-DR` 带超时与熔断（`CL-BAR-01` §9.7） | 拆文件时若把锁内 helper 改成“先解锁再回调再重锁”属于逻辑改写，绝不允许混进纯搬移切片 |
-| `RSK-05` | `GLX_RR_DEV_HOST` 派生宏原先定义在 `GlxDLSSRR.cpp` 前部，拆成独立 `.cpp` 后漏包含派生宏头导致 dev host 段被预处理器静默裁掉 | Wave 2 `CL-T-05` 所有 RR 切片 | Editor/Player 宿主核心函数或导出静默消失（编译 0 error 但 PE 导出少几十个） | `Rr-Slice-1` 首先把宏派生收口进 `RrInternal.h` 并要求每个新 `.cpp` 首行包含；`CL-B2` 的 `V-PE` 在纯搬移切片强制 `exports_added = []`、`exports_removed = []`，少一个符号立即拦截 | 除 `GLX_RR_DEV_HOST` 外也要核对 `GLX_RR_UNITY_HOST` / `GLX_SR_HOST` 是否由 CMake target 传入（已核实 `CMakeLists.txt` 传后两者），新模块不得私自改 CMake 宏定义 |
+| `RSK-05` | 若 `GLX_RR_DEV_HOST` 派生宏留在 `GlxDLSSRR.cpp` 前部，拆成独立 `.cpp` 后漏包含派生宏头导致宿主段被预处理器静默裁掉 | Wave 2 `CL-T-05` 所有 RR 切片 | Editor/Player 宿主核心函数或导出静默消失（编译 0 error 但 PE 导出少几十个） | `Rr-Slice-1` 首先把宏派生收口进 `RrInternal.h` 并要求每个新 `.cpp` 首行包含；`CL-B2` 的 `V-PE` 在纯搬移切片强制 `exports_added = []`、`exports_removed = []`，少一个符号立即拦截 | 除 `GLX_RR_DEV_HOST` 外也要核对 `GLX_RR_UNITY_HOST` / `GLX_SR_HOST` 是否由 CMake target 传入（已核实 `CMakeLists.txt` 传后两者），新模块不得私自改 CMake 宏定义 |
 | `RSK-06` | 去 `#include "*.cpp"` 与匿名命名空间替换时漏声明内部函数或产生跨 TU 重复定义 / ODR 违规 | Wave 2 `CL-T-05` `Test-Switch` / `SR-Slice` | 离线 CTest 链接失败，或测试测到的函数副本与 DLL 内不是同一份实现 | `CL-DEP-01` 禁跨模块 `#include .cpp`；§4.3.2 统一 `glx::rr::internal` 内部头 + 同源编译单元 + `static_assert` 原样保留；`V-CTEST` 全量与双复用构建验证 | 改动测试 include 方式时不得顺手改测试断言去“适配编译错误” |
-| `RSK-07` | `N3UnityPreflight.cpp` 被 `N3Preflight` 与 `N3Live` 两 target 以不同宏复用，默认 `V-BUILD` 根本不编它们 | Wave 2 `CL-T-05`、Wave 4 `CL-T-12` | 主构建全绿，Owner 或后续测试一开 `GLX_RR_N3_UNITY_LIVE` 就编译/链接爆炸 | §4.3.2 把两个独立外部 `-B` 配置的编译链接验证列为 `CL-B2` 固定补充步骤（产物不进 `x86_64/`）；`D-CL-02=B` 只按明确批准的 target 删除，不连带误删 | 不运行这两个 spike DLL 的 Explicit Unity 用例（避免消耗会话预算与 `camera.Render()` 假阴性） |
+| `RSK-07` | 若未来重新引入被两个 target 以不同宏复用的源文件（类似历史 `spike/N3UnityPreflight.cpp` 矩阵），默认 `V-BUILD` 不编译它们，配置问题在常规构建中不可见 | Wave 2 `CL-T-05`（仅当新增复用 target） | 主构建全绿，后续打开该 target 才出现编译/链接失败 | §4.3.2 要求复用 target 在两个独立外部 `-B` 配置下各做一次编译链接验证（产物不进 `x86_64/`）；新 target 的删除必须走 `D-CL` 批准 | 当前仓库不存在 `spike/` 目录与任何 probe target；若重新引入，回归本风险的构建验证要求 |
 | `RSK-08` | SR 真后端与 fail-closed stub 去双份实现时合并错了条件分支或改动了 `SR-FAIL-01` 外层 `eOk` 判定 | Wave 2 `CL-T-05` `SR-Slice-2` | 非 `GLX_SR_HOST` 配置不再 fail-closed（假启动成功）；或误把上游未闭合偏离改成未验证的严格 correlation 引发 SR 链路大面积回退 | §4.4.2 规则 1–4：`SrExportShell.cpp` 单壳 + 两后端同签名内部函数、18 个 `glx_sr_*_v1` 名字/布局不变、保留 `SR-FAIL-01 OPEN` 原文注释、`GlxSRB1Tests.cpp` 全部 `static_assert` 不动；可选新增纯 stub 拒绝 CTest（只增不减） | `SR-FAIL-01` 在终验 `HANDOFF.md` 中必须保持“未闭合”原始状态，绝不可写 PASS |
-| `RSK-09` | 移动 `NativeRR.cs` 上被 `RuntimeW1Tests` 23 项 pin 的 `[DllImport]` 到其它类，或改结构体字段顺序 | Wave 2 `CL-T-06`、Wave 4 删导出任务 | 非 Explicit `X64LayoutAndImportMetadataWithoutLoadingLibrary` 立即失败；结构体偏移错位导致 native 读写越界 | `CL-T-06` 已锁定 `NativeRR.cs` 代码零改动；`CL-PINV-01` 与 `NativeAbiLayoutTests`（`CL-T-04`）对全量 POD 做 `SizeOf`/`OffsetOf` 同源断言；Wave 4 删项同步改 `expected` 数组并重跑 `V-EM` | `Marshal.SizeOf` 对含 `bool`/枚举/`fixed` 缓冲的 struct 必须与 C++ `static_assert` 对齐（`pack=8`），生成 manifest 时不手写魔数 |
+| `RSK-09` | 移动 `NativeRR.cs` 上被 `RuntimeW1Tests` 7 项保留签名 pin 的 `[DllImport]` 到其它类，或改结构体字段顺序 | Wave 2 `CL-T-06`、Wave 4 删导出任务 | 非 Explicit `X64LayoutAndImportMetadataWithoutLoadingLibrary` 立即失败；结构体偏移错位导致 native 读写越界 | `CL-T-06` 已锁定 `NativeRR.cs` 代码零改动；`CL-PINV-01` 与 `NativeAbiLayoutTests`（`CL-T-04`）对全量 POD 做 `SizeOf`/`OffsetOf` 同源断言；Wave 4 删项同步改 `expected` 数组并重跑 `V-EM` | `Marshal.SizeOf` 对含 `bool`/枚举/`fixed` 缓冲的 struct 必须与 C++ `static_assert` 对齐（`pack=8`），生成 manifest 时不手写魔数 |
 | `RSK-10` | 先删 C++ 导出、后补 C# 调用点清理，C# 编译照样通过，运行期调用旧符号才炸 | Wave 4 全部任务 | EditMode 非 Explicit 测试或运行期 Editor/Player 流程突发 `EntryPointNotFoundException` | Wave 4 强制单 Lane 串行闭包（`CL-PROBE-01` §7.1 闭包单位）；每批 `.def` 改动立即跑 `V-PE` 集合差，随后 `CL-B3` 实跑 `V-EM`/`V-PM`/`V-GFX` 拦截 | 若某 Explicit 测试仍引用已删导出，非 Explicit `V-EM` 不会运行它——所以闭包内必须 grep 测试目录所有 `EntryPoint` 字符串引用（含 `EntryPoint = "..."` 重命名形式） |
 | `RSK-11` | `Assembly-CSharp-Editor-firstpass` 无法访问 `Glx.DLSSRR.Runtime` 的 `internal` 类/方法，P/Invoke 收口后 Editor 编译报错 | Wave 2 `CL-T-06` | Editor 编译失败拖垮整个 `CL-B3` | `CL-T-06` 新建 `public static` Interop 包装类（`NativeRREditorHostInterop`/`NativeSRHostInterop`/`NativeRRExposure`）给 Editor 调用；保持 `NativeRR.cs` 内 `internal` 类不动以免破坏测试 IVT；需要公开 DTO 时在 Runtime 内新建/提升 `public` 类型并核对布局 | 新增 `public` 类型属 API 面扩大但零 ABI 变化；优先让 Interop 方法直接收/返已 `public` 的 DTO |
 | `RSK-12` | partial 拆类漏写 `partial`、漏写 `sealed`/`internal` 修饰或写错 namespace；误新建上游已删除的 `DLSSPass.cs` | Wave 2 `CL-T-06`、Wave 3 `CL-T-08`/`CL-T-09` | CS0260/CS0101 类型冲突或拆出两个不同命名空间类导致编译失败/类型身份改变 | §2.2 明确 `RRGuideCapture` 三文件全部写 `internal sealed partial class`；`CL-PASS-01` 禁止创建 `DLSSPass.cs`；`CL-BAR-01` 要求子代理不碰 Unity、由 Integrator 在合并窗口做 Unity 编译验证 | `.meta` 与源文件移动必须成对，保证 Unity `fileID`/`GUID` 引用不断链 |
@@ -2186,7 +2039,7 @@ printf '%s\n' "GLX_RR_DRED=$GLX_RR_DRED" "GLX_RR_ACCEPTANCE_DIR=$ACC_DIR" \
 | `RSK-18` | 子代理越界写非 `owned_files`、两个 Lane 改同一 `CMakeLists.txt`、偷开 Unity 抢工程锁或手写随机 `.meta` GUID 撞车 | Wave 1–3 所有并发 Lane | 静默覆盖另一 Lane 成果、Unity Library 锁冲突崩溃、资产 GUID 冲突断引用 | `CL-PAR-01`：发车前 `check_parallel_ownership.py` 验证两两交集为空 + `interface_freeze_sha256`；交活后全仓文件哈希差集减去在途 `owned_files` 并集非空即拒收（§8.5）；子代理禁开 Unity、禁生成 `.meta`，Integrator 在独占刷新窗口统一生成并回填 SHA256 | `Library/`、`Temp/`、`Logs/`、`obj/` 属允许变化目录（排除在越界判定外）；用户保护脏文件单独列 `protected_preexisting_dirty` 永不放行 |
 | `RSK-19` | 拆文件时把违规新代码塞进 grandfather 清单或借 `.cpp` 拆分扩大祖父豁免总规模 | Wave 2–3 `CL-B2` | 受限 C++ 方言形同虚设，新代码继续引入异常/`new`/隐式转换等史山模式 | `CL-CPP-01` §3.2 grandfather 单调缩小规则与 `CL-B2` 祖父代码行数映射配额不增检查（旧 grandfather 条目移除、新文件只能继承对应原块配额）；纯搬移新建文件如清理完毕应直接进 `strict` 并移出 grandfather | `check_dialect.py` 声明词法扫描覆盖边界，不宣称替代完整 AST 分析；strict 文件用编译器 `/WX` 做第二道兜底 |
 | `RSK-20` | Wave 1–4 增删测试或改 `[Explicit]` 后，只盯 `failed == 0` 忽略 `total`/`skipped` 变化，把测试消失当成通过 | 每次 `CL-B3`/`CL-B4` | 测试覆盖悄悄缩水（例如删 10 个非 Explicit 用例后剩余全绿）且无人察觉 | `CL-PROBE-01` §7.4 `test_delta_manifest.json` 强制 `after == before - removed + added` 与 `skipped` 对 Explicit 增删逐项对应；`CL-B3`/`CL-B4` 合并全部 manifest 后用无 `testFilter` 的全量非 Explicit `V-EM` 核对 `total`/`skipped`/`failed` 三重数字与基线失败集合差 | `expected_total_before` 必须取同一轮合并前真实 `V-EM` 结果而非手填，防止基线本身漂移 |
-| `RSK-21` | 验证脚本或过滤器误匹配正式 B2/B3 取证、Explicit SDK 探针测试，或批处理 `camera.Render()` 触发不完整管线初始化被误判为宿主失败 | `CL-B0`、`CL-B3`、`CL-B4` | 消耗正式授权会话预算、产生误导性 FAIL 污染基线、或误报假缺陷导致错误返工 | `CL-SCOPE-01` 正式预算保护；`CL-VAL-01` `V-EM`/`V-PM` 明确非 Explicit 与排除清单、XML 新鲜度与 `</test-run>` 收尾检查；图形化等价性统一走 `V-GFX`（`DlssRRLocalAcceptance` Game View `LocalPass`，退出码 + XML 根属性双判据） | `V-GFX` 的 `LocalPass` 只是本地生命周期/宿主等价证据，不代表正式画质验收 PASS（`CL-SCOPE-01`） |
+| `RSK-21` | 验证脚本或过滤器误匹配正式 B2/B3 取证、Explicit SDK 探针测试，或批处理 `camera.Render()` 触发不完整管线初始化被误判为宿主失败 | `CL-B0`、`CL-B3`、`CL-B4` | 消耗正式授权会话预算、产生误导性 FAIL 污染基线、或误报假缺陷导致错误返工 | `CL-SCOPE-01` 正式预算保护；`CL-VAL-01` `V-EM`/`V-PM` 明确非 Explicit 与排除清单、XML 新鲜度与 `</test-run>` 收尾检查；图形化等价性统一走 `V-GFX`（临时 `-executeMethod` 驱动 + 结果文件成功字段与退出码双判据；原 `DlssRRLocalAcceptance` 已删除） | `V-GFX` 的 `LocalPass` 只是本地生命周期/宿主等价证据，不代表正式画质验收 PASS（`CL-SCOPE-01`） |
 | `RSK-22` | 无 Git commit 工作流下做 `git reset --hard`/`git checkout --` 回滚冲掉前序未提交成果；或 Unity/Player 构建改写 `GraphicsSettings.asset`/`QualitySettings.asset` 后未恢复用户跑前字节 | 所有 Wave（尤其 Wave 4 删除与 `V-PLAYER`） | 用户原有未提交修改或前几波已验收成果永久丢失；保护资产 diff 污染后续 commit | `V-ASSET` 以 **pre-run 用户现场字节** 做 sha256 快照与恢复（不是恢复成 git HEAD 字节，保留用户原有 `GraphicsSettings.asset` 未提交改动）；Wave 4 删文件前先复制完整字节到 `retired-backup/<TaskId>/`；§9.7 回滚只用本轮备份字节，全程禁用 `git reset`/`git checkout --`；`CL-GIT-01` 只按精确路径 `git add` 且默认不提交不推送 | 用户若在验证中途手动打开 Unity 改了资产，先暂停验证与 Owner 协调（`CL-B3` 进入条件已禁止他进程并发打开同一工程） |
 
 **风险复审触发点**：每次 `CL-B1`、`CL-B3` 与 `CL-B4` 收尾时，Integrator 在 `HANDOFF.md` 执行记录中把本轮实际触发过或接近触发的 `RSK-NN` 列出来并附对应证据链接；若出现新失效模式且现有 `RSK-*` 未覆盖，追加新 `RSK-` 编号（单调递增、不复用已删除编号）并在对应 `CL-*` 契约中检查是否已有机器判据兜底（没有则先补 `D-CL` 或设计修订，不在风险表里写口头要求代替契约）。
