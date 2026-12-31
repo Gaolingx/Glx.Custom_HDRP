@@ -4,7 +4,7 @@
 - 代码基线：仓库 `E:\GitHub\Glx.Custom_HDRP`，分支 `main`，HEAD `2ac56953858a33b9a415146acd39b3b58294e0ba`（`2ac5695`，`fix(dlss-rr): use single-exit RR sample wrappers to avoid FXC warnings`，本地提交、未推送）。
 - 工程与工具链：Unity 工程 `Custom_HDRP`（Unity `2022.3.62f1`）；内嵌 HDRP `14.0.12`（路径 `Custom_HDRP/Packages/com.unity.render-pipelines.high-definition@14.0.12/`，下文简称 `<HDRP>`）；Windows x64；RR 正式 evaluate 走 D3D12 DXR + Streamline。
 - 只读参考输入：`docs/chat/路径追踪的特殊蓝噪声.md`（Owner 预置的外部问答记录，工作区 SHA256 `4cd0ba0e62a9bdf28151d607febbe62c7fdb9c526e8df83dfa82c58cfc181a05`；只读不改、随本设计一同入库）。该文件只提供采样理论与候选方案背景，**不参与契约定义**；本文件已对其观点做取舍并在 §2、§3 集中定义结论。
-- 上游只读声明：`PLAN/02-DLSS_RR-Integration/**`（下称 **02 PLAN**）与 `PLAN/03-DLSS_SR-Integration/**`（下称 **03 PLAN**）的所有设计文档、B7 历史证据与历史判定原样冻结，**本任务永不修改**；`Assets/` 下既有的 Classic 管线资产、场景与 Settings 改动不属于本任务提交范围。
+- 上游只读声明：`PLAN/02-DLSS_RR-Integration/**`（下称 **02 PLAN**）与 `PLAN/03-DLSS_SR-Integration/**`（下称 **03 PLAN**）的所有设计文档、B7 历史证据与历史判定原样冻结，**本任务永不修改**；`Assets/` 下经典管线资产、场景与 `ProjectSettings` 不属于本任务代码/契约改动范围，提交时一律按白名单精确 `git add`。
 
 ---
 
@@ -294,7 +294,7 @@ Owner 提出的理想设计原则是：**采样器不关心消费者是谁（HDR
    - `Assets/Art/ClassicSponza/Settings/HDRP/HDRP High Fidelity.asset`
    - `ProjectSettings/GraphicsSettings.asset`、`ProjectSettings/QualitySettings.asset`
 
-   每次启动 Unity 批处理前，先把这 6 个文件按**原始字节**备份到系统临时目录并记录 SHA256；批处理结束后立即核对，若被编辑器/测试改写则从备份恢复原始字节，确认字节相等后再提交。同时核对无测试残留未跟踪文件（如 `Assets/HDGlobalSetttingsTests_*`、`Assets/Temporary`）混入暂存。
+   上述 6 个文件为本任务的**批处理保护清单**（无论运行前是否有未提交改动）：每次启动 Unity 批处理前，先把它们按**原始字节**备份到系统临时目录并记录 SHA256；批处理结束后立即核对，若被编辑器/测试改写则从备份恢复原始字节，确认字节相等后再提交。提交前用 `git status` 核对工作区：只暂存本轮白名单文件，且核对无测试残留未跟踪文件（如 `Assets/HDGlobalSetttingsTests_*`、`Assets/Temporary`）混入暂存。
 
 ### 4.2 任务分解（`BN-T-*`）
 
