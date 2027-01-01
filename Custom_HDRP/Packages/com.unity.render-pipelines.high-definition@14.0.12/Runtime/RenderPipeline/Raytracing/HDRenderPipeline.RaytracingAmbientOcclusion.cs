@@ -52,7 +52,7 @@ namespace UnityEngine.Rendering.HighDefinition
 #if UNITY_EDITOR
             rrActive |= RRBranchProbe.For(hdCamera, "RTAO")?.noisy == true;
 #endif
-            var traceResult = TraceAO(renderGraph, hdCamera, depthBuffer, normalBuffer, rayCountTexture, shaderVariablesRaytracing, rrActive);
+            var traceResult = TraceAO(renderGraph, hdCamera, depthBuffer, normalBuffer, rayCountTexture, shaderVariablesRaytracing);
             TextureHandle ao = rrActive ? traceResult.signalBuffer
                 : DenoiseAO(renderGraph, hdCamera, traceResult, depthBuffer, normalBuffer, motionVectors, historyValidationBuffer);
 
@@ -98,7 +98,7 @@ namespace UnityEngine.Rendering.HighDefinition
         }
 
 
-        TraceAmbientOcclusionResult TraceAO(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle rayCountTexture, in ShaderVariablesRaytracing shaderVariablesRaytracing, bool directionRR)
+        TraceAmbientOcclusionResult TraceAO(RenderGraph renderGraph, HDCamera hdCamera, TextureHandle depthBuffer, TextureHandle normalBuffer, TextureHandle rayCountTexture, in ShaderVariablesRaytracing shaderVariablesRaytracing)
         {
             using (var builder = renderGraph.AddRenderPass<TraceRTAOPassData>("Tracing the rays for RTAO", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingAmbientOcclusion)))
             {
@@ -119,8 +119,8 @@ namespace UnityEngine.Rendering.HighDefinition
                 // Evaluation parameters
                 passData.rayLength = aoSettings.rayLength;
                 passData.sampleCount = aoSettings.sampleCount;
-                passData.directionSampleIndexBase = directionRR ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : (int)(uint)(m_ShaderVariablesGlobalCB._RaytracingFrameIndex * aoSettings.sampleCount);
-                passData.directionSampleDimBase = directionRR ? 70 : 0;
+                passData.directionSampleIndexBase = (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff);
+                passData.directionSampleDimBase = 70;
                 passData.denoise = aoSettings.denoise;
                 passData.occluderMotionRejection = aoSettings.occluderMotionRejection.value;
                 passData.receiverMotionRejection = aoSettings.receiverMotionRejection.value;

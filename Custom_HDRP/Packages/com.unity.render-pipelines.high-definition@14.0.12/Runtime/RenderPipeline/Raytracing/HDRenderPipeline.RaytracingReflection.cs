@@ -129,7 +129,7 @@ namespace UnityEngine.Rendering.HighDefinition
             public TextureHandle outputBuffer;
         }
 
-        TextureHandle DirGenRTR(RenderGraph renderGraph, HDCamera hdCamera, ScreenSpaceReflection settings, TextureHandle depthBuffer, TextureHandle stencilBuffer, TextureHandle normalBuffer, TextureHandle clearCoatTexture, bool fullResolution, bool transparent, bool rrActive)
+        TextureHandle DirGenRTR(RenderGraph renderGraph, HDCamera hdCamera, ScreenSpaceReflection settings, TextureHandle depthBuffer, TextureHandle stencilBuffer, TextureHandle normalBuffer, TextureHandle clearCoatTexture, bool fullResolution, bool transparent)
         {
             using (var builder = renderGraph.AddRenderPass<DirGenRTRPassData>("Generating the rays for RTR", out var passData, ProfilingSampler.Get(HDProfileId.RaytracingReflectionDirectionGeneration)))
             {
@@ -147,9 +147,8 @@ namespace UnityEngine.Rendering.HighDefinition
                 passData.minSmoothness = settings.minSmoothness;
 
                 // Grab the right kernel
-                bool directionRR = rrActive && fullResolution && !transparent;
-                passData.directionSampleIndexBase = directionRR ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff) : (int)(uint)m_ShaderVariablesGlobalCB._RaytracingFrameIndex;
-                passData.directionSampleDimBase = directionRR ? 64 : 0;
+                passData.directionSampleIndexBase = (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff);
+                passData.directionSampleDimBase = 64;
                 passData.directionGenCS = m_GlobalSettings.renderPipelineRayTracingResources.reflectionRaytracingCS;
                 if (fullResolution)
                     passData.dirGenKernel = transparent ? m_RaytracingReflectionsTransparentFullResKernel : m_RaytracingReflectionsFullResKernel;
@@ -469,7 +468,7 @@ namespace UnityEngine.Rendering.HighDefinition
             bool fullResolution = rrActive || settings.fullResolution || !RayTracingHalfResAllowed();
 
             // Generate the directions for the effect
-            TextureHandle directionBuffer = DirGenRTR(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.stencilBuffer, prepassOutput.normalBuffer, clearCoatTexture, fullResolution, transparent, rrActive);
+            TextureHandle directionBuffer = DirGenRTR(renderGraph, hdCamera, settings, prepassOutput.depthBuffer, prepassOutput.stencilBuffer, prepassOutput.normalBuffer, clearCoatTexture, fullResolution, transparent);
 
             DeferredLightingRTParameters deferredParamters = PrepareReflectionDeferredLightingRTParameters(hdCamera, fullResolution, transparent);
             // TraceGBuffer can return without writing sky/invalid pixels. Clear only the

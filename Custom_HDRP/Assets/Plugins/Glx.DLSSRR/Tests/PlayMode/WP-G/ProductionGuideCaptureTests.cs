@@ -2405,10 +2405,9 @@ namespace Glx.DLSSRR.Tests.PlayMode.WPG
                         Assert.AreEqual(UnityEngine.Rendering.HighDefinition.RayTracingMode.Quality, gi.mode.value);
                         Assert.AreEqual(2, gi.sampleCount.value);
                         Assert.AreEqual(2, gi.bounceCount.value);
-                        int sampleIndexBase = noisy ? (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff)
-                            : (int)((hdCamera.GetCameraFrameCount() % 8u) * (uint)gi.sampleCount.value);
+                        int sampleIndexBase = (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff);
                         Assert.AreEqual(sampleIndexBase, probe.qualityDirectionSampleIndexBase);
-                        Assert.AreEqual(noisy ? 72 : 0, probe.qualityDirectionSampleDimBase);
+                        Assert.AreEqual(72, probe.qualityDirectionSampleDimBase);
                     }
                     Assert.AreEqual(frame, guideFrame);
                     if (!quality) Assert.AreEqual(probe.expected, probe.groups);

@@ -156,11 +156,13 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
             const string rt = "RenderPipeline/Raytracing/HDRenderPipeline.Raytracing";
             var ao = Source(rt + "AmbientOcclusion");
             StringAssert.Contains("= TraceAO(", ao);
-            StringAssert.Contains("shaderVariablesRaytracing, rrActive);", ao);
+            StringAssert.Contains("rayCountTexture, shaderVariablesRaytracing);", ao);
             StringAssert.Contains("rrActive ? traceResult.signalBuffer", ao);
             StringAssert.Contains(": DenoiseAO(", ao);
             StringAssert.Contains("return ComposeAO(renderGraph, hdCamera, ao)", ao);
-            StringAssert.Contains("passData.directionSampleDimBase = directionRR ? 70 : 0;", ao);
+            StringAssert.Contains("passData.directionSampleIndexBase = (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff);", ao);
+            StringAssert.Contains("passData.directionSampleDimBase = 70;", ao);
+            StringAssert.DoesNotContain("directionRR", ao);
             StringAssert.Contains("SetRayTracingIntParam(data.aoShaderRT, s_DirectionSampleIndexBase, data.directionSampleIndexBase);", ao);
             StringAssert.Contains("SetRayTracingIntParam(data.aoShaderRT, s_DirectionSampleDimBase, data.directionSampleDimBase);", ao);
 
@@ -170,8 +172,11 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
             StringAssert.Contains("= UpscaleRTGI(", gi);
             StringAssert.Contains("= DenoiseRTGI(", gi);
             StringAssert.Contains("TextureHandle RenderIndirectDiffuseQuality(", gi);
-            StringAssert.Contains("rayCountTexture, rrActive);", gi);
-            StringAssert.Contains("passData.directionSampleDimBase = directionRR ? 72 : 0;", gi);
+            StringAssert.Contains("= QualityRTGI(renderGraph, hdCamera, depthStencilBuffer, normalBuffer, rayCountTexture);", gi);
+            StringAssert.Contains("passData.directionSampleIndexBase = (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff);", gi);
+            StringAssert.Contains("passData.directionSampleDimBase = 66;", gi);
+            StringAssert.Contains("passData.directionSampleDimBase = 72;", gi);
+            StringAssert.DoesNotContain("directionRR", gi);
             StringAssert.Contains("SetRayTracingIntParam(data.indirectDiffuseRT, s_DirectionSampleIndexBase, data.directionSampleIndexBase);", gi);
             StringAssert.Contains("SetRayTracingIntParam(data.indirectDiffuseRT, s_DirectionSampleDimBase, data.directionSampleDimBase);", gi);
             StringAssert.Contains("probe.qualityDirectionSampleIndexBase = data.directionSampleIndexBase;", gi);
@@ -189,18 +194,23 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
             StringAssert.Contains("= AdjustWeightRTR(", rtr);
             StringAssert.Contains("if (!rrActive && settings.denoise && !transparent)", rtr);
             StringAssert.Contains("= UpscaleRTR(", rtr);
-            StringAssert.Contains("passData.directionSampleDimBase = directionRR ? 64 : 0;", rtr);
+            StringAssert.Contains("passData.directionSampleIndexBase = (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff);", rtr);
+            StringAssert.Contains("passData.directionSampleDimBase = 64;", rtr);
+            StringAssert.DoesNotContain("directionRR", rtr);
             StringAssert.Contains("ctx.cmd.SetComputeIntParam(data.directionGenCS, s_DirectionSampleIndexBase, data.directionSampleIndexBase);", rtr);
             StringAssert.Contains("ctx.cmd.SetComputeIntParam(data.directionGenCS, s_DirectionSampleDimBase, data.directionSampleDimBase);", rtr);
             StringAssert.Contains("SetComputeIntParam(data.directionGenCS, s_DirectionSampleIndexBase, data.directionSampleIndexBase);", gi.Replace("\r\n", "\n"));
 
             var sss = Source(rt + "SubsurfaceScattering");
-            StringAssert.Contains("colorBuffer, rrActive);", sss);
+            StringAssert.Contains("sssColor, ssgiBuffer, colorBuffer);", sss);
             StringAssert.Contains("if (!rrActive)", sss);
             StringAssert.Contains("= DenoiseRTSSS(", sss);
             StringAssert.Contains("= CombineRTSSS(", sss);
-            StringAssert.Contains("data.directionRR ? 128 : 0", sss);
-            StringAssert.Contains("ctx.cmd.SetRayTracingIntParam(data.rayTracingSubSurfaceRT, s_DirectionSampleIndexBase, indexBase);", sss);
+            StringAssert.Contains("passData.directionSampleIndexBase = (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff);", sss);
+            StringAssert.Contains("passData.directionSampleDimBase = 128;", sss);
+            StringAssert.DoesNotContain("directionRR", sss);
+            StringAssert.Contains("ctx.cmd.SetRayTracingIntParam(data.rayTracingSubSurfaceRT, s_DirectionSampleIndexBase, data.directionSampleIndexBase);", sss);
+            StringAssert.Contains("ctx.cmd.SetRayTracingIntParam(data.rayTracingSubSurfaceRT, s_DirectionSampleDimBase, data.directionSampleDimBase);", sss);
 
             foreach (var kind in new[] { "Directional", "Punctual" })
             {
@@ -208,8 +218,11 @@ namespace UnityEngine.Rendering.HighDefinition.Tests.RayTracingRR.WPB
                 StringAssert.Contains("filterTracedShadow &&", sh);
                 StringAssert.Contains("= Denoise" + kind + "ScreenSpaceShadow(", sh);
                 StringAssert.Contains("WriteScreenSpaceShadow(", sh);
-                StringAssert.Contains("data.directionRR ? 68 : 0", sh);
+                StringAssert.Contains("passData.directionSampleIndexBase = (int)(hdCamera.GetCameraFrameCount() & 0x7fffffff);", sh);
+                StringAssert.Contains("int dimBase = 68;", sh);
+                StringAssert.DoesNotContain("directionRR", sh);
                 StringAssert.Contains("ctx.cmd.SetComputeIntParam(data.screenSpaceShadowCS, s_DirectionSampleIndexBase, indexBase);", sh);
+                StringAssert.Contains("ctx.cmd.SetComputeIntParam(data.screenSpaceShadowCS, s_DirectionSampleDimBase, dimBase);", sh);
                 StringAssert.Contains("probe.directionSampleIndexBase = indexBase;", sh);
             }
         }
