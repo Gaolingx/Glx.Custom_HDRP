@@ -148,12 +148,12 @@ namespace Glx.DLSSRR.Editor
                 double now = EditorApplication.timeSinceStartup;
                 if (State == "Running")
                     s_FrameDebuggerBlocked = false;
-                else if (!Active && now >= s_NextFdRetryTime)
+                else if (!EditorApplication.isPaused && !Active && now >= s_NextFdRetryTime)
                 {
                     s_NextFdRetryTime = now + 1.0;
                     StartIfAllowed();
                 }
-                else if (Active && State == "ClassicFallback" && now >= s_NextFdRetryTime)
+                else if (!EditorApplication.isPaused && Active && State == "ClassicFallback" && now >= s_NextFdRetryTime)
                 {
                     // Registration can give up while Frame Debugger's editor pause is still active;
                     // restart once rendering resumes instead of leaving RR parked in Classic fallback.
