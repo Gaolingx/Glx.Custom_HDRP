@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Glx.DLSSRR.Contracts;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -45,6 +46,37 @@ namespace Glx.DLSSRR.Runtime
         internal static bool WantsSr(in PlayerJointHandoffInputs p) =>
             p.PipelineAllowsSr && !p.JointFaulted && !p.RrRequested && !p.RrActiveOrAttaching &&
             p.FenceReady && !p.BlocksRrHost;
+
+        internal static bool InputLayoutChanged(in PlayerRrInputLayoutKey expected, in PlayerRrInputLayoutKey current) =>
+            !expected.Equals(current);
+    }
+
+    internal readonly struct PlayerRrInputLayoutKey : IEquatable<PlayerRrInputLayoutKey>
+    {
+        internal readonly DlssRRQualityMode Quality;
+        internal readonly DlssRRPreset Preset;
+        internal readonly int ResolutionMode;
+        internal readonly int ResolutionPreset;
+        internal readonly float CustomScale;
+
+        internal PlayerRrInputLayoutKey(DlssRRQualityMode quality, DlssRRPreset preset,
+            int resolutionMode, int resolutionPreset, float customScale)
+        {
+            Quality = quality;
+            Preset = preset;
+            ResolutionMode = resolutionMode;
+            ResolutionPreset = resolutionPreset;
+            CustomScale = customScale;
+        }
+
+        public bool Equals(PlayerRrInputLayoutKey other) =>
+            Quality == other.Quality && Preset == other.Preset &&
+            ResolutionMode == other.ResolutionMode && ResolutionPreset == other.ResolutionPreset &&
+            CustomScale.Equals(other.CustomScale);
+
+        public override bool Equals(object obj) => obj is PlayerRrInputLayoutKey other && Equals(other);
+
+        public override int GetHashCode() => unchecked((((((int)Quality * 397 ^ (int)Preset) * 397 ^ ResolutionMode) * 397 ^ ResolutionPreset) * 397) ^ CustomScale.GetHashCode());
     }
 
     // Bounded quit drain: veto only while a live session can still clean up and never past the deadline

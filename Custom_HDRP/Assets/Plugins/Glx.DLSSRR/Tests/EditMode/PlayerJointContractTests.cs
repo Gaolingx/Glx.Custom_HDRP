@@ -359,5 +359,30 @@ namespace Glx.DLSSRR.Tests.EditMode
             Assert.AreEqual(new[] { typeof(ulong) }, begins[0].GetParameters().Select(p => p.ParameterType).ToArray());
             Assert.AreEqual(4u, (uint)DlssRREditorRegistrationBackend.ExecutionStage.User);
         }
+
+        [Test]
+        public void InputLayoutKeyDetectsQualityResolutionAndModelPresetChanges()
+        {
+            var baseline = new PlayerRrInputLayoutKey(DlssRRQualityMode.UltraPerformance, DlssRRPreset.F, 0, 3, 0f);
+            var same = new PlayerRrInputLayoutKey(DlssRRQualityMode.UltraPerformance, DlssRRPreset.F, 0, 3, 0f);
+            Assert.IsFalse(PlayerJointHandoffPolicy.InputLayoutChanged(baseline, same));
+            Assert.IsTrue(baseline.Equals((object)same));
+            Assert.AreEqual(baseline.GetHashCode(), same.GetHashCode());
+
+            var variants = new[]
+            {
+                new PlayerRrInputLayoutKey(DlssRRQualityMode.Performance, DlssRRPreset.F, 0, 3, 0f),
+                new PlayerRrInputLayoutKey(DlssRRQualityMode.UltraPerformance, DlssRRPreset.E, 0, 3, 0f),
+                new PlayerRrInputLayoutKey(DlssRRQualityMode.UltraPerformance, DlssRRPreset.F, 1, 3, 0f),
+                new PlayerRrInputLayoutKey(DlssRRQualityMode.UltraPerformance, DlssRRPreset.F, 0, 0, 0f),
+                new PlayerRrInputLayoutKey(DlssRRQualityMode.UltraPerformance, DlssRRPreset.F, 0, 3, 0.5f)
+            };
+            for (int i = 0; i < variants.Length; ++i)
+            {
+                Assert.IsFalse(variants[i].Equals(baseline), $"variant {i} Equals");
+                Assert.IsTrue(PlayerJointHandoffPolicy.InputLayoutChanged(baseline, variants[i]), $"variant {i} dirty");
+                Assert.IsTrue(PlayerJointHandoffPolicy.InputLayoutChanged(variants[i], baseline), $"variant {i} reverse dirty");
+            }
+        }
     }
 }

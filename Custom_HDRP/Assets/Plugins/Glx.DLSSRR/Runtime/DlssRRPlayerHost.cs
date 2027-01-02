@@ -93,14 +93,17 @@ namespace Glx.DLSSRR.Runtime
             return property?.GetValue(asset);
         }
 
-        static bool ActivePipelineField(string name)
+        internal static object ActivePipelineFieldValue(string name)
         {
             var settings = ActivePipelineSettings();
-            if (settings == null) return false;
+            if (settings == null) return null;
             var field = settings.GetType().GetField(name,
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            return field != null && field.GetValue(settings) is bool allowed && allowed;
+            return field?.GetValue(settings);
         }
+
+        static bool ActivePipelineField(string name) =>
+            ActivePipelineFieldValue(name) is bool allowed && allowed;
 
         internal static bool ActivePipelineAllowsRR() =>
             ActivePipelineField("allowDLSSRayReconstruction") && ActivePipelineField("allowDLSSRRPresent");
@@ -194,6 +197,7 @@ namespace Glx.DLSSRR.Runtime
         object srRetirementFence;
         string state = "Idle";
         string stopReason;
+        PlayerRrInputLayoutKey inputLayoutKey;
         bool leaseRetirementVerified = true, featureStoppedOk = true;
 
         void Awake()
@@ -266,7 +270,24 @@ namespace Glx.DLSSRR.Runtime
             registered = executionBegun = installedBackend = layoutDeferred = false;
             leaseRetirementVerified = featureStoppedOk = true;
             stopReason = null;
+            inputLayoutKey = default;
         }
+
+        static PlayerRrInputLayoutKey ReadInputLayoutKey(DLSSRRRuntimeService rrService)
+        {
+            int resolutionMode = 0, resolutionPreset = 0;
+            float customScale = 0f;
+            if (DlssRRPlayerHost.ActivePipelineFieldValue("dlssResolutionMode") is Enum modeValue)
+                resolutionMode = Convert.ToInt32(modeValue);
+            if (DlssRRPlayerHost.ActivePipelineFieldValue("dlssResolutionPreset") is Enum presetValue)
+                resolutionPreset = Convert.ToInt32(presetValue);
+            if (DlssRRPlayerHost.ActivePipelineFieldValue("dlssResolutionCustomScale") is float scaleValue)
+                customScale = scaleValue;
+            return new PlayerRrInputLayoutKey(rrService.RequestedQuality, rrService.RequestedPreset,
+                resolutionMode, resolutionPreset, customScale);
+        }
+
+        bool InputLayoutDirty => PlayerJointHandoffPolicy.InputLayoutChanged(inputLayoutKey, ReadInputLayoutKey(service));
 
         bool QuitOrFaulted => quitRequested || quarantined || RrHostRetirementFence.State == SrTransitionState.UnknownOrFaulted;
 
@@ -483,6 +504,7 @@ namespace Glx.DLSSRR.Runtime
                     requirements.MaxWidth, requirements.MaxHeight, 0xF, requirements.ModeMask));
             ResetHDCamera(camera);
             service.RequestResetHistory(cameraId);
+            inputLayoutKey = ReadInputLayoutKey(service);
 
             void DrainReadyReceipts()
             {
@@ -516,6 +538,11 @@ namespace Glx.DLSSRR.Runtime
             backend.AdmitPipelineFrame = rendered =>
             {
                 if (rendered != camera || stopReason != null) return false;
+                if (InputLayoutDirty)
+                {
+                    Stop("input layout changed");
+                    return false;
+                }
                 if (rendered.pixelWidth != targetWidth || rendered.pixelHeight != targetHeight)
                 {
                     Stop("output resolution changed");
@@ -551,6 +578,7 @@ namespace Glx.DLSSRR.Runtime
             while (!registered && stopReason == null)
             {
                 if (quitRequested) { Stop("application quit"); break; }
+                if (InputLayoutDirty) { Stop("input layout changed"); break; }
                 DrainReadyReceipts();
                 if (backend.TryFinishRegistration(out var registrationGeneration, out var registrationTicket,
                         out var registrationTarget, out var registrationCompleted))
@@ -582,6 +610,7 @@ namespace Glx.DLSSRR.Runtime
                 if (PlayerStreamlineJointSession.Faulted) { Stop("joint session faulted"); break; }
                 if (!registered) { Stop("registration did not complete"); break; }
                 if (!WantsRrNow()) { Stop("logical detach: mode or handoff changed"); break; }
+                if (InputLayoutDirty) { Stop("input layout changed"); break; }
                 if (!camera || !camera.isActiveAndEnabled || Camera.main != camera) { Stop("camera changed"); break; }
                 if (camera.pixelWidth != targetWidth || camera.pixelHeight != targetHeight) { Stop("output resolution changed"); break; }
                 if (UnityEngine.SceneManagement.SceneManager.GetActiveScene() != activeScene) { Stop("active scene changed"); break; }
