@@ -257,6 +257,19 @@ namespace Glx.DLSSRR.Tests.EditMode
         }
 
         [Test]
+        public void QuitDrainPolicyReleasesTerminalOrTimedOutRunnersWithoutHangingQuit()
+        {
+            const double timeout = 30.0;
+            Assert.IsFalse(PlayerQuitDrainPolicy.ShouldVetoQuit(true, 0.0, timeout),
+                "Terminal/quarantined runner must never veto quit");
+            Assert.IsTrue(PlayerQuitDrainPolicy.ShouldVetoQuit(false, 0.0, timeout),
+                "Live runner gets one drain window before releasing quit");
+            Assert.IsTrue(PlayerQuitDrainPolicy.ShouldVetoQuit(false, timeout - 0.01, timeout));
+            Assert.IsFalse(PlayerQuitDrainPolicy.ShouldVetoQuit(false, timeout, timeout),
+                "Drain timeout must release quit even if the supervisor coroutine never resumes");
+        }
+
+        [Test]
         public void PInvokeDeclarationsMatchCleanupWhitelistAndLibraryRules()
         {
             var runtimeAssembly = typeof(NativeSR).Assembly;

@@ -44,6 +44,13 @@ int main()
     CHECK(!presentSelect::IsHealthyActivity(ms * 1000, 0, ms * 1201, freq));
     CHECK(presentSelect::IsHealthyActivity(0, ms * 1100, ms * 1200, freq));
     CHECK(!presentSelect::IsHealthyActivity(0, 0, ms * 100, freq));
+
+    // Unity Player calls ResizeBuffers on the main thread while Present1 runs on the render thread.
+    CHECK(presentSelect::IsCallbackThreadCompatible(true, 13240, 13240));
+    CHECK(!presentSelect::IsCallbackThreadCompatible(true, 13240, 39424));
+    CHECK(presentSelect::IsCallbackThreadCompatible(true, 0, 13240));
+    CHECK(presentSelect::IsCallbackThreadCompatible(false, 13240, 39424));
+    CHECK(presentSelect::IsCallbackThreadCompatible(false, 0, 39424));
     std::puts("PresentSelectorTests PASS");
     return 0;
 }

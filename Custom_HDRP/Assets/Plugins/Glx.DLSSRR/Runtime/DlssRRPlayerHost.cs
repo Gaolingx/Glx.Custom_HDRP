@@ -190,6 +190,7 @@ namespace Glx.DLSSRR.Runtime
         ulong generation;
         bool registered, executionBegun, installedBackend;
         bool layoutDeferred, quitRequested, quitDrained, quarantined;
+        double quitFirstRequestedAt = -1;
         object srRetirementFence;
         string state = "Idle";
         string stopReason;
@@ -213,9 +214,28 @@ namespace Glx.DLSSRR.Runtime
         bool OnWantsToQuit()
         {
             if (quitDrained) return true;
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (quitFirstRequestedAt < 0) quitFirstRequestedAt = now;
             quitRequested = true;
             Stop("application quit");
+            bool runnerStopped = quarantined || state == "Quarantined" ||
+                RrHostRetirementFence.State == SrTransitionState.UnknownOrFaulted;
+            if (!PlayerQuitDrainPolicy.ShouldVetoQuit(runnerStopped, now - quitFirstRequestedAt,
+                    PlayerJointConstants.LogicalAttachTimeoutSeconds))
+            {
+                quitDrained = true;
+                Application.wantsToQuit -= OnWantsToQuit;
+                return true;
+            }
             return false;
+        }
+
+        void FinishQuit()
+        {
+            if (quitDrained) return;
+            quitDrained = true;
+            Application.wantsToQuit -= OnWantsToQuit;
+            Application.Quit();
         }
 
         void Stop(string reason)
@@ -288,9 +308,7 @@ namespace Glx.DLSSRR.Runtime
                 }
                 if (quitRequested)
                 {
-                    quitDrained = true;
-                    Application.wantsToQuit -= OnWantsToQuit;
-                    Application.Quit();
+                    FinishQuit();
                     yield break;
                 }
                 if (!WantsRrNow())
@@ -338,9 +356,7 @@ namespace Glx.DLSSRR.Runtime
                 Debug.Log($"[Glx.DLSSRR][RR] Player RR logical session stopped: {reason} ({successfulFrames} RR frames).");
                 if (quitRequested)
                 {
-                    quitDrained = true;
-                    Application.wantsToQuit -= OnWantsToQuit;
-                    Application.Quit();
+                    FinishQuit();
                     yield break;
                 }
                 if (sessionFailure != null || outerFailure != null || layoutDeferred || (stopReason != null && stopReason.Contains("output")))

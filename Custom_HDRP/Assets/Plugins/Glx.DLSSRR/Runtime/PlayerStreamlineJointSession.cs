@@ -47,6 +47,14 @@ namespace Glx.DLSSRR.Runtime
             p.FenceReady && !p.BlocksRrHost;
     }
 
+    // Bounded quit drain: veto only while a live session can still clean up and never past the deadline
+    // or once the runner has reached a terminal state that no coroutine will resume from.
+    internal static class PlayerQuitDrainPolicy
+    {
+        internal static bool ShouldVetoQuit(bool runnerStopped, double elapsedSinceQuitRequestSeconds, double drainTimeoutSeconds) =>
+            !runnerStopped && elapsedSinceQuitRequestSeconds < drainTimeoutSeconds;
+    }
+
     internal sealed class PlayerJointColdStartState
     {
         public IEnumerator Routine;

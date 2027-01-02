@@ -40,6 +40,14 @@ inline bool ShouldSwitch(uint64_t boundIdentity, uint64_t boundHwnd, uint64_t bo
     return now >= boundLastActivity && (now - boundLastActivity) >= idle;
 }
 
+// Present1 must stay on the bound render thread; ResizeBuffers is driven by Unity's main thread
+// and must neither fault nor overwrite that Present thread binding.
+inline bool IsCallbackThreadCompatible(bool present1, uint32_t boundThread, uint32_t currentThread)
+{
+    if (!present1) return true;
+    return !boundThread || boundThread == currentThread;
+}
+
 inline bool IsHealthyActivity(uint64_t lastTargetPresent, uint64_t lastCommonBefore, uint64_t now, uint64_t qpcFrequency)
 {
     const uint64_t window = (qpcFrequency * kHealthWindowMs) / 1000;

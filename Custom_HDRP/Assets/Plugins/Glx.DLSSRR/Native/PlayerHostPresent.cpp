@@ -293,10 +293,11 @@ HRESULT witness(Api api, size_t thunk, const DxgiCall& call)
                 if ((!present1 && !resize) || before.root != target || before.identity != bridge.identity ||
                     before.hwnd != bridge.hwnd || FAILED(before.desc) || !windowValid ||
                     static_cast<void**>(before.table) + apiSlots[index(api)] != dispatch.slot || !intact() ||
-                    (bridge.thread && bridge.thread != thread) || (present1 && !test && FAILED(before.count))) {
+                    !presentSelect::IsCallbackThreadCompatible(present1, bridge.thread, thread) ||
+                    (present1 && !test && FAILED(before.count))) {
                     bridge.fault = true;
                 } else {
-                    bridge.thread = thread;
+                    if (present1) bridge.thread = thread;
                     if (present1 && !test) bridge.lastTargetPresent = qpc();
                     if (sdkOpen && !test && !bridge.busy) {
                         use.callbacks = bridge.callbacks;

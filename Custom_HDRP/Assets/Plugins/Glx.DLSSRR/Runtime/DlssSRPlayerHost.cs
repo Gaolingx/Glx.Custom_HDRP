@@ -698,6 +698,12 @@ namespace Glx.DLSSRR.Runtime
         bool OnWantsToQuit()
         {
             if (quitDrained) return true;
+            if (s_SrFaulted)
+            {
+                quitDrained = true;
+                Application.wantsToQuit -= OnWantsToQuit;
+                return true;
+            }
             quitRequested = true;
             backend?.MarkClosing();
             return false;
